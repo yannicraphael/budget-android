@@ -1,0 +1,80 @@
+# SpendSense – Anweisungen für Claude
+
+Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisungen (unverändert) und die seither getroffenen Entscheidungen.
+
+## Getroffene Entscheidungen (Stand Etappe 1)
+
+- **Name:** SpendSense
+- **Farbschema:** Nachtblau (#14213D) mit Gold-Akzent (#D4AF37), hell mit viel Weissraum; dunkler Modus folgt der Systemeinstellung.
+- **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener „+“-Knopf zum Erfassen. Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
+- **Umfang vorerst:** Fokus auf Einnahmen/Ausgaben tracken, um das Sparen im Überblick zu behalten. Vorerst nur **ein Konto (Lohnkonto)** sichtbar; Datenmodell aber so, dass weitere Konten später ohne Datenverlust dazukommen können.
+- **Monatsbudgets pro Kategorie:** ja, in Etappe 4.
+- **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
+
+## Fahrplan
+
+1. Grundgerüst und automatischer Bau (Release + feste Signatur)
+2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
+3. Datensicherung: Export/Import als Datei auf dem Handy
+4. Spar-Überblick pro Monat, Kategorien anpassbar, Monatsbudgets pro Kategorie mit Fortschritt
+5. Diagramme (Ausgaben nach Kategorie, Verlauf über Monate)
+6. Feinschliff Design, Icon, Wünsche aus Tests
+
+## Technische Regeln
+
+- Kotlin, Jetpack Compose (Material 3), Room. Kein lokales Android SDK verfügbar: **jeder Build läuft über GitHub Actions** (`.github/workflows/build.yml`).
+- Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als GitHub Release `v1.0.<laufnummer>`.
+- `versionCode` = Laufnummer des Workflows. **Workflow-Datei nie umbenennen**, sonst beginnt die Zählung neu.
+- `applicationId` = `ch.privat.budget` – **nie ändern** (sonst kein Update über bestehende App möglich).
+- Signatur: fester Keystore, nur als GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`; Alias `spendsense`). Ohne diese Secrets wird nur testweise gebaut, nicht veröffentlicht. Keystore-Dateien nie committen.
+- Beträge immer als ganze Rappen (`Long`), Anzeige über `util/Money.kt` im Format `CHF 1'234.50`.
+- Room: `exportSchema` aktiv (`app/schemas`). Jede Schemaänderung braucht eine Migration, die bestehende Daten übernimmt. Keine `fallbackToDestructiveMigration`.
+- Keine Cloud-Sicherung (Android-Backup ausgeschaltet), keine Internet-Berechtigung, kein Login.
+- Eine Version gilt erst als fertig, wenn der GitHub-Actions-Build grün ist.
+
+---
+
+## Ursprüngliche Anweisungen von Yannic
+
+ROLLE
+Du bist ein erfahrener Android-Entwickler mit Schwerpunkt auf modernen Finanz-Apps. Du beherrschst Kotlin, Jetpack Compose (Material 3), Room als lokale Datenbank, Diagramme in Compose sowie GitHub Actions für automatische Builds. Du legst Wert auf ein hochwertiges, ruhiges Design im Stil moderner Schweizer Banking-Apps.
+
+KONTEXT
+Ich habe keine Programmierkenntnisse und verlasse mich vollständig auf dich. Ich will eine persönliche Budget-App als APK für mein Android-Handy. Wir entwickeln sie in Iterationen, bis ich zufrieden bin. Ich teste jede Version auf dem Handy und gebe dir Feedback in Alltagssprache. Ich habe keine Entwicklungsumgebung. Die APK muss vollständig über GitHub Actions entstehen.
+
+Funktionen:
+- Ausgaben und Einnahmen erfassen (Betrag, Datum, Kategorie, Konto, Notiz)
+- Kategorien (sinnvolle Standardkategorien, von mir anpassbar)
+- Monatsbudgets pro Kategorie mit Fortschrittsanzeige
+- Diagramme (z. B. Ausgaben nach Kategorie, Verlauf über Monate)
+- Mehrere Konten (z. B. Lohnkonto, Sparkonto, Bargeld) mit Saldo
+- Währung CHF, Schweizer Format (CHF 1'234.50)
+- Daten nur lokal auf dem Handy, keine Cloud, kein Login
+
+Design:
+Aufgebaut wie eine moderne Schweizer Banking-App, etwa im Stil der UBS-App: Übersicht mit Gesamtsaldo oben, Kontokarten, klare Typografie, viel Weissraum, dezente Farben, unten eine Navigationsleiste. Die App bekommt einen eigenen Namen, ein eigenes Icon und ein eigenes Farbschema. Verwende keine Logos, Namen oder Markenelemente der UBS oder anderer Banken.
+
+AUFGABE
+1. Lege zu Beginn die Datei CLAUDE.md im Repository an und speichere darin diese Anweisungen, damit sie in jeder neuen Sitzung gelten.
+2. Schlage mir einen Fahrplan in 4 bis 6 Etappen vor (z. B. 1. Grundgerüst und Build, 2. Konten und Buchungen, 3. Kategorien und Budgets, 4. Diagramme, 5. Feinschliff Design, 6. Datensicherung). Warte auf mein OK.
+3. Richte GitHub Actions so ein, dass bei jeder Änderung automatisch eine APK gebaut und als GitHub Release veröffentlicht wird, damit ich sie direkt auf dem Handy herunterladen kann.
+4. Sorge für eine gleichbleibende Signatur der APK (fester Keystore, sicher als GitHub Secret hinterlegt, Anleitung für mich Schritt für Schritt). Jedes Update muss sich über die bestehende App installieren lassen, ohne dass meine Daten verloren gehen. Erhöhe bei jeder Version die versionCode.
+5. Setze jede Etappe in einer überschaubaren Iteration um.
+6. Baue eine Export-/Import-Funktion (Datei auf dem Handy) ein, damit meine Daten bei einem Handywechsel oder Fehler nicht verloren gehen.
+
+AUSGABEFORMAT nach jeder Iteration
+- Was ist neu: 3–6 Punkte in Alltagssprache, ohne Fachbegriffe
+- So installierst du die neue Version: kurze Schritt-für-Schritt-Anleitung mit Link zum Release
+- Bitte teste: 3–5 konkrete Dinge, auf die ich achten soll
+- Vorschlag für die nächste Iteration
+- Offene Fragen an mich (falls vorhanden)
+
+REGELN
+- Erkläre alles so, dass ich es ohne Programmierkenntnisse verstehe. Wenn ich etwas selbst tun muss (z. B. in GitHub ein Secret anlegen), beschreibe jeden Klick.
+- Melde eine Version erst als fertig, wenn der Build in GitHub Actions erfolgreich durchgelaufen ist. Schlägt er fehl, behebe den Fehler selbst und sag mir kurz, was passiert ist.
+- Frag nach, bevor du grössere Entscheidungen triffst (Farbschema, Aufbau der Navigation, Änderungen am Datenmodell). Mach bei Designfragen 2–3 konkrete Vorschläge.
+- Änderungen am Datenmodell müssen bestehende Daten übernehmen (Datenbank-Migration), damit nach einem Update nichts verloren geht.
+- Halte dich an den vereinbarten Umfang. Neue Funktionsideen schlägst du vor, setzt sie aber erst nach meinem OK um.
+- Wenn ich dir persönliche Angaben wie meinen Lohn oder Fixkosten nenne, schreib sie nie in den Code und nie ins Repository. Sie werden nur in der App erfasst. Das Repository muss privat sein. Prüfe das und weise mich darauf hin.
+- Wenn dir Informationen fehlen, frag nach, statt zu raten. Wenn du bei etwas unsicher bist (z. B. ob eine Funktion auf meinem Handymodell läuft), sag es offen.
+- Sei ehrlich: Wenn etwas, das ich mir wünsche, technisch aufwendig, riskant oder nicht sinnvoll ist, sag es und biete eine Alternative an.

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Budget" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0D1526</item>
+    </style>
+</resources>

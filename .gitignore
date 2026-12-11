@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+# Signaturschlüssel niemals ins Repository!
+*.jks
+*.keystore
+keystore.properties

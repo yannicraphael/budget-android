@@ -1,0 +1,86 @@
+name: APK bauen und veröffentlichen
+
+# WICHTIG: Diese Datei nie umbenennen. Die Versionsnummer (versionCode) basiert
+# auf der Laufnummer dieses Workflows und würde sonst wieder bei 1 beginnen.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Falls je nötig, Offset erhöhen, damit versionCode nie kleiner wird.
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signaturschlüssel prüfen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Signaturschlüssel fehlt noch. Die App wird nur testweise gebaut, aber nicht veröffentlicht."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Tests und APK bauen
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: spendsense
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease \
+            -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
+
+      - name: APK umbenennen
+        if: env.SIGNED == 'true'
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          cp "$APK" "SpendSense-$VERSION_NAME.apk"
+          case "$APK" in *unsigned*) echo "::error::APK ist nicht signiert"; exit 1;; esac
+
+      - name: Release veröffentlichen
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION_NAME"
+          NOTES=$(git log -1 --pretty=%B)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "SpendSense-$VERSION_NAME.apk" --clobber
+          else
+            gh release create "$TAG" "SpendSense-$VERSION_NAME.apk" \
+              --title "SpendSense $VERSION_NAME" --notes "$NOTES" --latest
+          fi
+
+      - name: Datenbank-Schemas sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas-${{ env.VERSION_NAME }}
+          path: app/schemas
+          if-no-files-found: ignore
