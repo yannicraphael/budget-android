@@ -8,17 +8,19 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - **Farbschema:** Nachtblau (#14213D) mit Gold-Akzent (#D4AF37), hell mit viel Weissraum; dunkler Modus folgt der Systemeinstellung.
 - **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener „+“-Knopf zum Erfassen. Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
 - **Umfang vorerst:** Fokus auf Einnahmen/Ausgaben tracken, um das Sparen im Überblick zu behalten. Vorerst nur **ein Konto (Lohnkonto)** sichtbar; Datenmodell aber so, dass weitere Konten später ohne Datenverlust dazukommen können.
-- **Monatsbudgets pro Kategorie:** ja, in Etappe 4.
+- **Monatsbudgets pro Kategorie:** ja (Etappe 5).
+- **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
-3. Datensicherung: Export/Import als Datei auf dem Handy
-4. Spar-Überblick pro Monat, Kategorien anpassbar, Monatsbudgets pro Kategorie mit Fortschritt
-5. Diagramme (Ausgaben nach Kategorie, Verlauf über Monate)
-6. Feinschliff Design, Icon, Wünsche aus Tests
+3. Bitcoin: Käufe erfassen, Bestand und Wert, fliesst ins Gesamtvermögen
+4. Datensicherung: Export/Import als Datei auf dem Handy
+5. Spar-Überblick pro Monat, Kategorien anpassbar, Monatsbudgets pro Kategorie mit Fortschritt
+6. Diagramme (Ausgaben nach Kategorie, Verlauf über Monate)
+7. Feinschliff Design, Icon, Wünsche aus Tests
 
 ## Technische Regeln
 
@@ -29,7 +31,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - Signatur: fester Keystore, nur als GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`; Alias `spendsense`). Ohne diese Secrets wird nur testweise gebaut, nicht veröffentlicht. Keystore-Dateien nie committen.
 - Beträge immer als ganze Rappen (`Long`), Anzeige über `util/Money.kt` im Format `CHF 1'234.50`.
 - Room: `exportSchema` aktiv (`app/schemas`). Jede Schemaänderung braucht eine Migration, die bestehende Daten übernimmt. Keine `fallbackToDestructiveMigration`.
-- Keine Cloud-Sicherung (Android-Backup ausgeschaltet), keine Internet-Berechtigung, kein Login.
+- Keine Cloud-Sicherung (Android-Backup ausgeschaltet), kein Login. Internet nur für den Bitcoin-Kurs (siehe oben).
 - Eine Version gilt erst als fertig, wenn der GitHub-Actions-Build grün ist.
 
 ---
