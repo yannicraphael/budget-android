@@ -32,6 +32,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - Beträge immer als ganze Rappen (`Long`), Anzeige über `util/Money.kt` im Format `CHF 1'234.50`.
 - Room: `exportSchema` aktiv (`app/schemas`). Jede Schemaänderung braucht eine Migration, die bestehende Daten übernimmt. Keine `fallbackToDestructiveMigration`.
 - Keine Cloud-Sicherung (Android-Backup ausgeschaltet), kein Login. Internet nur für den Bitcoin-Kurs (siehe oben).
+- **Web-Vorschau:** `preview/index.html` ist eine klickbare Browser-Nachbildung der App, veröffentlicht als Claude-Artefakt „SpendSense Testversion“ (slug e8a88c7c-a390-490f-8c51-a7b0eb70b12c). Bei jeder neuen Funktion mitpflegen und neu veröffentlichen, damit Yannic sie vorab testen kann. Commits nur an der Vorschau mit `[skip ci]`.
 - Eine Version gilt erst als fertig, wenn der GitHub-Actions-Build grün ist.
 
 ---

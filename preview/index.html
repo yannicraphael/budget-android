@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpendSense Testversion</title>
+<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man wechselt unten zwischen Übersicht, Buchungen und Sparen, sieht Gesamtsaldo und Kontokarte und kann neue Funktionen ausprobieren. Ruhiges Banking-App-Design in Nachtblau und Gold.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--navy:#14213D;--gold:#D4AF37;--goldsoft:#F3E7C0;
+--bg:light-dark(#F6F7F9,#0D1526);--surf:light-dark(#fff,#162036);--ink:light-dark(#1A1C22,#E6E8EE);
+--muted:light-dark(#6B7280,#A3ACBF);--line:light-dark(#E5E7EB,#2E3A55);--page:light-dark(#E4E7EE,#070C17);--ind:light-dark(#F3E7C0,#4A3F17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 Roboto,system-ui,sans-serif;overflow-x:clip}
+header{max-width:420px;margin:0 auto;padding:20px 16px 8px}
+header h1{font-size:22px;margin:0;line-height:1.1}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.phone{position:relative;max-width:390px;height:min(800px,calc(100dvh - 110px));min-height:560px;margin:8px auto 24px;background:var(--bg);border-radius:36px;border:10px solid #0a0f1c;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+@media(max-width:440px){.phone{border:0;border-radius:0;margin:0;height:calc(100dvh - 80px)}}
+.status{height:28px;display:flex;justify-content:space-between;padding:6px 20px 0;font-size:13px;font-weight:500}
+main{flex:1;overflow-y:auto;padding-bottom:90px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:16px 8px 8px 20px}
+.top h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.3px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.icon{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+svg{width:24px;height:24px;fill:currentColor}
+.hero{margin:8px 16px;background:var(--navy);color:#fff;border-radius:20px;padding:24px}
+.lab{font-size:12px;font-weight:500;letter-spacing:.4px}
+.hero .lab{color:var(--gold)}
+.big{font-size:36px;font-weight:600;letter-spacing:-.5px;margin-top:8px}
+.sec{font-size:12px;font-weight:500;letter-spacing:.4px;color:var(--muted);padding:24px 20px 8px}
+.card{margin:0 16px;background:var(--surf);border-radius:16px}
+.row{display:flex;justify-content:space-between;padding:20px;font-weight:600}
+.mrow{display:flex;justify-content:space-between;padding:14px 20px}
+.mrow+.mrow{border-top:1px solid var(--line)}
+.mrow.em{font-weight:600}
+.empty{display:grid;place-items:center;text-align:center;padding:30% 32px 0}
+.empty b{font-size:16px;font-weight:600}.empty p{margin:8px 0 0;color:var(--muted);font-size:14px}
+nav{position:absolute;left:0;right:0;bottom:0;background:var(--surf);display:flex;padding:12px 0 16px}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--muted)}
+nav span.pill{width:64px;height:32px;border-radius:16px;display:grid;place-items:center}
+nav button[aria-current=page]{color:var(--ink)}
+nav button[aria-current=page] span.pill{background:var(--ind)}
+.fab{position:absolute;right:16px;bottom:104px;width:56px;height:56px;border-radius:16px;background:var(--gold);color:var(--navy);display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.snack{position:absolute;left:12px;right:12px;bottom:170px;background:#2b3140;color:#fff;border-radius:6px;padding:14px 16px;font-size:14px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}
+.snack.on{opacity:1;transform:none}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);display:none;place-items:center;padding:24px}
+.scrim.on{display:grid}
+.dlg{background:var(--surf);border-radius:28px;padding:24px;max-width:320px}
+.dlg h3{margin:0 0 16px;font-size:24px;font-weight:400}
+.dlg p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.dlg .ok{float:right;color:var(--navy);font-weight:500;padding:10px 12px}
+:root[data-theme=dark] .dlg .ok{color:#B9C6E4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dlg .ok{color:#B9C6E4}}
+footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font-size:13px}
+@media(prefers-reduced-motion:reduce){.snack{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0 (Etappe 1). Zum Ausprobieren, speichert nichts.</p></header>
+<div class="phone">
+  <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
+  <main id="view"></main>
+  <button class="fab" id="fab" aria-label="Buchung erfassen"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+  <div class="snack" id="snack">Erfassen kommt in der nächsten Version</div>
+  <nav id="nav"></nav>
+  <div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true">
+    <h3>SpendSense</h3><p>Version 1.0 (Testversion)</p>
+    <p>Alle Daten bleiben nur auf diesem Handy. Einstellungen und Datensicherung folgen in einer späteren Version.</p>
+    <button class="ok" id="ok">OK</button><div style="clear:both"></div></div></div>
+</div>
+<footer>Diese Vorschau läuft im Browser und sieht der App sehr ähnlich, ist aber nicht die echte App. Massgebend ist immer die installierte Version.</footer>
+<script>
+{
+const P={home:"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",list:"M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",trend:"M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z",gear:"M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"};
+const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[p]}"/></svg>`;
+const chf=r=>{const n=r<0,a=Math.abs(r),f=Math.floor(a/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"'");return"CHF "+(n?"-":"")+f+"."+String(a%100).padStart(2,"0")};
+const tabs=[["overview","Übersicht","home"],["bookings","Buchungen","list"],["savings","Sparen","trend"]];
+const views={
+overview:()=>`<div class="top"><h2>Übersicht</h2><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></div>
+<div class="hero"><div class="lab">GESAMTSALDO</div><div class="big">${chf(0)}</div></div>
+<div class="sec">KONTEN</div><div class="card row"><span>Lohnkonto</span><span>${chf(0)}</span></div>
+<div class="sec">DIESER MONAT</div><div class="card">${[["Einnahmen",0],["Ausgaben",0],["Gespart",0,1]].map(([l,v,e])=>`<div class="mrow${e?" em":""}"><span>${l}</span><span>${chf(v)}</span></div>`).join("")}</div>`,
+bookings:()=>`<div class="top"><h2>Buchungen</h2></div><div class="empty"><div><b>Noch keine Buchungen</b><p>Hier erscheinen bald deine Einnahmen und Ausgaben.</p></div></div>`,
+savings:()=>`<div class="top"><h2>Sparen</h2></div><div class="empty"><div><b>Dein Spar-Überblick</b><p>Hier siehst du bald, wie viel du jeden Monat sparst, deine Budgets und Diagramme.</p></div></div>`};
+const view=document.getElementById("view"),nav=document.getElementById("nav"),scrim=document.getElementById("scrim"),snack=document.getElementById("snack");
+let cur="overview",t;
+function render(){
+  view.innerHTML=views[cur]();view.scrollTop=0;
+  nav.innerHTML=tabs.map(([id,l,i])=>`<button data-t="${id}"${id===cur?' aria-current="page"':""}><span class="pill">${ic(i)}</span>${l}</button>`).join("");
+  const g=document.getElementById("gear");if(g)g.onclick=()=>scrim.classList.add("on");
+}
+nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render()}};
+document.getElementById("fab").onclick=()=>{snack.classList.add("on");clearTimeout(t);t=setTimeout(()=>snack.classList.remove("on"),2500)};
+document.getElementById("ok").onclick=()=>scrim.classList.remove("on");
+scrim.onclick=e=>{if(e.target===scrim)scrim.classList.remove("on")};
+const tick=()=>{const d=new Date();document.getElementById("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+tick();setInterval(tick,30000);render();
+}
+</script>
+</body>
+</html>
