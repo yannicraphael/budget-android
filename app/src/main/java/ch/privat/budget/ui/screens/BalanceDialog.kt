@@ -1,0 +1,51 @@
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import ch.privat.budget.util.Money
+
+@Composable
+fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+    var text by remember { mutableStateOf(if (current == 0L) "" else Money.format(current, withCurrency = false)) }
+    val parsed = Money.parse(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Startsaldo Lohnkonto") },
+        text = {
+            Column {
+                Text(
+                    "Wie viel Geld war auf dem Konto, bevor du mit SpendSense begonnen hast? Alle Buchungen werden dazugerechnet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Betrag in CHF") },
+                    singleLine = true,
+                    isError = text.isNotBlank() && parsed == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    supportingText = { if (text.isNotBlank() && parsed == null) Text("Bitte einen gültigen Betrag eingeben, z. B. 1250.50") },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isBlank() || parsed != null,
+                onClick = { onSave(parsed ?: 0L); onDismiss() },
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}

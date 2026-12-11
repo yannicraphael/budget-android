@@ -61,6 +61,9 @@ jobs:
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
           cp "$APK" "SpendSense-$VERSION_NAME.apk"
+          # Datenbank-Bauplan mitliefern (wird für spätere Migrationen gebraucht)
+          mkdir -p extra
+          for f in app/schemas/*/*.json; do [ -f "$f" ] && cp "$f" "extra/datenbank-schema-$(basename "$f")"; done
           case "$APK" in *unsigned*) echo "::error::APK ist nicht signiert"; exit 1;; esac
 
       - name: Release veröffentlichen
@@ -71,8 +74,8 @@ jobs:
           TAG="v$VERSION_NAME"
           NOTES=$(git log -1 --pretty=%B)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "SpendSense-$VERSION_NAME.apk" --clobber
+            gh release upload "$TAG" "SpendSense-$VERSION_NAME.apk" extra/* --clobber
           else
-            gh release create "$TAG" "SpendSense-$VERSION_NAME.apk" \
+            gh release create "$TAG" "SpendSense-$VERSION_NAME.apk" extra/* \
               --title "SpendSense $VERSION_NAME" --notes "$NOTES" --latest
           fi

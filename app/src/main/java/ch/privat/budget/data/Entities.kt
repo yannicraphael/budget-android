@@ -1,0 +1,75 @@
+package ch.privat.budget.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+object AccountType {
+    const val CHECKING = "CHECKING"
+}
+
+object BookingKind {
+    const val EXPENSE = "EXPENSE"
+    const val INCOME = "INCOME"
+}
+
+@Entity(tableName = "accounts")
+data class Account(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val type: String = AccountType.CHECKING,
+    /** Startsaldo in Rappen */
+    val openingBalance: Long = 0,
+    val sortOrder: Int = 0,
+    val archived: Boolean = false,
+)
+
+@Entity(tableName = "categories")
+data class Category(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** EXPENSE oder INCOME */
+    val kind: String,
+    val sortOrder: Int = 0,
+    val archived: Boolean = false,
+)
+
+@Entity(
+    tableName = "bookings",
+    foreignKeys = [
+        ForeignKey(entity = Account::class, parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = Category::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("accountId"), Index("categoryId"), Index("date")],
+)
+data class Booking(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val accountId: Long,
+    val categoryId: Long?,
+    /** EXPENSE oder INCOME */
+    val kind: String,
+    /** Betrag in Rappen, immer positiv */
+    val amount: Long,
+    /** Datum als Tage seit 1970-01-01 (LocalDate.toEpochDay) */
+    val date: Long,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+) {
+    /** Betrag mit Vorzeichen: Einnahmen positiv, Ausgaben negativ */
+    val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
+}
+
+/** Buchung zusammen mit dem Kategorienamen für die Anzeige */
+data class BookingWithCategory(
+    val id: Long,
+    val accountId: Long,
+    val categoryId: Long?,
+    val kind: String,
+    val amount: Long,
+    val date: Long,
+    val note: String,
+    val categoryName: String?,
+) {
+    val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
+}

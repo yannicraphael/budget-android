@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,24 +31,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.BuildConfig
 import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Navy
+import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
+import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
-fun OverviewScreen() {
+fun OverviewScreen(
+    state: UiState,
+    onSetOpeningBalance: (Long) -> Unit,
+    onOpenBooking: (Long) -> Unit,
+    onShowAll: () -> Unit,
+) {
     var showInfo by remember { mutableStateOf(false) }
+    var editBalance by remember { mutableStateOf(false) }
+    val account = state.account
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-    ) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle("Übersicht") {
             IconButton(onClick = { showInfo = true }) {
                 Icon(AppIcons.Settings, contentDescription = "Einstellungen", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        // Gesamtsaldo
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             shape = RoundedCornerShape(20.dp),
@@ -56,28 +65,88 @@ fun OverviewScreen() {
             Column(Modifier.padding(24.dp)) {
                 Text("GESAMTSALDO", style = MaterialTheme.typography.labelMedium, color = Gold)
                 Spacer(Modifier.height(8.dp))
-                Text(Money.format(0), style = MaterialTheme.typography.displaySmall)
+                Text(Money.format(state.balance), style = MaterialTheme.typography.displaySmall)
+            }
+        }
+
+        // Hinweis, solange noch nichts erfasst ist
+        if (state.loaded && account != null && account.openingBalance == 0L && state.bookings.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { editBalance = true },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Startsaldo eintragen", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        "Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
         }
 
         SectionLabel("Konten")
-        AccountCard(name = "Lohnkonto", balance = 0)
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { editBalance = true },
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(account?.name ?: "Lohnkonto", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Startsaldo " + Money.format(account?.openingBalance ?: 0),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(Money.format(state.balance), style = MaterialTheme.typography.titleMedium)
+            }
+        }
 
-        SectionLabel("Dieser Monat")
+        SectionLabel(Dates.month(YearMonth.now()))
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                MonthRow("Einnahmen", 0)
+                MonthRow("Einnahmen", state.thisMonth.income)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                MonthRow("Ausgaben", 0)
+                MonthRow("Ausgaben", state.thisMonth.expenses)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                MonthRow("Gespart", 0, emphasize = true)
+                MonthRow("Gespart", state.thisMonth.saved, emphasize = true)
+            }
+        }
+
+        if (state.bookings.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Letzte Buchungen", Modifier.weight(1f))
+                TextButton(onClick = onShowAll, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Alle") }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    state.bookings.take(5).forEach { b ->
+                        BookingRow(b, subtitle = Dates.relative(LocalDate.ofEpochDay(b.date))) { onOpenBooking(b.id) }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(96.dp))
+    }
+
+    if (editBalance) {
+        OpeningBalanceDialog(
+            current = account?.openingBalance ?: 0,
+            onDismiss = { editBalance = false },
+            onSave = onSetOpeningBalance,
+        )
     }
 
     if (showInfo) {
@@ -86,34 +155,20 @@ fun OverviewScreen() {
             confirmButton = { TextButton(onClick = { showInfo = false }) { Text("OK") } },
             title = { Text("SpendSense") },
             text = {
-                Text("Version ${BuildConfig.VERSION_NAME}\n\nAlle Daten bleiben nur auf diesem Handy. Einstellungen und Datensicherung folgen in einer späteren Version.")
+                Text("Version ${BuildConfig.VERSION_NAME}\n\nAlle Daten bleiben nur auf diesem Handy. Den Startsaldo änderst du durch Tippen auf die Lohnkonto-Karte.")
             },
         )
     }
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
     )
-}
-
-@Composable
-private fun AccountCard(name: String, balance: Long) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(Money.format(balance), style = MaterialTheme.typography.titleMedium)
-        }
-    }
 }
 
 @Composable
