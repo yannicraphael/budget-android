@@ -113,7 +113,16 @@ fun BudgetApp() {
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (AppLock.isEnabled(context) && stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > AppLock.GRACE_MS) locked = true
     }
-    androidx.compose.runtime.LaunchedEffect(locked) { if (locked) unlock() }
+    // Sanftes Öffnen: Inhalt blendet erst nach dem Entsperren ein (sonst blitzt er kurz vor dem Fingerabdruck auf).
+    // Der Sperrbildschirm steht zuerst ruhig da, die Abfrage kommt einen Moment später.
+    val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    androidx.compose.runtime.LaunchedEffect(locked) {
+        if (locked) {
+            // Beim erneuten Sperren bleibt der Inhalt bestehen (der Sperrbildschirm liegt darüber), damit nichts neu lädt
+            kotlinx.coroutines.delay(350)
+            unlock()
+        } else appear.targetState = true
+    }
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
@@ -140,8 +149,7 @@ fun BudgetApp() {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice(); vm.refreshToday(); vm.autoBackupIfDue() }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
-    // Sanftes Öffnen der App: Inhalt blendet ein und rückt ein kleines Stück nach oben
-    val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+    // Sanftes Öffnen der App: Inhalt blendet ein und rückt ein kleines Stück nach oben (appear siehe oben)
     androidx.compose.foundation.layout.Box {
     androidx.compose.animation.AnimatedVisibility(
         visibleState = appear,
