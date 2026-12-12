@@ -101,7 +101,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SpendSense, Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (CoinGecko, Ersatz Kraken), und sendet dabei keine Daten von dir.",
+                        "Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

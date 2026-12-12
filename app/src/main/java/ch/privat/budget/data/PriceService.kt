@@ -15,20 +15,29 @@ import kotlin.math.roundToLong
 class PriceService(context: Context) {
     private val prefs = context.getSharedPreferences("btc_price", Context.MODE_PRIVATE)
 
-    data class Price(val rappenPerBtc: Long, val fetchedAt: Long)
+    data class Price(val rappenPerBtc: Long, val fetchedAt: Long, val source: String = "")
 
     fun cached(): Price? {
         val p = prefs.getLong("rappen", 0)
-        return if (p > 0) Price(p, prefs.getLong("at", 0)) else null
+        return if (p > 0) Price(p, prefs.getLong("at", 0), prefs.getString("source", "") ?: "") else null
     }
 
     /** Liefert den neuen Kurs oder null, wenn keine Verbindung möglich war. */
     suspend fun fetch(): Price? = withContext(Dispatchers.IO) {
-        val chf = fromCoinGecko() ?: fromKraken() ?: return@withContext null
-        val price = Price((chf * 100).roundToLong(), System.currentTimeMillis())
-        prefs.edit().putLong("rappen", price.rappenPerBtc).putLong("at", price.fetchedAt).apply()
+        // Reihenfolge: Bitpanda (Yannics Wunsch), sonst CoinGecko, sonst Kraken
+        val (chf, source) = fromBitpanda()?.let { it to "Bitpanda" }
+            ?: fromCoinGecko()?.let { it to "CoinGecko" }
+            ?: fromKraken()?.let { it to "Kraken" }
+            ?: return@withContext null
+        val price = Price((chf * 100).roundToLong(), System.currentTimeMillis(), source)
+        prefs.edit().putLong("rappen", price.rappenPerBtc).putLong("at", price.fetchedAt).putString("source", source).apply()
         price
     }
+
+    /** Öffentlicher Kurs-Ticker von Bitpanda, liefert u. a. {"BTC":{"CHF":"…"}}. */
+    private fun fromBitpanda(): Double? = runCatching {
+        JSONObject(get("https://api.bitpanda.com/v1/ticker")).getJSONObject("BTC").getString("CHF").toDouble()
+    }.getOrNull()?.takeIf { it > 0 }
 
     private fun fromCoinGecko(): Double? = runCatching {
         JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf"))

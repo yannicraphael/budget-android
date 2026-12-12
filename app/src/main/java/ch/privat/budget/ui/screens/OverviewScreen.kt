@@ -297,6 +297,7 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                     p == null -> "Kein Kurs (keine Verbindung)"
                     else -> "Kurs " + Money.format(p.rappenPerBtc) + " · " +
                         Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
+                        (if (p.source.isNotEmpty()) " · " + p.source else "") +
                         if (price.failed) " (offline)" else ""
                 },
                 style = MaterialTheme.typography.bodySmall,

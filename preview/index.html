@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.16 (neues Design, immer hell, Sparprojektion). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.17 (neues Design, immer hell, Sparprojektion). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -177,7 +177,7 @@ ${entries().length&&!db.lastBackup?`<button class="hint" id="bkhint"><b>Daten si
 <div class="sec">Konten</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Verfügbar</small></span><span>${num(bal)}</span></button>
 <div class="card" style="margin-top:12px"><button class="acc" id="btccard" style="width:100%"><span>Bitcoin<small>${bfmt(btcSats())} BTC</small></span><span style="text-align:right">${num(bv)}${pct!==null?`<small style="color:${pct>=0?"#1F7A4D":"#B4533A"}">${pct>=0?"+":"-"}${(Math.floor(Math.abs(pct))/10).toFixed(1)} %</small>`:""}</span></button>
 ${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${chf(inv)}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
-<div class="mrow" style="border-top:1px solid var(--line);font-size:13px;color:var(--muted);align-items:center;padding:2px 4px 2px 16px;margin-top:8px"><span>Beispielkurs ${chf(PRICE)} · ${new Date().getDate()}.${new Date().getMonth()+1}.</span><button class="icon" style="color:var(--navyish)" id="refresh" aria-label="Kurs aktualisieren">${ic("refresh")}</button></div>
+<div class="mrow" style="border-top:1px solid var(--line);font-size:13px;color:var(--muted);align-items:center;padding:2px 4px 2px 16px;margin-top:8px"><span>Beispielkurs ${chf(PRICE)} · ${new Date().getDate()}.${new Date().getMonth()+1}. · Bitpanda</span><button class="icon" style="color:var(--navyish)" id="refresh" aria-label="Kurs aktualisieren">${ic("refresh")}</button></div>
 <button class="link" id="btcopen" style="padding:16px;border-top:1px solid var(--line);width:100%;text-align:left;font-size:13px">${db.btcOpen?`Startbestand ${bfmt(db.btcOpen.sats)} BTC ändern`:"Bisherigen Bestand eintragen"}</button></div>
 <div class="sec">${monthName(mk)}</div><div class="card stats"><div><small>Einnahmen</small><b>${num(inc)}</b></div><div><small>Ausgaben</small><b>${num(ex)}</b></div><div><small>Sparquote</small><b style="color:${inc>0&&sv>=0?"#1F7A4D":"inherit"}">${inc>0?Math.trunc(sv*100/inc)+" %":"–"}</b></div></div>
 ${list.length?`<div class="sechead"><div class="sec">Letzte Bewegungen</div><button class="link" id="all">Alle</button></div><div class="card">${list.map(row).join("")}</div>`:""}<div style="height:24px"></div></div>`},
@@ -319,7 +319,7 @@ function openSettings(){
   <span style="font-size:14px">Letzte Sicherung: ${lb}</span>
   <button class="save" style="margin:0" data-a="exp">Daten sichern</button>
   <button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="imp">Sicherung wiederherstellen</button></div>
-  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.16</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (CoinGecko, Ersatz Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
+  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.17</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
   <button class="link" style="padding:12px 0 0" data-a="reset2">Beispieldaten der Testversion zurücksetzen</button></div></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";f={settings:1};phone.classList.remove("navytop");
 }
