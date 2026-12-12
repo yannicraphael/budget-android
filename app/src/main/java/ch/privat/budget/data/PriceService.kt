@@ -3,6 +3,7 @@ package ch.privat.budget.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ch.privat.budget.util.PriceCheck
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -24,12 +25,14 @@ class PriceService(context: Context) {
 
     /** Liefert den neuen Kurs oder null, wenn keine Verbindung möglich war. */
     suspend fun fetch(): Price? = withContext(Dispatchers.IO) {
-        // Reihenfolge: Bitpanda (Yannics Wunsch), sonst CoinGecko, sonst Kraken
-        val (chf, source) = fromBitpanda()?.let { it to "Bitpanda" }
-            ?: fromCoinGecko()?.let { it to "CoinGecko" }
-            ?: fromKraken()?.let { it to "Kraken" }
-            ?: return@withContext null
-        val price = Price((chf * 100).roundToLong(), System.currentTimeMillis(), source)
+        // Reihenfolge: Bitpanda (Yannics Wunsch), sonst CoinGecko, sonst Kraken.
+        // Weitere Quellen werden nur gefragt, wenn die erste fehlt oder unplausibel ist (F17).
+        val sources = sequenceOf<Pair<String, () -> Double?>>(
+            "Bitpanda" to ::fromBitpanda, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
+        ).map { (name, f) -> f()?.let { PriceCheck.Quote(name, (it * 100).roundToLong()) } }
+        val chosen = PriceCheck.choose(cached()?.rappenPerBtc, sources) ?: return@withContext null
+        val source = chosen.source
+        val price = Price(chosen.rappen, System.currentTimeMillis(), source)
         prefs.edit().putLong("rappen", price.rappenPerBtc).putLong("at", price.fetchedAt).putString("source", source).apply()
         price
     }

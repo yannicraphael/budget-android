@@ -9,6 +9,8 @@ val NavySoft = Color(0xFF2B3A5C)
 val NavyLine = Color(0xFF3A4A6B)   // feine Linien auf Nachtblau
 val OnNavyMuted = Color(0xFFAEB8CC) // Nebentext auf Nachtblau
 val Gold = Color(0xFFD4AF37)
+// Gold als Schrift auf hellem Grund (F16): D4AF37 hat dort nur Kontrast 2:1, dieses Gold 5:1
+val GoldInk = Color(0xFF8A6A0F)
 val GoldSoft = Color(0xFFF3E7C0)
 val Paper = Color(0xFFF5F6F8)
 val Ink = Color(0xFF14213D)

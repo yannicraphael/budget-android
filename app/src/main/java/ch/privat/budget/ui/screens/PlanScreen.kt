@@ -57,12 +57,14 @@ fun PlanScreen(
     onDeleteFixed: (FixedCost) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
     onSetBtcWeekly: (Long?) -> Unit,
+    onSetSavingsTarget: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var editBonus by remember { mutableStateOf(false) }
     var editBtc by remember { mutableStateOf(false) }
     var editSalary by remember { mutableStateOf(false) }
     var editVariable by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf(false) }
     var editFixed by remember { mutableStateOf<FixedCost?>(null) }
     var askDate by remember { mutableStateOf(false) }
     var newFixed by remember { mutableStateOf(false) }
@@ -214,6 +216,27 @@ fun PlanScreen(
                     if (plan.btcPerMonth > 0) ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false) + " / Mt." else "–",
                     { editBtc = true },
                 )
+                RowDivider()
+                // Sparziel pro Monat (B46): als Quote oder als fester Betrag
+                val target = plan.savingsTarget
+                val planCheck = target?.let {
+                    ch.privat.budget.util.SavingsTarget.check(it, plan.incomePerMonth, plan.savedPerMonth)
+                }
+                AssumptionRow(
+                    "Sparziel pro Monat",
+                    when {
+                        target == null -> "kein Ziel, tippe für eine Sparquote oder einen Betrag"
+                        !plan.ready || planCheck == null -> if (target.percent) "Sparquote, gemessen an deinen Einnahmen" else "fester Betrag pro Monat"
+                        planCheck.reached -> "dein Plan erreicht das Ziel"
+                        else -> "deinem Plan fehlen " + ch.privat.budget.ui.money(planCheck.missing) + " pro Monat"
+                    },
+                    when {
+                        target == null -> "–"
+                        target.percent -> "${target.value} %"
+                        else -> ch.privat.budget.ui.money(target.value, withCurrency = false)
+                    },
+                    { editTarget = true },
+                )
             }
 
             Text(
@@ -230,6 +253,7 @@ fun PlanScreen(
     if (editSalary) SalaryDialog(plan, onDismiss = { editSalary = false }, onSave = onSetSalary, onSetAverage = onSetSalaryAverage)
     if (editBtc) BtcPlanDialog(plan, onDismiss = { editBtc = false }, onSave = onSetBtcWeekly)
     if (editBonus) BonusDialog(plan, onDismiss = { editBonus = false }, onSave = onSetBonus)
+    if (editTarget) SavingsTargetDialog(plan.savingsTarget, onDismiss = { editTarget = false }, onSave = onSetSavingsTarget)
     if (editVariable) VariableDialog(plan, onDismiss = { editVariable = false }, onSave = onSetVariable)
     if (newFixed || editFixed != null) {
         FixedCostDialog(
@@ -241,4 +265,59 @@ fun PlanScreen(
             askDate = askDate,
         )
     }
+}
+
+/** Sparziel pro Monat (B46): Sparquote in Prozent oder fester CHF-Betrag. */
+@Composable
+private fun SavingsTargetDialog(
+    current: ch.privat.budget.util.SavingsTarget.Target?,
+    onDismiss: () -> Unit,
+    onSave: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit,
+) {
+    var percent by remember { mutableStateOf(current?.percent ?: true) }
+    var text by remember {
+        mutableStateOf(current?.let { if (it.percent) it.value.toString() else ch.privat.budget.util.Money.format(it.value, withCurrency = false) } ?: "")
+    }
+    val value: Long? = if (percent) text.trim().removeSuffix("%").trim().toLongOrNull()?.takeIf { it in 1..100 }
+        else ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sparziel pro Monat") },
+        text = {
+            Column {
+                Text(
+                    "Wie viel willst du jeden Monat sparen? Als Quote wächst das Ziel mit deinen Einnahmen (z. B. 20 %), " +
+                        "als Betrag bleibt es fix. Gespart zählt wie bei der Sparquote: Einnahmen minus Ausgaben, Bitcoin-Käufe gelten als gespart.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(selected = percent, onClick = { if (!percent) { percent = true; text = "" } }, label = { Text("In Prozent") })
+                    androidx.compose.material3.FilterChip(selected = !percent, onClick = { if (percent) { percent = false; text = "" } }, label = { Text("In CHF") })
+                }
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(if (percent) "Sparquote in %" else "Betrag pro Monat in CHF") },
+                    singleLine = true,
+                    isError = text.isNotBlank() && value == null,
+                    supportingText = { if (text.isNotBlank() && value == null) Text(if (percent) "Bitte eine Zahl von 1 bis 100" else "Bitte einen gültigen Betrag, z. B. 1000") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = if (percent) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Decimal,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = value != null, onClick = { onSave(ch.privat.budget.util.SavingsTarget.Target(percent, value!!)); onDismiss() }) { Text("Speichern") }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Kein Ziel") }
+                TextButton(onClick = onDismiss) { Text("Abbrechen") }
+            }
+        },
+    )
 }

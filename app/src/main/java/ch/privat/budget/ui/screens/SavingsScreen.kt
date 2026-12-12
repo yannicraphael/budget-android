@@ -3,6 +3,11 @@ package ch.privat.budget.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -103,6 +108,22 @@ fun SavingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.8f),
                 )
+                // Sparziel pro Monat (B46)
+                plan.savingsTarget?.let { t ->
+                    ch.privat.budget.util.SavingsTarget.check(t, income, saved)?.let { c ->
+                        val label = if (t.percent) "${t.value} %" else ch.privat.budget.ui.money(t.value)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            when {
+                                c.reached -> "Ziel $label erreicht"
+                                month == YearMonth.now() -> "Ziel $label: es fehlen noch " + ch.privat.budget.ui.money(c.missing)
+                                else -> "Ziel $label um " + ch.privat.budget.ui.money(c.missing) + " verfehlt"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (c.reached) Gold else Color.White.copy(alpha = 0.8f),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MiniStat("Einnahmen", income, Modifier.weight(1f))
@@ -220,7 +241,11 @@ fun SavingsScreen(
 
         SectionLabel("Gesamtvermögen")
         val worth = remember(state.entries, state.btcOpening, state.account, monthPrices) { netWorthByMonth(state, monthPrices) }
-        ChartCard { NetWorthLine(worth) }
+        ChartCard {
+            // Aufteilung des Vermögens (B47): wie stark hängt das Vermögen vom Bitcoin-Kurs ab?
+            WealthSplit(state)
+            NetWorthLine(worth)
+        }
 
         Spacer(Modifier.height(96.dp))
     }
@@ -325,5 +350,36 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
+    }
+}
+
+/** Aufteilung Konto / Bitcoin (B47), nur wenn beides positiv ist. */
+@Composable
+private fun WealthSplit(state: UiState) {
+    val cash = state.balance
+    val btc = state.btcValue ?: return
+    if (cash <= 0 || btc <= 0) return
+    val total = cash + btc
+    val btcPct = ((btc * 100.0 / total) + 0.5).toInt().coerceIn(0, 100)
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+            Box(Modifier.weight((total - btc).toFloat().coerceAtLeast(1f)).fillMaxHeight().background(ch.privat.budget.ui.theme.Navy))
+            Box(Modifier.weight(btc.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Gold))
+        }
+        Spacer(Modifier.height(10.dp))
+        SplitRow(ch.privat.budget.ui.theme.Navy, state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
+        SplitRow(Gold, "Bitcoin", btc, btcPct)
+    }
+}
+
+@Composable
+private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
+        Text("$pct %", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }

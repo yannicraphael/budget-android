@@ -307,6 +307,26 @@ fun EditBookingScreen(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Notiz-Vorschläge (B43): nur Notizen, die schon mehrmals verwendet wurden; übernimmt die Kategorie von damals
+            if (!isBtc && isNew) {
+                val uses = remember(state.entries) {
+                    state.entries.filter { it.type != EntryType.BTC }
+                        .map { ch.privat.budget.util.NoteSuggest.Use(it.type, it.note, it.categoryId, it.date) }
+                }
+                val suggestions = remember(uses, kind, note) { ch.privat.budget.util.NoteSuggest.suggest(uses, kind, note) }
+                if (suggestions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions.forEach { sg ->
+                        val catName = visibleCategories.firstOrNull { it.id == sg.categoryId }?.name
+                        androidx.compose.material3.SuggestionChip(
+                            onClick = {
+                                note = sg.note
+                                if (catName != null) categoryId = sg.categoryId
+                            },
+                            label = { Text(if (catName != null) sg.note + " · " + catName else sg.note) },
+                        )
+                    }
+                }
+            }
 
             if (!isBtc && amount != null) {
                 TextButton(onClick = { vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
