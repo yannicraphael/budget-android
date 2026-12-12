@@ -311,6 +311,9 @@ class AppFlowTest {
             assertTrue(exists("Mo"))
         }
         step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
+            // Zurück aus den Einstellungen zur Übersicht
+            scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            rule.waitForIdle()
             tab("Sparen")
             waitFor("‹ Zurück")
             // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
