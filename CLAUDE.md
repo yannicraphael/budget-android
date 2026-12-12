@@ -36,7 +36,8 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2),
 ## Technische Regeln
 
 - Kotlin, Jetpack Compose (Material 3), Room. Kein lokales Android SDK verfügbar: **jeder Build läuft über GitHub Actions** (`.github/workflows/build.yml`).
-- Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als GitHub Release `v1.0.<laufnummer>`. Pushes auf andere Branches bauen nur testweise (für Änderungen, die Yannic erst freigeben muss).
+- Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als GitHub Release `v1.0.<laufnummer>`. Pushes auf andere Branches bauen nur testweise.
+- **Ablauf seit Dez. 2026 (Yannics Wahl): jede Iteration als Pull Request.** Branch → Testbau grün → PR öffnen (Beschreibung auf Deutsch, Alltagssprache) → Yannic gibt OK → zusammenführen (Squash) → Release entsteht. Nie direkt auf `main` pushen, ausser reine Vorschau-/Doku-Commits mit `[skip ci]`.
 - `versionCode` = Laufnummer des Workflows. **Workflow-Datei nie umbenennen**, sonst beginnt die Zählung neu.
 - `applicationId` = `ch.privat.budget` – **nie ändern** (sonst kein Update über bestehende App möglich).
 - Signatur: fester Keystore, nur als GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`; Alias `spendsense`). Ohne diese Secrets wird nur testweise gebaut, nicht veröffentlicht. Keystore-Dateien nie committen.
