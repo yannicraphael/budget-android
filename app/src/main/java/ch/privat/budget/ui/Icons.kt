@@ -38,6 +38,8 @@ object AppIcons {
     val Search = line("Search", "M11,4a7,7 0,1 1,0 14a7,7 0,1 1,0 -14zM16,16l5,5")
     val Close = line("Close", "M6,6l12,12M18,6L6,18")
     val Chevron = line("Chevron", "M9,6l6,6 -6,6")
+    val Calendar = line("Calendar", "M5,5h14a1,1 0,0 1,1 1v13a1,1 0,0 1,-1 1H5a1,1 0,0 1,-1 -1V6a1,1 0,0 1,1 -1zM4,10h16M8,3v4M16,3v4")
+    val Plan = line("Plan", "M4,7h9M17,7h3M4,17h3M11,17h9", "M15,5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM9,15a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z")
     val Settings = line(
         "Settings",
         "M12,9a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z",
