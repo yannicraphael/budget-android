@@ -62,6 +62,9 @@ interface BtcDao {
     @Update
     suspend fun update(p: BtcPurchase)
 
+    @Query("SELECT * FROM btc_purchases WHERE isOpening = 1 LIMIT 1")
+    suspend fun opening(): BtcPurchase?
+
     @Query("DELETE FROM btc_purchases WHERE id = :id")
     suspend fun delete(id: Long)
 }
