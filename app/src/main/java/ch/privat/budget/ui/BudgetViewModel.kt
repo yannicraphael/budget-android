@@ -101,6 +101,8 @@ data class DueItem(
     val fixedCostId: Long? = null,
     /** Wie viele weitere gleiche Posten danach noch offen sind (verpasste Monate/Wochen) */
     val more: Int = 0,
+    /** 13. Monatslohn in derselben Kategorie wie der Lohn: braucht zwei Buchungen, um als erledigt zu gelten */
+    val sameCategoryAsSalary: Boolean = false,
 ) {
     val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
 }
@@ -275,7 +277,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val open = Recurring.openSalaryMonths(now, salaryDay, done)
             open.firstOrNull()?.let { m ->
                 val title = if (m == YearMonth.from(now)) "Lohn" else "Lohn " + m.format(monthTitleFmt)
-                items += DueItem(DueKind.SALARY, title, salary, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
+                // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
+                items += DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
             }
             // 13. Monatslohn: im Dezember, verpasst auch noch im Januar und Februar
             val dec = if (now.monthValue == 12) YearMonth.of(now.year, 12) else YearMonth.of(now.year - 1, 12)
@@ -284,7 +287,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val inWindow = now.monthValue == 12 || now.monthValue <= 2
             if (set[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
                 val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
-                items += DueItem(DueKind.SALARY13, "13. Monatslohn", salary, date13, BookingKind.INCOME, bonusCat)
+                items += DueItem(DueKind.SALARY13, "13. Monatslohn", 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)
             }
         }
         fixed.forEach { f ->
@@ -305,8 +308,27 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 items += DueItem(DueKind.BTC, "Bitcoin-Kauf", st.lastBtcAmount ?: 0, d, EntryType.BTC, null, more = open.size - 1)
             }
         }
-        items.sortedBy { it.date }
+        // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
+        val (matched, open) = items.partition { alreadyRecorded(it, st.entries) }
+        if (matched.isNotEmpty()) viewModelScope.launch { matched.forEach { handleDue(it, book = false) } }
+        open.sortedBy { it.date }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Gibt es schon eine passende Buchung zu dieser Erinnerung? */
+    private fun alreadyRecorded(d: DueItem, entries: List<Entry>): Boolean {
+        fun near(e: Entry, days: Long) = kotlin.math.abs(e.date - d.date.toEpochDay()) <= days
+        return when (d.kind) {
+            DueKind.SALARY -> entries.any { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) }
+            DueKind.SALARY13 -> entries.count { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) } >=
+                (if (d.sameCategoryAsSalary) 2 else 1)
+            DueKind.FIXED -> entries.any {
+                it.type == EntryType.EXPENSE && near(it, 5) &&
+                    kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount &&
+                    (if (d.categoryId != null) it.categoryId == d.categoryId else it.note.equals(d.title, ignoreCase = true))
+            }
+            DueKind.BTC -> entries.any { it.type == EntryType.BTC && near(it, 3) }
+        }
+    }
 
     /** Fällige Buchung als erledigt markieren, mit (book = true) oder ohne Buchung. */
     fun handleDue(item: DueItem, book: Boolean) {
