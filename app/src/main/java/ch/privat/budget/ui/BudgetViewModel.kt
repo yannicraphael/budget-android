@@ -7,6 +7,8 @@ import android.net.Uri
 import ch.privat.budget.BudgetApplication
 import ch.privat.budget.BuildConfig
 import ch.privat.budget.data.Backup
+import ch.privat.budget.data.BackupCrypto
+import ch.privat.budget.data.BackupKeyStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.asStateFlow
@@ -436,6 +438,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         data class Exported(val at: Long) : BackupResult
         data class Imported(val summary: Backup.Summary) : BackupResult
         data class Failed(val message: String) : BackupResult
+        /** Die gewählte Sicherung ist mit Passwort geschützt (B23). */
+        data class NeedsPassword(val text: String, val wrong: Boolean = false) : BackupResult
     }
 
     private val backupPrefs = app.getSharedPreferences("backup", android.content.Context.MODE_PRIVATE)
@@ -451,10 +455,67 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     val backupResult: StateFlow<BackupResult?> = _backupResult.asStateFlow()
     fun clearBackupResult() { _backupResult.value = null }
 
+    // ---------- Sicherung mit Passwort (B23) ----------
+    // Aus dem Passwort wird ein Schlüssel abgeleitet und eingepackt im Android-Schlüsselspeicher-Verfahren abgelegt.
+    // Das Passwort selbst wird nie gespeichert. Ältere Sicherungen ohne Passwort bleiben einlesbar.
+
+    private val _passwordOn = MutableStateFlow(backupPrefs.getString("pwKey", null) != null)
+    val backupPasswordOn: StateFlow<Boolean> = _passwordOn.asStateFlow()
+
+    fun setBackupPassword(password: String?) {
+        if (password == null) {
+            backupPrefs.edit().remove("pwSalt").remove("pwKeyIv").remove("pwKey").apply()
+            _passwordOn.value = false
+            return
+        }
+        viewModelScope.launch {
+            val stored = withContext(Dispatchers.Default) {
+                runCatching {
+                    val salt = BackupCrypto.newSalt()
+                    val key = BackupCrypto.deriveKey(password, salt)
+                    val (iv, wrapped) = BackupKeyStore.wrap(key)
+                    backupPrefs.edit()
+                        .putString("pwSalt", java.util.Base64.getEncoder().encodeToString(salt))
+                        .putString("pwKeyIv", iv).putString("pwKey", wrapped).commit()
+                }.isSuccess
+            }
+            _passwordOn.value = stored
+            if (!stored) _backupResult.value = BackupResult.Failed("Das Passwort konnte auf diesem Handy nicht eingerichtet werden.")
+            else if (_auto.value.folder != null) autoBackupIfDue(force = true)
+        }
+    }
+
+    class PasswordKeyLost : Exception("Bitte lege das Sicherungs-Passwort unter Einstellungen neu fest.")
+
+    /** Verschlüsselt die Sicherung, wenn ein Passwort eingerichtet ist. Nie stillschweigend ohne Schutz speichern. */
+    private fun protect(json: String): String {
+        if (!_passwordOn.value) return json
+        val salt = backupPrefs.getString("pwSalt", null)?.let { java.util.Base64.getDecoder().decode(it) }
+        val key = BackupKeyStore.unwrap(backupPrefs.getString("pwKeyIv", null) ?: "", backupPrefs.getString("pwKey", null) ?: "")
+        if (salt == null || key == null) throw PasswordKeyLost()
+        return BackupCrypto.encrypt(json, key, salt)
+    }
+
+    fun importWithPassword(text: String, password: String) {
+        _backupResult.value = null
+        viewModelScope.launch {
+            _backupResult.value = try {
+                val plain = withContext(Dispatchers.Default) { BackupCrypto.decrypt(text, password) }
+                BackupResult.Imported(Backup.import(db, plain))
+            } catch (e: BackupCrypto.WrongPassword) {
+                BackupResult.NeedsPassword(text, wrong = true)
+            } catch (e: Backup.InvalidBackup) {
+                BackupResult.Failed(e.message ?: "Ungültige Datei")
+            } catch (e: Exception) {
+                BackupResult.Failed("Einlesen fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
+            }
+        }
+    }
+
     fun exportTo(uri: Uri) {
         viewModelScope.launch {
             _backupResult.value = try {
-                val json = Backup.export(db, BuildConfig.VERSION_NAME)
+                val json = protect(Backup.export(db, BuildConfig.VERSION_NAME))
                 withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                         ?: error("Datei konnte nicht geöffnet werden")
@@ -464,6 +525,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _lastBackup.value = now
                 _lastManual.value = now
                 BackupResult.Exported(now)
+            } catch (e: PasswordKeyLost) {
+                BackupResult.Failed(e.message ?: "")
             } catch (e: Exception) {
                 BackupResult.Failed("Speichern fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
             }
@@ -515,9 +578,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && now - last < 7L * 24 * 60 * 60 * 1000) return
         viewModelScope.launch {
             val error = try {
-                val json = Backup.export(db, BuildConfig.VERSION_NAME)
+                val json = protect(Backup.export(db, BuildConfig.VERSION_NAME))
                 withContext(Dispatchers.IO) { writeAutoBackup(tree, "SpendSense-Auto-${LocalDate.now()}.json", json) }
                 null
+            } catch (e: PasswordKeyLost) {
+                e.message
             } catch (e: Exception) {
                 "Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu."
             }
@@ -568,7 +633,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
                         ?: error("Datei konnte nicht geöffnet werden")
                 }
-                BackupResult.Imported(Backup.import(db, text))
+                if (BackupCrypto.isEncrypted(text)) BackupResult.NeedsPassword(text)
+                else BackupResult.Imported(Backup.import(db, text))
             } catch (e: Backup.InvalidBackup) {
                 BackupResult.Failed(e.message ?: "Ungültige Datei")
             } catch (e: Exception) {

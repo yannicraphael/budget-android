@@ -294,7 +294,9 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                     fontWeight = FontWeight.SemiBold,
                 )
                 // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
-            val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
+                val op0 = state.btcOpening
+                val satsWithCost0 = state.btcSats - (if (op0 != null && op0.chfAmount == 0L) op0.sats else 0L)
+                val value = state.price.price?.let { Btc.valueRappen(satsWithCost0, it.rappenPerBtc) }
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     val pct = diff * 1000 / state.btcInvested

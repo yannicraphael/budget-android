@@ -5,6 +5,7 @@ package ch.privat.budget.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +51,9 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
     val result by vm.backupResult.collectAsStateWithLifecycle()
     val settings by vm.settingsMap.collectAsStateWithLifecycle()
     var confirmImport by remember { mutableStateOf(false) }
+    val passwordOn by vm.backupPasswordOn.collectAsStateWithLifecycle()
+    var setPassword by remember { mutableStateOf(false) }
+    var confirmPasswordOff by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = context as androidx.fragment.app.FragmentActivity
     var lockOn by remember { mutableStateOf(ch.privat.budget.ui.AppLock.isEnabled(context)) }
@@ -98,6 +102,26 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         onClick = { confirmImport = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Sicherung wiederherstellen") }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth().clickable { if (passwordOn) confirmPasswordOff = true else setPassword = true },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Mit Passwort schützen", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (passwordOn) "Alle Sicherungen werden verschlüsselt. Beim Wiederherstellen fragt die App nach dem Passwort."
+                                else "Sonst kann jeder mit Zugriff auf die Datei deine Zahlen lesen, z. B. in Google Drive.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = passwordOn,
+                            onCheckedChange = { if (it) setPassword = true else confirmPasswordOff = true },
+                        )
+                    }
+                    if (passwordOn) TextButton(onClick = { setPassword = true }) { Text("Passwort ändern") }
                 }
             }
 
@@ -233,7 +257,19 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
         )
     }
 
-    result?.let { r ->
+    if (setPassword) SetBackupPasswordDialog(onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
+    if (confirmPasswordOff) AlertDialog(
+        onDismissRequest = { confirmPasswordOff = false },
+        title = { Text("Passwort-Schutz ausschalten?") },
+        text = { Text("Neue Sicherungen sind dann wieder ohne Passwort lesbar. Bisherige Sicherungen mit Passwort brauchen beim Wiederherstellen weiterhin das alte Passwort.") },
+        confirmButton = { TextButton(onClick = { vm.setBackupPassword(null); confirmPasswordOff = false }) { Text("Ausschalten") } },
+        dismissButton = { TextButton(onClick = { confirmPasswordOff = false }) { Text("Abbrechen") } },
+    )
+
+    val r0 = result
+    if (r0 is BackupResult.NeedsPassword) {
+        ImportPasswordDialog(r0.wrong, onSubmit = { vm.importWithPassword(r0.text, it) }, onCancel = vm::clearBackupResult)
+    } else result?.let { r ->
         AlertDialog(
             onDismissRequest = vm::clearBackupResult,
             confirmButton = { TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
@@ -243,6 +279,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         is BackupResult.Exported -> "Gesichert"
                         is BackupResult.Imported -> "Wiederhergestellt"
                         is BackupResult.Failed -> "Hat nicht geklappt"
+                        is BackupResult.NeedsPassword -> ""
                     }
                 )
             },
@@ -252,6 +289,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         is BackupResult.Exported -> "Deine Daten wurden als Datei gespeichert."
                         is BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
                         is BackupResult.Failed -> r.message
+                        is BackupResult.NeedsPassword -> ""
                     }
                 )
             },

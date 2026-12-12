@@ -228,7 +228,10 @@ fun BudgetApp() {
     if (setupActive && !setupDone) ch.privat.budget.ui.screens.SetupScreen(vm) { vm.finishSetup(); setupActive = false }
     // Ergebnis einer Wiederherstellung aus der Ersteinrichtung (in den Einstellungen zeigt der Bildschirm es selbst)
     val backupResult by vm.backupResult.collectAsStateWithLifecycle()
-    if (current?.route != "settings") backupResult?.let { r ->
+    val br = backupResult
+    if (current?.route != "settings" && br is BudgetViewModel.BackupResult.NeedsPassword) {
+        ch.privat.budget.ui.screens.ImportPasswordDialog(br.wrong, onSubmit = { vm.importWithPassword(br.text, it) }, onCancel = vm::clearBackupResult)
+    } else if (current?.route != "settings") backupResult?.let { r ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = vm::clearBackupResult,
             confirmButton = { androidx.compose.material3.TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
@@ -239,6 +242,7 @@ fun BudgetApp() {
                         is BudgetViewModel.BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
                         is BudgetViewModel.BackupResult.Failed -> r.message + " Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen."
                         is BudgetViewModel.BackupResult.Exported -> "Gesichert."
+                        is BudgetViewModel.BackupResult.NeedsPassword -> ""
                     }
                 )
             },
