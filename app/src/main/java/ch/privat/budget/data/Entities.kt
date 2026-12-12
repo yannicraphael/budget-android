@@ -132,7 +132,14 @@ data class FixedCost(
     val dueDay: Int? = null,
     /** Dauerauftrag: nächste Fälligkeit als Tag seit 1970 (LocalDate.toEpochDay) */
     val nextDue: Long? = null,
+    /** Befristet (z. B. Kredit): letzter Monat mit Zahlung als "JJJJ-MM", null = unbefristet */
+    val endMonth: String? = null,
 ) {
+    /** Letzter Monat mit Zahlung, null = unbefristet */
+    val end: java.time.YearMonth? get() = endMonth?.let { runCatching { java.time.YearMonth.parse(it) }.getOrNull() }
+    /** Läuft im Monat [m] noch? */
+    fun activeIn(m: java.time.YearMonth): Boolean = end?.let { !m.isAfter(it) } ?: true
+
     /** Auf einen Monat umgerechnet (Rappen). */
     val perMonth: Long get() = amount / intervalMonths.coerceAtLeast(1)
 }
@@ -154,5 +161,7 @@ object SettingKeys {
     const val SALARY13_DONE = "salary13Done" // letztes Jahr mit erledigtem 13. Monatslohn "YYYY"
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)
     const val BTC_DONE = "btcDone"       // letzter erledigter Kauftag (epochDay)
+    const val SC_RAISE = "scenarioRaise" // Annahme Lohnerhöhung pro Jahr in Prozent ("" = 0)
+    const val SC_BTC = "scenarioBtc"     // Annahme Bitcoin-Kurs pro Jahr in Prozent ("" = 0)
     const val VARIABLE = "variable"      // eigener Wert für übrige Ausgaben pro Monat in Rappen ("" = Durchschnitt)
 }

@@ -201,6 +201,7 @@ fun BudgetApp() {
                     onSaveFixed = vm::saveFixedCost,
                     onDeleteFixed = vm::deleteFixedCost,
                     onBack = { navController.popBackStack() },
+                    onSetScenario = vm::setScenario,
                 )
             }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
