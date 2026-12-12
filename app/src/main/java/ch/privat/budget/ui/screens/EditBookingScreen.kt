@@ -49,8 +49,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.BookingKind
-import ch.privat.budget.data.Category
 import ch.privat.budget.ui.BudgetViewModel
+import ch.privat.budget.ui.EntryType
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.util.Btc
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import java.time.Instant
@@ -60,22 +62,27 @@ import java.time.ZoneOffset
 @Composable
 fun EditBookingScreen(
     bookingId: Long?,
-    categories: List<Category>,
+    btcId: Long?,
+    startWithBtc: Boolean,
+    state: UiState,
     vm: BudgetViewModel,
     onClose: () -> Unit,
 ) {
-    var kind by rememberSaveable { mutableStateOf(BookingKind.EXPENSE) }
+    val categories = state.categories
+    val isNew = bookingId == null && btcId == null
+    var kind by rememberSaveable { mutableStateOf(if (btcId != null || startWithBtc) EntryType.BTC else BookingKind.EXPENSE) }
+    var satsText by rememberSaveable { mutableStateOf("") }
     var amountText by rememberSaveable { mutableStateOf("") }
     var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var note by rememberSaveable { mutableStateOf("") }
-    var loaded by rememberSaveable { mutableStateOf(bookingId == null) }
+    var loaded by rememberSaveable { mutableStateOf(isNew) }
     var showDate by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var triedSave by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
 
-    LaunchedEffect(bookingId) {
+    LaunchedEffect(bookingId, btcId) {
         if (bookingId != null && !loaded) {
             vm.loadBooking(bookingId)?.let { b ->
                 kind = b.kind
@@ -85,17 +92,38 @@ fun EditBookingScreen(
                 note = b.note
             }
             loaded = true
-        } else if (bookingId == null) {
+        } else if (btcId != null && !loaded) {
+            vm.loadBtc(btcId)?.let { p ->
+                kind = EntryType.BTC
+                amountText = Money.format(p.chfAmount, withCurrency = false)
+                satsText = Btc.format(p.sats, withUnit = false)
+                dateEpoch = p.date
+                note = p.note
+            }
+            loaded = true
+        } else if (isNew) {
+            if (kind == EntryType.BTC) state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false) }
             amountFocus.requestFocus()
         }
     }
 
     val amount = Money.parse(amountText)?.takeIf { it > 0 }
+    val sats = Btc.parse(satsText)?.takeIf { it > 0 }
+    val isBtc = kind == EntryType.BTC
+    val livePrice = state.price.price
     val visibleCategories = categories.filter { it.kind == kind }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         CenterAlignedTopAppBar(
-            title = { Text(if (bookingId == null) "Neue Buchung" else "Buchung bearbeiten") },
+            title = {
+                Text(
+                    when {
+                        isNew -> "Neue Buchung"
+                        isBtc -> "Bitcoin-Kauf bearbeiten"
+                        else -> "Buchung bearbeiten"
+                    }
+                )
+            },
             navigationIcon = { TextButton(onClick = onClose) { Text("Abbrechen") } },
             windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -104,14 +132,26 @@ fun EditBookingScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme").forEachIndexed { i, (k, label) ->
+            // Bei bestehenden Einträgen kann nicht zwischen Buchung und Bitcoin gewechselt werden
+            val options = when {
+                isNew -> listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme", EntryType.BTC to "Bitcoin")
+                btcId != null -> emptyList()
+                else -> listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme")
+            }
+            if (options.isNotEmpty()) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { i, (k, label) ->
                     SegmentedButton(
                         selected = kind == k,
                         onClick = {
-                            if (kind != k) { kind = k; categoryId = null }
+                            if (kind != k) {
+                                kind = k
+                                categoryId = null
+                                if (k == EntryType.BTC && amountText.isBlank()) {
+                                    state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false) }
+                                }
+                            }
                         },
-                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
+                        shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
                         colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
                     ) { Text(label) }
                 }
@@ -120,7 +160,7 @@ fun EditBookingScreen(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                label = { Text("Betrag in CHF") },
+                label = { Text(if (isBtc) "Bezahlt in CHF" else "Betrag in CHF") },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.headlineMedium,
                 isError = triedSave && amount == null,
@@ -129,12 +169,35 @@ fun EditBookingScreen(
                 modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
             )
 
+            if (isBtc) {
+                OutlinedTextField(
+                    value = satsText,
+                    onValueChange = { satsText = it },
+                    label = { Text("Erhaltene Menge in BTC") },
+                    singleLine = true,
+                    isError = triedSave && sats == null,
+                    supportingText = {
+                        Text(
+                            if (triedSave && sats == null) "Bitte die Menge eingeben, z. B. 0.00123456"
+                            else "Wie in deiner Kauf-App angezeigt (nach Gebühren)"
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (livePrice != null && amount != null) {
+                    TextButton(onClick = { satsText = Btc.format(Btc.satsFor(amount, livePrice.rappenPerBtc), withUnit = false) }) {
+                        Text("Mit aktuellem Kurs schätzen (" + Money.format(livePrice.rappenPerBtc) + ")")
+                    }
+                }
+            }
+
             OutlinedButton(onClick = { showDate = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Datum: " + Dates.long(LocalDate.ofEpochDay(dateEpoch)))
             }
 
-            Text("Kategorie", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!isBtc) Text("Kategorie", style = MaterialTheme.typography.titleSmall)
+            if (!isBtc) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 visibleCategories.forEach { c ->
                     FilterChip(
                         selected = categoryId == c.id,
@@ -153,18 +216,23 @@ fun EditBookingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (bookingId != null) {
+            if (!isNew) {
                 TextButton(
                     onClick = { confirmDelete = true },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Buchung löschen") }
+                ) { Text(if (isBtc) "Kauf löschen" else "Buchung löschen") }
             }
             Spacer(Modifier.height(8.dp))
         }
         Button(
             onClick = {
                 triedSave = true
-                if (amount != null) {
+                if (isBtc) {
+                    if (amount != null && sats != null) {
+                        vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note)
+                        onClose()
+                    }
+                } else if (amount != null) {
                     vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
                     onClose()
                 }
@@ -193,14 +261,18 @@ fun EditBookingScreen(
         }
     }
 
-    if (confirmDelete && bookingId != null) {
+    if (confirmDelete && !isNew) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Buchung löschen?") },
+            title = { Text(if (isBtc) "Bitcoin-Kauf löschen?" else "Buchung löschen?") },
             text = { Text("Das kann nicht rückgängig gemacht werden.") },
             confirmButton = {
                 TextButton(
-                    onClick = { vm.deleteBooking(bookingId); confirmDelete = false; onClose() },
+                    onClick = {
+                        if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
+                        confirmDelete = false
+                        onClose()
+                    },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text("Löschen") }
             },

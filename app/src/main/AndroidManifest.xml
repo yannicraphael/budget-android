@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Nur für die Abfrage des Bitcoin-Kurses. Es werden keine persönlichen Daten gesendet. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".BudgetApplication"
         android:allowBackup="false"

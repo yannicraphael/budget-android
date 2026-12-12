@@ -31,7 +31,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.BuildConfig
 import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.UiState
+import ch.privat.budget.util.Btc
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import ch.privat.budget.ui.theme.Positive
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Navy
 import ch.privat.budget.util.Dates
@@ -43,8 +51,10 @@ import java.time.YearMonth
 fun OverviewScreen(
     state: UiState,
     onSetOpeningBalance: (Long) -> Unit,
-    onOpenBooking: (Long) -> Unit,
+    onOpen: (Entry) -> Unit,
     onShowAll: () -> Unit,
+    onAddBtc: () -> Unit,
+    onRefreshPrice: () -> Unit,
 ) {
     var showInfo by remember { mutableStateOf(false) }
     var editBalance by remember { mutableStateOf(false) }
@@ -63,14 +73,22 @@ fun OverviewScreen(
             colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
         ) {
             Column(Modifier.padding(24.dp)) {
-                Text("GESAMTSALDO", style = MaterialTheme.typography.labelMedium, color = Gold)
+                Text("GESAMTVERMÖGEN", style = MaterialTheme.typography.labelMedium, color = Gold)
                 Spacer(Modifier.height(8.dp))
-                Text(Money.format(state.balance), style = MaterialTheme.typography.displaySmall)
+                Text(Money.format(state.netWorth), style = MaterialTheme.typography.displaySmall)
+                if (state.btcCount > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Lohnkonto und Bitcoin",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                    )
+                }
             }
         }
 
         // Hinweis, solange noch nichts erfasst ist
-        if (state.loaded && account != null && account.openingBalance == 0L && state.bookings.isEmpty()) {
+        if (state.loaded && account != null && account.openingBalance == 0L && state.entries.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { editBalance = true },
                 shape = RoundedCornerShape(16.dp),
@@ -106,6 +124,9 @@ fun OverviewScreen(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
+
         SectionLabel(Dates.month(YearMonth.now()))
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -118,10 +139,14 @@ fun OverviewScreen(
                 MonthRow("Ausgaben", state.thisMonth.expenses)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 MonthRow("Gespart", state.thisMonth.saved, emphasize = true)
+                if (state.thisMonth.btc > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    MonthRow("davon in Bitcoin", state.thisMonth.btc)
+                }
             }
         }
 
-        if (state.bookings.isNotEmpty()) {
+        if (state.entries.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel("Letzte Buchungen", Modifier.weight(1f))
                 TextButton(onClick = onShowAll, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Alle") }
@@ -132,8 +157,8 @@ fun OverviewScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(vertical = 4.dp)) {
-                    state.bookings.take(5).forEach { b ->
-                        BookingRow(b, subtitle = Dates.relative(LocalDate.ofEpochDay(b.date))) { onOpenBooking(b.id) }
+                    state.entries.take(5).forEach { e ->
+                        EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
                     }
                 }
             }
@@ -183,5 +208,82 @@ private fun MonthRow(label: String, amount: Long, emphasize: Boolean = false) {
             Money.format(amount),
             style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
         )
+    }
+}
+
+private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
+
+@Composable
+private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit) {
+    val price = state.price
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { if (state.btcCount == 0) onAddBtc() },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        Btc.format(state.btcSats),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    state.btcValue?.let { Money.format(it) } ?: "–",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (state.btcCount == 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Noch keine Käufe. Tippe hier, um deinen ersten Bitcoin-Kauf zu erfassen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val value = state.btcValue
+                if (value != null) {
+                    val diff = value - state.btcInvested
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        Text(
+                            "Investiert " + Money.format(state.btcInvested),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            (if (diff >= 0) "+" else "") + Money.format(diff),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val p = price.price
+                Text(
+                    when {
+                        p == null && price.loading -> "Kurs wird geladen …"
+                        p == null -> "Kein Kurs verfügbar (keine Verbindung)"
+                        else -> "Kurs " + Money.format(p.rappenPerBtc) + " · Stand " +
+                            Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
+                            if (price.failed) " (offline)" else ""
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                if (price.loading) {
+                    CircularProgressIndicator(Modifier.padding(12.dp).size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    TextButton(onClick = onRefresh) { Text("Aktualisieren") }
+                }
+            }
+        }
     }
 }

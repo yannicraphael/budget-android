@@ -7,53 +7,120 @@ import ch.privat.budget.BudgetApplication
 import ch.privat.budget.data.Account
 import ch.privat.budget.data.Booking
 import ch.privat.budget.data.BookingKind
-import ch.privat.budget.data.BookingWithCategory
+import ch.privat.budget.data.BtcPurchase
 import ch.privat.budget.data.Category
+import ch.privat.budget.data.PriceService
+import ch.privat.budget.util.Btc
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
-data class MonthSummary(val income: Long = 0, val expenses: Long = 0) {
+object EntryType {
+    const val EXPENSE = BookingKind.EXPENSE
+    const val INCOME = BookingKind.INCOME
+    const val BTC = "BTC"
+}
+
+/** Eine Zeile in der Buchungsliste: normale Buchung oder Bitcoin-Kauf */
+data class Entry(
+    val id: Long,
+    val type: String,
+    val amount: Long,
+    val date: Long,
+    val title: String,
+    val note: String,
+    val sats: Long = 0,
+) {
+    val signed: Long get() = if (type == EntryType.INCOME) amount else -amount
+}
+
+data class MonthSummary(val income: Long = 0, val expenses: Long = 0, val btc: Long = 0) {
     val saved: Long get() = income - expenses
 }
+
+data class PriceState(
+    val price: PriceService.Price? = null,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+)
 
 data class UiState(
     val loaded: Boolean = false,
     val account: Account? = null,
     val balance: Long = 0,
     val thisMonth: MonthSummary = MonthSummary(),
-    val bookings: List<BookingWithCategory> = emptyList(),
+    val entries: List<Entry> = emptyList(),
     val categories: List<Category> = emptyList(),
-)
+    val btcSats: Long = 0,
+    val btcInvested: Long = 0,
+    val btcCount: Int = 0,
+    val lastBtcAmount: Long? = null,
+    val price: PriceState = PriceState(),
+) {
+    /** Wert des Bitcoin-Bestands in Rappen, null wenn noch nie ein Kurs geladen wurde */
+    val btcValue: Long? get() = price.price?.let { Btc.valueRappen(btcSats, it.rappenPerBtc) }
+    val netWorth: Long get() = balance + (btcValue ?: btcInvested)
+}
 
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
-    private val db = (app as BudgetApplication).database
+    private val application = app as BudgetApplication
+    private val db = application.database
+    private val prices = application.prices
+    private val priceState = MutableStateFlow(PriceState(price = prices.cached()))
 
     val state: StateFlow<UiState> = combine(
         db.accounts().observeAll(),
         db.bookings().observeAll(),
         db.categories().observeAll(),
-    ) { accounts, bookings, categories ->
+        db.btc().observeAll(),
+        priceState,
+    ) { accounts, bookings, categories, btc, price ->
         val account = accounts.firstOrNull()
         val own = bookings.filter { it.accountId == account?.id }
+        val ownBtc = btc.filter { it.accountId == account?.id }
+        val entries = (
+            own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note) } +
+                ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, "Bitcoin-Kauf", it.note, it.sats) }
+            ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
         val month = YearMonth.now()
-        val inMonth = own.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+        val inMonth = entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
         UiState(
             loaded = true,
             account = account,
-            balance = (account?.openingBalance ?: 0) + own.sumOf { it.signed },
+            balance = (account?.openingBalance ?: 0) + entries.sumOf { it.signed },
             thisMonth = MonthSummary(
-                income = inMonth.filter { it.kind == BookingKind.INCOME }.sumOf { it.amount },
-                expenses = inMonth.filter { it.kind == BookingKind.EXPENSE }.sumOf { it.amount },
+                income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount },
+                expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount },
+                btc = inMonth.filter { it.type == EntryType.BTC }.sumOf { it.amount },
             ),
-            bookings = own,
+            entries = entries,
             categories = categories,
+            btcSats = btc.sumOf { it.sats },
+            btcInvested = btc.sumOf { it.chfAmount },
+            btcCount = btc.size,
+            lastBtcAmount = btc.firstOrNull()?.chfAmount,
+            price = price,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    /** Kurs holen. Ohne force nur, wenn der letzte Kurs älter als 5 Minuten ist. */
+    fun refreshPrice(force: Boolean = false) {
+        val current = priceState.value
+        if (current.loading) return
+        val age = System.currentTimeMillis() - (current.price?.fetchedAt ?: 0)
+        if (!force && age < 5 * 60_000) return
+        priceState.update { it.copy(loading = true, failed = false) }
+        viewModelScope.launch {
+            val fresh = prices.fetch()
+            priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null) }
+        }
+    }
 
     fun setOpeningBalance(rappen: Long) {
         val acc = state.value.account ?: return
@@ -61,10 +128,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun loadBooking(id: Long): Booking? = db.bookings().get(id)
+    suspend fun loadBtc(id: Long): BtcPurchase? = db.btc().get(id)
+
+    private suspend fun accountId(): Long? = state.value.account?.id ?: db.accounts().first()?.id
 
     fun saveBooking(id: Long?, kind: String, amount: Long, date: LocalDate, categoryId: Long?, note: String) {
         viewModelScope.launch {
-            val accountId = state.value.account?.id ?: db.accounts().first()?.id ?: return@launch
+            val accountId = accountId() ?: return@launch
             if (id == null) {
                 db.bookings().insert(
                     Booking(accountId = accountId, categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim())
@@ -80,5 +150,21 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteBooking(id: Long) {
         viewModelScope.launch { db.bookings().delete(id) }
+    }
+
+    fun saveBtc(id: Long?, chf: Long, sats: Long, date: LocalDate, note: String) {
+        viewModelScope.launch {
+            val accountId = accountId() ?: return@launch
+            if (id == null) {
+                db.btc().insert(BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim()))
+            } else {
+                val old = db.btc().get(id) ?: return@launch
+                db.btc().update(old.copy(chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim()))
+            }
+        }
+    }
+
+    fun deleteBtc(id: Long) {
+        viewModelScope.launch { db.btc().delete(id) }
     }
 }

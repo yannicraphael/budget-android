@@ -73,3 +73,24 @@ data class BookingWithCategory(
 ) {
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
 }
+
+/** Ein Bitcoin-Kauf: Geld geht vom Konto (accountId) in den Bitcoin-Bestand. */
+@Entity(
+    tableName = "btc_purchases",
+    foreignKeys = [
+        ForeignKey(entity = Account::class, parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("accountId"), Index("date")],
+)
+data class BtcPurchase(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val accountId: Long,
+    /** Bezahlter Betrag in Rappen */
+    val chfAmount: Long,
+    /** Gekaufte Menge in Satoshi (1 BTC = 100'000'000 sats) */
+    val sats: Long,
+    /** Tage seit 1970-01-01 */
+    val date: Long,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+)

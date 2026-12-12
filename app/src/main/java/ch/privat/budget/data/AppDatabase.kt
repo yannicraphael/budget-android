@@ -4,21 +4,37 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Account::class, Category::class, Booking::class],
-    version = 1,
+    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun accounts(): AccountDao
     abstract fun categories(): CategoryDao
     abstract fun bookings(): BookingDao
+    abstract fun btc(): BtcDao
 
     companion object {
         // Neue Versionen: hier Migrationen ergänzen (MIGRATION_1_2 usw.). Nie Daten löschen.
-        private val MIGRATIONS = arrayOf<androidx.room.migration.Migration>()
+        /** Version 1 -> 2: neue Tabelle für Bitcoin-Käufe. Bestehende Daten bleiben unverändert. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `btc_purchases` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`accountId` INTEGER NOT NULL, `chfAmount` INTEGER NOT NULL, `sats` INTEGER NOT NULL, " +
+                        "`date` INTEGER NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_btc_purchases_accountId` ON `btc_purchases` (`accountId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_btc_purchases_date` ON `btc_purchases` (`date`)")
+            }
+        }
+
+        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "spendsense.db")

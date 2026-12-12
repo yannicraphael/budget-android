@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
@@ -22,17 +23,17 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun BookingsScreen(state: UiState, onOpenBooking: (Long) -> Unit) {
+fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("Buchungen")
-        if (state.loaded && state.bookings.isEmpty()) {
+        if (state.loaded && state.entries.isEmpty()) {
             EmptyState(
                 title = "Noch keine Buchungen",
-                text = "Tippe auf den goldenen „+“-Knopf, um deine erste Einnahme oder Ausgabe zu erfassen.",
+                text = "Tippe auf den goldenen „+“-Knopf, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.",
             )
             return
         }
-        val byMonth = state.bookings.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+        val byMonth = state.entries.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
         LazyColumn(Modifier.fillMaxSize()) {
             byMonth.forEach { (month, list) ->
                 item(key = "m$month") {
@@ -54,8 +55,8 @@ fun BookingsScreen(state: UiState, onOpenBooking: (Long) -> Unit) {
                         )
                     }
                 }
-                items(list, key = { it.id }) { b ->
-                    BookingRow(b, subtitle = Dates.relative(LocalDate.ofEpochDay(b.date))) { onOpenBooking(b.id) }
+                items(list, key = { it.type + it.id }) { e ->
+                    EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
                 }
             }
             item { Spacer(Modifier.height(96.dp)) }

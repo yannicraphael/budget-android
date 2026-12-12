@@ -20,6 +20,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.navArgument
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,13 +44,17 @@ fun BudgetApp() {
     val vm: BudgetViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
-    fun openBooking(id: Long?) = navController.navigate(if (id == null) "edit" else "edit?id=$id")
+    fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
+    fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
+
+    // Bitcoin-Kurs nur holen, wenn die App sichtbar wird (nie im Hintergrund)
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             if (onMainTab) FloatingActionButton(
-                onClick = { openBooking(null) },
+                onClick = { openNew() },
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,
             ) {
@@ -87,7 +93,9 @@ fun BudgetApp() {
                 OverviewScreen(
                     state = state,
                     onSetOpeningBalance = vm::setOpeningBalance,
-                    onOpenBooking = { openBooking(it) },
+                    onOpen = { openEntry(it) },
+                    onAddBtc = { openNew(btc = true) },
+                    onRefreshPrice = { vm.refreshPrice(force = true) },
                     onShowAll = {
                         navController.navigate(Tab.Bookings.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -97,16 +105,22 @@ fun BudgetApp() {
                     },
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state) { openBooking(it) } }
+            composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
             composable(Tab.Savings.route) { SavingsScreen() }
             composable(
-                "edit?id={id}",
-                arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+                "edit?id={id}&btc={btc}&newBtc={newBtc}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("btc") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("newBtc") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
-                val id = entry.arguments?.getLong("id")?.takeIf { it > 0 }
+                val args = entry.arguments
                 EditBookingScreen(
-                    bookingId = id,
-                    categories = state.categories,
+                    bookingId = args?.getLong("id")?.takeIf { it > 0 },
+                    btcId = args?.getLong("btc")?.takeIf { it > 0 },
+                    startWithBtc = args?.getBoolean("newBtc") ?: false,
+                    state = state,
                     vm = vm,
                     onClose = { navController.popBackStack() },
                 )

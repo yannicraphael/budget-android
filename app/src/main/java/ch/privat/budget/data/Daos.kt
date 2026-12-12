@@ -47,3 +47,21 @@ interface BookingDao {
     @Query("DELETE FROM bookings WHERE id = :id")
     suspend fun delete(id: Long)
 }
+
+@Dao
+interface BtcDao {
+    @Query("SELECT * FROM btc_purchases ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<BtcPurchase>>
+
+    @Query("SELECT * FROM btc_purchases WHERE id = :id")
+    suspend fun get(id: Long): BtcPurchase?
+
+    @Insert
+    suspend fun insert(p: BtcPurchase): Long
+
+    @Update
+    suspend fun update(p: BtcPurchase)
+
+    @Query("DELETE FROM btc_purchases WHERE id = :id")
+    suspend fun delete(id: Long)
+}

@@ -19,43 +19,57 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ch.privat.budget.data.BookingKind
-import ch.privat.budget.data.BookingWithCategory
+import ch.privat.budget.ui.Entry
+import ch.privat.budget.ui.EntryType
+import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Positive
+import ch.privat.budget.util.Btc
 import ch.privat.budget.util.Money
 
 @Composable
-fun BookingRow(b: BookingWithCategory, subtitle: String? = null, onClick: () -> Unit) {
-    val income = b.kind == BookingKind.INCOME
-    val title = b.categoryName ?: if (income) "Einnahme" else "Ausgabe"
+fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
+    val income = e.type == EntryType.INCOME
+    val btc = e.type == EntryType.BTC
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier.size(40.dp).background(
-                if (income) Positive.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+                when {
+                    income -> Positive.copy(alpha = 0.12f)
+                    btc -> Gold.copy(alpha = 0.18f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                },
                 CircleShape,
             ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                title.take(1).uppercase(),
+                if (btc) "₿" else e.title.take(1).uppercase(),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (income) Positive else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when {
+                    income -> Positive
+                    btc -> Gold
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(subtitle, b.note.takeIf { it.isNotBlank() }).joinToString(" · ")
+            Text(e.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(
+                subtitle,
+                if (btc) Btc.format(e.sats) else null,
+                e.note.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
             if (sub.isNotEmpty()) {
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            (if (income) "+" else "-") + Money.format(b.amount, withCurrency = false),
+            (if (income) "+" else "-") + Money.format(e.amount, withCurrency = false),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = if (income) Positive else MaterialTheme.colorScheme.onSurface,
