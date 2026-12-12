@@ -203,6 +203,7 @@ object SettingKeys {
     const val BONUS = "bonus"            // eigener Bonus-Betrag pro Jahr in Rappen ("" = Durchschnitt der gebuchten Boni)
     const val BONUS_MONTH = "bonusMonth" // Monat des Bonus 1–12 (Standard 4 = April)
     const val SC_RAISE = "scenarioRaise" // Annahme Lohnerhöhung pro Jahr in Prozent ("" = 0)
-    const val SC_BTC = "scenarioBtc"     // Annahme Bitcoin-Kurs pro Jahr in Prozent ("" = 0)
+    const val SC_BTC = "scenarioBtc"     // alt (bis PR 9): Bitcoin-Kurs pro Jahr in Prozent, nicht mehr verwendet
+    const val SC_BTC_PRICE = "scenarioBtcPrice" // Annahme Bitcoin-Kurs in 5 Jahren in Rappen pro BTC ("" = heutiger Kurs)
     const val VARIABLE = "variable"      // eigener Wert für übrige Ausgaben pro Monat in Rappen ("" = Durchschnitt)
 }

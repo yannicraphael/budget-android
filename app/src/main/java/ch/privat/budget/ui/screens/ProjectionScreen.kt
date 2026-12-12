@@ -78,7 +78,7 @@ fun ProjectionScreen(
     onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
     onBack: () -> Unit,
-    onSetScenario: (Double, Double) -> Unit = { _, _ -> },
+    onSetScenario: (Double, Long?) -> Unit = { _, _ -> },
     onSetBonus: (Boolean, Long?, Int) -> Unit = { _, _, _ -> },
     onSetBtcWeekly: (Long?) -> Unit = {},
 ) {
@@ -396,35 +396,72 @@ private fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolean
     )
 }
 
-/** Szenario-Regler (B11): Lohnerhöhung und Bitcoin-Kurs pro Jahr. Annahmen, keine Prognose. */
+/**
+ * «Was wäre, wenn» (B11): Lohnerhöhung pro Jahr als Regler und Bitcoin-Kurs in 5 Jahren als Betrag.
+ * Für das Ergebnis zählt beim Bitcoin nur der Kurs am Ende, darum ein CHF-Betrag statt Prozent pro Jahr (Yannics Wunsch).
+ */
 @Composable
-private fun ScenarioCard(plan: PlanState, onSet: (Double, Double) -> Unit) {
+private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
     var raise by remember(plan.scenarioRaise) { mutableStateOf(plan.scenarioRaise.toFloat()) }
-    var btc by remember(plan.scenarioBtc) { mutableStateOf(plan.scenarioBtc.toFloat()) }
+    var editBtc by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val endMonth = plan.points.lastOrNull()?.month
     fun pct(v: Float) = (if (v > 0) "+" else "") + (if (v % 1f == 0f) v.toInt().toString() else v.toString()) + " %"
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(Modifier.fillMaxWidth()) {
-            Text("Lohnerhöhung pro Jahr", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(pct(raise), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                Text("Lohnerhöhung pro Jahr", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(pct(raise), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            }
+            androidx.compose.material3.Slider(
+                value = raise, onValueChange = { raise = Math.round(it * 2) / 2f }, valueRange = 0f..5f, steps = 9,
+                onValueChangeFinished = { onSet(raise.toDouble(), plan.scenarioBtcPrice) },
+            )
         }
-        androidx.compose.material3.Slider(
-            value = raise, onValueChange = { raise = Math.round(it * 2) / 2f }, valueRange = 0f..5f, steps = 9,
-            onValueChangeFinished = { onSet(raise.toDouble(), btc.toDouble()) },
+        RowDivider()
+        AssumptionRow(
+            "Bitcoin-Kurs " + (endMonth?.let { Dates.month(it) } ?: "in 5 Jahren"),
+            when {
+                plan.btcPriceNow == null -> "Erst möglich, wenn ein Kurs geladen ist"
+                plan.scenarioBtcPrice == null -> "Wie heute. Tippe, um deinen Kurs einzutragen"
+                else -> "Deine Annahme. Heute " + Money.format(plan.btcPriceNow)
+            },
+            plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",
+            if (plan.btcPriceNow != null) ({ editBtc = true }) else null,
         )
-        Row(Modifier.fillMaxWidth()) {
-            Text("Bitcoin-Kurs pro Jahr", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(pct(btc), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+            Text(
+                "Annahmen, keine Prognose. Niemand kann Lohn oder Bitcoin-Kurs vorhersagen. Die gestrichelte Linie zeigt «wie heute».",
+                style = MaterialTheme.typography.bodySmall, color = muted,
+            )
+            if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null) }) { Text("Zurücksetzen auf «wie heute»") }
         }
-        androidx.compose.material3.Slider(
-            value = btc, onValueChange = { btc = (Math.round(it / 5) * 5).toFloat() }, valueRange = -50f..50f, steps = 19,
-            onValueChangeFinished = { onSet(raise.toDouble(), btc.toDouble()) },
+    }
+    if (editBtc && plan.btcPriceNow != null) {
+        var text by remember { mutableStateOf(plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "") }
+        val parsed = if (text.isBlank()) null else Money.parse(text)?.takeIf { it > 0 }
+        AlertDialog(
+            onDismissRequest = { editBtc = false },
+            title = { Text("Bitcoin-Kurs " + (endMonth?.let { Dates.month(it) } ?: "in 5 Jahren")) },
+            text = {
+                Column {
+                    Text(
+                        "Was ist 1 Bitcoin dann in Franken wert? Heute sind es " + Money.format(plan.btcPriceNow) +
+                            ". Deine Käufe bis dahin rechnet die App mit Kursen zwischen heute und deinem Wert. Feld leer lassen = wie heute.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    AmountField(text, { text = it }, "Kurs in CHF pro Bitcoin")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = text.isBlank() || parsed != null,
+                    onClick = { onSet(raise.toDouble(), parsed); editBtc = false },
+                ) { Text("Übernehmen") }
+            },
+            dismissButton = { TextButton(onClick = { editBtc = false }) { Text("Abbrechen") } },
         )
-        Text(
-            "Annahmen, keine Prognose. Niemand kann Lohn oder Bitcoin-Kurs vorhersagen. Die gestrichelte Linie zeigt «wie heute».",
-            style = MaterialTheme.typography.bodySmall, color = muted,
-        )
-        if (raise != 0f || btc != 0f) TextButton(onClick = { raise = 0f; btc = 0f; onSet(0.0, 0.0) }) { Text("Zurücksetzen auf «wie heute»") }
     }
 }
 

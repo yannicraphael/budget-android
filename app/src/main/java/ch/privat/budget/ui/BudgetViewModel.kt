@@ -146,7 +146,10 @@ data class PlanState(
     val useSalaryAverage: Boolean = false,
     /** Szenario (B11): Annahmen in Prozent pro Jahr, 0 = wie heute */
     val scenarioRaise: Double = 0.0,
-    val scenarioBtc: Double = 0.0,
+    /** Angenommener Bitcoin-Kurs am Ende der Projektion (Rappen pro BTC), null = heutiger Kurs */
+    val scenarioBtcPrice: Long? = null,
+    /** Heutiger Kurs, null wenn noch nie geladen */
+    val btcPriceNow: Long? = null,
     /** Verlauf "wie heute" zum Vergleich, nur gefüllt, wenn ein Szenario aktiv ist */
     val baselinePoints: List<Projection.Point> = emptyList(),
     val bonusOnSetting: Boolean = false,
@@ -158,7 +161,7 @@ data class PlanState(
     /** Bonus (B24): eingerechnet? Eigener Betrag oder Durchschnitt der gebuchten Boni pro Jahr */
     val bonusOn: Boolean get() = bonusOnSetting
     val effectiveBonus: Long get() = if (bonusOnSetting) (bonusOverride ?: bonusAverage ?: 0) else 0
-    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtc != 0.0
+    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtcPrice != null
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
     val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
@@ -283,7 +286,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
-            scenarioBtc = map[SettingKeys.SC_BTC]?.toDoubleOrNull() ?: 0.0,
+            scenarioBtcPrice = map[SettingKeys.SC_BTC_PRICE]?.toLongOrNull()?.takeIf { it > 0 && st.price.price != null },
+            btcPriceNow = st.price.price?.rappenPerBtc,
             bonusOnSetting = map[SettingKeys.BONUS_ON] == "1",
             bonusOverride = map[SettingKeys.BONUS]?.toLongOrNull(),
             bonusAverage = bonusAverage,
@@ -298,7 +302,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             fixedCosts = fixed,
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
         )
-        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcGrowthPct = base.scenarioBtc)
+        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcPriceEnd = base.scenarioBtcPrice, btcPriceNow = base.btcPriceNow)
         base.copy(
             points = Projection.run(scenario),
             baselinePoints = if (base.scenarioActive) Projection.run(input) else emptyList(),
@@ -306,11 +310,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
 
-    /** Szenario-Annahmen (B11) in Prozent pro Jahr. 0/0 = wie heute. */
-    fun setScenario(raisePct: Double, btcPct: Double) {
+    /** Szenario: Lohnerhöhung pro Jahr in Prozent und Bitcoin-Kurs in 5 Jahren (Rappen pro BTC, null = wie heute) */
+    fun setScenario(raisePct: Double, btcPrice: Long?) {
         viewModelScope.launch {
             db.settings().put(Setting(SettingKeys.SC_RAISE, raisePct.toString()))
-            db.settings().put(Setting(SettingKeys.SC_BTC, btcPct.toString()))
+            db.settings().put(Setting(SettingKeys.SC_BTC_PRICE, btcPrice?.toString() ?: ""))
         }
     }
 

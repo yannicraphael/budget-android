@@ -309,12 +309,12 @@ function plan(){
   let avg=null;if(first){const ms=[1,2,3].map(i=>addM(now,-i)).filter(k=>k>=first);if(ms.length)avg=Math.trunc(ms.reduce((s,k)=>s+(ex[k]||0),0)/ms.length)}
   const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&!c.hidden&&!fc.has(c.name)).reduce((s,c)=>s+(c.budget||0),0),td=new Date(),dim=new Date(td.getFullYear(),td.getMonth()+1,0).getDate();
   const est=avg!=null?null:bud>0?bud:(td.getDate()>=7&&(ex[now]||0)>0?Math.trunc((ex[now]||0)*dim/td.getDate()):null),estB=avg==null&&bud>0;
-  const lb=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0],weekly=db.btcW??(lb?lb.chf:null),bpm=weekly?Math.trunc(weekly*52/12):0;
+  const lb=[...db.btc].filter(b=>!b.sale).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0],weekly=db.btcW??(lb?lb.chf:null),bpm=weekly?Math.trunc(weekly*52/12):0;
   const act=db.fixed.filter(x=>!x.end||x.end>=now),fixedPM=act.reduce((s,x)=>s+perMonth(x),0),variable=db.varOv??avg??est??0;const sm3={};entries().filter(e=>e.type==="INCOME"&&e.cat==="Lohn").forEach(e=>{const k=monthKey(e.date);sm3[k]=(sm3[k]||0)+e.amount});const sv3=Object.keys(sm3).sort().slice(-3).map(k=>sm3[k]),salAvg=sv3.length?Math.trunc(sv3.reduce((a,b)=>a+b,0)/sv3.length):null,useAvg=!!db.salAvg&&salAvg!=null,sal=useAvg?salAvg:(db.salary||0),ready=sal>0;
-  const run=(r,g)=>{const pts=[];let cash=balance(),btc=btcVal();pts.push({m:now,cash,btc,total:cash+btc});const gf=Math.pow(1+g/100,1/12),y0=+now.slice(0,4);
-   for(let k=1;k<=60;k++){const m=addM(now,k),s=Math.round(sal*Math.pow(1+r/100,+m.slice(0,4)-y0)),fx=db.fixed.reduce((a,x)=>a+fixAmt(x,m),0);cash+=s+(db.s13&&m.endsWith("-12")?s:0)+(+m.slice(5,7)===bonM?bonus:0)-fx-variable-bpm;btc=Math.round(btc*gf)+bpm;pts.push({m,cash,btc,total:cash+btc})}return pts};
+  const run=(r,tp)=>{const pts=[];let cash=balance(),btc=btcVal(),sats=btcSats();pts.push({m:now,cash,btc,total:cash+btc});const y0=+now.slice(0,4);
+   for(let k=1;k<=60;k++){const m=addM(now,k),s=Math.round(sal*Math.pow(1+r/100,+m.slice(0,4)-y0)),fx=db.fixed.reduce((a,x)=>a+fixAmt(x,m),0);cash+=s+(db.s13&&m.endsWith("-12")?s:0)+(+m.slice(5,7)===bonM?bonus:0)-fx-variable-bpm;if(tp){const pr=PRICE+(tp-PRICE)*k/60;sats+=bpm*1e8/pr;btc=Math.round(sats*pr/1e8)}else btc+=bpm;pts.push({m,cash,btc,total:cash+btc})}return pts};
   const bon={};entries().filter(e=>e.type==="INCOME"&&e.cat==="Bonus & 13. Monatslohn"&&e.date.slice(5,7)!=="12").forEach(e=>{const y=e.date.slice(0,4);bon[y]=(bon[y]||0)+e.amount});const bv3=Object.keys(bon).sort().slice(-3).map(k=>bon[k]),bonAvg=bv3.length?Math.trunc(bv3.reduce((a,b)=>a+b,0)/bv3.length):null,bonM=db.bonM||4,bonus=db.bonOn?(db.bonOv??bonAvg??0):0;
-  const scR=db.scR||0,scB=db.scB||0,scOn=!!(scR||scB),pts=run(scR,scB),base=scOn?run(0,0):null;
+  const scR=db.scR||0,scB=db.scBP||null,scOn=!!(scR||scB),pts=run(scR,scB),base=scOn?run(0,null):null;
   return{ready,scR,scB,scOn,base,bonAvg,bonM,bonus,salAvg,useAvg,sal,avg,est,estB,variable,weekly,bpm,fixedPM,pts,saved:sal+(db.s13?Math.trunc(sal/12):0)+Math.trunc(bonus/12)-fixedPM-variable};
 }
 function projChart(pts,base){
@@ -333,7 +333,7 @@ function openProj(){
   <div style="display:flex;gap:28px;margin-top:20px"><div><div style="font-size:13px;color:#AEB8CC">Lohnkonto</div><b style="font-weight:500">${hn(end.cash)}</b></div><div><div style="font-size:13px;color:#AEB8CC">Bitcoin</div><b style="font-weight:500">${hn(end.btc)}</b></div></div>`}</div>
   ${p.ready?`<div class="sec">Verlauf</div><div class="card" style="padding:16px">${projChart(p.pts,p.base)}</div>
   <div class="sec">Was wäre, wenn</div><div class="card" style="padding:16px"><label style="display:block"><div style="display:flex;justify-content:space-between"><span>Lohnerhöhung pro Jahr</span><b id="scRl">${(p.scR>0?"+":"")+p.scR} %</b></div><input type="range" id="scR" min="0" max="5" step="0.5" value="${p.scR}" style="width:100%;accent-color:var(--navy)"></label>
-  <label style="display:block;margin-top:8px"><div style="display:flex;justify-content:space-between"><span>Bitcoin-Kurs pro Jahr</span><b id="scBl">${(p.scB>0?"+":"")+p.scB} %</b></div><input type="range" id="scB" min="-50" max="50" step="5" value="${p.scB}" style="width:100%;accent-color:var(--navy)"></label>
+  <button class="arow" data-a="scbtc" style="margin:8px -16px 0;width:calc(100% + 32px);border-top:1px solid var(--line)"><span class="t">Bitcoin-Kurs ${monthName(p.pts.at(-1).m)}<small>${p.scB?"Deine Annahme. Heute "+chf(PRICE):"Wie heute. Tippe, um deinen Kurs einzutragen"}</small></span><span class="v">${p.scB?num(p.scB):"wie heute"}</span>${ic("chev")}</button>
   <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Annahmen, keine Prognose. Niemand kann Lohn oder Bitcoin-Kurs vorhersagen. Die gestrichelte Linie zeigt «wie heute».</p>${p.scOn?`<button class="link" style="padding:10px 0 0" data-a="screset">Zurücksetzen auf «wie heute»</button>`:""}</div>
   <div class="sec">Pro Jahr</div><div class="card">${[12,24,36,48,60].map(i=>{const q=p.pts[i];return`<div class="arow"><span class="t">${monthName(q.m)}<small>${q.total>=st.total?"+":""}${hc(q.total-st.total)} gegenüber heute</small></span><b class="v" style="font-weight:600">${hn(q.total)}</b></div>`}).join("")}</div>`:""}
   <div class="sec">Annahmen pro Monat</div><div class="card">
@@ -495,8 +495,8 @@ function drawEdit(){
 }
 function closeEdit(){edit.classList.remove("on");fab.style.display=nav.style.display="";render()}
 const navTo=t=>{cur=t;render();view.scrollTop=0};
-edit.addEventListener("input",e=>{if(e.target.id==="scR"||e.target.id==="scB"){const v=+e.target.value;$(e.target.id+"l").textContent=(v>0?"+":"")+v+" %"}});
-edit.addEventListener("change",e=>{if(e.target.id==="scR"||e.target.id==="scB"){db[e.target.id]=+e.target.value;store();const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openProj();const sc2=edit.querySelector("div[style*='overflow-y']");if(sc2)sc2.scrollTop=y}});
+edit.addEventListener("input",e=>{if(e.target.id==="scR"){const v=+e.target.value;$(e.target.id+"l").textContent=(v>0?"+":"")+v+" %"}});
+edit.addEventListener("change",e=>{if(e.target.id==="scR"){db[e.target.id]=+e.target.value;store();const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openProj();const sc2=edit.querySelector("div[style*='overflow-y']");if(sc2)sc2.scrollTop=y}});
 edit.addEventListener("input",e=>{{const m={subal:"bal",susal:"sal",suday:"day",subtc:"btc",suinv:"inv"}[e.target.id];if(m)su[m]=e.target.value}if(e.target.id==="amt")f.amt=e.target.value;if(e.target.id==="nt")f.note=e.target.value;if(e.target.id==="dt"&&e.target.value)f.date=e.target.value;if(e.target.id==="sats")f.sats=e.target.value;if(e.target.id==="amt"&&f.kind==="BTC"&&((parse(f.amt)||0)>0)!==!!edit.querySelector('[data-a="est"]')){const p=e.target.selectionStart;drawEdit();const a=$("amt");a.focus();a.setSelectionRange(p,p)}});
 edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.su){const k=b.dataset.su;if(k==="next")suNext();else if(k==="back"){su.err="";su.step--;drawSetup()}else if(k==="save")suSave();else if(k==="s13"){su.s13=!su.s13;drawSetup()}else if(k==="folder"){db.autoFolder="Documents/SpendSense";db.lastAuto=db.lastBackup=Date.now();store();drawSetup()}else if(k==="restore"){db=sample();store();closeEdit();toast("In der App öffnet sich die Dateiauswahl. Hier: Beispieldaten geladen.")}return}
@@ -508,7 +508,8 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.a==="fav"){const v=parse(f.amt),n=f.note.trim();if(db.favs.some(x=>x.kind===f.kind&&x.cat===f.cat&&x.amount===v&&x.note===n))toast("Ist schon ein Favorit");else{db.favs.push({id:db.nextFav++,kind:f.kind,cat:f.cat,amount:v,note:n});store();toast("Als Favorit gespeichert")}}
   else if(b.dataset.a==="est"){f.sats=bfmt(Math.floor(parse(f.amt)*1e8/PRICE));drawEdit()}
   else if(b.dataset.c){f.cat=f.cat===b.dataset.c?null:b.dataset.c;drawEdit()}
-  else if(b.dataset.a==="screset"){db.scR=0;db.scB=0;store();const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openProj();const sc2=edit.querySelector("div[style*='overflow-y']");if(sc2)sc2.scrollTop=y}
+  else if(b.dataset.a==="scbtc"){const p=plan();fd={t:db.scBP?num(db.scBP):""};dialog(`<h3>Bitcoin-Kurs ${monthName(p.pts.at(-1).m)}</h3><p>Was ist 1 Bitcoin dann in Franken wert? Heute sind es ${chf(PRICE)}. Deine Käufe bis dahin rechnet die App mit Kursen zwischen heute und deinem Wert. Feld leer lassen = wie heute.</p><input id="fdt" inputmode="decimal" placeholder="Kurs in CHF pro Bitcoin" value="${esc(fd.t)}"><div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="scbsave">Übernehmen</button></div>`)}
+  else if(b.dataset.a==="screset"){db.scR=0;db.scBP=null;store();const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openProj();const sc2=edit.querySelector("div[style*='overflow-y']");if(sc2)sc2.scrollTop=y}
   else if(b.dataset.yr){yr+=+b.dataset.yr;openYear()}
   else if(b.dataset.ym){yOpen=yOpen===b.dataset.ym?null:b.dataset.ym;const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openYear();edit.querySelector("div[style*='overflow-y']").scrollTop=y}
   else if(b.dataset.a==="yproj")openProj();
@@ -567,6 +568,7 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="goaldel"){const g=db.goals.find(x=>x.id===fd.gid);db.goals=db.goals.filter(x=>x!==g);store();close();render();toast("Sparziel «"+g.name+"» gelöscht",()=>{db.goals.push(g);store();render()});return}
   if(a==="gper"){$("fdt").value=b.dataset.v;fd.t=b.dataset.v;return}
   if(a==="gmove"){const g=db.goals.find(x=>x.id===fd.gid),v=parse(fd.t);if(!(v>0)||(!fd.inn&&v>g.saved)){$("fderr").textContent=fd.inn?"Bitte einen gültigen Betrag eingeben":"Höchstens "+chf(g.saved);return}g.saved=Math.max(0,g.saved+(fd.inn?v:-v));store();close();const y=view.scrollTop;render();view.scrollTop=y;return}
+  if(a==="scbsave"){const v=fd.t.trim()?parse(fd.t):null;if(fd.t.trim()&&!(v>0)){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 150000";return}db.scBP=v;store();close();openProj()}
   if(a==="close")close();
   if(a==="ob"){const t=$("ob").value.trim(),v=t?parse(t):0;if(v===null){$("oberr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.opening=v;store();close();render()}
   if(a==="dodel"){if(f.kind==="BTC")db.btc=db.btc.filter(x=>x.id!==f.id);else db.bookings=db.bookings.filter(x=>x.id!==f.id);store();close();closeEdit();toast("Gelöscht")}
