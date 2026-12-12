@@ -95,7 +95,9 @@ fun SavingsScreen(
 
         // Monatswahl
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { monthText = month.minusMonths(1).toString() }) { Text("‹ Zurück") }
+            // Zurück nur bis zum ersten Monat mit Buchungen (bei Yannic November 2026), davor wäre alles leer
+            val firstMonth = state.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) } ?: YearMonth.now()
+            TextButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth) { Text("‹ Zurück") }
             Text(Dates.month(month), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < YearMonth.now()) { Text("Weiter ›") }
         }

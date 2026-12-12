@@ -2,6 +2,7 @@ package ch.privat.budget.flows
 
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -308,6 +309,18 @@ class AppFlowTest {
             click("Fr")
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
+        }
+        step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
+            tab("Sparen")
+            waitFor("‹ Zurück")
+            // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
+            rule.onAllNodes(hasText("‹ Zurück") and hasClickAction()).onFirst().assertIsNotEnabled()
+            vm().setSalary(600_000, false, 22)
+            click("In 5 Jahren")
+            waitFor("Pro Jahr")
+            clickIcon("Monate anzeigen")
+            waitFor(Dates.month(YearMonth.now().plusMonths(1)))
+            assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
         if (failures.isNotEmpty()) throw AssertionError("${failures.size} Schritte fehlgeschlagen:\n" + failures.joinToString("\n"))
     }
