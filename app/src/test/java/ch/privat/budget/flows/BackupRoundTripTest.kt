@@ -1,0 +1,68 @@
+package ch.privat.budget.flows
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import ch.privat.budget.data.AppDatabase
+import ch.privat.budget.data.Backup
+import ch.privat.budget.data.Booking
+import ch.privat.budget.data.BookingKind
+import ch.privat.budget.data.BtcMonthPrice
+import ch.privat.budget.data.BtcPurchase
+import ch.privat.budget.data.Favorite
+import ch.privat.budget.data.FixedCost
+import ch.privat.budget.data.SavingsGoal
+import ch.privat.budget.data.Setting
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Abnahmetest Datensicherung (F21): Jede Tabelle mit Daten füllen, sichern, in eine leere
+ * Datenbank einlesen und nochmals sichern. Beide Sicherungen müssen gleich sein,
+ * sonst ginge beim Handywechsel etwas verloren.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class BackupRoundTripTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun withoutTime(json: String) = JSONObject(json).apply { remove("exportedAt") }.toString(2)
+
+    @Test
+    fun sicherung_enthaeltAlles_undLaesstSichVollstaendigEinlesen() = runBlocking {
+        context.deleteDatabase("spendsense.db")
+        val source = AppDatabase.create(context)
+        val account = source.accounts().all().first()
+        source.accounts().setOpeningBalance(account.id, 250_000)
+        val cats = source.categories().all()
+        val food = cats.first { it.name == "Lebensmittel" }
+        source.categories().insert(food.copy(id = 0, name = "Haustier", monthlyBudget = 5_000))
+        source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 8_740, date = 20_000, note = "Coop"))
+        source.bookings().insert(Booking(accountId = account.id, categoryId = null, kind = BookingKind.INCOME, amount = 520_000, date = 20_001))
+        source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 10_200, sats = 100_000, date = 20_002, note = "Freitag"))
+        source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 0, sats = 5_000_000, date = 19_000, isOpening = true))
+        source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 5_000, sats = 40_000, date = 20_003, isSale = true))
+        source.btcMonthPrices().upsert(BtcMonthPrice("2026-12", 8_000_000_00, 1L))
+        source.fixedCosts().insert(FixedCost(name = "Miete", amount = 185_000, intervalMonths = 1, categoryId = food.id, dueDay = 22, nextDue = 20_010, endMonth = "2028-06", standingOrder = true))
+        source.settings().insertAll(listOf(Setting("salary", "520000"), Setting("savingsTarget", "pct:20")))
+        source.goals().insert(SavingsGoal(name = "Ferien", target = 300_000, saved = 120_000, targetMonth = "2027-07"))
+        source.favorites().insert(Favorite(kind = BookingKind.EXPENSE, categoryId = food.id, amount = 450, note = "Kaffee"))
+
+        val first = Backup.export(source, "test")
+        source.close()
+
+        val target = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        val summary = Backup.import(target, first)
+        assertEquals(2, summary.bookings)
+        assertEquals(3, summary.btc)
+        val second = Backup.export(target, "test")
+        target.close()
+
+        assertEquals(withoutTime(first), withoutTime(second))
+    }
+}

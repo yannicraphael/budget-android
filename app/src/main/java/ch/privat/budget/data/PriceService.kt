@@ -16,6 +16,11 @@ import kotlin.math.roundToLong
 class PriceService(context: Context) {
     private val prefs = context.getSharedPreferences("btc_price", Context.MODE_PRIVATE)
 
+    companion object {
+        /** Nur für die automatischen Abläufe-Tests: kein Internet, der Kurs bleibt leer. */
+        @Volatile var offline = false
+    }
+
     data class Price(val rappenPerBtc: Long, val fetchedAt: Long, val source: String = "")
 
     fun cached(): Price? {
@@ -25,6 +30,7 @@ class PriceService(context: Context) {
 
     /** Liefert den neuen Kurs oder null, wenn keine Verbindung möglich war. */
     suspend fun fetch(): Price? = withContext(Dispatchers.IO) {
+        if (offline) return@withContext null
         // Reihenfolge: Bitpanda (Yannics Wunsch), sonst CoinGecko, sonst Kraken.
         // Weitere Quellen werden nur gefragt, wenn die erste fehlt oder unplausibel ist (F17).
         val sources = sequenceOf<Pair<String, () -> Double?>>(
