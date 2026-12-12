@@ -170,7 +170,7 @@ return`<button class="bk" data-${bt?"x":"b"}="${b.id}"><span class="t"><b>${esc(
 const tabs=[["overview","Übersicht","home"],["bookings","Buchungen","list"],["savings","Sparen","trend"]];
 let bq={open:false,q:"",type:"",cat:"",per:""};
 const views={
-overview:()=>{const mk=monthKey(today()),m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),sv=inc-ex,bal=balance(),list=sorted().slice(0,5),bv=btcVal(),inv=btcInv(),nb=db.btc.length+(db.btcOpen?1:0),pct=inv>0?(bv-inv)*1000/inv:null;
+overview:()=>{const mk=monthKey(today()),m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),sv=inc-ex,bal=balance(),list=sorted().slice(0,5),bv=btcVal(),inv=btcInv(),nb=db.btc.length+(db.btcOpen?1:0),pct=inv>0?(Math.floor((db.btc.reduce((x,b)=>x+b.sats,0)+(op().chf>0?op().sats:0))*PRICE/1e8)-inv)*1000/inv:null;
 return`<div class="head"><div class="tl"><b>SpendSense</b><span style="display:flex"><button class="icon" id="eye" aria-label="${H()?"Beträge anzeigen":"Beträge verbergen"}">${ic(H()?"eyeoff":"eye")}</button><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></span></div>
 <div class="lb">Gesamtvermögen</div><div class="v">${hc(bal+bv)}</div>
 <div class="g" style="${sv<0?"color:#AEB8CC":""}">${sv>=0?hc(sv)+" gespart im "+MON[+mk.slice(5)-1]:hc(-sv)+" mehr ausgegeben als eingenommen"}</div>
