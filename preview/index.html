@@ -45,7 +45,7 @@ nav span.pill{width:64px;height:28px;display:grid;place-items:center}
 nav button[aria-current=page]{color:var(--navyish);font-weight:600}
 
 .fab{position:absolute;right:16px;bottom:96px;width:56px;height:56px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.2)}
-.snack{position:absolute;z-index:9;left:12px;right:12px;bottom:170px;background:#2b3140;color:#fff;border-radius:6px;padding:14px 16px;font-size:14px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}
+.snack{position:absolute;z-index:9;left:12px;right:12px;bottom:170px;display:flex;justify-content:space-between;align-items:center;background:#2b3140;color:#fff;border-radius:6px;padding:14px 16px;font-size:14px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}
 .snack.on{opacity:1;transform:none}
 .scrim{position:absolute;inset:0;z-index:10;background:rgba(0,0,0,.4);display:none;place-items:center;padding:24px}
 .scrim.on{display:grid}
@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Neu: Bonus und eigener Bitcoin-Sparplan in der Projektion (Sparen → In 5 Jahren). Davor: «Was wäre, wenn», befristete Fixkosten, Sicherung mit Passwort. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Neu: «Frei bis zum Lohn» (Übersicht, antippen), Monatsrückblick, Sparziele (Sparen), Bitcoin verkaufen, Favoriten beim Erfassen, «Rückgängig» nach dem Löschen und Budget-Hinweis nach dem Speichern. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -151,26 +151,47 @@ const monthKey=s=>s.slice(0,7);const monthName=k=>MON[+k.slice(5)-1]+" "+k.slice
 const CATS={EXPENSE:["Wohnen","Lebensmittel","Restaurant & Ausgang","Verkehr","Krankenkasse & Gesundheit","Versicherungen","Abos & Telefon","Freizeit & Hobby","Kleidung","Ferien & Reisen","Geschenke","Steuern","Diverses"],INCOME:["Lohn","Bonus & 13. Monatslohn","Rückerstattung","Nebeneinkünfte","Diverses"]};
 const mkCats=()=>{let i=1;const b={Lebensmittel:60000,"Restaurant & Ausgang":20000,Wohnen:185000};return Object.entries(CATS).flatMap(([k,l])=>l.map(n=>({id:i++,name:n,kind:k,hidden:false,budget:k==="EXPENSE"?b[n]||null:null})))};
 const KEY="spendsense-preview-v6",OLDKEY="spendsense-preview-v5";const PRICE=8500000;
-const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};const nm=(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()+1,1))})();return{salary:520000,s13:true,salDay:22,salDone:(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()-2,1)).slice(0,7)})(),btcDay:5,varOv:null,nextFix:3,fixed:[{id:1,name:"Miete",amount:185000,iv:1,cat:"Wohnen",next:nm,day:1},{id:2,name:"Krankenkasse",amount:38000,iv:1,cat:"Krankenkasse & Gesundheit",next:d(33),day:+d(33).slice(8)}],cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
+const sample0=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};const nm=(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()+1,1))})();return{salary:520000,s13:true,salDay:22,salDone:(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()-2,1)).slice(0,7)})(),btcDay:5,varOv:null,nextFix:3,fixed:[{id:1,name:"Miete",amount:185000,iv:1,cat:"Wohnen",next:nm,day:1},{id:2,name:"Krankenkasse",amount:38000,iv:1,cat:"Krankenkasse & Gesundheit",next:d(33),day:+d(33).slice(8)}],cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
 {id:4,kind:"EXPENSE",amount:8740,date:d(0),cat:"Lebensmittel",note:"Wocheneinkauf"},
 {id:3,kind:"EXPENSE",amount:4500,date:d(1),cat:"Restaurant & Ausgang",note:""},
 {id:2,kind:"EXPENSE",amount:185000,date:d(9),cat:"Wohnen",note:"Miete"},
-{id:1,kind:"INCOME",amount:520000,date:d(10),cat:"Lohn",note:""}]}};
-let db;try{db=JSON.parse(localStorage.getItem(KEY));if(!db){const o=JSON.parse(localStorage.getItem(OLDKEY));db=o?{salary:null,s13:false,varOv:null,nextFix:1,fixed:[],...o}:sample()}}catch(e){db=sample()}
+{id:1,kind:"INCOME",amount:520000,date:d(10),cat:"Lohn",note:""},
+{id:5,kind:"INCOME",amount:520000,date:d(40),cat:"Lohn",note:""},{id:6,kind:"EXPENSE",amount:185000,date:d(39),cat:"Wohnen",note:"Miete"},{id:7,kind:"EXPENSE",amount:31000,date:d(36),cat:"Lebensmittel",note:""},{id:8,kind:"EXPENSE",amount:12500,date:d(34),cat:"Restaurant & Ausgang",note:""},
+{id:9,kind:"INCOME",amount:520000,date:d(71),cat:"Lohn",note:""},{id:10,kind:"EXPENSE",amount:185000,date:d(70),cat:"Wohnen",note:"Miete"},{id:11,kind:"EXPENSE",amount:33000,date:d(66),cat:"Lebensmittel",note:""},{id:12,kind:"EXPENSE",amount:4000,date:d(64),cat:"Restaurant & Ausgang",note:""}],
+goals:[{id:1,name:"Ferien Japan",target:300000,saved:120000,month:(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()+7,1)).slice(0,7)})()}],nextGoal:2,
+favs:[{id:1,kind:"EXPENSE",cat:"Restaurant & Ausgang",amount:450,note:"Kaffee"}],nextFav:2}};
+const sample=()=>{const x=sample0();x.next=13;return x};
+let db;try{db=JSON.parse(localStorage.getItem(KEY));if(!db){const o=JSON.parse(localStorage.getItem(OLDKEY));db=o?{salary:null,s13:false,varOv:null,nextFix:1,fixed:[],...o}:sample()}}catch(e){db=sample()}db.goals??=[];db.favs??=[];db.nextGoal??=1;db.nextFav??=1;
 const bfmt=s=>Math.floor(s/1e8)+"."+String(s%1e8).padStart(8,"0");
 const bparse=t=>{t=String(t).trim().replace(",",".");if(!/^\d*(\.\d{0,8})?$/.test(t)||!t||t===".")return null;const[w,f=""]=t.split(".");return(+(w||0))*1e8+ +(f.padEnd(8,"0")||0)};
-const entries=()=>[...db.bookings.map(b=>({...b,type:b.kind})),...db.btc.map(b=>({id:b.id,type:"BTC",amount:b.chf,date:b.date,cat:"Bitcoin-Kauf",note:b.note,sats:b.sats}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
-const op=()=>db.btcOpen||{sats:0,chf:0};const btcSats=()=>db.btc.reduce((s,b)=>s+b.sats,0)+op().sats,btcInv=()=>db.btc.reduce((s,b)=>s+b.chf,0)+op().chf,btcVal=()=>Math.floor(btcSats()*PRICE/1e8);
+const entries=()=>[...db.bookings.map(b=>({...b,type:b.kind})),...db.btc.map(b=>({id:b.id,type:"BTC",amount:b.chf,date:b.date,cat:b.sale?"Bitcoin-Verkauf":"Bitcoin-Kauf",note:b.note,sats:b.sats,sale:!!b.sale}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+const op=()=>db.btcOpen||{sats:0,chf:0};
+// Bestand mit Durchschnittskosten wie in der App (F12): ein Verkauf verkleinert den investierten Betrag anteilig
+const pos=()=>{let free=0,cs=0,cost=0,real=0;const mv=[...(db.btcOpen?[{date:"0000",id:0,sats:op().sats,chf:op().chf,sale:false}]:[]),...db.btc].sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
+ mv.forEach(m=>{if(!m.sale){if(m.chf>0){cs+=m.sats;cost+=m.chf}else free+=m.sats}else{const t=cs+free;if(t<=0)return;const sold=Math.min(m.sats,t),fc=Math.floor(sold*cs/t),co=cs>0?Math.floor(cost*fc/cs):0,pr=Math.floor(m.chf*fc/sold);real+=pr-co;cs-=fc;free-=sold-fc;cost-=co}});return{sats:cs+free,cs,cost,real}};
+const btcSats=()=>pos().sats,btcInv=()=>pos().cost,btcVal=()=>Math.floor(btcSats()*PRICE/1e8);
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const signed=b=>(b.type||b.kind)==="INCOME"?b.amount:-b.amount;
+const signed=b=>(b.type||b.kind)==="INCOME"||b.sale?b.amount:-b.amount;
 const sorted=entries;
 const balance=()=>db.opening+entries().reduce((s,b)=>s+signed(b),0);
-const row=b=>{const inc=b.type==="INCOME",bt=b.type==="BTC",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[rel(b.date),bt?(H()?"••••":bfmt(b.sats))+" BTC":"",b.note].filter(Boolean).join(" · ");
+const row=b=>{const inc=b.type==="INCOME"||b.sale,bt=b.type==="BTC",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[rel(b.date),bt?(H()?"••••":(b.sale?"-":"")+bfmt(b.sats))+" BTC":"",b.note].filter(Boolean).join(" · ");
 return`<button class="bk" data-${bt?"x":"b"}="${b.id}"><span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span><span class="amt${inc?" in":""}">${inc?"+":"-"}${hn(b.amount)}</span></button>`};
+let freeOpen=false;
+// B25: frei bis zum Lohn, gleiche Regeln wie in der App
+function free(){if(!db.salDay)return null;const t=today(),n=new Date(),y=n.getFullYear(),m=n.getMonth();let pay=salDate(y,m,db.salDay);if(pay<=t)pay=salDate(y,m+1,db.salDay);
+ let fix=0,fc=0;db.fixed.forEach(x=>{if(!x.day||!x.next)return;let d=x.next,g=0;while(d<pay&&(!x.end||d.slice(0,7)<=x.end)&&g<24){fix+=x.amount;fc++;g++;d=nextDue(d,x.iv,x.day)}});
+ let bc=0;const amt=db.btcW??(db.btc.filter(b=>!b.sale).sort((a,b)=>b.date.localeCompare(a.date))[0]||{}).chf;if(db.btcDay&&amt){const lo=new Date();lo.setDate(lo.getDate()-28);let d=db.btcDone?pdl(db.btcDone):pdl(t);if(db.btcDone)d.setDate(d.getDate()+1);if(d<lo)d=lo;while(iso(d)<pay){if((d.getDay()||7)===db.btcDay)bc++;d.setDate(d.getDate()+1)}}
+ const res=db.goals.reduce((s,g)=>s+g.saved,0),days=Math.max(1,Math.round((pdl(pay)-pdl(t))/864e5));return{pay,fix,fc,btc:bc*(amt||0),bc,res,days,free:balance()-fix-bc*(amt||0)-res}}
+// B26: Rückblick auf den Vormonat (Testversion: immer sichtbar, bis «Erledigt»; in der App in den ersten 10 Tagen)
+function review(){const n=new Date(),pm=iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7),ppm=iso(new Date(n.getFullYear(),n.getMonth()-2,1)).slice(0,7);if(db.revDone===pm)return null;
+ const E=entries().filter(b=>b.type!=="BTC"),of=k=>E.filter(b=>monthKey(b.date)===k),a=of(pm),p=of(ppm);if(!a.length)return null;
+ const sm=(l,k)=>l.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),cat=l=>{const o={};l.filter(b=>b.type==="EXPENSE").forEach(b=>o[b.cat||"Ohne Kategorie"]=(o[b.cat||"Ohne Kategorie"]||0)+b.amount);return o};
+ const ca=cat(a),cp=cat(p),ch=p.length?[...new Set([...Object.keys(ca),...Object.keys(cp)])].map(n=>({n,d:(ca[n]||0)-(cp[n]||0)})).filter(c=>Math.abs(c.d)>=2000).sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)).slice(0,3):[];
+ const ia=sm(a,"INCOME"),ea=sm(a,"EXPENSE"),ip=sm(p,"INCOME"),ep=sm(p,"EXPENSE");return{m:pm,pm:ppm,sv:ia-ea,rate:ia>0?Math.trunc((ia-ea)*100/ia):null,prate:ip>0?Math.trunc((ip-ep)*100/ip):null,ch}}
 const tabs=[["overview","Übersicht","home"],["bookings","Buchungen","list"],["savings","Sparen","trend"]];
 let bq={open:false,q:"",type:"",cat:"",per:""};
 const views={
-overview:()=>{const mk=monthKey(today()),m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),sv=inc-ex,bal=balance(),list=sorted().slice(0,5),bv=btcVal(),inv=btcInv(),nb=db.btc.length+(db.btcOpen?1:0),pct=inv>0?(Math.floor((db.btc.reduce((x,b)=>x+b.sats,0)+(op().chf>0?op().sats:0))*PRICE/1e8)-inv)*1000/inv:null;
+overview:()=>{const mk=monthKey(today()),m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),sv=inc-ex,bal=balance(),list=sorted().slice(0,5),bv=btcVal(),inv=btcInv(),nb=db.btc.length+(db.btcOpen?1:0),P0=pos(),pct=inv>0?(Math.floor(P0.cs*PRICE/1e8)-inv)*1000/inv:null,FR=free(),RV=review();
 return`<div class="head"><div class="tl"><b>SpendSense</b><span style="display:flex"><button class="icon" id="eye" aria-label="${H()?"Beträge anzeigen":"Beträge verbergen"}">${ic(H()?"eyeoff":"eye")}</button><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></span></div>
 <div class="lb">Gesamtvermögen</div><div class="v">${hc(bal+bv)}</div>
 <div class="g" style="${sv<0?"color:#AEB8CC":""}">${sv>=0?hc(sv)+" gespart im "+MON[+mk.slice(5)-1]:hc(-sv)+" mehr ausgegeben als eingenommen"}</div>
@@ -179,9 +200,12 @@ return`<div class="head"><div class="tl"><b>SpendSense</b><span style="display:f
 ${db.opening===0&&!entries().length?`<button class="hint" id="hint"><b>Startsaldo eintragen</b><span>Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.</span></button>`:""}
 ${entries().length&&!db.lastBackup?`<button class="hint" id="bkhint"><b>Daten sichern</b><span>Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht.</span></button>`:entries().length&&db.autoFolder&&(!db.lastManual||Date.now()-db.lastManual>2592e6)?`<button class="hint" id="bkhint"><b>Kopie ausserhalb des Handys</b><span>Die automatische Sicherung liegt auf dem Handy. Lege einmal im Monat eine Kopie z. B. in Google Drive ab, falls das Handy verloren geht. Tippe hier und dann auf «Daten sichern».</span></button>`:""}
 ${(()=>{const L=dueList();return L.length?`<div class="sec">Fällig</div><div class="card">${L.map((x,i)=>`<div style="padding:12px 8px 4px 16px;${i?"border-top:1px solid var(--line)":""}"><div class="mrow" style="padding:0 8px 0 0"><span>${esc(x.title)}<small style="display:block;color:var(--muted);font-size:13px">${dueDate(x.date)}${x.k==="btc"?" · Betrag und Menge aus deiner Kauf-App":!x.amount?" · eingegangenen Betrag eintragen":""}${x.more?" · danach noch "+x.more+" weitere":""}</small></span>${x.amount>0?`<span style="color:${x.type==="INCOME"?"#1F7A4D":"inherit"}">${x.type==="INCOME"?"+":"-"}${hn(x.amount)}</span>`:""}</div><div style="display:flex;gap:4px">${x.k!=="btc"&&x.amount>0?`<button class="link" style="padding:10px 8px;font-weight:600" data-dbook="${i}">Buchen</button>`:""}<button class="link" style="padding:10px 8px;${x.k==="btc"||!x.amount?"font-weight:600":""}" data-dedit="${i}">${x.k==="btc"||!x.amount?"Erfassen":"Ändern"}</button><button class="link" style="padding:10px 8px;color:var(--muted)" data-dskip="${i}">Überspringen</button></div></div>`).join("")}</div>`:""})()}
-<div class="sec">Konten</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Verfügbar</small></span><span>${hn(bal)}</span></button>
+${RV?`<div class="sec">Rückblick ${MON[+RV.m.slice(5)-1]}</div><div class="card" style="padding:16px 16px 4px"><div class="mrow" style="padding:0"><b style="font-weight:500">${RV.sv>=0?"Gespart":"Mehr ausgegeben"}</b><b style="color:${RV.sv>=0?"#1F7A4D":"#B4533A"}">${hn(Math.abs(RV.sv))}</b></div>${RV.rate!=null?`<div style="font-size:13px;color:var(--muted)">Sparquote ${RV.rate} %${RV.prate!=null?` (im ${MON[+RV.pm.slice(5)-1]} ${RV.prate} %)`:""}</div>`:""}${RV.ch.length?`<div style="font-size:13px;color:var(--muted);margin-top:10px">Grösste Veränderungen gegenüber ${MON[+RV.pm.slice(5)-1]}</div>${RV.ch.map(c=>`<div class="mrow" style="padding:4px 0 0"><span>${esc(c.n)}</span><span style="color:${c.d>0?"#B4533A":"#1F7A4D"}">${c.d>0?"+":"-"}${hn(Math.abs(c.d))}</span></div>`).join("")}`:""}<div style="text-align:right"><button class="link" style="padding:10px 8px" id="revok">Erledigt</button></div></div>`:""}
+<div class="sec">Konten</div><div class="card"><button class="acc" id="accbtn" style="width:100%"><span>Lohnkonto<small>Kontostand</small></span><span>${hn(bal)}</span></button>
+${FR?`<button id="freebtn" style="display:block;width:100%;text-align:left;padding:14px 16px;border-top:1px solid var(--line)"><span class="mrow" style="padding:0"><span style="font-weight:500">Frei bis zum Lohn<small style="display:block;font-weight:400;color:var(--muted);font-size:13px">bis ${+FR.pay.slice(8)}. ${MON[+FR.pay.slice(5,7)-1]} · noch ${FR.days} ${FR.days===1?"Tag":"Tage"}</small></span><b style="color:${FR.free>=0?"#1F7A4D":"#B4533A"}">${FR.free<0?"-":""}${hn(Math.abs(FR.free))}</b></span>
+${freeOpen?`<span style="display:block;font-size:13px;color:var(--muted);margin-top:8px">${FR.fc?`<span class="mrow" style="padding:2px 0"><span>Fixkosten bis dahin (${FR.fc})</span><span>-${hn(FR.fix)}</span></span>`:""}${FR.bc?`<span class="mrow" style="padding:2px 0"><span>Bitcoin-Käufe bis dahin (${FR.bc})</span><span>-${hn(FR.btc)}</span></span>`:""}${FR.res?`<span class="mrow" style="padding:2px 0"><span>Für Sparziele reserviert</span><span>-${hn(FR.res)}</span></span>`:""}${FR.free>0?`Das sind etwa ${hc(Math.floor(FR.free/FR.days))} pro Tag.<br>`:""}Fixkosten zählen hier nur mit Zahltag (Sparen → In 5 Jahren → Fixkosten).</span>`:`<span style="display:block;font-size:11px;color:var(--navyish);font-weight:500">Tippe für die Rechnung</span>`}</button>`:""}</div>
 <div class="card" style="margin-top:12px"><button class="acc" id="btccard" style="width:100%"><span>Bitcoin<small>${H()?"••••":bfmt(btcSats())} BTC</small></span><span style="text-align:right">${hn(bv)}${pct!==null?`<small style="color:${pct>=0?"#1F7A4D":"#B4533A"}">${pct>=0?"+":"-"}${(Math.floor(Math.abs(pct))/10).toFixed(1)} %</small>`:""}</span></button>
-${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${hc(inv)}${(()=>{const s=db.btc.reduce((x,b)=>x+b.sats,0)+(op().chf>0?op().sats:0);return inv>0&&s>0?" · Ø Kaufkurs "+hc(Math.floor(inv*1e8/s)):""})()}${inv>0?(()=>{const s=db.btc.reduce((x,b)=>x+b.sats,0)+(op().chf>0?op().sats:0),v=Math.floor(s*PRICE/1e8);return`<br><span style="color:${v>=inv?"#1F7A4D":"#B4533A"}">${H()?"Gewinn/Verlust CHF ••••":(v>=inv?"Gewinn ":"Verlust ")+chf(Math.abs(v-inv))+" seit Start"}</span>`})():""}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
+${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${hc(inv)}${inv>0&&P0.cs>0?" · Ø Kaufkurs "+hc(Math.floor(inv*1e8/P0.cs)):""}${inv>0?(()=>{const v=Math.floor(P0.cs*PRICE/1e8);return`<br><span style="color:${v>=inv?"#1F7A4D":"#B4533A"}">${H()?"Gewinn/Verlust CHF ••••":(v>=inv?"Gewinn ":"Verlust ")+chf(Math.abs(v-inv))+" auf dem Bestand"}</span>`})():""}${db.btc.some(b=>b.sale)?`<br>Aus Verkäufen ${H()?"CHF ••••":(P0.real>=0?"Gewinn ":"Verlust ")+chf(Math.abs(P0.real))}`:""}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
 <div class="mrow" style="border-top:1px solid var(--line);font-size:13px;color:var(--muted);align-items:center;padding:2px 4px 2px 16px;margin-top:8px"><span>Beispielkurs ${chf(PRICE)} · ${new Date().getDate()}.${new Date().getMonth()+1}. · Bitpanda</span><button class="icon" style="color:var(--navyish)" id="refresh" aria-label="Kurs aktualisieren">${ic("refresh")}</button></div>
 <button class="link" id="btcopen" style="padding:16px;border-top:1px solid var(--line);width:100%;text-align:left;font-size:13px">${db.btcOpen?`Startbestand ${bfmt(db.btcOpen.sats)} BTC ändern`:"Bisherigen Bestand eintragen"}</button></div>
 <div class="sec">${monthName(mk)}</div><div class="card stats"><div><small>Einnahmen</small><b>${hn(inc)}</b></div><div><small>Ausgaben</small><b>${hn(ex)}</b></div><div><small>Sparquote</small><b style="color:${inc>0&&sv>=0?"#1F7A4D":"inherit"}">${H()?"••":inc>0?Math.trunc(sv*100/inc)+" %":"–"}</b></div></div>
@@ -202,7 +226,7 @@ if(act){const s=l.reduce((x,b)=>x+signed(b),0);const head=`<div class="mrow" sty
  const g={};l.forEach(b=>(g[monthKey(b.date)]??=[]).push(b));return top+head+Object.entries(g).map(([k,a])=>{const s=a.reduce((x,b)=>x+signed(b),0);return`<div class="mhead"><span>${monthName(k)}</span><span>${s>0?"+":""}${hc(s)}</span></div><div class="card">${a.map(row).join("")}</div>`}).join("")}
 const g={};l.forEach(b=>(g[monthKey(b.date)]??=[]).push(b));
 return top+Object.entries(g).map(([k,a])=>{const s=a.reduce((x,b)=>x+signed(b),0);return`<div class="mhead"><span>${monthName(k)}</span><span>${s>0?"+":""}${hc(s)}</span></div><div class="card">${a.map(row).join("")}</div>`}).join("")},
-savings:()=>{const mk=sm,m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),bm=sum("BTC"),sv=inc-ex,rate=inc>0?Math.round(sv*100/inc):null;
+savings:()=>{const mk=sm,m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),bm=m.filter(b=>b.type==="BTC"&&!b.sale).reduce((s,b)=>s+b.amount,0),sv=inc-ex,rate=inc>0?Math.round(sv*100/inc):null;
 const sp={};m.filter(b=>b.type==="EXPENSE").forEach(b=>sp[b.cat||"Ohne Kategorie"]=(sp[b.cat||"Ohne Kategorie"]||0)+b.amount);
 const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&c.budget>0&&(!c.hidden||sp[c.name]));const nob=Object.entries(sp).filter(([n])=>!bud.some(c=>c.name===n)).sort((a,b)=>b[1]-a[1]);
 const brow=(n,s,b,bold)=>{const r=b?s/b:0,col=r>1?"#B4533A":r>=.8?"#D4AF37":"var(--navyish)",l=b-s;return`<div style="padding:12px 20px"><div class="mrow" style="padding:0;${bold?"font-weight:600":""}"><span>${esc(n)}</span><span style="color:var(--muted);font-size:14px;font-weight:400">${hn(s)} / ${hn(b)}</span></div><div style="height:8px;border-radius:4px;background:light-dark(#EEF0F4,#1E2A44);margin-top:8px;overflow:hidden"><div style="height:100%;width:${Math.min(100,r*100)}%;background:${col};border-radius:4px"></div></div><div style="font-size:12px;margin-top:4px;color:${l>=0?"var(--muted)":"#B4533A"}">${l>=0?"Noch "+hc(l)+" übrig":hc(-l)+" überschritten"}</div></div>`};
@@ -210,12 +234,22 @@ const cur=monthKey(today());
 return`<div class="top"><h2>Sparen</h2></div>
 <div class="mrow" style="padding:0 8px;align-items:center"><button class="link" style="padding:12px" id="mprev">‹ Zurück</button><b>${monthName(mk)}</b><button class="link" style="padding:12px;${mk>=cur?"opacity:.35":""}" id="mnext" ${mk>=cur?"disabled":""}>Weiter ›</button></div>
 <div class="hero"><div style="font-size:13px;color:#AEB8CC">Gespart im ${MON[+mk.slice(5)-1]}</div><div class="big">${hc(sv)}</div><div style="opacity:.8;font-size:14px;margin-top:4px">${rate!==null?`Sparquote ${rate} % deiner Einnahmen`:"Noch keine Einnahmen in diesem Monat"}</div>
-<div style="display:flex;gap:24px;margin-top:16px;flex-wrap:wrap">${[["Einnahmen",inc],["Ausgaben",ex],...(bm?[["davon Bitcoin",bm]]:[])].map(([l,v])=>`<div><div style="font-size:12px;opacity:.7">${l}</div><b>${hn(v)}</b></div>`).join("")}</div></div>
+<div style="display:flex;gap:24px;margin-top:16px;flex-wrap:wrap">${[["Einnahmen",inc],["Ausgaben",ex],...(bm?[["in Bitcoin",bm]]:[])].map(([l,v])=>`<div><div style="font-size:12px;opacity:.7">${l}</div><b>${hn(v)}</b></div>`).join("")}</div></div>
 <div class="sec">In 5 Jahren</div><div class="card"><button class="arow" id="proj"><span class="t">Sparprojektion<small>${plan().ready?"Mit Lohn, Fixkosten und Bitcoin-Sparplan":"Monatslohn und Fixkosten eintragen und sehen, wie viel du in 5 Jahren hast"}</small></span>${plan().ready?`<b class="v" style="font-weight:600">${hn(plan().pts.at(-1).total)}</b>`:""}${ic("chev")}</button></div>
+${goalsHtml()}
 <div class="sechead"><div class="sec">Budgets</div><button class="link" id="editcats">Bearbeiten</button></div>
 <div class="card" style="padding:8px 0">${bud.length?brow("Alle Budgets",bud.reduce((s,c)=>s+(sp[c.name]||0),0),bud.reduce((s,c)=>s+c.budget,0),1)+bud.map(c=>brow(c.name,sp[c.name]||0,c.budget)).join(""):`<div style="padding:12px 20px"><b>Noch keine Budgets</b><p style="color:var(--muted);font-size:14px">Lege fest, wie viel du pro Monat z. B. für Lebensmittel oder Restaurant ausgeben willst.</p><button class="link" id="editcats2" style="padding:0">Budgets festlegen</button></div>`}</div>
 ${nob.length?`<div class="sec">Ausgaben ohne Budget</div><div class="card">${nob.map(([n,v])=>`<div class="mrow"><span>${esc(n)}</span><span>${hc(v)}</span></div>`).join("")}</div>`:""}
 ${charts(m)}`}};
+const MONL=m=>MON[+m.slice(5)-1]+" "+m.slice(0,4);
+const goalPer=g=>{if(!g.month)return null;const l=g.target-g.saved;if(l<=0)return 0;const n=new Date(),k=(+g.month.slice(0,4)-n.getFullYear())*12+(+g.month.slice(5)-1-n.getMonth())+1;return Math.ceil(l/Math.max(1,k))};
+function goalsHtml(){const G=db.goals,head=`<div class="sechead"><div class="sec">Sparziele</div><button class="link" data-goal="new">Neues Ziel</button></div>`;
+ if(!G.length)return head+`<button class="card" data-goal="new" style="display:block;width:calc(100% - 32px);text-align:left;padding:16px"><b style="font-weight:500">Wofür sparst du?</b><small style="display:block;color:var(--muted);font-size:13px">Lege ein Ziel an, z. B. Ferien oder ein neues Velo. Die App zeigt, wie viel du pro Monat zurücklegen musst.</small></button>`;
+ const cm=today().slice(0,7);
+ return head+`<div class="card">${G.map((g,i)=>{const r=Math.min(1,g.saved/g.target),ok=g.saved>=g.target,per=goalPer(g);return`<div style="padding:14px 16px 0;${i?"border-top:1px solid var(--line)":""}"><button data-goal="${g.id}" style="display:block;width:100%;text-align:left"><span class="mrow" style="padding:0"><span style="font-weight:500">${esc(g.name)}</span><span style="color:var(--muted);font-size:14px">${hn(g.saved)} / ${hn(g.target)}</span></span><span style="display:block;height:8px;border-radius:4px;background:light-dark(#EEF0F4,#1E2A44);margin-top:8px;overflow:hidden"><span style="display:block;height:100%;width:${r*100}%;background:${ok?"#1F7A4D":"#D4AF37"};border-radius:4px"></span></span><small style="display:block;margin-top:4px;font-size:12px;color:${ok?"#1F7A4D":"var(--muted)"}">${ok?"Ziel erreicht":g.month&&g.month<cm?"Termin "+MONL(g.month)+" ist vorbei, noch "+hc(g.target-g.saved)+" offen":g.month?"Bis "+MONL(g.month)+": "+hc(per)+" pro Monat":"Noch "+hc(g.target-g.saved)+" offen, ohne Termin"}</small></button><div style="display:flex;gap:4px"><button class="link" style="padding:10px 8px 10px 0;font-weight:600" data-gin="${g.id}">Einzahlen</button>${g.saved>0?`<button class="link" style="padding:10px 8px;color:var(--muted)" data-gout="${g.id}">Entnehmen</button>`:""}</div></div>`}).join("")}</div><p style="font-size:13px;color:var(--muted);margin:8px 24px 0">Das Geld bleibt auf deinem Konto. Es wird für das Ziel reserviert und bei «Frei bis zum Lohn» abgezogen.</p>`}
+function goalDlg(id){const g=id?db.goals.find(x=>x.id===id):null;fd={gid:id,n:g?g.name:"",t:g?num(g.target):"",s:g&&g.saved?num(g.saved):"",m:g?g.month:null};drawGoal()}
+function drawGoal(){dialog(`<h3>${fd.gid?"Sparziel bearbeiten":"Neues Sparziel"}</h3><input id="fdn" placeholder="Wofür, z. B. Ferien" value="${esc(fd.n)}"><input id="fdt" inputmode="decimal" placeholder="Zielbetrag in CHF" value="${esc(fd.t)}"><input id="fds" inputmode="decimal" placeholder="Schon zurückgelegt (freiwillig)" value="${esc(fd.s)}"><p style="font-size:13px;margin:8px 0 4px">Bis wann? (freiwillig)</p>${fd.m?`<div style="display:flex;align-items:center"><button class="link" style="padding:8px 12px" data-gm="-1">‹</button><b style="flex:1;text-align:center;font-weight:400">${MONL(fd.m)}</b><button class="link" style="padding:8px 12px" data-gm="1">›</button></div><button class="link" style="padding:8px 0;color:var(--muted)" data-gm="0">Ohne Termin</button>`:`<button class="link" style="padding:8px 0" data-gm="6">Termin wählen</button>`}${fd.gid?`<div><button class="link" style="padding:8px 0;color:#B4533A" data-a="goaldel">Ziel löschen</button></div>`:""}<div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="goalsave">Speichern</button></div>`)}
+function goalMove(id,inn){const g=db.goals.find(x=>x.id===id),per=goalPer(g);fd={gid:id,inn,t:""};dialog(`<h3>${inn?"Für «"+esc(g.name)+"» zurücklegen":"Aus «"+esc(g.name)+"» entnehmen"}</h3><input id="fdt" inputmode="decimal" placeholder="Betrag in CHF">${!inn?`<p style="font-size:12px">Höchstens ${chf(g.saved)}</p>`:per>0?`<button class="link" style="padding:4px 0 8px" data-a="gper" data-v="${num(per)}">Monatsbetrag übernehmen (${chf(per)})</button>`:""}<div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="gmove">${inn?"Einzahlen":"Entnehmen"}</button></div>`)}
 const PAL=["var(--navyish)","#D4AF37","#4C6A92","#B08D57","#8FA9C9","#2B3A5C","#C9D0DC"];
 let selBar=null;
 function charts(m){
@@ -323,7 +357,8 @@ function catDlg(id){const c=id?db.cats.find(x=>x.id===id):null;f.catId=id;
 const $=id=>document.getElementById(id);
 const phone=document.querySelector(".phone"),view=$("view"),nav=$("nav"),scrim=$("scrim"),dlg=$("dlg"),snack=$("snack"),edit=$("edit"),fab=$("fab");
 let cur="overview",t;
-function toast(m){snack.textContent=m;snack.classList.add("on");clearTimeout(t);t=setTimeout(()=>snack.classList.remove("on"),2500)}
+function toast(m,undo){snack.innerHTML=`<span>${esc(m)}</span>${undo?`<button id="undo" style="color:#E8C96A;font-weight:600;padding:0 0 0 16px">Rückgängig</button>`:""}`;snack.style.pointerEvents=undo?"auto":"none";
+ if(undo)$("undo").onclick=()=>{snack.classList.remove("on");undo()};snack.classList.add("on");clearTimeout(t);t=setTimeout(()=>{snack.classList.remove("on");snack.style.pointerEvents="none"},undo?5000:2800)}
 function render(){
   view.innerHTML=views[cur]();phone.classList.toggle("navytop",cur==="overview");if(!edit.classList.contains("on"))fab.style.display=cur==="overview"?"none":"";
   nav.innerHTML=tabs.map(([id,l,i])=>`<button data-t="${id}"${id===cur?' aria-current="page"':""}><span class="pill">${ic(i)}</span>${l}</button>`).join("");
@@ -403,11 +438,11 @@ function dueDone(x,book){const t=today();
   if(x.k==="sal")db.salDone=x.m;if(x.k==="s13")db.s13Done=t.slice(0,4);if(x.k==="btc")db.btcDone=x.date;
   if(x.k==="fix"){const fx=db.fixed.find(y=>y.id===x.id);if(fx)fx.next=nextDue(fx.next,fx.iv,fx.day)}
   if(book&&x.k!=="btc")db.bookings.push({id:db.next++,kind:x.type,amount:x.amount,date:x.date,cat:x.cat||null,note:x.k==="fix"?x.title:""});store()}
-const lastBtc=()=>{const l=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];return l?num(l.chf):""};
+const lastBtc=()=>{const l=[...db.btc].filter(b=>!b.sale).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];return l?num(l.chf):""};
 function openEdit(id,btcId,newBtc,pre){
   const b=id?db.bookings.find(x=>x.id===id):null,x=btcId?db.btc.find(y=>y.id===btcId):null;
   f=b?{id:b.id,kind:b.kind,amt:num(b.amount),date:b.date,cat:b.cat,note:b.note,tried:false}
-   :x?{id:x.id,kind:"BTC",amt:num(x.chf),sats:bfmt(x.sats),date:x.date,note:x.note,tried:false,edit:true}
+   :x?{id:x.id,kind:"BTC",amt:num(x.chf),sats:bfmt(x.sats),date:x.date,note:x.note,tried:false,edit:true,sale:!!x.sale,sale0:!!x.sale,sats0:x.sats}
    :pre?{id:null,kind:pre.type,amt:pre.amount?num(pre.amount):"",sats:"",date:pre.date,cat:pre.cat||null,note:pre.k==="fix"?pre.title:"",tried:false,due:pre}
    :{id:null,kind:newBtc?"BTC":"EXPENSE",amt:newBtc?lastBtc():"",sats:"",date:today(),cat:null,note:"",tried:false};
   drawEdit();edit.classList.add("on");fab.style.display=nav.style.display="none";phone.classList.remove("navytop");
@@ -415,20 +450,23 @@ function openEdit(id,btcId,newBtc,pre){
 }
 function recentCats(kind){const all=db.cats.filter(c=>c.kind===kind&&!c.hidden).map(c=>c.name);const r=[];sorted().filter(b=>b.type===kind&&b.cat).forEach(b=>{if(r.length<4&&!r.includes(b.cat)&&all.includes(b.cat))r.push(b.cat)});return[...r,...all.filter(c=>!r.includes(c))]}
 function drawEdit(){
-  const ok=(parse(f.amt)||0)>0,bt=f.kind==="BTC",sok=(bparse(f.sats||"")||0)>0;
+  const ok=(parse(f.amt)||0)>0,bt=f.kind==="BTC",sok=(bparse(f.sats||"")||0)>0,own=f.id&&f.sale0?f.sats0:0,av=btcSats()+own,tm=bt&&f.sale&&sok&&bparse(f.sats)>av;
   const opts=!f.id?[["EXPENSE","Ausgabe"],["INCOME","Einnahme"],["BTC","Bitcoin"]]:bt?[]:[["EXPENSE","Ausgabe"],["INCOME","Einnahme"]];
-  edit.innerHTML=`<div class="ebar"><button data-a="cancel">Abbrechen</button><h3>${!f.id?"Neue Buchung":bt?"Bitcoin-Kauf bearbeiten":"Buchung bearbeiten"}</h3></div>
+  edit.innerHTML=`<div class="ebar"><button data-a="cancel">Abbrechen</button><h3>${!f.id?"Neue Buchung":bt&&f.sale?"Bitcoin-Verkauf bearbeiten":bt?"Bitcoin-Kauf bearbeiten":"Buchung bearbeiten"}</h3></div>
   <div class="ebody">
    ${opts.length?`<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr)">${opts.map(([k,l])=>`<button data-k="${k}" aria-pressed="${f.kind===k}">${l}</button>`).join("")}</div>`:""}
-   <label class="fld">${bt?"Bezahlt in CHF, inkl. Gebühren":"Betrag in CHF"}<input class="big" id="amt" inputmode="decimal" value="${esc(f.amt)}"></label>${bt&&!(f.tried&&!ok)?`<div class="fld">So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr</div>`:""}
+   ${!f.id&&!bt&&db.favs.length?`<div><div style="font-weight:500;margin-bottom:8px">Favoriten</div><div class="chips">${db.favs.map(x=>`<button data-fav="${x.id}">${esc(x.note||x.cat||(x.kind==="INCOME"?"Einnahme":"Ausgabe"))} ${num(x.amount)}</button>`).join("")}</div><div class="fld" style="margin-top:4px">Lange drücken entfernt einen Favoriten (hier: Doppelklick).</div></div>`:""}
+   ${bt?`<div class="seg" style="grid-template-columns:1fr 1fr">${[[0,"Kauf"],[1,"Verkauf"]].map(([v,l])=>`<button data-sale="${v}" aria-pressed="${!!f.sale===!!v}">${l}</button>`).join("")}</div>`:""}
+   <label class="fld">${bt&&f.sale?"Erhalten in CHF, nach Gebühren":bt?"Bezahlt in CHF, inkl. Gebühren":"Betrag in CHF"}<input class="big" id="amt" inputmode="decimal" value="${esc(f.amt)}"></label>${bt&&!(f.tried&&!ok)?`<div class="fld">${f.sale?"So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs.":"So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr"}</div>`:""}
    ${f.tried&&!ok?`<div class="err">Bitte einen Betrag grösser als 0 eingeben</div>`:""}
-   ${bt?`<label class="fld">Erhaltene Menge in BTC<input id="sats" inputmode="decimal" value="${esc(f.sats||"")}"></label>
-   <div class="${f.tried&&!sok?"err":"fld"}">${f.tried&&!sok?"Bitte die Menge eingeben, z. B. 0.00123456":"Wie in deiner Kauf-App angezeigt (nach Gebühren)"}</div>
+   ${bt?`<label class="fld">${f.sale?"Verkaufte Menge in BTC":"Erhaltene Menge in BTC"}<input id="sats" inputmode="decimal" value="${esc(f.sats||"")}"></label>
+   <div class="${(f.tried&&!sok)||tm?"err":"fld"}">${f.tried&&!sok?"Bitte die Menge eingeben, z. B. 0.00123456":tm?"Du hast nur "+bfmt(av)+" BTC. Stimmt die Menge?":f.sale?"Wie in deiner App angezeigt. Du hast "+bfmt(av)+" BTC.":"Wie in deiner Kauf-App angezeigt (nach Gebühren)"}</div>
    ${ok?`<button class="link" style="justify-self:start;padding:6px 0" data-a="est">Mit aktuellem Kurs schätzen (${chf(PRICE)})</button>`:""}`:""}
    <label class="fld">Datum<input type="date" id="dt" value="${f.date}"></label>
    ${bt?"":`<div><div style="font-weight:500;margin-bottom:8px">Kategorie</div><div class="chips">${recentCats(f.kind).map(c=>`<button data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div></div>`}
    <label class="fld">Notiz (freiwillig)<input id="nt" value="${esc(f.note)}"></label>
-   ${f.id?`<button class="del" data-a="del">${bt?"Kauf löschen":"Buchung löschen"}</button>`:""}
+   ${!bt&&ok?`<button class="link" style="justify-self:start;padding:6px 0" data-a="fav">Als Favorit merken</button>`:""}
+   ${f.id?`<button class="del" data-a="del">${bt&&f.sale?"Verkauf löschen":bt?"Kauf löschen":"Buchung löschen"}</button>`:""}
   </div><button class="save" data-a="save">Speichern</button>`;
 }
 function closeEdit(){edit.classList.remove("on");fab.style.display=nav.style.display="";render()}
@@ -441,6 +479,9 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   if(b.dataset.suwd!==undefined){su.wd=b.dataset.suwd?+b.dataset.suwd:null;drawSetup();return}
   if(b.dataset.a==="setup"){openSetup();return}
   if(b.dataset.k&&b.dataset.k!==f.kind){f.kind=b.dataset.k;f.cat=null;if(f.kind==="BTC"&&!f.amt)f.amt=lastBtc();drawEdit()}
+  else if(b.dataset.sale!==undefined){const v=b.dataset.sale==="1";if(v!==!!f.sale){f.sale=v;if(v&&!f.id&&f.amt===lastBtc())f.amt="";drawEdit()}}
+  else if(b.dataset.fav){if(e.detail>=2){const x=db.favs.find(y=>y.id===+b.dataset.fav);db.favs=db.favs.filter(y=>y!==x);store();drawEdit();toast("Favorit entfernt",()=>{db.favs.push(x);store();drawEdit()})}else{const x=db.favs.find(y=>y.id===+b.dataset.fav);if(x){f.kind=x.kind;f.amt=num(x.amount);f.cat=x.cat;f.note=x.note;drawEdit()}}}
+  else if(b.dataset.a==="fav"){const v=parse(f.amt),n=f.note.trim();if(db.favs.some(x=>x.kind===f.kind&&x.cat===f.cat&&x.amount===v&&x.note===n))toast("Ist schon ein Favorit");else{db.favs.push({id:db.nextFav++,kind:f.kind,cat:f.cat,amount:v,note:n});store();toast("Als Favorit gespeichert")}}
   else if(b.dataset.a==="est"){f.sats=bfmt(Math.floor(parse(f.amt)*1e8/PRICE));drawEdit()}
   else if(b.dataset.c){f.cat=f.cat===b.dataset.c?null:b.dataset.c;drawEdit()}
   else if(b.dataset.a==="screset"){db.scR=0;db.scB=0;store();const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openProj();const sc2=edit.querySelector("div[style*='overflow-y']");if(sc2)sc2.scrollTop=y}
@@ -464,17 +505,21 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.bwd!==undefined){const d=b.dataset.bwd?+b.dataset.bwd:null;db.btcDay=d;if(d)db.btcDone=lastWd(d);store();openSettings()}
   else if(b.dataset.a==="lock"){db.lock=!db.lock;store();openSettings();toast(db.lock?"In der App fragt das Handy jetzt nach Fingerabdruck oder PIN. Hier: Seite neu laden zum Ausprobieren.":"App-Sperre aus")}
   else if(b.dataset.a==="reset2"){db=sample();store();closeEdit();toast("Beispieldaten wiederhergestellt")}
-  else if(b.dataset.a==="del")dialog(`<h3>${f.kind==="BTC"?"Bitcoin-Kauf löschen?":"Buchung löschen?"}</h3><p>Das kann nicht rückgängig gemacht werden.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="dodel">Löschen</button></div>`);
-  else if(b.dataset.a==="save"&&f.kind==="BTC"){const v=parse(f.amt),q=bparse(f.sats||"");if(!(v>0)||!(q>0)){f.tried=true;drawEdit();return}
-    const rec={chf:v,sats:q,date:f.date,note:f.note.trim()};
+  else if(b.dataset.a==="del"){const bt=f.kind==="BTC",L=bt?db.btc:db.bookings,x=L.find(y=>y.id===f.id);if(bt)db.btc=db.btc.filter(y=>y!==x);else db.bookings=db.bookings.filter(y=>y!==x);store();closeEdit();toast(bt?(x.sale?"Verkauf gelöscht":"Kauf gelöscht"):"Buchung gelöscht",()=>{(bt?db.btc:db.bookings).push(x);store();render()})}
+  else if(b.dataset.a==="save"&&f.kind==="BTC"){const v=parse(f.amt),q=bparse(f.sats||"");if(!(v>0)||!(q>0)||(f.sale&&q>btcSats()+(f.sale0?f.sats0:0))){f.tried=true;drawEdit();return}
+    const rec={chf:v,sats:q,date:f.date,note:f.note.trim(),sale:!!f.sale};
     if(f.id)Object.assign(db.btc.find(x=>x.id===f.id),rec);else db.btc.push({id:db.nextBtc++,...rec});
-    if(f.due)dueDone(f.due,false);store();closeEdit();toast("Gespeichert")}
+    if(f.due&&!f.sale)dueDone(f.due,false);store();closeEdit();toast("Gespeichert")}
   else if(b.dataset.a==="save"){const v=parse(f.amt);if(!(v>0)){f.tried=true;drawEdit();return}
     const rec={kind:f.kind,amount:v,date:f.date,cat:f.cat,note:f.note.trim()};
     if(f.id)Object.assign(db.bookings.find(x=>x.id===f.id),rec);else db.bookings.push({id:db.next++,...rec});
-    if(f.due){if(f.due.k==="sal"&&f.cat)db.salCat=f.cat;dueDone(f.due,false)}store();closeEdit();toast("Gespeichert")}
+    if(f.due){if(f.due.k==="sal"&&f.cat)db.salCat=f.cat;dueDone(f.due,false)}store();closeEdit();
+    // B29: Budget-Hinweis nach einer Ausgabe
+    const c=f.kind==="EXPENSE"&&db.cats.find(x=>x.name===f.cat&&x.kind==="EXPENSE"&&x.budget>0);
+    if(c){const mk=f.date.slice(0,7),sp=db.bookings.filter(x=>x.kind==="EXPENSE"&&x.cat===c.name&&x.date.slice(0,7)===mk).reduce((s,x)=>s+x.amount,0),l=c.budget-sp,mn=MON[+mk.slice(5)-1];
+      toast(H()?`${c.name}: ${Math.floor(sp*100/c.budget)} % vom Budget im ${mn} gebraucht`:l>=0?`${c.name}: noch ${chf(l)} übrig im ${mn}`:`${c.name}: ${chf(-l)} über dem Budget im ${mn}`)}else toast("Gespeichert")}
 });
-dlg.addEventListener("input",e=>{if(e.target.id==="fdt")fd.t=e.target.value;if(e.target.id==="fdn")fd.n=e.target.value;if(e.target.id==="fdd")fd.day=e.target.value;if(e.target.id==="fdend")fd.end=e.target.value;if(e.target.id==="fdnx")fd.next=e.target.value});
+dlg.addEventListener("input",e=>{if(e.target.id==="fdt")fd.t=e.target.value;if(e.target.id==="fdn")fd.n=e.target.value;if(e.target.id==="fdd")fd.day=e.target.value;if(e.target.id==="fdend")fd.end=e.target.value;if(e.target.id==="fdnx")fd.next=e.target.value;if(e.target.id==="fds")fd.s=e.target.value});
 dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let a=b.dataset.a;
   if(a==="s13"){fd.s13=!fd.s13;b.setAttribute("aria-checked",fd.s13)}
   if(a==="savg"){fd.avg=!fd.avg;b.setAttribute("aria-checked",fd.avg)}
@@ -490,6 +535,11 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="varsave"){const v=fd.t.trim()?parse(fd.t):null;if(fd.t.trim()&&v===null){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.varOv=v;store();close();openProj()}
   if(a==="fixsave"){const v=parse(fd.t);if(!fd.n.trim()||!(v>0)){$("fderr").textContent="Bitte Bezeichnung und gültigen Betrag eingeben";return}const rec={name:fd.n.trim(),amount:v,iv:fd.iv,cat:fd.cat,next:fd.next||null,day:fd.next?+fd.next.slice(8):null,end:fd.end||null};if(fd.id)Object.assign(db.fixed.find(y=>y.id===fd.id),rec);else db.fixed.push({id:db.nextFix++,...rec});store();close();openProj()}
   if(a==="fixdel"){db.fixed=db.fixed.filter(y=>y.id!==fd.id);store();close();openProj()}
+  if(b.dataset.gm!==undefined){const k=+b.dataset.gm;if(k===0)fd.m=null;else if(!fd.m||k===6){const n=new Date();fd.m=iso(new Date(n.getFullYear(),n.getMonth()+6,1)).slice(0,7)}else{const[y,mo]=fd.m.split("-").map(Number),d=iso(new Date(y,mo-1+k,1)).slice(0,7);if(d>=today().slice(0,7))fd.m=d}drawGoal();return}
+  if(a==="goalsave"){const t=parse(fd.t),sv=fd.s.trim()?parse(fd.s):0;if(!fd.n.trim()||!(t>0)||sv===null||sv<0){$("fderr").textContent="Bitte Namen und gültigen Zielbetrag eingeben";return}const rec={name:fd.n.trim(),target:t,saved:sv,month:fd.m};if(fd.gid)Object.assign(db.goals.find(x=>x.id===fd.gid),rec);else db.goals.push({id:db.nextGoal++,...rec});store();close();render();return}
+  if(a==="goaldel"){const g=db.goals.find(x=>x.id===fd.gid);db.goals=db.goals.filter(x=>x!==g);store();close();render();toast("Sparziel «"+g.name+"» gelöscht",()=>{db.goals.push(g);store();render()});return}
+  if(a==="gper"){$("fdt").value=b.dataset.v;fd.t=b.dataset.v;return}
+  if(a==="gmove"){const g=db.goals.find(x=>x.id===fd.gid),v=parse(fd.t);if(!(v>0)||(!fd.inn&&v>g.saved)){$("fderr").textContent=fd.inn?"Bitte einen gültigen Betrag eingeben":"Höchstens "+chf(g.saved);return}g.saved=Math.max(0,g.saved+(fd.inn?v:-v));store();close();const y=view.scrollTop;render();view.scrollTop=y;return}
   if(a==="close")close();
   if(a==="ob"){const t=$("ob").value.trim(),v=t?parse(t):0;if(v===null){$("oberr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.opening=v;store();close();render()}
   if(a==="dodel"){if(f.kind==="BTC")db.btc=db.btc.filter(x=>x.id!==f.id);else db.bookings=db.bookings.filter(x=>x.id!==f.id);store();close();closeEdit();toast("Gelöscht")}
@@ -512,6 +562,10 @@ view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   if(b.id==="bqtoggle"){bq=bq.open?{open:false,q:"",type:"",cat:"",per:""}:{...bq,open:true};render();if(bq.open)$("bqq").focus();return}
   if(b.id==="bqreset"){bq={open:true,q:"",type:"",cat:"",per:""};render();return}
   if(b.dataset.bq){bq[b.dataset.bq]=b.dataset.v;if(b.dataset.bq==="type")bq.cat="";render();return}
+  if(b.id==="freebtn"){freeOpen=!freeOpen;const y=view.scrollTop;render();view.scrollTop=y;return}
+  if(b.id==="revok"){const n=new Date();db.revDone=iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7);store();render();return}
+  if(b.dataset.goal){goalDlg(b.dataset.goal==="new"?null:+b.dataset.goal);return}
+  if(b.dataset.gin||b.dataset.gout){goalMove(+(b.dataset.gin||b.dataset.gout),!!b.dataset.gin);return}
   if(b.dataset.dbook){dueDone(dueList()[+b.dataset.dbook],true);render();toast("Gebucht")}else if(b.dataset.dskip){dueDone(dueList()[+b.dataset.dskip],false);render();toast("Übersprungen")}else if(b.dataset.dedit){openEdit(null,null,false,dueList()[+b.dataset.dedit])}else if(b.id==="eye"){db.hide=!db.hide;store();render()}else if(b.id==="qadd")openEdit(null);else if(b.id==="qbtc")openEdit(null,null,true);else if(b.id==="qbud")navTo("savings");else if(b.id==="proj")openProj();else
   if(b.id==="gear"||b.id==="gear2"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.dataset.bar){selBar=+b.dataset.bar;const y=view.scrollTop;render();view.scrollTop=y}else if(b.id==="editcats"||b.id==="editcats2")openCats();else if(b.id==="mprev"||b.id==="mnext"){const[y,mo]=sm.split("-").map(Number),d=new Date(y,mo-1+(b.id==="mprev"?-1:1),1);sm=iso(d).slice(0,7);render()}else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
 nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render();view.scrollTop=0}};
