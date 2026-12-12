@@ -5,7 +5,11 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.printToString
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -35,7 +39,27 @@ class AppFlowTest {
     }
 
     @get:Rule
-    val rule = createAndroidComposeRule<MainActivity>()
+    val rule = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    /** Leere App starten: Datenbank und Einstellungen von früheren Tests weg */
+    private fun launch() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        ctx.deleteDatabase("spendsense.db")
+        listOf("ui", "btc_price", "backup", "lock").forEach { ctx.getSharedPreferences(it, 0).edit().clear().commit() }
+        ctx.filesDir.parentFile?.resolve("shared_prefs")?.listFiles()?.forEach { it.delete() }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @org.junit.After
+    fun close() { scenario?.close() }
+
+    private fun tree(): String = runCatching {
+        rule.onAllNodes(isRoot()).fetchSemanticsNodes().indices.joinToString("\n---\n") { i ->
+            rule.onAllNodes(isRoot())[i].printToString()
+        }
+    }.getOrElse { "(kein Baum: ${it.message})" }
 
     private val monthName = Dates.month(YearMonth.now()).substringBefore(" ")
 
@@ -48,7 +72,7 @@ class AppFlowTest {
         try {
             rule.waitUntil(10_000) { exists(text, substring) }
         } catch (e: Throwable) {
-            throw AssertionError("Nicht gefunden: \"$text\"", e)
+            throw AssertionError("Nicht gefunden: \"$text\"\n" + tree(), e)
         }
     }
 
@@ -56,7 +80,7 @@ class AppFlowTest {
         try {
             rule.waitUntil(10_000) { !exists(text, substring) }
         } catch (e: Throwable) {
-            throw AssertionError("Sollte weg sein: \"$text\"", e)
+            throw AssertionError("Sollte weg sein: \"$text\"\n" + tree(), e)
         }
     }
 
@@ -87,6 +111,7 @@ class AppFlowTest {
 
     /** Ersteinrichtung mit Kontostand, Rest überspringen */
     private fun setup(balance: String = "2500") {
+        launch()
         click("Neu beginnen")
         type("Aktueller Kontostand in CHF", balance)
         click("Weiter")
