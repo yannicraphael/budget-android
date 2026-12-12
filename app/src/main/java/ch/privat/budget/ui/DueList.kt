@@ -1,0 +1,112 @@
+package ch.privat.budget.ui
+
+import ch.privat.budget.data.BookingKind
+import ch.privat.budget.data.Category
+import ch.privat.budget.data.FixedCost
+import ch.privat.budget.data.SavingsGoal
+import ch.privat.budget.data.SettingKeys
+import ch.privat.budget.util.Recurring
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * Was ist heute «Fällig»? (F19: aus dem ViewModel herausgelöst, damit es getestet werden kann.)
+ * Lohn, 13. Monatslohn, Fixkosten mit Termin, Bitcoin-Kauftag und nach dem Lohn die Sparziele (B33).
+ * Läuft nur beim Öffnen der App, nie im Hintergrund.
+ */
+object DueList {
+    /** [open] = anzeigen, [matched] = schon von Hand gebucht, wird still abgehakt (F9) */
+    data class Result(val open: List<DueItem>, val matched: List<DueItem>)
+
+    fun compute(
+        settings: Map<String, String>,
+        fixed: List<FixedCost>,
+        entries: List<Entry>,
+        categories: List<Category>,
+        lastBtcAmount: Long?,
+        goalList: List<SavingsGoal>,
+        now: LocalDate,
+    ): Result {
+        val items = mutableListOf<DueItem>()
+        val salary = settings[SettingKeys.SALARY]?.toLongOrNull()?.takeIf { it > 0 }
+        val salaryDay = settings[SettingKeys.SALARY_DAY]?.toIntOrNull()
+        val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
+        // Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie
+        val lohnCat = salaryCategoryId(settings, categories)
+        if (salary != null && salaryDay != null) {
+            val done = settings[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+            val open = Recurring.openSalaryMonths(now, salaryDay, done)
+            open.firstOrNull()?.let { m ->
+                val title = if (m == YearMonth.from(now)) "Lohn" else "Lohn " + m.format(monthTitleFmt)
+                // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
+                items += DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
+            }
+            // 13. Monatslohn: im Dezember, verpasst auch noch im Januar und Februar
+            val dec = if (now.monthValue == 12) YearMonth.of(now.year, 12) else YearMonth.of(now.year - 1, 12)
+            val done13 = settings[SettingKeys.SALARY13_DONE]?.toIntOrNull()
+            val date13 = Recurring.salaryDate(dec, salaryDay)
+            val inWindow = now.monthValue == 12 || now.monthValue <= 2
+            if (settings[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
+                val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
+                items += DueItem(DueKind.SALARY13, "13. Monatslohn", 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)
+            }
+        }
+        fixed.forEach { f ->
+            val d = f.nextDue?.let { LocalDate.ofEpochDay(it) }
+            if (d != null && f.dueDay != null && !f.payDate(d).isAfter(now) && f.activeIn(YearMonth.from(d))) {
+                // Wie viele weitere Zahlungen sind seither schon fällig?
+                var more = 0
+                var n = Recurring.nextDue(d, f.dueDay, f.intervalMonths)
+                while (!f.payDate(n).isAfter(now) && more < 12 && f.activeIn(YearMonth.from(n))) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
+                // Daueraufträge am Wochenende: Erinnerung und Buchungsdatum am Freitag davor
+                items += DueItem(DueKind.FIXED, f.name, f.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more)
+            }
+        }
+        val weekday = settings[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
+        if (weekday != null) {
+            val done = settings[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
+            val open = Recurring.openWeekdays(now, DayOfWeek.of(weekday), done)
+            open.firstOrNull()?.let { d ->
+                items += DueItem(DueKind.BTC, "Bitcoin-Kauf", lastBtcAmount ?: 0, d, EntryType.BTC, null, more = open.size - 1)
+            }
+        }
+        // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
+        val (matched, open) = items.partition { alreadyRecorded(it, entries) }
+        // B33: Nach dem Lohn für jedes offene Sparziel einen Betrag zum Zurücklegen vorschlagen (frei änderbar)
+        val goalItems = mutableListOf<DueItem>()
+        val lastSalary = entries.firstOrNull {
+            it.type == EntryType.INCOME && it.categoryId == lohnCat && it.date <= now.toEpochDay() && it.date >= now.minusDays(40).toEpochDay()
+        }
+        if (lastSalary != null && lohnCat != null) {
+            val salaryDate = LocalDate.ofEpochDay(lastSalary.date)
+            val period = YearMonth.from(salaryDate)
+            goalList.filter { it.saved < it.target }.forEach { g ->
+                if (settings[SettingKeys.GOAL_DONE_PREFIX + g.id] == period.toString()) return@forEach
+                val per = ch.privat.budget.ui.screens.goalPerMonth(g, YearMonth.from(now)) ?: 0
+                goalItems += DueItem(
+                    DueKind.GOAL, "Für «" + g.name + "» zurücklegen", per, salaryDate, DUE_GOAL_TYPE, null,
+                    goalId = g.id, goalPeriod = period,
+                )
+            }
+        }
+        return Result(open.sortedBy { it.date } + goalItems, matched)
+    }
+
+    /** Gibt es schon eine passende Buchung zu dieser Erinnerung? */
+    fun alreadyRecorded(d: DueItem, entries: List<Entry>): Boolean {
+        fun near(e: Entry, days: Long) = kotlin.math.abs(e.date - d.date.toEpochDay()) <= days
+        return when (d.kind) {
+            DueKind.SALARY -> entries.any { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) }
+            DueKind.SALARY13 -> entries.count { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) } >=
+                (if (d.sameCategoryAsSalary) 2 else 1)
+            DueKind.FIXED -> entries.any {
+                it.type == EntryType.EXPENSE && near(it, 5) &&
+                    kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount &&
+                    (if (d.categoryId != null) it.categoryId == d.categoryId else it.note.equals(d.title, ignoreCase = true))
+            }
+            DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
+            DueKind.GOAL -> false
+        }
+    }
+}
