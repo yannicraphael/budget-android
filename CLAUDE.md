@@ -18,12 +18,14 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - **Privatsphäre (v1.0.19):** App-Sperre (Einstellungen → Sicherheit, `ui/Privacy.kt` AppLock, BiometricPrompt mit Fingerabdruck ODER Displaysperre, sperrt beim Start und nach 2 Min. im Hintergrund; MainActivity ist darum FragmentActivity). „Beträge verbergen“ per Auge im Kopf der Übersicht (`LocalHideAmounts`, gilt für Übersicht und Buchungen, Einstellung in SharedPreferences "ui").
 - **App-Symbol:** goldenes geometrisches „S“ auf Nachtblau (`drawable/ic_launcher_foreground.xml`, gleiche Form als `BrandMark` auf dem Sperrbildschirm).
 - **Backlog:** Claude Doc „SpendSense Backlog“ (https://claude.ai/artifact/HJJLpPGQqqqSwZqBNiRsC4). Yannics Auftrag: **nach jedem Umbau die App erneut kritisch prüfen und das Backlog nachführen**, damit es immer aktuell ist (neue Punkte ergänzen, Erledigtes und Überholtes streichen).
+- **Daueraufträge / Erinnerungen (DB-Version 7):** Nichts wird automatisch gebucht; fällige Posten erscheinen beim Öffnen auf der Übersicht unter „Fällig“ mit Buchen / Ändern / Überspringen (`util/Recurring.kt`, `BudgetViewModel.due`). Lohn: Lohntag in `settings` (`salaryDay`), Yannics Lohn kommt am 22., fällt das aufs Wochenende, am Freitag davor. Fixkosten: optional `nextDue`/`dueDay` pro Position, rückt nach Buchen/Überspringen um das Intervall weiter. Bitcoin: Wochentag-Erinnerung (Einstellungen → Erinnerungen, Yannic kauft freitags). Yannic will auf Bank-Dauerauftrag an die Kauf-App + manuelle Käufe umstellen (siehe Backlog B21).
+- **Migrationstest:** `app/src/test/.../MigrationTest.kt` (Robolectric) baut jede alte DB aus `app/schemas` nach und migriert bis zur aktuellen Version; läuft bei jedem Bau.
 - **Datensicherung:** JSON-Datei (`data/Backup.kt`, Feld `format`) über die Android-Dateiauswahl; Import ersetzt alle Daten nach Rückfrage. Neue Tabellen/Spalten immer auch in Backup aufnehmen und beim Import optional lesen (ältere Sicherungen müssen einlesbar bleiben). Einstellungen hinter dem Zahnrad, Erinnerung auf der Übersicht nach 30 Tagen ohne Sicherung.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.15, DB-Version 6), immer hell (v1.0.16), Bitpanda-Kurs (v1.0.17), App-Sperre/Beträge verbergen/Symbol/Projektions-Schätzung (v1.0.19).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.15, DB-Version 6), immer hell (v1.0.16), Bitpanda-Kurs (v1.0.17), App-Sperre/Beträge verbergen/Symbol/Projektions-Schätzung (v1.0.19), Daueraufträge + Migrationstest (DB-Version 7, v1.0.22).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
@@ -45,6 +47,7 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2),
 - Room: `exportSchema` aktiv (`app/schemas`). Das Schema-JSON entsteht nur im CI-Build und wird als Release-Datei `datenbank-schema-N.json` angehängt; nach jeder Schemaänderung herunterladen und unter `app/schemas/ch.privat.budget.data.AppDatabase/` committen. Jede Schemaänderung braucht eine Migration, die bestehende Daten übernimmt. Keine `fallbackToDestructiveMigration`.
 - Keine Cloud-Sicherung (Android-Backup ausgeschaltet), kein Login. Internet nur für den Bitcoin-Kurs (siehe oben).
 - **Web-Vorschau:** `preview/index.html` ist eine klickbare Browser-Nachbildung der App, veröffentlicht als Claude-Artefakt „SpendSense Testversion“ (slug e8a88c7c-a390-490f-8c51-a7b0eb70b12c). Bei jeder neuen Funktion mitpflegen und neu veröffentlichen, damit Yannic sie vorab testen kann. Commits nur an der Vorschau mit `[skip ci]`.
+- **Während ein Release-Bau auf `main` wartet oder läuft, nichts auf andere Branches pushen:** alle Bauten teilen die Gruppe `release`, ein neuer Push verdrängt den wartenden Release-Bau (so geschehen bei v1.0.22, musste neu gestartet werden).
 - Eine Version gilt erst als fertig, wenn der GitHub-Actions-Build grün ist.
 
 ---
