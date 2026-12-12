@@ -73,11 +73,16 @@ val robolectricDir = layout.buildDirectory.dir("robolectric-jars").get().asFile
 val prepareRobolectric = tasks.register<Copy>("prepareRobolectric") {
     from(robolectricSdk)
     into(robolectricDir)
+    doLast { println("Robolectric-Pakete: " + robolectricDir.listFiles()?.joinToString { it.name }) }
 }
 tasks.withType<Test>().configureEach {
     dependsOn(prepareRobolectric)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricDir.absolutePath)
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        events("failed")
+    }
 }
 
 dependencies {
