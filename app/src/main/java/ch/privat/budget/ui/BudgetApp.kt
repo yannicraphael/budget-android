@@ -124,6 +124,12 @@ fun BudgetApp() {
         } else appear.targetState = true
     }
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
+    // Meldungen gehören zu den Hauptbereichen: Wer gleich die nächste Buchung öffnet, soll den
+    // Knopf «Speichern» nicht unter einer Meldung suchen (gefunden durch den Ablauf-Test F21)
+    androidx.compose.runtime.LaunchedEffect(onMainTab) {
+        if (!onMainTab) snackHost.currentSnackbarData?.dismiss()
+    }
+
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
 
