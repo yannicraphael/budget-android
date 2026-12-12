@@ -470,9 +470,9 @@ private fun GoalDueRow(
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (d.amount > 0) TextButton(onClick = { onBook(d) }) { Text("Zurücklegen", fontWeight = FontWeight.SemiBold) }
             TextButton(onClick = { onEdit(d) }) {
-                Text(if (d.amount > 0) "Anderer Betrag" else "Betrag wählen", fontWeight = if (d.amount > 0) FontWeight.Normal else FontWeight.SemiBold)
+                Text(if (d.amount > 0) "Ändern" else "Betrag wählen", fontWeight = if (d.amount > 0) FontWeight.Normal else FontWeight.SemiBold)
             }
-            TextButton(onClick = { onSkip(d) }) { Text("Diesmal nicht", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = { onSkip(d) }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -591,7 +591,7 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
                 style = MaterialTheme.typography.bodySmall, color = if (missingDates > 0) MaterialTheme.colorScheme.error else muted,
             )
         } else {
-            Text("Tippe für die Rechnung", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Tippe für die Rechnung", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -230,7 +230,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, onOpenMonth: () ->
         if (m.kind != YearPlan.Kind.PAST && planned) {
             if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))
             Text("Geplant", style = MaterialTheme.typography.labelMedium, color = muted)
-            DetailLine("Lohn und Bonus", m.planIncome, "+")
+            m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+") }
             m.fixedItems.forEach { (n, a, sched) -> DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
             DetailLine("Übrige Ausgaben", m.planVariable, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan, Teil vom Gesparten", m.planBtc)

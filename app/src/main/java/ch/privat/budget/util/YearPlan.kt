@@ -38,6 +38,8 @@ object YearPlan {
         val planBtc: Long,
         /** Fixkosten dieses Monats einzeln (Name, Betrag, mit Termin?) */
         val fixedItems: List<Triple<String, Long, Boolean>>,
+        /** Geplante Einnahmen einzeln (Lohn, 13. Monatslohn, Bonus) */
+        val incomeItems: List<Pair<String, Long>> = emptyList(),
     ) {
         val saved: Long get() = income - expenses
         val planExpenses: Long get() = planFixed + planVariable
@@ -63,8 +65,12 @@ object YearPlan {
                 .map { Triple(it.name, FixedSchedule.amountIn(it, m), FixedSchedule.scheduled(it)) }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
-            val planIncome = if (plan == null || kind == Kind.PAST) 0 else
-                plan.salary + (if (plan.salary13 && mv == 12) plan.salary else 0) + (if (mv == plan.bonusMonth) plan.bonus else 0)
+            val incomeItems = if (plan == null || kind == Kind.PAST) emptyList() else listOfNotNull(
+                ("Lohn" to plan.salary).takeIf { it.second > 0 },
+                ("13. Monatslohn" to plan.salary).takeIf { plan.salary13 && mv == 12 && it.second > 0 },
+                ("Bonus" to plan.bonus).takeIf { mv == plan.bonusMonth && it.second > 0 },
+            )
+            val planIncome = incomeItems.sumOf { it.second }
             Month(
                 month = m, kind = kind,
                 income = l.filter { it.income && !it.btc }.sumOf { it.amount },
@@ -75,6 +81,7 @@ object YearPlan {
                 planVariable = if (plan == null || kind == Kind.PAST) 0 else plan.variable,
                 planBtc = if (plan == null || kind == Kind.PAST) 0 else plan.btcPerMonth,
                 fixedItems = items,
+                incomeItems = incomeItems,
             )
         }
     }
