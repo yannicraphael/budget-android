@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Neu: «Was wäre, wenn» und befristete Fixkosten (Sparen → In 5 Jahren). Davor: Sicherung mit Passwort, Suche, Ø Kaufkurs. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Neu: Bonus und eigener Bitcoin-Sparplan in der Projektion (Sparen → In 5 Jahren). Davor: «Was wäre, wenn», befristete Fixkosten, Sicherung mit Passwort. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -251,12 +251,13 @@ function plan(){
   let avg=null;if(first){const ms=[1,2,3].map(i=>addM(now,-i)).filter(k=>k>=first);if(ms.length)avg=Math.trunc(ms.reduce((s,k)=>s+(ex[k]||0),0)/ms.length)}
   const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&!c.hidden&&!fc.has(c.name)).reduce((s,c)=>s+(c.budget||0),0),td=new Date(),dim=new Date(td.getFullYear(),td.getMonth()+1,0).getDate();
   const est=avg!=null?null:bud>0?bud:(td.getDate()>=7&&(ex[now]||0)>0?Math.trunc((ex[now]||0)*dim/td.getDate()):null),estB=avg==null&&bud>0;
-  const lb=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0],weekly=lb?lb.chf:null,bpm=weekly?Math.trunc(weekly*52/12):0;
+  const lb=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0],weekly=db.btcW??(lb?lb.chf:null),bpm=weekly?Math.trunc(weekly*52/12):0;
   const act=db.fixed.filter(x=>!x.end||x.end>=now),fixedPM=act.reduce((s,x)=>s+perMonth(x),0),variable=db.varOv??avg??est??0;const sm3={};entries().filter(e=>e.type==="INCOME"&&e.cat==="Lohn").forEach(e=>{const k=monthKey(e.date);sm3[k]=(sm3[k]||0)+e.amount});const sv3=Object.keys(sm3).sort().slice(-3).map(k=>sm3[k]),salAvg=sv3.length?Math.trunc(sv3.reduce((a,b)=>a+b,0)/sv3.length):null,useAvg=!!db.salAvg&&salAvg!=null,sal=useAvg?salAvg:(db.salary||0),ready=sal>0;
   const run=(r,g)=>{const pts=[];let cash=balance(),btc=btcVal();pts.push({m:now,cash,btc,total:cash+btc});const gf=Math.pow(1+g/100,1/12),y0=+now.slice(0,4);
-   for(let k=1;k<=60;k++){const m=addM(now,k),s=Math.round(sal*Math.pow(1+r/100,+m.slice(0,4)-y0)),fx=fixedPM-act.filter(x=>x.end&&m>x.end).reduce((a,x)=>a+perMonth(x),0);cash+=s+(db.s13&&m.endsWith("-12")?s:0)-fx-variable-bpm;btc=Math.round(btc*gf)+bpm;pts.push({m,cash,btc,total:cash+btc})}return pts};
+   for(let k=1;k<=60;k++){const m=addM(now,k),s=Math.round(sal*Math.pow(1+r/100,+m.slice(0,4)-y0)),fx=fixedPM-act.filter(x=>x.end&&m>x.end).reduce((a,x)=>a+perMonth(x),0);cash+=s+(db.s13&&m.endsWith("-12")?s:0)+(+m.slice(5,7)===bonM?bonus:0)-fx-variable-bpm;btc=Math.round(btc*gf)+bpm;pts.push({m,cash,btc,total:cash+btc})}return pts};
+  const bon={};entries().filter(e=>e.type==="INCOME"&&e.cat==="Bonus & 13. Monatslohn"&&e.date.slice(5,7)!=="12").forEach(e=>{const y=e.date.slice(0,4);bon[y]=(bon[y]||0)+e.amount});const bv3=Object.keys(bon).sort().slice(-3).map(k=>bon[k]),bonAvg=bv3.length?Math.trunc(bv3.reduce((a,b)=>a+b,0)/bv3.length):null,bonM=db.bonM||4,bonus=db.bonOn?(db.bonOv??bonAvg??0):0;
   const scR=db.scR||0,scB=db.scB||0,scOn=!!(scR||scB),pts=run(scR,scB),base=scOn?run(0,0):null;
-  return{ready,scR,scB,scOn,base,salAvg,useAvg,sal,avg,est,estB,variable,weekly,bpm,fixedPM,pts,saved:sal+(db.s13?Math.trunc(sal/12):0)-fixedPM-variable};
+  return{ready,scR,scB,scOn,base,bonAvg,bonM,bonus,salAvg,useAvg,sal,avg,est,estB,variable,weekly,bpm,fixedPM,pts,saved:sal+(db.s13?Math.trunc(sal/12):0)+Math.trunc(bonus/12)-fixedPM-variable};
 }
 function projChart(pts,base){
   const all=base?pts.concat(base):pts,W=320,H=160,mn=Math.min(0,...all.map(p=>Math.min(p.total,p.btc))),mx=Math.max(mn+1,...all.map(p=>Math.max(p.total,p.btc))),r=mx-mn;
@@ -280,14 +281,19 @@ function openProj(){
   <div class="sec">Annahmen pro Monat</div><div class="card">
   ${arow("sal","Monatslohn netto",[p.useAvg?"Durchschnitt der letzten Löhne":null,db.s13?"mit 13. Monatslohn im Dezember":"ohne 13. Monatslohn",db.salDay?"Erinnerung am "+db.salDay+".":""].filter(Boolean).join(" · "),p.sal?"+"+hn(p.sal):"eintragen")}
   ${arow(null,"Fixkosten",db.fixed.length?db.fixed.length+" Posten, siehe unten":"noch keine erfasst","-"+hn(p.fixedPM))}
+  ${arow("bon","Bonus",!db.bonOn?"nicht eingerechnet, tippe zum Einschalten":"jährlich im "+MONF[p.bonM-1]+(db.bonOv!=null?", eigener Wert":p.bonAvg!=null?", Durchschnitt deiner Boni":", noch kein Bonus gebucht"),db.bonOn&&p.bonus?"+"+hn(p.bonus)+" / Jahr":"–")}
   ${arow("var","Übrige Ausgaben",db.varOv!=null?"eigener Wert":p.avg!=null?"Durchschnitt der letzten Monate":p.est!=null?(p.estB?"Schätzung aus deinen Budgets, tippe für eigenen Wert":"Schätzung aus diesem Monat, tippe für eigenen Wert"):"noch zu wenig erfasst, bitte eigenen Wert eintragen","-"+hn(p.variable))}
-  ${p.bpm?arow(null,"Bitcoin-Sparplan","wöchentlich "+hc(p.weekly)+", zum heutigen Kurs",hn(p.bpm)):""}</div>
+  ${arow("btcw","Bitcoin-Sparplan",p.bpm?"wöchentlich "+hc(p.weekly)+(db.btcW!=null?", eigener Wert":", wie dein letzter Kauf")+", zum heutigen Kurs":"kein Sparplan, tippe und trag deinen wöchentlichen Betrag ein",p.bpm?hn(p.bpm):"–")}</div>
   <div class="sechead"><div class="sec">Fixkosten</div><button class="link" data-a="newfix">Hinzufügen</button></div>${db.fixed.some(x=>!x.cat)?`<p style="margin:0 24px 8px;font-size:13px;color:#B4533A">Fixkosten ohne Kategorie zählen doppelt, wenn du sie auch als Buchung erfasst. Ordne ihnen am besten eine Kategorie zu.</p>`:""}<div class="card">
   ${db.fixed.length?[...db.fixed].sort((a,b)=>perMonth(b)-perMonth(a)||a.id-b.id).map(x=>`<button class="arow" data-fix="${x.id}"><span class="t">${esc(x.name)}<small>${esc([hc(x.amount)+" "+ivName(x.iv),x.cat,x.end?(x.end>=today().slice(0,7)?"bis "+monthName(x.end):"beendet"):null,x.next&&!(x.end&&x.end<today().slice(0,7))?"nächste "+(+x.next.slice(8))+"."+(+x.next.slice(5,7))+"."+x.next.slice(0,4):""].filter(Boolean).join(" · "))}</small></span><span class="v">-${hn(perMonth(x))}</span>${chev}</button>`).join(""):`<p style="padding:16px;margin:0;font-size:13px;color:var(--muted)">Erfasse hier, was regelmässig weggeht: Miete, Krankenkasse, Versicherungen, Abos, Steuern. Die Beträge bleiben nur auf deinem Handy.</p>`}</div>
-  <p style="padding:20px 24px;margin:0;font-size:13px;color:var(--muted)">So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Zinsen und Teuerung sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.</p></div>`;
+  <p style="padding:20px 24px;margin:0;font-size:13px;color:var(--muted)">So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.</p></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";phone.classList.remove("navytop");f={proj:1};
 }
 let fd={};
+const MONF=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+function btcwDlg(){fd={t:db.btcW!=null?num(db.btcW):""};dialog(`<h3>Bitcoin-Sparplan</h3><p>Wie viel kaufst du pro Woche? Die Projektion rechnet damit bis 2031, zum heutigen Kurs. Feld leer lassen, um den Betrag deines letzten Kaufs zu verwenden.</p><input id="fdt" inputmode="decimal" placeholder="Betrag pro Woche in CHF" value="${esc(fd.t)}"><div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="btcwsave">Speichern</button></div>`)}
+function bonDlg(){const p=plan();fd={t:db.bonOv!=null?num(db.bonOv):"",on:db.bonOn||db.bonOv==null,m:db.bonM||4};drawBon(p)}
+function drawBon(p){p=p||plan();dialog(`<h3>Bonus</h3><p>Ein Bonus, der jedes Jahr kommt, aber in der Höhe schwankt. Buche ihn in der Kategorie «Bonus & 13. Monatslohn», dann kann die App den Durchschnitt selbst rechnen.</p><button class="sw" role="switch" aria-checked="${fd.on}" data-a="bonsw">In der Projektion einrechnen<i></i></button>${fd.on?`<p style="font-size:12px">${p.bonAvg!=null?"Durchschnitt deiner gebuchten Boni: "+chf(p.bonAvg)+" pro Jahr. Feld leer lassen, um ihn zu verwenden.":"Noch kein Bonus gebucht. Trag einen vorsichtigen Betrag ein."}</p><input id="fdt" inputmode="decimal" placeholder="Eigener Betrag pro Jahr in CHF (freiwillig)" value="${esc(fd.t)}"><p style="font-size:13px;margin:8px 0 6px">In welchem Monat?</p><div class="chips">${MONF.slice(0,11).map((n,i)=>`<button data-bm="${i+1}" aria-pressed="${fd.m===i+1}">${n.slice(0,3)}</button>`).join("")}</div>`:""}<div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="bonsave">Speichern</button></div>`)}
 function salDlg(){fd={t:db.salary?num(db.salary):"",s13:!!db.s13,avg:!!db.salAvg,day:db.salDay?String(db.salDay):""};drawSal()}
 function drawSal(){dialog(`<h3>Monatslohn</h3><p>Was kommt jeden Monat auf dein Lohnkonto (netto)? Der Betrag bleibt nur auf deinem Handy.</p><input id="fdt" inputmode="decimal" placeholder="Betrag in CHF" value="${esc(fd.t)}"><input id="fdd" inputmode="numeric" placeholder="Lohntag im Monat (freiwillig), z. B. 22" value="${esc(fd.day)}"><p style="font-size:12px;margin:0 0 8px">Am Lohntag fragt die App: Lohn eingegangen? Fällt er aufs Wochenende, am Freitag davor.</p><div class="err" id="fderr"></div>
 <button class="sw" role="switch" aria-checked="${fd.s13}" data-a="s13">13. Monatslohn im Dezember<i></i></button><button class="sw" role="switch" aria-checked="${fd.avg}" data-a="savg"><span style="text-align:left">Mit Durchschnitt rechnen<small style="display:block;font-size:12px;color:var(--muted)">${plan().salAvg!=null?"Schnitt deiner letzten 3 Lohnmonate: "+chf(plan().salAvg)+". Gut, wenn dein Lohn schwankt.":"Sobald du Löhne erfasst hast, rechnet die Projektion mit deren Durchschnitt. Bis dahin mit dem Betrag oben."}</small></span><i></i></button><div class="btns"><button data-a="close">Abbrechen</button><button data-a="salsave">Speichern</button></div>`)}
@@ -441,6 +447,8 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.a==="cancel")closeEdit();
   else if(b.dataset.a==="sal")salDlg();
   else if(b.dataset.a==="var")varDlg();
+  else if(b.dataset.a==="bon")bonDlg();
+  else if(b.dataset.a==="btcw")btcwDlg();
   else if(b.dataset.a==="newfix")fixDlg(null);
   else if(b.dataset.fix)fixDlg(+b.dataset.fix);
   else if(b.dataset.ck){ck=b.dataset.ck;openCats()}
@@ -475,6 +483,10 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="salsave"){const v=fd.t.trim()?parse(fd.t):0;if(v===null){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}const dy=fd.day.trim()?+fd.day.trim():null;if(dy!==null&&!(Number.isInteger(dy)&&dy>=1&&dy<=31)){$("fderr").textContent="Bitte einen Tag zwischen 1 und 31 eingeben";return}
     if(dy&&dy!==db.salDay){const n=new Date();if(salDate(n.getFullYear(),n.getMonth(),dy)<=today()){db.salDone=today().slice(0,7);if(n.getMonth()===11)db.s13Done=today().slice(0,4)}}
     db.salary=v;db.s13=fd.s13;db.salAvg=fd.avg;db.salDay=dy;store();close();openProj()}
+  if(a==="bonsw"){fd.on=!fd.on;drawBon()}
+  if(b.dataset.bm){fd.m=+b.dataset.bm;drawBon()}
+  if(a==="bonsave"){const v=fd.on&&fd.t.trim()?parse(fd.t):null;if(fd.on&&fd.t.trim()&&!(v>0)){$("fderr").textContent="Bitte einen gültigen Betrag eingeben";return}db.bonOn=fd.on;db.bonOv=v;db.bonM=fd.m;store();close();openProj()}
+  if(a==="btcwsave"){const v=fd.t.trim()?parse(fd.t):null;if(fd.t.trim()&&!(v>0)){$("fderr").textContent="Bitte einen gültigen Betrag eingeben";return}db.btcW=v;store();close();openProj()}
   if(a==="varsave"){const v=fd.t.trim()?parse(fd.t):null;if(fd.t.trim()&&v===null){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.varOv=v;store();close();openProj()}
   if(a==="fixsave"){const v=parse(fd.t);if(!fd.n.trim()||!(v>0)){$("fderr").textContent="Bitte Bezeichnung und gültigen Betrag eingeben";return}const rec={name:fd.n.trim(),amount:v,iv:fd.iv,cat:fd.cat,next:fd.next||null,day:fd.next?+fd.next.slice(8):null,end:fd.end||null};if(fd.id)Object.assign(db.fixed.find(y=>y.id===fd.id),rec);else db.fixed.push({id:db.nextFix++,...rec});store();close();openProj()}
   if(a==="fixdel"){db.fixed=db.fixed.filter(y=>y.id!==fd.id);store();close();openProj()}

@@ -34,6 +34,10 @@ object Projection {
         val salaryRaisePct: Double = 0.0,
         /** Annahme: Bitcoin-Kurs pro Jahr in Prozent */
         val btcGrowthPct: Double = 0.0,
+        /** Jährlicher Bonus (Rappen), 0 = keiner (B24) */
+        val bonus: Long = 0,
+        /** Monat des Bonus, 1 = Januar … 12 = Dezember */
+        val bonusMonth: Int = 4,
     )
 
     data class Point(val month: YearMonth, val cash: Long, val btc: Long) {
@@ -50,7 +54,7 @@ object Projection {
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
             val salary = Math.round(i.salary * Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble()))
-            val income = salary + if (i.salary13 && m.monthValue == 12) salary else 0
+            val income = salary + (if (i.salary13 && m.monthValue == 12) salary else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
             val fixed = i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first }
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
             btc = Math.round(btc * btcFactor) + i.btcPerMonth
@@ -61,7 +65,7 @@ object Projection {
 
     /** Durchschnittlich gespart pro Monat (über ein Jahr gerechnet, inkl. Bitcoin-Käufe). */
     fun savedPerMonth(i: Input): Long =
-        i.salary + (if (i.salary13) i.salary / 12 else 0) - i.fixedPerMonth - i.variablePerMonth
+        i.salary + (if (i.salary13) i.salary / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variablePerMonth
 
     /**
      * Hochrechnung des laufenden Monats auf einen ganzen Monat (z. B. am 10. von 31 Tagen: Betrag × 31 / 10).
