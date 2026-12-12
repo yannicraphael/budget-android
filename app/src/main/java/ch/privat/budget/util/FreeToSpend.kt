@@ -50,7 +50,7 @@ object FreeToSpend {
             val day = f.dueDay ?: return@forEach
             var d = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@forEach
             var guard = 0
-            while (d.isBefore(payday) && f.activeIn(YearMonth.from(d)) && guard < 24) {
+            while (f.payDate(d).isBefore(payday) && f.activeIn(YearMonth.from(d)) && guard < 24) {
                 fixedSum += f.amount; fixedCount++; guard++
                 d = Recurring.nextDue(d, day, f.intervalMonths)
             }

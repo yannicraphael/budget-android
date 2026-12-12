@@ -12,13 +12,13 @@ object Recurring {
     fun dayIn(month: YearMonth, day: Int): LocalDate = month.atDay(day.coerceIn(1, month.lengthOfMonth()))
 
     /** Lohntag: fällt er auf Samstag oder Sonntag, kommt der Lohn am Freitag davor. */
-    fun salaryDate(month: YearMonth, day: Int): LocalDate {
-        val d = dayIn(month, day)
-        return when (d.dayOfWeek) {
-            DayOfWeek.SATURDAY -> d.minusDays(1)
-            DayOfWeek.SUNDAY -> d.minusDays(2)
-            else -> d
-        }
+    fun salaryDate(month: YearMonth, day: Int): LocalDate = businessDayOnOrBefore(dayIn(month, day))
+
+    /** Samstag oder Sonntag: Freitag davor (so führen Banken Löhne und Daueraufträge aus). Feiertage zählt die App nicht. */
+    fun businessDayOnOrBefore(d: LocalDate): LocalDate = when (d.dayOfWeek) {
+        DayOfWeek.SATURDAY -> d.minusDays(1)
+        DayOfWeek.SUNDAY -> d.minusDays(2)
+        else -> d
     }
 
     /** Nächste Fälligkeit einer Fixkost nach einer Zahlung: intervalMonths später, am selben Tag im Monat. */

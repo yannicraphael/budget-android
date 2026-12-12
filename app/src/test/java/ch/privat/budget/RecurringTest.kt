@@ -56,4 +56,18 @@ class RecurringTest {
         assertEquals(4, Recurring.openWeekdays(now, DayOfWeek.FRIDAY, LocalDate.of(2026, 1, 2)).size)
         assertEquals(listOf(LocalDate.of(2026, 12, 25)), Recurring.openWeekdays(now, DayOfWeek.FRIDAY, null))
     }
+
+    @Test fun standingOrderMovesToFridayBefore() {
+        // 22. Nov. 2026 = Sonntag -> Freitag 20., 21. Nov. = Samstag -> Freitag 20., Montag bleibt
+        assertEquals(LocalDate.of(2026, 11, 20), Recurring.businessDayOnOrBefore(LocalDate.of(2026, 11, 22)))
+        assertEquals(LocalDate.of(2026, 11, 20), Recurring.businessDayOnOrBefore(LocalDate.of(2026, 11, 21)))
+        assertEquals(LocalDate.of(2026, 11, 23), Recurring.businessDayOnOrBefore(LocalDate.of(2026, 11, 23)))
+    }
+
+    @Test fun cardPaymentStaysOnItsDay() {
+        val sunday = LocalDate.of(2026, 11, 22)
+        val card = ch.privat.budget.data.FixedCost(name = "Abo", amount = 1, intervalMonths = 1, categoryId = null)
+        assertEquals(sunday, card.payDate(sunday))
+        assertEquals(LocalDate.of(2026, 11, 20), card.copy(standingOrder = true).payDate(sunday))
+    }
 }

@@ -134,4 +134,14 @@ class MigrationTest {
         assertEquals(0L, count(db, "SELECT COUNT(*) FROM favorites"))
         db.close()
     }
+
+    @Test
+    fun fixedCostsFromVersion9BecomeCardPayments() {
+        createOld("v9.db", 9) { d ->
+            d.execSQL("INSERT INTO fixed_costs VALUES (1, 'Miete', 150000, 1, NULL, 22, 20000, NULL)")
+        }
+        val db = openCurrent("v9.db")
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM fixed_costs WHERE standingOrder = 0 AND dueDay = 22"))
+        db.close()
+    }
 }
