@@ -61,6 +61,10 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importFrom(uri)
     }
+    val auto by vm.autoBackup.collectAsStateWithLifecycle()
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.setAutoFolder(uri)
+    }
 
     Column(Modifier.fillMaxSize()) {
         CenterAlignedTopAppBar(
@@ -94,6 +98,40 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         onClick = { confirmImport = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Sicherung wiederherstellen") }
+                }
+            }
+
+            SectionLabel("Automatisch sichern")
+            AppCard {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (auto.folder == null) {
+                        Text(
+                            "Wähle einmal einen Ordner. Danach sichert die App beim Öffnen selbst, höchstens einmal pro Woche, " +
+                                "und behält die letzten 8 Sicherungen. Es läuft nichts im Hintergrund.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Ordner wählen") }
+                    } else {
+                        Text("Ordner: " + (auto.folderName ?: "gewählt"), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Letzte automatische Sicherung: " + (auto.lastAuto?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: "noch keine"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        auto.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { vm.autoBackupIfDue(force = true) }) { Text("Jetzt sichern") }
+                            TextButton(onClick = { folderLauncher.launch(null) }) { Text("Anderer Ordner") }
+                            TextButton(onClick = { vm.setAutoFolder(null) }) { Text("Ausschalten", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                    Text(
+                        "Tipp: Ein Ordner nur auf dem Handy schützt vor Fehlern in der App, aber nicht vor Verlust des Handys. " +
+                            "Sichere darum ab und zu zusätzlich von Hand, z. B. in Google Drive.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -131,7 +169,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("App-Sperre", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren.",
+                            "Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren. Im App-Wechsler sind deine Beträge dann verborgen, Bildschirmfotos der App sind nicht möglich.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -145,7 +183,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                                 ch.privat.budget.ui.AppLock.authenticate(
                                     activity,
                                     if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
-                                    onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want },
+                                    onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want; ch.privat.budget.ui.AppLock.applySecureWindow(activity) },
                                 )
                             }
                         },

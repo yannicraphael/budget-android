@@ -65,7 +65,23 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Robolectric (Migrationstest) lädt sein Android-Paket sonst erst während des Tests aus dem Internet,
+// ohne Wiederholung und ohne Cache. Darum lädt Gradle es vorher (mit Cache) und der Test läuft offline.
+// Version muss zu Robolectric passen (DefaultSdkProvider: SDK 34 = 14-robolectric-10818077, PREINSTRUMENTED_VERSION 7).
+val robolectricSdk: Configuration by configurations.creating
+val robolectricDir = layout.buildDirectory.dir("robolectric-jars").get().asFile
+val prepareRobolectric = tasks.register<Copy>("prepareRobolectric") {
+    from(robolectricSdk)
+    into(robolectricDir)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(prepareRobolectric)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricDir.absolutePath)
+}
+
 dependencies {
+    robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
