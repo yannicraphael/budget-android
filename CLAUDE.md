@@ -2,20 +2,21 @@
 
 Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisungen (unverändert) und die seither getroffenen Entscheidungen.
 
-## Getroffene Entscheidungen (Stand Etappe 4)
+## Getroffene Entscheidungen (Stand Etappe 5)
 
 - **Name:** SpendSense
 - **Farbschema:** Nachtblau (#14213D) mit Gold-Akzent (#D4AF37), hell mit viel Weissraum; dunkler Modus folgt der Systemeinstellung.
 - **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener „+“-Knopf zum Erfassen. Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
 - **Umfang vorerst:** Fokus auf Einnahmen/Ausgaben tracken, um das Sparen im Überblick zu behalten. Vorerst nur **ein Konto (Lohnkonto)** sichtbar; Datenmodell aber so, dass weitere Konten später ohne Datenverlust dazukommen können.
-- **Monatsbudgets pro Kategorie:** ja (Etappe 5).
+- **Sparen-Bereich (Variante a, von Yannic gewählt):** Monatswahl, grosse Karte „Gespart im Monat“ mit Sparquote (Gespart/Einnahmen), darunter Budgets pro Kategorie als Balken (Navy < 80 %, Gold ab 80 %, Rot über 100 %), dann „Ausgaben ohne Budget“.
+- **Kategorien/Budgets:** `categories.monthlyBudget` (Rappen, null = kein Budget, gleich für jeden Monat). Kategorien umbenennen, neu, ausblenden (`archived`) statt löschen.
 - **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Quelle: CoinGecko, Ersatz Kraken (`data/PriceService.kt`), Kurs-Cache in SharedPreferences. Neuer Kauf schlägt den CHF-Betrag des letzten Kaufs vor (Yannic kauft wöchentlich denselben Betrag). Startbestand (`isOpening = 1`) = Bitcoin von vor SpendSense, wird nicht vom Lohnkonto abgezogen, zählt aber zu Bestand/Investiert. Die Web-Vorschau nutzt einen festen Beispielkurs (Browser darf nichts laden). Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
 - **Datensicherung:** JSON-Datei (`data/Backup.kt`, Feld `format`) über die Android-Dateiauswahl; Import ersetzt alle Daten nach Rückfrage. Neue Tabellen/Spalten immer auch in Backup aufnehmen und beim Import optional lesen (ältere Sicherungen müssen einlesbar bleiben). Einstellungen hinter dem Zahnrad, Erinnerung auf der Übersicht nach 30 Tagen ohne Sicherung.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)

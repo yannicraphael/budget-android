@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SpendSense Testversion</title>
-<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man erfasst Einnahmen und Ausgaben mit Kategorie, Datum und Notiz, erfasst Bitcoin-Käufe, sichert Daten, trägt einen Startsaldo ein und sieht Gesamtvermögen, Monatszahlen und eine Buchungsliste. Ruhiges Banking-App-Design in Nachtblau und Gold.">
+<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man erfasst Einnahmen und Ausgaben mit Kategorie, Datum und Notiz, erfasst Bitcoin-Käufe, sichert Daten, trägt einen Startsaldo ein und sieht Gesamtvermögen, Sparquote, Monatsbudgets pro Kategorie und eine Buchungsliste. Ruhiges Banking-App-Design in Nachtblau und Gold.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--navy:#14213D;--gold:#D4AF37;--goldsoft:#F3E7C0;
+:root{color-scheme:light dark;--navyish:light-dark(#14213D,#B9C6E4);--navy:#14213D;--gold:#D4AF37;--goldsoft:#F3E7C0;
 --bg:light-dark(#F6F7F9,#0D1526);--surf:light-dark(#fff,#162036);--ink:light-dark(#1A1C22,#E6E8EE);
 --muted:light-dark(#6B7280,#A3ACBF);--line:light-dark(#E5E7EB,#2E3A55);--page:light-dark(#E4E7EE,#070C17);--ind:light-dark(#F3E7C0,#4A3F17)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -97,7 +97,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.9 (Etappe 4). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.10 (Etappe 5). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -126,8 +126,9 @@ const rel=s=>{const t=new Date();if(s===iso(t))return"Heute";t.setDate(t.getDate
 const longd=s=>{const d=pd(s);return`${d.getDate()}. ${MON[d.getMonth()]} ${d.getFullYear()}`};
 const monthKey=s=>s.slice(0,7);const monthName=k=>MON[+k.slice(5)-1]+" "+k.slice(0,4);
 const CATS={EXPENSE:["Wohnen","Lebensmittel","Restaurant & Ausgang","Verkehr","Krankenkasse & Gesundheit","Versicherungen","Abos & Telefon","Freizeit & Hobby","Kleidung","Ferien & Reisen","Geschenke","Steuern","Diverses"],INCOME:["Lohn","Bonus & 13. Monatslohn","Rückerstattung","Nebeneinkünfte","Diverses"]};
-const KEY="spendsense-preview-v3";const PRICE=8500000;
-const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};return{opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
+const mkCats=()=>{let i=1;const b={Lebensmittel:60000,"Restaurant & Ausgang":20000,Wohnen:185000};return Object.entries(CATS).flatMap(([k,l])=>l.map(n=>({id:i++,name:n,kind:k,hidden:false,budget:k==="EXPENSE"?b[n]||null:null})))};
+const KEY="spendsense-preview-v5";const PRICE=8500000;
+const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};return{cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
 {id:4,kind:"EXPENSE",amount:8740,date:d(0),cat:"Lebensmittel",note:"Wocheneinkauf"},
 {id:3,kind:"EXPENSE",amount:4500,date:d(1),cat:"Restaurant & Ausgang",note:""},
 {id:2,kind:"EXPENSE",amount:185000,date:d(9),cat:"Wohnen",note:"Miete"},
@@ -157,7 +158,34 @@ ${list.length?`<div class="sechead"><div class="sec">LETZTE BUCHUNGEN</div><butt
 bookings:()=>{const l=sorted();if(!l.length)return`<div class="top"><h2>Buchungen</h2></div><div class="empty"><div><b>Noch keine Buchungen</b><p>Tippe auf den goldenen „+“-Knopf, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.</p></div></div>`;
 const g={};l.forEach(b=>(g[monthKey(b.date)]??=[]).push(b));
 return`<div class="top"><h2>Buchungen</h2></div>`+Object.entries(g).map(([k,a])=>{const s=a.reduce((x,b)=>x+signed(b),0);return`<div class="mhead"><span>${monthName(k).toUpperCase()}</span><span>${s>0?"+":""}${chf(s)}</span></div>${a.map(row).join("")}`}).join("")},
-savings:()=>`<div class="top"><h2>Sparen</h2></div><div class="empty"><div><b>Dein Spar-Überblick</b><p>Hier siehst du bald, wie viel du jeden Monat sparst, deine Budgets und Diagramme.</p></div></div>`};
+savings:()=>{const mk=sm,m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),bm=sum("BTC"),sv=inc-ex,rate=inc>0?Math.round(sv*100/inc):null;
+const sp={};m.filter(b=>b.type==="EXPENSE").forEach(b=>sp[b.cat||"Ohne Kategorie"]=(sp[b.cat||"Ohne Kategorie"]||0)+b.amount);
+const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&c.budget>0&&(!c.hidden||sp[c.name]));const nob=Object.entries(sp).filter(([n])=>!bud.some(c=>c.name===n)).sort((a,b)=>b[1]-a[1]);
+const brow=(n,s,b,bold)=>{const r=b?s/b:0,col=r>1?"#B4533A":r>=.8?"#D4AF37":"var(--navyish)",l=b-s;return`<div style="padding:12px 20px"><div class="mrow" style="padding:0;${bold?"font-weight:600":""}"><span>${esc(n)}</span><span style="color:var(--muted);font-size:14px;font-weight:400">${num(s)} / ${num(b)}</span></div><div style="height:8px;border-radius:4px;background:light-dark(#EEF0F4,#1E2A44);margin-top:8px;overflow:hidden"><div style="height:100%;width:${Math.min(100,r*100)}%;background:${col};border-radius:4px"></div></div><div style="font-size:12px;margin-top:4px;color:${l>=0?"var(--muted)":"#B4533A"}">${l>=0?"Noch "+chf(l)+" übrig":chf(-l)+" überschritten"}</div></div>`};
+const cur=monthKey(today());
+return`<div class="top"><h2>Sparen</h2></div>
+<div class="mrow" style="padding:0 8px;align-items:center"><button class="link" style="padding:12px" id="mprev">‹ Zurück</button><b>${monthName(mk)}</b><button class="link" style="padding:12px;${mk>=cur?"opacity:.35":""}" id="mnext" ${mk>=cur?"disabled":""}>Weiter ›</button></div>
+<div class="hero"><div class="lab">GESPART IM ${MON[+mk.slice(5)-1].toUpperCase()}</div><div class="big">${chf(sv)}</div><div style="opacity:.8;font-size:14px;margin-top:4px">${rate!==null?`Sparquote ${rate} % deiner Einnahmen`:"Noch keine Einnahmen in diesem Monat"}</div>
+<div style="display:flex;gap:24px;margin-top:16px;flex-wrap:wrap">${[["Einnahmen",inc],["Ausgaben",ex],...(bm?[["davon Bitcoin",bm]]:[])].map(([l,v])=>`<div><div style="font-size:12px;opacity:.7">${l}</div><b>${num(v)}</b></div>`).join("")}</div></div>
+<div class="sechead"><div class="sec">BUDGETS</div><button class="link" id="editcats">Bearbeiten</button></div>
+<div class="card" style="padding:8px 0">${bud.length?brow("Alle Budgets",bud.reduce((s,c)=>s+(sp[c.name]||0),0),bud.reduce((s,c)=>s+c.budget,0),1)+bud.map(c=>brow(c.name,sp[c.name]||0,c.budget)).join(""):`<div style="padding:12px 20px"><b>Noch keine Budgets</b><p style="color:var(--muted);font-size:14px">Lege fest, wie viel du pro Monat z. B. für Lebensmittel oder Restaurant ausgeben willst.</p><button class="link" id="editcats2" style="padding:0">Budgets festlegen</button></div>`}</div>
+${nob.length?`<div class="sec">AUSGABEN OHNE BUDGET</div><div class="card">${nob.map(([n,v])=>`<div class="mrow"><span>${esc(n)}</span><span>${chf(v)}</span></div>`).join("")}</div>`:""}`}};
+let sm=monthKey(today()),ck="EXPENSE";
+function openCats(){
+  const l=db.cats.filter(c=>c.kind===ck),vis=l.filter(c=>!c.hidden),hid=l.filter(c=>c.hidden);
+  const card=a=>`<div class="card">${a.map(c=>`<button class="mrow" style="width:100%;text-align:left" data-cat="${c.id}"><span>${esc(c.name)}</span><span style="color:var(--muted);font-size:14px">${ck==="EXPENSE"?(c.budget?chf(c.budget)+" / Monat":"kein Budget"):""}</span></button>`).join("")}</div>`;
+  edit.innerHTML=`<div class="ebar"><button data-a="cancel">Zurück</button><h3>Kategorien und Budgets</h3></div><div style="overflow-y:auto;flex:1;padding-bottom:24px">
+  <div class="seg" style="margin:0 16px">${[["EXPENSE","Ausgaben"],["INCOME","Einnahmen"]].map(([k,t])=>`<button data-ck="${k}" aria-pressed="${ck===k}">${t}</button>`).join("")}</div>
+  <p style="color:var(--muted);font-size:14px;padding:0 20px">${ck==="EXPENSE"?"Tippe auf eine Kategorie, um sie umzubenennen oder ein Monatsbudget festzulegen.":""}</p>
+  ${card(vis)}<button class="save" style="width:calc(100% - 32px);margin:12px 16px;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="newcat">Neue Kategorie</button>
+  ${hid.length?`<div class="sec">AUSGEBLENDET</div>${card(hid)}`:""}</div>`;
+  edit.classList.add("on");fab.style.display=nav.style.display="none";f={cats:1};
+}
+function catDlg(id){const c=id?db.cats.find(x=>x.id===id):null;f.catId=id;
+  dialog(`<h3>${c?"Kategorie bearbeiten":"Neue Kategorie"}</h3><input id="cn" placeholder="Name" value="${c?esc(c.name):""}">
+  ${ck==="EXPENSE"?`<input id="cb" inputmode="decimal" placeholder="Monatsbudget in CHF (freiwillig)" value="${c&&c.budget?num(c.budget):""}">`:""}<div class="err" id="cerr"></div>
+  ${c?`<button class="link" style="padding:8px 0" data-a="cathide">${c.hidden?"Wieder einblenden":"Ausblenden (alte Buchungen bleiben erhalten)"}</button>`:""}
+  <div class="btns"><button data-a="close">Abbrechen</button><button data-a="catsave">Speichern</button></div>`)}
 const $=id=>document.getElementById(id);
 const view=$("view"),nav=$("nav"),scrim=$("scrim"),dlg=$("dlg"),snack=$("snack"),edit=$("edit"),fab=$("fab");
 let cur="overview",t;
@@ -214,7 +242,7 @@ function drawEdit(){
    <div class="${f.tried&&!sok?"err":"fld"}">${f.tried&&!sok?"Bitte die Menge eingeben, z. B. 0.00123456":"Wie in deiner Kauf-App angezeigt (nach Gebühren)"}</div>
    ${ok?`<button class="link" style="justify-self:start;padding:6px 0" data-a="est">Mit aktuellem Kurs schätzen (${chf(PRICE)})</button>`:""}`:""}
    <label class="fld">Datum<input type="date" id="dt" value="${f.date}"></label>
-   ${bt?"":`<div><div style="font-weight:500;margin-bottom:8px">Kategorie</div><div class="chips">${CATS[f.kind].map(c=>`<button data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div></div>`}
+   ${bt?"":`<div><div style="font-weight:500;margin-bottom:8px">Kategorie</div><div class="chips">${db.cats.filter(c=>c.kind===f.kind&&!c.hidden).map(c=>c.name).map(c=>`<button data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div></div>`}
    <label class="fld">Notiz (freiwillig)<input id="nt" value="${esc(f.note)}"></label>
    ${f.id?`<button class="del" data-a="del">${bt?"Kauf löschen":"Buchung löschen"}</button>`:""}
   </div><button class="save" data-a="save">Speichern</button>`;
@@ -226,6 +254,9 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.a==="est"){f.sats=bfmt(Math.floor(parse(f.amt)*1e8/PRICE));drawEdit()}
   else if(b.dataset.c){f.cat=f.cat===b.dataset.c?null:b.dataset.c;drawEdit()}
   else if(b.dataset.a==="cancel")closeEdit();
+  else if(b.dataset.ck){ck=b.dataset.ck;openCats()}
+  else if(b.dataset.cat)catDlg(+b.dataset.cat);
+  else if(b.dataset.a==="newcat")catDlg(null);
   else if(b.dataset.a==="exp")dialog(`<h3>Speicherort wählen</h3><p>In der echten App öffnet sich hier die Dateiauswahl deines Handys (z. B. Downloads oder Google Drive). Die Datei heisst SpendSense-Sicherung-${today()}.json.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="expok">Speichern</button></div>`);
   else if(b.dataset.a==="imp")dialog(`<h3>Sicherung wiederherstellen?</h3><p>Alle Daten, die jetzt in der App sind, werden durch den Inhalt der Sicherung ersetzt. Das kann nicht rückgängig gemacht werden. Tipp: Sichere vorher die aktuellen Daten.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="impok">Datei auswählen</button></div>`);
   else if(b.dataset.a==="reset2"){db=sample();store();closeEdit();toast("Beispieldaten wiederhergestellt")}
@@ -247,10 +278,13 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="opdel"){db.btcOpen=null;store();close();render()}
   if(a==="expok"){db.lastBackup=Date.now();store();close();openSettings();dialog(`<h3>Gesichert</h3><p>Deine Daten wurden als Datei gespeichert.</p><div class="btns"><button data-a="close">OK</button></div>`)}
   if(a==="impok"){close();dialog(`<h3>Wiederhergestellt</h3><p>${db.bookings.length} Buchungen und ${db.btc.length+(db.btcOpen?1:0)} Bitcoin-Einträge wurden eingelesen. (In der Testversion bleibt alles unverändert.)</p><div class="btns"><button data-a="close">OK</button></div>`)}
+  if(a==="catsave"){const n=$("cn").value.trim(),bt=$("cb")?$("cb").value.trim():"",bv=bt?parse(bt):null;if(!n||(bt&&(bv===null||bv<0))){$("cerr").textContent="Bitte Namen und gültigen Betrag eingeben";return}
+    const c=f.catId?db.cats.find(x=>x.id===f.catId):null;if(c){if(c.name!==n)db.bookings.forEach(b=>{if(b.cat===c.name&&b.kind===c.kind)b.cat=n});c.name=n;c.budget=bv||null}else db.cats.push({id:Math.max(...db.cats.map(x=>x.id))+1,name:n,kind:ck,hidden:false,budget:bv||null});store();close();openCats()}
+  if(a==="cathide"){const c=db.cats.find(x=>x.id===f.catId);c.hidden=!c.hidden;store();close();openCats()}
   if(a==="reset"){db=sample();store();close();render();toast("Beispieldaten wiederhergestellt")}
 });
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id==="gear"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
+  if(b.id==="gear"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.id==="editcats"||b.id==="editcats2")openCats();else if(b.id==="mprev"||b.id==="mnext"){const[y,mo]=sm.split("-").map(Number),d=new Date(y,mo-1+(b.id==="mprev"?-1:1),1);sm=iso(d).slice(0,7);render()}else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
 nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render();view.scrollTop=0}};
 fab.onclick=()=>openEdit(null);
 scrim.onclick=e=>{if(e.target===scrim)close()};
