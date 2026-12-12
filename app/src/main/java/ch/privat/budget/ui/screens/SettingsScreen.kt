@@ -5,7 +5,10 @@ package ch.privat.budget.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -190,18 +193,33 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     val current = settings[ch.privat.budget.data.SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
-                    androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 8.dp),
+                    // 7 runde Tage in einer Zeile; nochmals tippen schaltet aus
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     ) {
-                        (listOf<Int?>(null) + (1..7)).forEach { d ->
-                            androidx.compose.material3.FilterChip(
-                                selected = current == d,
-                                onClick = { vm.setBtcReminder(d) },
-                                label = { Text(if (d == null) "Aus" else listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d - 1]) },
-                            )
+                        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { i, label ->
+                            val d = i + 1
+                            val on = current == d
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(40.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                    .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
+                                    .clickable { vm.setBtcReminder(if (on) null else d) },
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                            }
                         }
                     }
+                    Text(
+                        if (current == null) "Aus. Tippe auf einen Tag, um die Erinnerung einzuschalten."
+                        else "Nochmals auf den Tag tippen schaltet die Erinnerung aus.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
 

@@ -39,6 +39,7 @@ class YearPlanTest {
         assertEquals(250_000L, m[3].planExpenses)
         assertEquals(800_000L, m[3].planIncome) // April mit Bonus
         assertEquals(1_000_000L, m[11].planIncome) // Dezember mit 13. Monatslohn
+        assertEquals(listOf("Lohn", "13. Monatslohn"), m[11].incomeItems.map { it.first })
     }
 
     @Test fun projectionUsesPaymentMonth() {
