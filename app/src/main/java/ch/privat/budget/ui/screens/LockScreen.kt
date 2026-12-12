@@ -65,6 +65,8 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
                 color = OnNavyMuted,
                 textAlign = TextAlign.Center,
             )
+            // Knopf nur, wenn die Abfrage abgebrochen wurde oder fehlschlug (sonst kommt sie von selbst)
+            if (message != null) {
             Spacer(Modifier.height(32.dp))
             Text(
                 "Entsperren",
@@ -73,6 +75,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
                 modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable(onClick = onUnlock)
                     .padding(horizontal = 28.dp, vertical = 12.dp),
             )
+            }
         }
         Spacer(Modifier.weight(1.4f))
     }
