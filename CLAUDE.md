@@ -2,7 +2,7 @@
 
 Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisungen (unverändert) und die seither getroffenen Entscheidungen.
 
-## Getroffene Entscheidungen (Stand Etappe 1)
+## Getroffene Entscheidungen (Stand Etappe 2)
 
 - **Name:** SpendSense
 - **Farbschema:** Nachtblau (#14213D) mit Gold-Akzent (#D4AF37), hell mit viel Weissraum; dunkler Modus folgt der Systemeinstellung.
@@ -13,6 +13,8 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
+
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
@@ -30,7 +32,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - `applicationId` = `ch.privat.budget` – **nie ändern** (sonst kein Update über bestehende App möglich).
 - Signatur: fester Keystore, nur als GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`; Alias `spendsense`). Ohne diese Secrets wird nur testweise gebaut, nicht veröffentlicht. Keystore-Dateien nie committen.
 - Beträge immer als ganze Rappen (`Long`), Anzeige über `util/Money.kt` im Format `CHF 1'234.50`.
-- Room: `exportSchema` aktiv (`app/schemas`). Jede Schemaänderung braucht eine Migration, die bestehende Daten übernimmt. Keine `fallbackToDestructiveMigration`.
+- Room: `exportSchema` aktiv (`app/schemas`). Das Schema-JSON entsteht nur im CI-Build und wird als Release-Datei `datenbank-schema-N.json` angehängt; nach jeder Schemaänderung herunterladen und unter `app/schemas/ch.privat.budget.data.AppDatabase/` committen. Jede Schemaänderung braucht eine Migration, die bestehende Daten übernimmt. Keine `fallbackToDestructiveMigration`.
 - Keine Cloud-Sicherung (Android-Backup ausgeschaltet), kein Login. Internet nur für den Bitcoin-Kurs (siehe oben).
 - **Web-Vorschau:** `preview/index.html` ist eine klickbare Browser-Nachbildung der App, veröffentlicht als Claude-Artefakt „SpendSense Testversion“ (slug e8a88c7c-a390-490f-8c51-a7b0eb70b12c). Bei jeder neuen Funktion mitpflegen und neu veröffentlichen, damit Yannic sie vorab testen kann. Commits nur an der Vorschau mit `[skip ci]`.
 - Eine Version gilt erst als fertig, wenn der GitHub-Actions-Build grün ist.
