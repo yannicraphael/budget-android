@@ -126,6 +126,8 @@ data class PlanState(
     val variableEstimateFromBudgets: Boolean = false,
     val btcPerMonth: Long = 0,
     val btcWeekly: Long? = null,
+    /** true = wöchentlicher Betrag selbst eingetragen, false = vom letzten Kauf */
+    val btcWeeklyOwn: Boolean = false,
     val points: List<Projection.Point> = emptyList(),
     val savedPerMonth: Long = 0,
     /** Durchschnitt der letzten bis 3 Monate mit Lohnbuchungen (null = noch keine) */
@@ -136,7 +138,15 @@ data class PlanState(
     val scenarioBtc: Double = 0.0,
     /** Verlauf "wie heute" zum Vergleich, nur gefüllt, wenn ein Szenario aktiv ist */
     val baselinePoints: List<Projection.Point> = emptyList(),
+    val bonusOnSetting: Boolean = false,
+    val bonusOverride: Long? = null,
+    /** Durchschnitt der gebuchten Boni pro Jahr (letzte bis 3 Jahre), null = noch keiner gebucht */
+    val bonusAverage: Long? = null,
+    val bonusMonth: Int = 4,
 ) {
+    /** Bonus (B24): eingerechnet? Eigener Betrag oder Durchschnitt der gebuchten Boni pro Jahr */
+    val bonusOn: Boolean get() = bonusOnSetting
+    val effectiveBonus: Long get() = if (bonusOnSetting) (bonusOverride ?: bonusAverage ?: 0) else 0
     val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtc != 0.0
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
@@ -226,7 +236,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val today = LocalDate.now()
         val estimate = if (avg != null) null else budgets.takeIf { it > 0 }
             ?: Projection.extrapolateMonth(expenses[now] ?: 0, today.dayOfMonth, today.lengthOfMonth())
-        val weekly = st.lastBtcAmount
+        // Eigener Sparplan-Betrag (F11), sonst der letzte Kauf. Ohne beides: kein Sparplan.
+        val weeklyOverride = map[SettingKeys.BTC_WEEKLY]?.toLongOrNull()
+        val weekly = weeklyOverride ?: st.lastBtcAmount
         val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
         // Abgelaufene befristete Fixkosten zählen nicht mehr
         val activeFixed = fixed.filter { it.activeIn(now) }
@@ -239,13 +251,28 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             .mapValues { (m, l) -> l.sumOf { it.amount }.let { if (salary13 && m.monthValue == 12 && l.size >= 2) it / 2 else it } }
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
+        // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne Dezember (dort kann der 13. Monatslohn liegen)
+        val bonusCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name.startsWith("Bonus") }?.id
+            ?.takeIf { it != lohnCat }
+        val bonusAverage = if (bonusCat == null) null else st.entries
+            .filter { it.type == EntryType.INCOME && it.categoryId == bonusCat }
+            .map { LocalDate.ofEpochDay(it.date) to it.amount }
+            .filter { (d, _) -> d.monthValue != 12 }
+            .groupBy({ it.first.year }, { it.second })
+            .mapValues { (_, l) -> l.sum() }
+            .toSortedMap().values.toList().takeLast(3)
+            .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         val base = PlanState(
             salary = salary, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
-            variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly,
+            variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
             scenarioBtc = map[SettingKeys.SC_BTC]?.toDoubleOrNull() ?: 0.0,
+            bonusOnSetting = map[SettingKeys.BONUS_ON] == "1",
+            bonusOverride = map[SettingKeys.BONUS]?.toLongOrNull(),
+            bonusAverage = bonusAverage,
+            bonusMonth = map[SettingKeys.BONUS_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 4,
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
@@ -253,6 +280,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
+            bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
         )
         val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcGrowthPct = base.scenarioBtc)
         base.copy(
@@ -286,6 +314,20 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 val done13 = if (passed && month.monthValue == 12) month.year else month.year - 1
                 db.settings().put(Setting(SettingKeys.SALARY13_DONE, done13.toString()))
             }
+        }
+    }
+
+    /** Wöchentlicher Bitcoin-Betrag für die Projektion, null = letzter Kauf */
+    fun setBtcWeekly(rappen: Long?) {
+        viewModelScope.launch { db.settings().put(Setting(SettingKeys.BTC_WEEKLY, rappen?.toString() ?: "")) }
+    }
+
+    /** Bonus (B24): amount = eigener Betrag pro Jahr, null = Durchschnitt der gebuchten Boni */
+    fun setBonus(on: Boolean, amount: Long?, month: Int) {
+        viewModelScope.launch {
+            db.settings().put(Setting(SettingKeys.BONUS_ON, if (on) "1" else "0"))
+            db.settings().put(Setting(SettingKeys.BONUS, amount?.toString() ?: ""))
+            db.settings().put(Setting(SettingKeys.BONUS_MONTH, month.toString()))
         }
     }
 

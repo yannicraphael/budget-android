@@ -79,4 +79,12 @@ class ProjectionTest {
         // Ohne Käufe verdoppelt sich der Wert in 12 Monaten (Rundung: höchstens ein paar Rappen)
         assertEquals(100_000.0, r[12].btc.toDouble(), 20.0)
     }
+
+    @Test fun bonusOnlyInItsMonth() {
+        val r = Projection.run(base.copy(bonus = 300_000, bonusMonth = 4))
+        val plain = Projection.run(base)
+        assertEquals(plain[3].cash, r[3].cash) // März 2027: noch kein Bonus
+        assertEquals(plain[4].cash + 300_000, r[4].cash) // April 2027: Bonus da
+        assertEquals(Projection.savedPerMonth(base) + 25_000, Projection.savedPerMonth(base.copy(bonus = 300_000)))
+    }
 }

@@ -79,7 +79,11 @@ fun ProjectionScreen(
     onDeleteFixed: (FixedCost) -> Unit,
     onBack: () -> Unit,
     onSetScenario: (Double, Double) -> Unit = { _, _ -> },
+    onSetBonus: (Boolean, Long?, Int) -> Unit = { _, _, _ -> },
+    onSetBtcWeekly: (Long?) -> Unit = {},
 ) {
+    var editBonus by remember { mutableStateOf(false) }
+    var editBtc by remember { mutableStateOf(false) }
     var editSalary by remember { mutableStateOf(false) }
     var editVariable by remember { mutableStateOf(false) }
     var editFixed by remember { mutableStateOf<FixedCost?>(null) }
@@ -187,6 +191,17 @@ fun ProjectionScreen(
                 ) { editSalary = true }
                 RowDivider()
                 AssumptionRow(
+                    "Bonus",
+                    when {
+                        !plan.bonusOn -> "nicht eingerechnet, tippe zum Einschalten"
+                        plan.bonusOverride != null -> "jährlich im " + monthName(plan.bonusMonth) + ", eigener Wert"
+                        plan.bonusAverage != null -> "jährlich im " + monthName(plan.bonusMonth) + ", Durchschnitt deiner Boni"
+                        else -> "noch kein Bonus gebucht, bitte Betrag eintragen"
+                    },
+                    if (plan.bonusOn && plan.effectiveBonus > 0) "+" + ch.privat.budget.ui.money(plan.effectiveBonus, withCurrency = false) + " / Jahr" else "–",
+                ) { editBonus = true }
+                RowDivider()
+                AssumptionRow(
                     "Fixkosten",
                     if (plan.fixedCosts.isEmpty()) "noch keine erfasst"
                     else "${plan.fixedCosts.size} Posten, siehe unten" + if (plan.fixedCosts.any { it.end != null }) ", befristete fallen später weg" else "",
@@ -205,15 +220,14 @@ fun ProjectionScreen(
                     },
                     "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false),
                 ) { editVariable = true }
-                if (plan.btcPerMonth > 0) {
-                    RowDivider()
-                    AssumptionRow(
-                        "Bitcoin-Sparplan",
-                        "wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) + ", zum heutigen Kurs",
-                        ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false),
-                        null,
-                    )
-                }
+                RowDivider()
+                AssumptionRow(
+                    "Bitcoin-Sparplan",
+                    if (plan.btcPerMonth > 0) "wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
+                        (if (plan.btcWeeklyOwn) ", eigener Wert" else ", wie dein letzter Kauf") + ", zum heutigen Kurs"
+                    else "kein Sparplan, tippe und trag deinen wöchentlichen Betrag ein",
+                    if (plan.btcPerMonth > 0) ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false) else "–",
+                ) { editBtc = true }
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -254,7 +268,7 @@ fun ProjectionScreen(
             Text(
                 "So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. " +
                     "Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. " +
-                    "Zinsen und Teuerung sind nicht eingerechnet. " +
+                    "Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. " +
                     "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.",
                 style = MaterialTheme.typography.bodySmall, color = muted,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
@@ -264,6 +278,8 @@ fun ProjectionScreen(
     }
 
     if (editSalary) SalaryDialog(plan, onDismiss = { editSalary = false }, onSave = onSetSalary, onSetAverage = onSetSalaryAverage)
+    if (editBtc) BtcPlanDialog(plan, onDismiss = { editBtc = false }, onSave = onSetBtcWeekly)
+    if (editBonus) BonusDialog(plan, onDismiss = { editBonus = false }, onSave = onSetBonus)
     if (editVariable) VariableDialog(plan, onDismiss = { editVariable = false }, onSave = onSetVariable)
     if (newFixed || editFixed != null) {
         FixedCostDialog(
@@ -300,6 +316,84 @@ private fun AssumptionRow(title: String, subtitle: String, value: String, onClic
             Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
         }
     }
+}
+
+/** Bitcoin-Sparplan (F11): wöchentlicher Betrag, leer = letzter Kauf. */
+@Composable
+private fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?) -> Unit) {
+    var text by remember { mutableStateOf(if (plan.btcWeeklyOwn) plan.btcWeekly?.let { Money.format(it, withCurrency = false) } ?: "" else "") }
+    val parsed = if (text.isBlank()) null else Money.parse(text)
+    val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bitcoin-Sparplan") },
+        text = {
+            Column {
+                Text(
+                    "Wie viel kaufst du pro Woche? Die Projektion rechnet damit bis 2031, zum heutigen Kurs. " +
+                        "Feld leer lassen, um den Betrag deines letzten Kaufs zu verwenden.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                AmountField(text, { text = it }, "Betrag pro Woche in CHF")
+                if (invalid) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton(enabled = !invalid, onClick = { onSave(parsed); onDismiss() }) { Text("Speichern") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+private fun monthName(m: Int): String =
+    java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMAN)
+
+/** Bonus (B24): einmal im Jahr, eigener Betrag oder Durchschnitt der gebuchten Boni. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolean, Long?, Int) -> Unit) {
+    var on by remember { mutableStateOf(plan.bonusOn || plan.bonusOverride == null) }
+    var text by remember { mutableStateOf(plan.bonusOverride?.let { Money.format(it, withCurrency = false) } ?: "") }
+    var month by remember { mutableStateOf(plan.bonusMonth) }
+    val parsed = if (text.isBlank()) null else Money.parse(text)
+    val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bonus") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Ein Bonus, der jedes Jahr kommt, aber in der Höhe schwankt. Buche ihn in der Kategorie «Bonus & 13. Monatslohn», " +
+                        "dann kann die App den Durchschnitt selbst rechnen.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().clickable { on = !on }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("In der Projektion einrechnen", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = on, onCheckedChange = { on = it })
+                }
+                if (on) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        plan.bonusAverage?.let { "Durchschnitt deiner gebuchten Boni: " + Money.format(it) + " pro Jahr. Feld leer lassen, um ihn zu verwenden." }
+                            ?: "Noch kein Bonus gebucht. Trag einen vorsichtigen Betrag ein.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AmountField(text, { text = it }, "Eigener Betrag pro Jahr in CHF (freiwillig)")
+                    if (invalid) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text("In welchem Monat?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..11).forEach { m ->
+                            FilterChip(selected = month == m, onClick = { month = m }, label = { Text(monthName(m).take(3)) })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !invalid, onClick = { onSave(on, parsed, month); onDismiss() }) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }
 
 /** Szenario-Regler (B11): Lohnerhöhung und Bitcoin-Kurs pro Jahr. Annahmen, keine Prognose. */

@@ -161,6 +161,10 @@ object SettingKeys {
     const val SALARY13_DONE = "salary13Done" // letztes Jahr mit erledigtem 13. Monatslohn "YYYY"
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)
     const val BTC_DONE = "btcDone"       // letzter erledigter Kauftag (epochDay)
+    const val BTC_WEEKLY = "btcWeekly"   // eigener wöchentlicher Bitcoin-Betrag für die Projektion in Rappen ("" = letzter Kauf)
+    const val BONUS_ON = "bonusOn"       // "1" = jährlichen Bonus in der Projektion einrechnen
+    const val BONUS = "bonus"            // eigener Bonus-Betrag pro Jahr in Rappen ("" = Durchschnitt der gebuchten Boni)
+    const val BONUS_MONTH = "bonusMonth" // Monat des Bonus 1–12 (Standard 4 = April)
     const val SC_RAISE = "scenarioRaise" // Annahme Lohnerhöhung pro Jahr in Prozent ("" = 0)
     const val SC_BTC = "scenarioBtc"     // Annahme Bitcoin-Kurs pro Jahr in Prozent ("" = 0)
     const val VARIABLE = "variable"      // eigener Wert für übrige Ausgaben pro Monat in Rappen ("" = Durchschnitt)
