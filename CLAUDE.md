@@ -20,7 +20,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.13+, DB-Version 6).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.15, DB-Version 6).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
