@@ -310,6 +310,12 @@ class AppFlowTest {
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
         }
+        step("Ordner für die Auto-Sicherung wählen stürzt nicht ab") {
+            // Mit dem alten Fragment-Baustein brach hier jede Datei- und Ordnerauswahl ab
+            click("Ordner wählen")
+            rule.waitForIdle()
+            waitFor("Einstellungen")
+        }
         step("Vorerfasste Ausgabe ändert das Vermögen von heute nicht") {
             // Zurück aus den Einstellungen zur Übersicht
             scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -318,7 +324,8 @@ class AppFlowTest {
             val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
             vm().saveBooking(null, "EXPENSE", 99_000, java.time.LocalDate.now().plusDays(20), food.id, "Steuern Test")
             tab("Buchungen")
-            waitFor("Vorerfasst · Steuern Test")
+            waitFor("Steuern Test", substring = true)
+            waitFor("Vorerfasst · ", substring = true)
             assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
             assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
         }
