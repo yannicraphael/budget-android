@@ -9,12 +9,12 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener „+“-Knopf zum Erfassen. Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
 - **Umfang vorerst:** Fokus auf Einnahmen/Ausgaben tracken, um das Sparen im Überblick zu behalten. Vorerst nur **ein Konto (Lohnkonto)** sichtbar; Datenmodell aber so, dass weitere Konten später ohne Datenverlust dazukommen können.
 - **Monatsbudgets pro Kategorie:** ja (Etappe 5).
-- **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Quelle: CoinGecko, Ersatz Kraken (`data/PriceService.kt`), Kurs-Cache in SharedPreferences. Neuer Kauf schlägt den CHF-Betrag des letzten Kaufs vor (Yannic kauft wöchentlich denselben Betrag). Die Web-Vorschau nutzt einen festen Beispielkurs (Browser darf nichts laden). Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
+- **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Quelle: CoinGecko, Ersatz Kraken (`data/PriceService.kt`), Kurs-Cache in SharedPreferences. Neuer Kauf schlägt den CHF-Betrag des letzten Kaufs vor (Yannic kauft wöchentlich denselben Betrag). Startbestand (`isOpening = 1`) = Bitcoin von vor SpendSense, wird nicht vom Lohnkonto abgezogen, zählt aber zu Bestand/Investiert. Die Web-Vorschau nutzt einen festen Beispielkurs (Browser darf nichts laden). Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
@@ -27,7 +27,7 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2).
 ## Technische Regeln
 
 - Kotlin, Jetpack Compose (Material 3), Room. Kein lokales Android SDK verfügbar: **jeder Build läuft über GitHub Actions** (`.github/workflows/build.yml`).
-- Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als GitHub Release `v1.0.<laufnummer>`.
+- Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als GitHub Release `v1.0.<laufnummer>`. Pushes auf andere Branches bauen nur testweise (für Änderungen, die Yannic erst freigeben muss).
 - `versionCode` = Laufnummer des Workflows. **Workflow-Datei nie umbenennen**, sonst beginnt die Zählung neu.
 - `applicationId` = `ch.privat.budget` – **nie ändern** (sonst kein Update über bestehende App möglich).
 - Signatur: fester Keystore, nur als GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`; Alias `spendsense`). Ohne diese Secrets wird nur testweise gebaut, nicht veröffentlicht. Keystore-Dateien nie committen.
