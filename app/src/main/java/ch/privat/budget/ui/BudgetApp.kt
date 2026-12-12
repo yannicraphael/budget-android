@@ -29,6 +29,7 @@ import ch.privat.budget.ui.screens.EditBookingScreen
 import ch.privat.budget.ui.screens.BookingsScreen
 import ch.privat.budget.ui.screens.OverviewScreen
 import ch.privat.budget.ui.screens.SavingsScreen
+import ch.privat.budget.ui.screens.CategoriesScreen
 import ch.privat.budget.ui.screens.SettingsScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -111,7 +112,8 @@ fun BudgetApp() {
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
-            composable(Tab.Savings.route) { SavingsScreen() }
+            composable(Tab.Savings.route) { SavingsScreen(state) { navController.navigate("categories") } }
+            composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
             composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
             composable(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}",

@@ -42,6 +42,7 @@ data class Entry(
     val title: String,
     val note: String,
     val sats: Long = 0,
+    val categoryId: Long? = null,
 ) {
     val signed: Long get() = if (type == EntryType.INCOME) amount else -amount
 }
@@ -62,7 +63,10 @@ data class UiState(
     val balance: Long = 0,
     val thisMonth: MonthSummary = MonthSummary(),
     val entries: List<Entry> = emptyList(),
+    /** Nur sichtbare Kategorien (zum Erfassen) */
     val categories: List<Category> = emptyList(),
+    /** Alle Kategorien inkl. ausgeblendete (zum Verwalten) */
+    val allCategories: List<Category> = emptyList(),
     val btcSats: Long = 0,
     val btcInvested: Long = 0,
     val btcCount: Int = 0,
@@ -84,7 +88,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = combine(
         db.accounts().observeAll(),
         db.bookings().observeAll(),
-        db.categories().observeAll(),
+        db.categories().observeAllIncludingHidden(),
         db.btc().observeAll(),
         priceState,
     ) { accounts, bookings, categories, btc, price ->
@@ -92,7 +96,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val own = bookings.filter { it.accountId == account?.id }
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
         val entries = (
-            own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note) } +
+            own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note, categoryId = it.categoryId) } +
                 ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, "Bitcoin-Kauf", it.note, it.sats) }
             ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
         val month = YearMonth.now()
@@ -107,7 +111,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 btc = inMonth.filter { it.type == EntryType.BTC }.sumOf { it.amount },
             ),
             entries = entries,
-            categories = categories,
+            categories = categories.filter { !it.archived },
+            allCategories = categories,
             btcSats = btc.sumOf { it.sats },
             btcInvested = btc.sumOf { it.chfAmount },
             btcCount = btc.size,
@@ -233,6 +238,29 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 else -> db.btc().update(old.copy(chfAmount = chf, sats = sats))
             }
+        }
+    }
+
+    // ---------- Kategorien und Budgets ----------
+
+    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?) {
+        viewModelScope.launch {
+            val n = name.trim()
+            if (n.isEmpty()) return@launch
+            val b = if (kind == BookingKind.EXPENSE) budget?.takeIf { it > 0 } else null
+            if (id == null) {
+                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b))
+            } else {
+                val old = db.categories().get(id) ?: return@launch
+                db.categories().update(old.copy(name = n, monthlyBudget = b))
+            }
+        }
+    }
+
+    fun setCategoryHidden(id: Long, hidden: Boolean) {
+        viewModelScope.launch {
+            val old = db.categories().get(id) ?: return@launch
+            db.categories().update(old.copy(archived = hidden))
         }
     }
 

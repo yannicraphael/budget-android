@@ -1,0 +1,189 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.data.BookingKind
+import ch.privat.budget.data.Category
+import ch.privat.budget.ui.BudgetViewModel
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.util.Money
+
+/** Kategorien verwalten: umbenennen, Budget festlegen, hinzufügen, ausblenden */
+@Composable
+fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
+    var kind by rememberSaveable { mutableStateOf(BookingKind.EXPENSE) }
+    var editing by remember { mutableStateOf<Category?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    val list = state.allCategories.filter { it.kind == kind }
+    val visible = list.filter { !it.archived }
+    val hidden = list.filter { it.archived }
+
+    Column(Modifier.fillMaxSize()) {
+        CenterAlignedTopAppBar(
+            title = { Text("Kategorien und Budgets") },
+            navigationIcon = { TextButton(onClick = onClose) { Text("Zurück") } },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                listOf(BookingKind.EXPENSE to "Ausgaben", BookingKind.INCOME to "Einnahmen").forEachIndexed { i, (k, l) ->
+                    SegmentedButton(
+                        selected = kind == k,
+                        onClick = { kind = k },
+                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    ) { Text(l) }
+                }
+            }
+            if (kind == BookingKind.EXPENSE) {
+                Text(
+                    "Tippe auf eine Kategorie, um sie umzubenennen oder ein Monatsbudget festzulegen.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            } else {
+                Spacer(Modifier.height(12.dp))
+            }
+            CategoryCard(visible, kind, onClick = { editing = it })
+            OutlinedButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
+                Text("Neue Kategorie")
+            }
+            if (hidden.isNotEmpty()) {
+                SectionLabel("Ausgeblendet")
+                CategoryCard(hidden, kind, onClick = { editing = it })
+            }
+        }
+    }
+
+    if (creating || editing != null) {
+        CategoryDialog(
+            category = editing,
+            kind = editing?.kind ?: kind,
+            onDismiss = { creating = false; editing = null },
+            onSave = { name, budget -> vm.saveCategory(editing?.id, name, editing?.kind ?: kind, budget) },
+            onToggleHidden = editing?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
+        )
+    }
+}
+
+@Composable
+private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column {
+            items.forEachIndexed { i, c ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().clickable { onClick(c) }.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(c.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (kind == BookingKind.EXPENSE) {
+                        Text(
+                            c.monthlyBudget?.let { Money.format(it) + " / Monat" } ?: "kein Budget",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryDialog(
+    category: Category?,
+    kind: String,
+    onDismiss: () -> Unit,
+    onSave: (String, Long?) -> Unit,
+    onToggleHidden: (() -> Unit)?,
+) {
+    var name by remember { mutableStateOf(category?.name ?: "") }
+    var budgetText by remember { mutableStateOf(category?.monthlyBudget?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val budget = if (budgetText.isBlank()) null else Money.parse(budgetText)?.takeIf { it >= 0 }
+    val budgetInvalid = budgetText.isNotBlank() && budget == null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                if (kind == BookingKind.EXPENSE) {
+                    OutlinedTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = it },
+                        label = { Text("Monatsbudget in CHF (freiwillig)") },
+                        singleLine = true,
+                        isError = budgetInvalid,
+                        supportingText = { Text(if (budgetInvalid) "Bitte einen gültigen Betrag eingeben" else "Leer lassen für kein Budget") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                }
+                if (onToggleHidden != null && category != null) {
+                    TextButton(onClick = { onToggleHidden(); onDismiss() }) {
+                        Text(if (category.archived) "Wieder einblenden" else "Ausblenden (alte Buchungen bleiben erhalten)")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && !budgetInvalid,
+                onClick = { onSave(name, budget); onDismiss() },
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}

@@ -29,6 +29,7 @@ object Backup {
         root.put("categories", JSONArray(db.categories().all().map {
             JSONObject().put("id", it.id).put("name", it.name).put("kind", it.kind)
                 .put("sortOrder", it.sortOrder).put("archived", it.archived)
+                .put("monthlyBudget", it.monthlyBudget ?: JSONObject.NULL)
         }))
         root.put("bookings", JSONArray(db.bookings().all().map {
             JSONObject().put("id", it.id).put("accountId", it.accountId).put("categoryId", it.categoryId ?: JSONObject.NULL)
@@ -62,6 +63,7 @@ object Backup {
             Category(
                 id = it.getLong("id"), name = it.getString("name"), kind = it.getString("kind"),
                 sortOrder = it.optInt("sortOrder", 0), archived = it.optBoolean("archived", false),
+                monthlyBudget = if (!it.has("monthlyBudget") || it.isNull("monthlyBudget")) null else it.getLong("monthlyBudget"),
             )
         }
         val accountIds = accounts.map { it.id }.toSet()

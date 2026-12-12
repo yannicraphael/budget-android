@@ -33,7 +33,10 @@ data class Category(
     /** EXPENSE oder INCOME */
     val kind: String,
     val sortOrder: Int = 0,
+    /** Ausgeblendet: wird beim Erfassen nicht mehr angeboten, alte Buchungen behalten sie */
     val archived: Boolean = false,
+    /** Monatsbudget in Rappen (nur Ausgaben), null = kein Budget */
+    val monthlyBudget: Long? = null,
 )
 
 @Entity(

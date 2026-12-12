@@ -1,17 +1,200 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.data.BookingKind
+import ch.privat.budget.ui.EntryType
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.theme.Gold
+import ch.privat.budget.ui.theme.Navy
+import ch.privat.budget.ui.theme.Positive
+import ch.privat.budget.util.Dates
+import ch.privat.budget.util.Money
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.roundToInt
 
 @Composable
-fun SavingsScreen() {
-    Column(Modifier.fillMaxSize()) {
+fun SavingsScreen(state: UiState, onEditCategories: () -> Unit) {
+    var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    val month = YearMonth.parse(monthText)
+    val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+    val income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount }
+    val expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount }
+    val btc = inMonth.filter { it.type == EntryType.BTC }.sumOf { it.amount }
+    val saved = income - expenses
+    val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null
+    val spentByCategory = inMonth.filter { it.type == EntryType.EXPENSE }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+    val expenseCats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
+    val budgeted = expenseCats.filter { (it.monthlyBudget ?: 0) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
+    val unbudgeted = spentByCategory
+        .filter { (id, _) -> budgeted.none { it.id == id } }
+        .map { (id, sum) -> (expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie") to sum }
+        .sortedByDescending { it.second }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle("Sparen")
-        EmptyState(
-            title = "Dein Spar-Überblick",
-            text = "Hier siehst du bald, wie viel du jeden Monat sparst, deine Budgets und Diagramme.",
+
+        // Monatswahl
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { monthText = month.minusMonths(1).toString() }) { Text("‹ Zurück") }
+            Text(Dates.month(month), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < YearMonth.now()) { Text("Weiter ›") }
+        }
+
+        // Gespart im Monat
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
+        ) {
+            Column(Modifier.padding(24.dp)) {
+                Text("GESPART IM " + Dates.month(month).substringBefore(" ").uppercase(), style = MaterialTheme.typography.labelMedium, color = Gold)
+                Spacer(Modifier.height(8.dp))
+                Text(Money.format(saved), style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    MiniStat("Einnahmen", income)
+                    MiniStat("Ausgaben", expenses)
+                    if (btc > 0) MiniStat("davon Bitcoin", btc)
+                }
+            }
+        }
+
+        // Budgets
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("Budgets", Modifier.weight(1f))
+            TextButton(onClick = onEditCategories, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Bearbeiten") }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            if (budgeted.isEmpty()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Noch keine Budgets", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Lege fest, wie viel du pro Monat z. B. für Lebensmittel oder Restaurant ausgeben willst. Hier siehst du dann, wie viel noch übrig ist.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(onClick = onEditCategories) { Text("Budgets festlegen") }
+                }
+            } else {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    val totalBudget = budgeted.sumOf { it.monthlyBudget ?: 0 }
+                    val totalSpent = budgeted.sumOf { spentByCategory[it.id] ?: 0 }
+                    BudgetRow("Alle Budgets", totalSpent, totalBudget, bold = true)
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    budgeted.forEach { c -> BudgetRow(c.name, spentByCategory[c.id] ?: 0, c.monthlyBudget ?: 0) }
+                }
+            }
+        }
+
+        if (unbudgeted.isNotEmpty()) {
+            SectionLabel("Ausgaben ohne Budget")
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    unbudgeted.forEachIndexed { i, (name, sum) ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                            Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(Money.format(sum), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(96.dp))
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, amount: Long) {
+    Column {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+        Text(Money.format(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false) {
+    val ratio = if (budget > 0) spent.toFloat() / budget else 0f
+    val color = when {
+        ratio > 1f -> MaterialTheme.colorScheme.error
+        ratio >= 0.8f -> Gold
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val left = budget - spent
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                Money.format(spent, withCurrency = false) + " / " + Money.format(budget, withCurrency = false),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        LinearProgressIndicator(
+            progress = { ratio.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp),
+            color = color,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (left >= 0) "Noch " + Money.format(left) + " übrig" else Money.format(-left) + " überschritten",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
     }
 }

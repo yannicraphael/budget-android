@@ -32,8 +32,23 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE archived = 0 ORDER BY kind, sortOrder, id")
     fun observeAll(): Flow<List<Category>>
 
+    @Query("SELECT * FROM categories ORDER BY kind, archived, sortOrder, id")
+    fun observeAllIncludingHidden(): Flow<List<Category>>
+
     @Query("SELECT * FROM categories ORDER BY id")
     suspend fun all(): List<Category>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), 0) FROM categories WHERE kind = :kind")
+    suspend fun maxSortOrder(kind: String): Int
+
+    @Insert
+    suspend fun insert(c: Category): Long
+
+    @Update
+    suspend fun update(c: Category)
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun get(id: Long): Category?
 
     @Insert
     suspend fun insertAll(items: List<Category>)
