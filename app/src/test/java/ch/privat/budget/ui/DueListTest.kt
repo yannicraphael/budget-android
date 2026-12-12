@@ -1,0 +1,125 @@
+package ch.privat.budget.ui
+
+import ch.privat.budget.data.Category
+import ch.privat.budget.data.FixedCost
+import ch.privat.budget.data.SavingsGoal
+import ch.privat.budget.data.SettingKeys
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/** F19: «Fällig» am Lohntag, bei verpassten Monaten, Daueraufträgen und Sparzielen. */
+class DueListTest {
+    private val cats = listOf(Category(1, "Lohn", "INCOME"), Category(2, "Wohnen", "EXPENSE"), Category(3, "Bonus & 13. Monatslohn", "INCOME"))
+    private val salary = mapOf(SettingKeys.SALARY to "600000", SettingKeys.SALARY_DAY to "22")
+
+    private fun run(
+        now: LocalDate,
+        settings: Map<String, String> = salary,
+        fixed: List<FixedCost> = emptyList(),
+        entries: List<Entry> = emptyList(),
+        goals: List<SavingsGoal> = emptyList(),
+        lastBtc: Long? = null,
+    ) = DueList.compute(settings, fixed, entries.sortedByDescending { it.date }, cats, lastBtc, goals, now)
+
+    private fun income(d: LocalDate, cat: Long = 1, amount: Long = 600_000) =
+        Entry(d.toEpochDay(), EntryType.INCOME, amount, d.toEpochDay(), "Lohn", "", categoryId = cat)
+    private fun expense(d: LocalDate, amount: Long, cat: Long? = 2, note: String = "") =
+        Entry(d.toEpochDay() + 1000, EntryType.EXPENSE, amount, d.toEpochDay(), "Wohnen", note, categoryId = cat)
+
+    @Test fun salaryOnSundayIsDueOnFriday() {
+        // 22. Nov. 2026 = Sonntag -> Freitag 20.
+        assertTrue(run(LocalDate.of(2026, 11, 19)).open.none { it.kind == DueKind.SALARY })
+        val s = run(LocalDate.of(2026, 11, 20)).open.single { it.kind == DueKind.SALARY }
+        assertEquals(LocalDate.of(2026, 11, 20), s.date)
+        assertEquals(0L, s.amount) // Lohn schwankt: kein fester Betrag
+        assertEquals(1L, s.categoryId)
+    }
+
+    @Test fun salaryAlreadyBookedIsTickedOff() {
+        val r = run(LocalDate.of(2026, 11, 21), entries = listOf(income(LocalDate.of(2026, 11, 20))))
+        assertTrue(r.open.none { it.kind == DueKind.SALARY })
+        assertEquals(DueKind.SALARY, r.matched.single().kind)
+    }
+
+    @Test fun missedSalaryMonthsAreCaughtUp() {
+        val r = run(LocalDate.of(2026, 12, 23), settings = salary + (SettingKeys.SALARY_DONE to "2026-09"))
+        val s = r.open.single { it.kind == DueKind.SALARY }
+        assertEquals(LocalDate.of(2026, 10, 22), s.date)
+        assertEquals(2, s.more) // November und Dezember folgen
+    }
+
+    @Test fun thirteenthSalaryInDecember() {
+        val set = salary + (SettingKeys.SALARY_13 to "1") + (SettingKeys.SALARY_DONE to "2026-12") + (SettingKeys.SALARY13_DONE to "2025")
+        val s = run(LocalDate.of(2026, 12, 22), settings = set).open.single { it.kind == DueKind.SALARY13 }
+        assertEquals(3L, s.categoryId) // eigene Bonus-Kategorie
+        assertTrue(run(LocalDate.of(2026, 11, 30), settings = set).open.none { it.kind == DueKind.SALARY13 })
+    }
+
+    private fun rent(standingOrder: Boolean, end: String? = null) = FixedCost(
+        id = 7, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 2,
+        dueDay = 22, nextDue = LocalDate.of(2026, 11, 22).toEpochDay(), endMonth = end, standingOrder = standingOrder,
+    )
+
+    @Test fun standingOrderOnWeekendIsDueFridayBefore() {
+        val now = LocalDate.of(2026, 11, 20)
+        val so = run(now, settings = emptyMap(), fixed = listOf(rent(true))).open.single()
+        assertEquals(LocalDate.of(2026, 11, 20), so.date)
+        assertEquals(7L, so.fixedCostId)
+        // Karte: erst am Sonntag selbst
+        assertTrue(run(now, settings = emptyMap(), fixed = listOf(rent(false))).open.isEmpty())
+        assertEquals(LocalDate.of(2026, 11, 22), run(now.plusDays(2), settings = emptyMap(), fixed = listOf(rent(false))).open.single().date)
+    }
+
+    @Test fun missedFixedPaymentsAreCounted() {
+        val r = run(LocalDate.of(2027, 1, 23), settings = emptyMap(), fixed = listOf(rent(false)))
+        assertEquals(2, r.open.single().more) // Dezember und Januar folgen
+    }
+
+    @Test fun fixedCostAlreadyBookedIsTickedOff() {
+        val now = LocalDate.of(2026, 11, 23)
+        val r = run(now, settings = emptyMap(), fixed = listOf(rent(false)), entries = listOf(expense(LocalDate.of(2026, 11, 21), 150_000)))
+        assertTrue(r.open.isEmpty())
+        assertEquals(1, r.matched.size)
+        // Anderer Betrag (über 10 % daneben): nicht dieselbe Zahlung
+        val r2 = run(now, settings = emptyMap(), fixed = listOf(rent(false)), entries = listOf(expense(LocalDate.of(2026, 11, 21), 100_000)))
+        assertEquals(1, r2.open.size)
+    }
+
+    @Test fun endedFixedCostIsNotDue() {
+        val r = run(LocalDate.of(2026, 11, 25), settings = emptyMap(), fixed = listOf(rent(false, end = "2026-10")))
+        assertTrue(r.open.isEmpty())
+    }
+
+    @Test fun btcBuyDayAndAlreadyBought() {
+        val set = mapOf(SettingKeys.BTC_WEEKDAY to "5") // Freitag
+        val fri = LocalDate.of(2026, 12, 11)
+        val b = run(fri, settings = set, lastBtc = 10_200).open.single()
+        assertEquals(DueKind.BTC, b.kind)
+        assertEquals(10_200L, b.amount)
+        val bought = Entry(1, EntryType.BTC, 10_200, fri.toEpochDay(), "Bitcoin", "", sats = 1000)
+        assertTrue(run(fri, settings = set, entries = listOf(bought), lastBtc = 10_200).open.isEmpty())
+    }
+
+    @Test fun goalSuggestedAfterSalaryOncePerMonth() {
+        val goal = SavingsGoal(id = 4, name = "Ferien", target = 300_000, saved = 0, targetMonth = "2027-05")
+        val paid = income(LocalDate.of(2026, 12, 22))
+        val now = LocalDate.of(2026, 12, 23)
+        val g = run(now, settings = salary + (SettingKeys.SALARY_DONE to "2026-12"), entries = listOf(paid), goals = listOf(goal)).open.single()
+        assertEquals(DueKind.GOAL, g.kind)
+        assertEquals(50_000L, g.amount) // 3000 in 6 Monaten (Dez. bis Mai)
+        val done = salary + (SettingKeys.SALARY_DONE to "2026-12") + (SettingKeys.GOAL_DONE_PREFIX + 4 to "2026-12")
+        assertTrue(run(now, settings = done, entries = listOf(paid), goals = listOf(goal)).open.isEmpty())
+        // Ziel erreicht: kein Vorschlag
+        assertTrue(run(now, settings = salary + (SettingKeys.SALARY_DONE to "2026-12"), entries = listOf(paid), goals = listOf(goal.copy(saved = 300_000))).open.isEmpty())
+    }
+
+    @Test fun goalsComeAfterPaymentsSortedByDate() {
+        val goal = SavingsGoal(id = 4, name = "Ferien", target = 300_000)
+        val now = LocalDate.of(2026, 12, 23)
+        val r = run(now, settings = salary + (SettingKeys.SALARY_DONE to "2026-12"), fixed = listOf(rent(false).copy(nextDue = LocalDate.of(2026, 12, 1).toEpochDay(), dueDay = 1)),
+            entries = listOf(income(LocalDate.of(2026, 12, 22))), goals = listOf(goal))
+        assertEquals(listOf(DueKind.FIXED, DueKind.GOAL), r.open.map { it.kind })
+    }
+}
