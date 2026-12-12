@@ -33,4 +33,10 @@ object Btc {
         if (priceRappenPerBtc <= 0) 0 else
             java.math.BigInteger.valueOf(rappen).multiply(java.math.BigInteger.valueOf(SATS_PER_BTC))
                 .divide(java.math.BigInteger.valueOf(priceRappenPerBtc)).toLong()
+
+    /** Durchschnittlicher Kaufkurs in Rappen pro BTC (bezahlt inkl. allfälliger Gebühren / erhaltene Menge). null ohne Daten. */
+    fun averagePrice(investedRappen: Long, sats: Long): Long? =
+        if (sats <= 0 || investedRappen <= 0) null else
+            java.math.BigInteger.valueOf(investedRappen).multiply(java.math.BigInteger.valueOf(SATS_PER_BTC))
+                .divide(java.math.BigInteger.valueOf(sats)).toLong()
 }

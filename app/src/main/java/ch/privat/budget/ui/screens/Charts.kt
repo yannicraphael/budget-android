@@ -75,7 +75,7 @@ fun ExpenseDonut(items: List<Pair<String, Long>>) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Ausgaben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(Money.format(total, withCurrency = false), style = MaterialTheme.typography.titleMedium)
+                Text(ch.privat.budget.ui.money(total, withCurrency = false), style = MaterialTheme.typography.titleMedium)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -86,7 +86,7 @@ fun ExpenseDonut(items: List<Pair<String, Long>>) {
                 Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text("${(v * 100.0 / total).roundToInt()} %", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
-                Text(Money.format(v, withCurrency = false), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+                Text(ch.privat.budget.ui.money(v, withCurrency = false), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
             }
         }
     }
@@ -110,11 +110,11 @@ fun MonthBars(bars: List<MonthBar>) {
         val sel = bars[selected.coerceIn(0, bars.lastIndex)]
         Text(Dates.month(sel.month), style = MaterialTheme.typography.titleMedium)
         Row(Modifier.padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend(incomeColor, "Einnahmen " + Money.format(sel.income, withCurrency = false))
-            Legend(expenseColor, "Ausgaben " + Money.format(sel.expenses, withCurrency = false))
+            Legend(incomeColor, "Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false))
+            Legend(expenseColor, "Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false))
         }
         Text(
-            "Gespart " + Money.format(sel.saved),
+            "Gespart " + ch.privat.budget.ui.money(sel.saved),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (sel.saved >= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
@@ -160,7 +160,7 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
         if (points.size < 2) {
             Text(
                 if (points.isEmpty()) "Sobald die App einen Bitcoin-Kurs geladen hat, beginnt hier deine Vermögenskurve."
-                else "Gesamtvermögen " + Dates.month(points[0].first) + ": " + Money.format(points[0].second) +
+                else "Gesamtvermögen " + Dates.month(points[0].first) + ": " + ch.privat.budget.ui.money(points[0].second) +
                     ". Ab nächstem Monat siehst du hier die Entwicklung als Kurve.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -170,9 +170,9 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
         val last = points.last().second
         val first = points.first().second
         val diff = last - first
-        Text(Money.format(last), style = MaterialTheme.typography.titleLarge)
+        Text(ch.privat.budget.ui.money(last), style = MaterialTheme.typography.titleLarge)
         Text(
-            (if (diff >= 0) "+" else "") + Money.format(diff) + " seit " + Dates.month(points.first().first),
+            (if (diff >= 0) "+" else "") + ch.privat.budget.ui.money(diff) + " seit " + Dates.month(points.first().first),
             style = MaterialTheme.typography.bodySmall,
             color = if (diff >= 0) ch.privat.budget.ui.theme.Positive else MaterialTheme.colorScheme.error,
         )

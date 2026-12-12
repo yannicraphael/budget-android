@@ -46,7 +46,7 @@ private val stamp = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
 
 @Composable
 fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
-    val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
+    val lastManual by vm.lastManualBackup.collectAsStateWithLifecycle()
     val result by vm.backupResult.collectAsStateWithLifecycle()
     val settings by vm.settingsMap.collectAsStateWithLifecycle()
     var confirmImport by remember { mutableStateOf(false) }
@@ -87,7 +87,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Letzte Sicherung: " + (lastBackup?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: "noch nie"),
+                        "Letzte Sicherung von Hand: " + (lastManual?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: "noch nie"),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Button(

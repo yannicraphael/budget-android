@@ -71,6 +71,8 @@ fun OverviewScreen(
     onOpenSettings: () -> Unit,
     onToggleHide: () -> Unit,
     lastBackup: Long?,
+    lastManualBackup: Long? = null,
+    autoBackupOn: Boolean = false,
     due: List<ch.privat.budget.ui.DueItem> = emptyList(),
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onEditDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
@@ -146,14 +148,19 @@ fun OverviewScreen(
                 }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
-                val backupDue = state.entries.isNotEmpty() &&
-                    (lastBackup == null || System.currentTimeMillis() - lastBackup > 30L * 24 * 60 * 60 * 1000)
+                // Mit automatischer Sicherung: monatlich an eine Kopie ausserhalb des Handys erinnern (F10)
+                val month = 30L * 24 * 60 * 60 * 1000
+                val ref = if (autoBackupOn) lastManualBackup else lastBackup
+                val backupDue = state.entries.isNotEmpty() && (ref == null || System.currentTimeMillis() - ref > month)
                 if (backupDue) {
                     Spacer(Modifier.height(16.dp))
                     HintCard(
-                        "Daten sichern",
-                        if (lastBackup == null) "Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht."
-                        else "Deine letzte Sicherung ist über 30 Tage alt. Tippe hier, um jetzt zu sichern.",
+                        if (autoBackupOn) "Kopie ausserhalb des Handys" else "Daten sichern",
+                        when {
+                            autoBackupOn -> "Die automatische Sicherung liegt auf dem Handy. Lege einmal im Monat eine Kopie z. B. in Google Drive ab, falls das Handy verloren geht. Tippe hier und dann auf «Daten sichern»."
+                            lastBackup == null -> "Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht."
+                            else -> "Deine letzte Sicherung ist über 30 Tage alt. Tippe hier, um jetzt zu sichern."
+                        },
                         onOpenSettings,
                     )
                 }
@@ -286,7 +293,8 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                val value = state.btcValue
+                // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
+            val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     val pct = diff * 1000 / state.btcInvested
@@ -306,12 +314,27 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
         } else {
-            Text(
-                "Investiert " + fmt(state.btcInvested),
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-            )
+            // Bitcoin-Details (B8): Durchschnittskurs und Gewinn/Verlust. Startbestand ohne Betrag zählt beim Kurs nicht mit.
+            val op = state.btcOpening
+            val satsWithCost = state.btcSats - (if (op != null && op.chfAmount == 0L) op.sats else 0L)
+            val avg = Btc.averagePrice(state.btcInvested, satsWithCost)
+            // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
+            val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Investiert " + fmt(state.btcInvested) + (avg?.let { " · Ø Kaufkurs " + fmt(it) } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                )
+                if (value != null && state.btcInvested > 0) {
+                    val diff = value - state.btcInvested
+                    Text(
+                        (if (diff >= 0) "Gewinn " else "Verlust ") + fmt(kotlin.math.abs(diff)) + " seit Start",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         }
         RowDivider()
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
