@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +44,7 @@ import java.time.YearMonth
 import kotlin.math.roundToInt
 
 @Composable
-fun SavingsScreen(state: UiState, onEditCategories: () -> Unit) {
+fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCategories: () -> Unit) {
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     val month = YearMonth.parse(monthText)
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
@@ -145,7 +146,60 @@ fun SavingsScreen(state: UiState, onEditCategories: () -> Unit) {
                 }
             }
         }
+        // ---------- Diagramme ----------
+        val byCategory = inMonth.filter { it.type == EntryType.EXPENSE }
+            .groupBy { it.title }.map { (name, l) -> name to l.sumOf { it.amount } }
+        if (byCategory.isNotEmpty()) {
+            SectionLabel("Wofür ging das Geld weg?")
+            ChartCard { ExpenseDonut(byCategory) }
+        }
+
+        val bars = remember(state.entries) { lastMonths(state, 12) }
+        if (bars.any { it.income > 0 || it.expenses > 0 }) {
+            SectionLabel("Letzte 12 Monate")
+            ChartCard { MonthBars(bars) }
+        }
+
+        SectionLabel("Gesamtvermögen")
+        val worth = remember(state.entries, state.btcOpening, state.account, monthPrices) { netWorthByMonth(state, monthPrices) }
+        ChartCard { NetWorthLine(worth) }
+
         Spacer(Modifier.height(96.dp))
+    }
+}
+
+@Composable
+private fun ChartCard(content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) { content() }
+}
+
+/** Einnahmen/Ausgaben der letzten n Monate (inkl. aktuellem), ab dem ersten Monat mit Daten */
+private fun lastMonths(state: UiState, n: Int): List<MonthBar> {
+    val now = YearMonth.now()
+    val firstData = state.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) } ?: now
+    val start = maxOf(now.minusMonths((n - 1).toLong()), firstData)
+    val months = generateSequence(start) { it.plusMonths(1) }.takeWhile { it <= now }.toList()
+    val grouped = state.entries.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+    return months.map { m ->
+        val l = grouped[m].orEmpty()
+        MonthBar(m, l.filter { it.type == EntryType.INCOME }.sumOf { it.amount }, l.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount })
+    }
+}
+
+/** Gesamtvermögen am Monatsende für alle Monate, für die ein Bitcoin-Kurs gespeichert ist */
+private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<Pair<YearMonth, Long>> {
+    val opening = state.account?.openingBalance ?: 0
+    val openingBtc = state.btcOpening
+    return prices.keys.sorted().map { m ->
+        val end = m.atEndOfMonth().toEpochDay()
+        val upTo = state.entries.filter { it.date <= end }
+        val balance = opening + upTo.sumOf { it.signed }
+        val sats = upTo.filter { it.type == EntryType.BTC }.sumOf { it.sats } + (openingBtc?.sats ?: 0)
+        m to balance + ch.privat.budget.util.Btc.valueRappen(sats, prices.getValue(m))
     }
 }
 

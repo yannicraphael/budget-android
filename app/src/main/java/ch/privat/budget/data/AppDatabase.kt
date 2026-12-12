@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class],
-    version = 4,
+    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class, BtcMonthPrice::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -17,6 +17,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categories(): CategoryDao
     abstract fun bookings(): BookingDao
     abstract fun btc(): BtcDao
+    abstract fun btcMonthPrices(): BtcMonthPriceDao
 
     companion object {
         // Neue Versionen: hier Migrationen ergänzen (MIGRATION_1_2 usw.). Nie Daten löschen.
@@ -48,7 +49,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** Version 4 -> 5: Bitcoin-Kurs pro Monat für die Vermögenskurve. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `btc_month_prices` (`month` TEXT NOT NULL, `rappenPerBtc` INTEGER NOT NULL, " +
+                        "`recordedAt` INTEGER NOT NULL, PRIMARY KEY(`month`))"
+                )
+            }
+        }
+
+        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "spendsense.db")

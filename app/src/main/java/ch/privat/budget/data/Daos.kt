@@ -2,6 +2,7 @@ package ch.privat.budget.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -118,4 +119,22 @@ interface BtcDao {
 
     @Query("DELETE FROM btc_purchases WHERE id = :id")
     suspend fun delete(id: Long)
+}
+
+@Dao
+interface BtcMonthPriceDao {
+    @Query("SELECT * FROM btc_month_prices ORDER BY month")
+    fun observeAll(): Flow<List<BtcMonthPrice>>
+
+    @Query("SELECT * FROM btc_month_prices ORDER BY month")
+    suspend fun all(): List<BtcMonthPrice>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(p: BtcMonthPrice)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<BtcMonthPrice>)
+
+    @Query("DELETE FROM btc_month_prices")
+    suspend fun deleteAll()
 }

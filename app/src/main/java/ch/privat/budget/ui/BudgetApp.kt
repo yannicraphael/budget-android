@@ -46,6 +46,7 @@ fun BudgetApp() {
     val vm: BudgetViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
+    val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
@@ -112,7 +113,7 @@ fun BudgetApp() {
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
-            composable(Tab.Savings.route) { SavingsScreen(state) { navController.navigate("categories") } }
+            composable(Tab.Savings.route) { SavingsScreen(state, monthPrices) { navController.navigate("categories") } }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
             composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
             composable(

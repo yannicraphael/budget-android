@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -84,6 +85,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val db = application.database
     private val prices = application.prices
     private val priceState = MutableStateFlow(PriceState(price = prices.cached()))
+
+    /** Monatskurse für die Vermögenskurve */
+    val monthPrices: StateFlow<Map<YearMonth, Long>> = db.btcMonthPrices().observeAll()
+        .map { list -> list.associate { YearMonth.parse(it.month) to it.rappenPerBtc } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val state: StateFlow<UiState> = combine(
         db.accounts().observeAll(),
@@ -180,6 +186,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         priceState.update { it.copy(loading = true, failed = false) }
         viewModelScope.launch {
             val fresh = prices.fetch()
+            if (fresh != null) {
+                // Monatskurs für die Vermögenskurve merken (überschreibt bis Monatsende)
+                db.btcMonthPrices().upsert(
+                    ch.privat.budget.data.BtcMonthPrice(YearMonth.now().toString(), fresh.rappenPerBtc, fresh.fetchedAt)
+                )
+            }
             priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null) }
         }
     }

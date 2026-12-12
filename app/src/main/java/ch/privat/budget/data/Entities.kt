@@ -100,3 +100,12 @@ data class BtcPurchase(
     /** true = Startbestand (vor SpendSense gekauft), wird NICHT vom Lohnkonto abgezogen */
     @ColumnInfo(defaultValue = "0") val isOpening: Boolean = false,
 )
+
+/** Bitcoin-Kurs pro Monat (letzter bekannter Kurs des Monats), für die Vermögenskurve */
+@Entity(tableName = "btc_month_prices")
+data class BtcMonthPrice(
+    /** Monat als "YYYY-MM" */
+    @PrimaryKey val month: String,
+    val rappenPerBtc: Long,
+    val recordedAt: Long,
+)

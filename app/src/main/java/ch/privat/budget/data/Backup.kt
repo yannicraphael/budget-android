@@ -41,6 +41,9 @@ object Backup {
                 .put("sats", it.sats).put("date", it.date).put("note", it.note)
                 .put("createdAt", it.createdAt).put("isOpening", it.isOpening)
         }))
+        root.put("btcMonthPrices", JSONArray(db.btcMonthPrices().all().map {
+            JSONObject().put("month", it.month).put("rappenPerBtc", it.rappenPerBtc).put("recordedAt", it.recordedAt)
+        }))
         return root.toString(2)
     }
 
@@ -83,6 +86,9 @@ object Backup {
                 createdAt = it.optLong("createdAt", System.currentTimeMillis()), isOpening = it.optBoolean("isOpening", false),
             )
         }
+        val monthPrices = root.optJSONArray("btcMonthPrices").objects().map {
+            BtcMonthPrice(month = it.getString("month"), rappenPerBtc = it.getLong("rappenPerBtc"), recordedAt = it.optLong("recordedAt", 0))
+        }
         if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds }) {
             throw InvalidBackup("Die Sicherung ist beschädigt (Buchung ohne Konto).")
         }
@@ -96,6 +102,8 @@ object Backup {
             db.categories().insertAll(categories)
             db.bookings().insertAll(bookings)
             db.btc().insertAll(btc)
+            db.btcMonthPrices().deleteAll()
+            db.btcMonthPrices().insertAll(monthPrices)
         }
         return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size)
     }
