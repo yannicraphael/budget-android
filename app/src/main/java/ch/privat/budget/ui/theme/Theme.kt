@@ -1,6 +1,5 @@
 package ch.privat.budget.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -32,6 +31,7 @@ private val LightColors = lightColorScheme(
     error = Negative,
 )
 
+@Suppress("unused")
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFB9C6E4),
     onPrimary = NavyDeep,
@@ -57,7 +57,8 @@ private val DarkColors = darkColorScheme(
 @Composable
 fun BudgetTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        // Immer hell (von Yannic so gewünscht, Dez. 2026). DarkColors bleibt für später erhalten.
+        colorScheme = LightColors,
         typography = AppTypography,
         content = content,
     )

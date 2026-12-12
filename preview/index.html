@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de-CH">
+<html lang="de-CH" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--navyish:light-dark(#14213D,#B9C6E4);--navy:#14213D;--gold:#D4AF37;--goldsoft:#F3E7C0;
+:root{color-scheme:light;--navyish:light-dark(#14213D,#B9C6E4);--navy:#14213D;--gold:#D4AF37;--goldsoft:#F3E7C0;
 --bg:light-dark(#F5F6F8,#0D1526);--surf:light-dark(#fff,#162036);--ink:light-dark(#14213D,#E6E8EE);
 --muted:light-dark(#5B6478,#A3ACBF);--line:light-dark(#EEF0F3,#2E3A55);--page:light-dark(#E4E7EE,#070C17);--ind:light-dark(#F3E7C0,#4A3F17)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -54,7 +54,7 @@ nav button[aria-current=page]{color:var(--navyish);font-weight:600}
 .dlg p{margin:0 0 12px;color:var(--muted);font-size:14px}
 .dlg .ok{float:right;color:var(--navy);font-weight:500;padding:10px 12px}
 :root[data-theme=dark] .dlg .ok{color:#B9C6E4}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dlg .ok{color:#B9C6E4}}
+
 
 .hint{margin:16px 16px 0;background:var(--surf);border-radius:14px;padding:16px 16px 16px 36px;text-align:left;width:calc(100% - 32px);display:block;position:relative}
 .hint:before{content:"";position:absolute;left:16px;top:23px;width:8px;height:8px;border-radius:50%;background:var(--gold)}
@@ -91,7 +91,7 @@ nav button[aria-current=page]{color:var(--navyish);font-weight:600}
 .del{color:#B4533A;font-weight:500;justify-self:start;padding:10px 0}
 .save{margin:16px 20px 24px;background:var(--navy);color:#fff;border-radius:26px;height:52px;font-weight:500}
 :root[data-theme=dark] .save{background:#B9C6E4;color:#0D1526}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .save{background:#B9C6E4;color:#0D1526}}
+
 .dlg input{font:inherit;font-size:16px;width:100%;padding:12px;border:1px solid var(--muted);border-radius:4px;background:transparent;color:var(--ink);margin:4px 0 8px}
 .dlg .btns{display:flex;justify-content:flex-end;gap:4px}.dlg .btns button{color:var(--navy);font-weight:500;padding:10px 12px}
 .dlg .btns button.red{color:#B4533A}
@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.15 (neues Design und Sparprojektion). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.16 (neues Design, immer hell, Sparprojektion). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -319,7 +319,7 @@ function openSettings(){
   <span style="font-size:14px">Letzte Sicherung: ${lb}</span>
   <button class="save" style="margin:0" data-a="exp">Daten sichern</button>
   <button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="imp">Sicherung wiederherstellen</button></div>
-  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.15</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (CoinGecko, Ersatz Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
+  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.16</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (CoinGecko, Ersatz Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
   <button class="link" style="padding:12px 0 0" data-a="reset2">Beispieldaten der Testversion zurücksetzen</button></div></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";f={settings:1};phone.classList.remove("navytop");
 }

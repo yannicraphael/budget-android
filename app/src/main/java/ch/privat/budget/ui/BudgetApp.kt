@@ -1,7 +1,6 @@
 package ch.privat.budget.ui
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -71,12 +70,13 @@ fun BudgetApp() {
 
     // Helle Statusleisten-Symbole über dem nachtblauen Kopf der Übersicht
     val onOverview = current?.route == Tab.Overview.route
-    val dark = isSystemInDarkTheme()
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark && !onOverview
+            val c = WindowCompat.getInsetsController(window, view)
+            c.isAppearanceLightStatusBars = !onOverview
+            c.isAppearanceLightNavigationBars = true
         }
     }
 

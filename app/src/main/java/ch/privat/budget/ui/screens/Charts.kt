@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 
 /** Ruhige Farbpalette für Kategorien, im dunklen Modus aufgehellt */
 @Composable
-fun chartPalette(): List<Color> = if (isSystemInDarkTheme()) {
+fun chartPalette(): List<Color> = if (false) { // App ist immer hell
     listOf(Color(0xFFB9C6E4), Gold, Color(0xFF7FA6C9), Color(0xFFE3CF8E), Color(0xFF8E9BB5), Color(0xFF6E8CB0), Color(0xFF5A6478))
 } else {
     listOf(Color(0xFF14213D), Gold, Color(0xFF4C6A92), Color(0xFFB08D57), Color(0xFF8FA9C9), Color(0xFF2B3A5C), Color(0xFFC9D0DC))
