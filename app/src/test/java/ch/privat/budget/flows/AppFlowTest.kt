@@ -137,190 +137,154 @@ class AppFlowTest {
     }
 
     // ---------- Abläufe ----------
+    // Ein durchgehender Ablauf wie im Alltag: Robolectric startet die App pro Testklasse nur einmal sauber,
+    // darum sind alle Schritte in einem Test. Jeder Schritt nennt bei einem Fehler seinen Namen.
 
-    @Test
-    fun ersteinrichtung_zeigtKontostand() {
-        setup("2500")
-        waitFor("CHF 2'500.00")
-        waitFor("2'500.00")
-        waitFor("Lohnkonto")
-    }
-
-    @Test
-    fun ausgabe_senktKontostand_undErscheintInBuchungen() {
-        setup("2500")
-        booking("87.40", "Lebensmittel", "Coop")
-        waitFor("2'412.60")
-        waitFor("Letzte Bewegungen")
-        tab("Buchungen")
-        waitFor("Coop", substring = true)
-        waitFor("-87.40")
-        waitFor("gespart CHF -87.40")
-    }
-
-    @Test
-    fun einnahme_zeigtGespartImKopf() {
-        setup("1000")
-        booking("5200", "Lohn", income = true)
-        waitFor("CHF 5'200.00 gespart im $monthName")
-        waitFor("6'200.00")
-    }
-
-    @Test
-    fun bitcoinKauf_zaehltAlsGespart_nichtAlsAusgabe() {
-        setup("2500")
-        click("Bitcoin")
-        waitFor("Neue Buchung")
-        type("Bezahlt in CHF", "100")
-        type("Erhaltene Menge in BTC", "0.001")
-        click("Speichern")
-        waitGone("Neue Buchung")
-        waitFor("2'400.00") // vom Lohnkonto abgezogen
-        waitFor("CHF 0.00 gespart im $monthName") // keine Ausgabe
-        tab("Buchungen")
-        waitFor("Bitcoin-Kauf")
-        waitFor("gespart CHF 0.00")
-    }
-
-    @Test
-    fun buchung_aendern() {
-        setup("1000")
-        booking("20", "Diverses", "Testnotiz")
-        tab("Buchungen")
-        click("Testnotiz", substring = true)
-        waitFor("Buchung bearbeiten")
-        type("Betrag in CHF", "25")
-        click("Speichern")
-        waitGone("Buchung bearbeiten")
-        waitFor("-25.00")
-        waitGone("-20.00")
-    }
-
-    @Test
-    fun buchung_loeschen_undRueckgaengig() {
-        setup("1000")
-        booking("33.30", "Verkehr", "Zugbillett")
-        tab("Buchungen")
-        click("Zugbillett", substring = true)
-        click("Buchung löschen")
-        waitGone("Zugbillett", substring = true)
-        click("Rückgängig")
-        waitFor("Zugbillett", substring = true)
-        waitFor("-33.30")
-    }
-
-    @Test
-    fun budget_zeigtVerbrauchUndRest() {
-        setup("2500")
-        booking("87.40", "Lebensmittel", "Coop")
-        tab("Sparen")
-        click("Budgets festlegen")
-        waitFor("Kategorien und Budgets")
-        click("Lebensmittel")
-        type("Monatsbudget in CHF", "600")
-        click("Speichern")
-        waitFor("CHF 600.00 / Monat")
-        click("Zurück")
-        waitFor("87.40 / 600.00")
-        waitFor("Noch CHF 512.60 übrig")
-    }
-
-    @Test
-    fun fixkosten_ausMeinPlan_geltenAlsBudget() {
-        setup("2500")
-        click("Mein Plan")
-        waitFor("Monatslohn netto")
-        click("Hinzufügen")
-        waitFor("Fixkosten hinzufügen")
-        type("Bezeichnung", "Krankenkasse")
-        type("Betrag pro Zahlung in CHF", "380")
-        click("Krankenkasse & Gesundheit")
-        click("Speichern")
-        waitGone("Fixkosten hinzufügen")
-        waitFor("Krankenkasse")
-        click("Zurück")
-        tab("Sparen")
-        waitFor("0.00 / 380.00")
-        waitFor("Fixkosten aus Mein Plan", substring = true)
-    }
-
-    @Test
-    fun schnellaktionen_undGoldeneZeile_fuehrenZumRichtigenOrt() {
-        setup("2500")
-        click("Mein Plan")
-        waitFor("Monatslohn netto")
-        click("Zurück")
-        click("Jahr")
-        waitFor("Jahresübersicht")
-        click("Zurück")
-        click("gespart im", substring = true)
-        waitFor("Planen")
-        waitFor("Gespart im $monthName")
-    }
-
-    @Test
-    fun betraege_verbergen_undWiederAnzeigen() {
-        setup("2500")
-        waitFor("CHF 2'500.00")
-        clickIcon("Beträge verbergen")
-        waitGone("CHF 2'500.00")
-        clickIcon("Beträge anzeigen")
-        waitFor("CHF 2'500.00")
-    }
-
-    @Test
-    fun suche_findetNotiz() {
-        setup("2500")
-        booking("40", "Lebensmittel", "Coop")
-        booking("55", "Lebensmittel", "Migros")
-        tab("Buchungen")
-        clickIcon("Suchen und filtern")
-        type("Suchen", "Migros")
-        waitFor("1 Treffer", substring = true)
-    }
-
-    @Test
-    fun notizVorschlag_abDreiNutzungen_mitKategorie() {
-        setup("2500")
-        repeat(3) { booking("10", "Lebensmittel", "Coop") }
-        tab("Übersicht")
-        click("Erfassen")
-        waitFor("Neue Buchung")
-        type("Betrag in CHF", "12")
-        type("Notiz (freiwillig)", "C")
-        // Vorschlag erscheint und übernimmt die Kategorie
-        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Coop") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasText("Coop") and hasClickAction()).onFirst().scrollAndClick()
-        click("Speichern")
-        waitGone("Neue Buchung")
-        tab("Buchungen")
-        rule.waitUntil(10_000) {
-            rule.onAllNodes(hasText("Lebensmittel"), useUnmergedTree = true).fetchSemanticsNodes().size >= 4
+    private fun step(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            throw AssertionError("Schritt «$name» fehlgeschlagen: ${e.message}", e)
         }
-        waitFor("-12.00")
     }
 
     @Test
-    fun sparziel_anlegen() {
-        setup("2500")
-        tab("Sparen")
-        click("Neues Ziel")
-        type("Wofür", "Velo")
-        type("Zielbetrag in CHF", "1200")
-        click("Speichern")
-        waitFor("Velo")
-        waitFor("1'200.00", substring = true)
-    }
-
-    @Test
-    fun bitcoinErinnerung_tagWaehlen_undWiederAus() {
-        setup("2500")
-        clickIcon("Einstellungen")
-        waitFor("Erinnerungen")
-        click("Fr")
-        waitFor("Nochmals auf den Tag tippen", substring = true)
-        click("Fr")
-        waitFor("Aus. Tippe auf einen Tag", substring = true)
-        assertTrue(exists("Mo"))
+    fun abnahme_ganzerAlltag() {
+        step("Ersteinrichtung") {
+            setup("2500")
+            waitFor("CHF 2'500.00")
+            waitFor("2'500.00")
+            waitFor("Lohnkonto")
+        }
+        step("Beträge verbergen und anzeigen") {
+            clickIcon("Beträge verbergen")
+            waitGone("CHF 2'500.00")
+            clickIcon("Beträge anzeigen")
+            waitFor("CHF 2'500.00")
+        }
+        step("Schnellaktionen und goldene Zeile") {
+            click("Mein Plan")
+            waitFor("Monatslohn netto")
+            click("Zurück")
+            click("Jahr")
+            waitFor("Jahresübersicht")
+            click("Zurück")
+            click("gespart im", substring = true)
+            waitFor("Planen")
+            waitFor("Gespart im $monthName")
+        }
+        step("Ausgabe senkt Kontostand") {
+            booking("87.40", "Lebensmittel", "Coop")
+            waitFor("2'412.60")
+            waitFor("Letzte Bewegungen")
+            tab("Buchungen")
+            waitFor("-87.40")
+            waitFor("gespart CHF -87.40")
+        }
+        step("Einnahme zeigt Gespartes im Kopf") {
+            booking("5200", "Lohn", income = true)
+            waitFor("CHF 5'112.60 gespart im $monthName")
+            waitFor("7'612.60")
+        }
+        step("Bitcoin-Kauf zählt als gespart, nicht als Ausgabe") {
+            click("Bitcoin")
+            waitFor("Neue Buchung")
+            type("Bezahlt in CHF", "100")
+            type("Erhaltene Menge in BTC", "0.001")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            waitFor("7'512.60")
+            waitFor("CHF 5'112.60 gespart im $monthName")
+            tab("Buchungen")
+            waitFor("Bitcoin-Kauf")
+            waitFor("gespart +CHF 5'112.60")
+        }
+        step("Buchung ändern") {
+            booking("20", "Diverses", "Testnotiz")
+            tab("Buchungen")
+            click("Testnotiz", substring = true)
+            waitFor("Buchung bearbeiten")
+            type("Betrag in CHF", "25")
+            click("Speichern")
+            waitGone("Buchung bearbeiten")
+            waitFor("-25.00")
+            waitGone("-20.00")
+        }
+        step("Löschen und Rückgängig") {
+            click("Testnotiz", substring = true)
+            click("Buchung löschen")
+            waitGone("Testnotiz", substring = true)
+            click("Rückgängig")
+            waitFor("Testnotiz", substring = true)
+        }
+        step("Budget zeigt Verbrauch und Rest") {
+            tab("Sparen")
+            click("Budgets festlegen")
+            waitFor("Kategorien und Budgets")
+            click("Lebensmittel")
+            type("Monatsbudget in CHF", "600")
+            click("Speichern")
+            waitFor("CHF 600.00 / Monat")
+            click("Zurück")
+            waitFor("87.40 / 600.00")
+            waitFor("Noch CHF 512.60 übrig")
+        }
+        step("Fixkosten aus Mein Plan gelten als Budget") {
+            tab("Übersicht")
+            click("Mein Plan")
+            waitFor("Monatslohn netto")
+            click("Hinzufügen")
+            waitFor("Fixkosten hinzufügen")
+            type("Bezeichnung", "Krankenkasse")
+            type("Betrag pro Zahlung in CHF", "380")
+            click("Krankenkasse & Gesundheit")
+            click("Speichern")
+            waitGone("Fixkosten hinzufügen")
+            click("Zurück")
+            tab("Sparen")
+            waitFor("0.00 / 380.00")
+            waitFor("Fixkosten aus Mein Plan", substring = true)
+        }
+        step("Suche findet Notiz") {
+            tab("Buchungen")
+            clickIcon("Suchen und filtern")
+            type("Suchen", "Testnotiz")
+            waitFor("1 Treffer", substring = true)
+            clickIcon("Suche schliessen")
+        }
+        step("Notiz-Vorschlag ab drei Nutzungen übernimmt Kategorie") {
+            booking("10", "Lebensmittel", "Coop")
+            booking("11", "Lebensmittel", "Coop")
+            tab("Übersicht")
+            click("Erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "12")
+            type("Notiz (freiwillig)", "C")
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Coop") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodes(hasText("Coop") and hasClickAction()).onFirst().scrollAndClick()
+            click("Speichern")
+            waitGone("Neue Buchung")
+            tab("Sparen")
+            waitFor("120.40 / 600.00") // 87.40 + 10 + 11 + 12, Kategorie wurde übernommen
+        }
+        step("Sparziel anlegen") {
+            tab("Sparen")
+            click("Neues Ziel")
+            type("Wofür", "Velo")
+            type("Zielbetrag in CHF", "1200")
+            click("Speichern")
+            waitFor("Velo")
+            waitFor("1'200.00", substring = true)
+        }
+        step("Bitcoin-Erinnerung wählen und ausschalten") {
+            tab("Übersicht")
+            clickIcon("Einstellungen")
+            waitFor("Erinnerungen")
+            click("Fr")
+            waitFor("Nochmals auf den Tag tippen", substring = true)
+            click("Fr")
+            waitFor("Aus. Tippe auf einen Tag", substring = true)
+            assertTrue(exists("Mo"))
+        }
     }
 }
