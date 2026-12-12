@@ -53,7 +53,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testReleaseUnitTest assembleRelease \
+          ./gradlew --no-daemon test assembleRelease \
             -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
 
       # Auf anderen Branches wird nur geprüft, ob alles baut; veröffentlicht wird nur von main.

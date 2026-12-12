@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
@@ -11,7 +10,10 @@ val ciVersionName = (project.findProperty("versionName") as String?) ?: "0.0.$ci
 
 android {
     namespace = "ch.privat.budget"
-    compileSdk = 35
+    // Neue Compose-Bibliotheken verlangen Android 37.1 zum Kompilieren (ändert nichts am Verhalten der App, das steuert targetSdk)
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // NIE ÄNDERN: sonst lässt sich die App nicht mehr über die alte Version installieren.
@@ -48,9 +50,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -68,7 +67,7 @@ ksp {
 // Robolectric (Migrationstest) lädt sein Android-Paket sonst erst während des Tests aus dem Internet,
 // ohne Wiederholung und ohne Cache. Darum lädt Gradle es vorher (mit Cache) und der Test läuft offline.
 // Version muss zu Robolectric passen (DefaultSdkProvider: SDK 35 = 15-robolectric-12650502, gleich wie targetSdk, PREINSTRUMENTED_VERSION 7).
-val robolectricSdk: Configuration by configurations.creating
+val robolectricSdk: Configuration = configurations.create("robolectricSdk")
 val robolectricDir = layout.buildDirectory.dir("robolectric-jars").get().asFile
 val prepareRobolectric = tasks.register<Copy>("prepareRobolectric") {
     from(robolectricSdk)

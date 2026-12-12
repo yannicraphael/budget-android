@@ -50,6 +50,7 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2),
 ## Technische Regeln
 
 - Kotlin, Jetpack Compose (Material 3), Room. Kein lokales Android SDK verfügbar: **jeder Build läuft über GitHub Actions** (`.github/workflows/build.yml`).
+- **Bausteine (F18, Dez. 2026):** AGP 9.5 mit eingebautem Kotlin (kein Plugin `kotlin-android`, kein `kotlinOptions`), Gradle 9.6, Kotlin 2.5, KSP 2.3, Compose-BOM 2026.12.00, Room 2.8.5. `compileSdk` 37.1 (DSL `compileSdk { version = release(37) { minorApiLevel = 1 } }`, von Compose verlangt), `targetSdk` bleibt 35 (kein geändertes Verhalten). AGP 9 führt Unit-Tests nur noch für debug aus: CI startet `test assembleRelease`. Robolectric bleibt 4.14.1 mit dem vorab geladenen SDK-35-Paket. Google Maven ist aus der Sandbox nicht erreichbar, Versionen über die Android-Webseiten prüfen.
 - Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als GitHub Release `v1.0.<laufnummer>`. Pushes auf andere Branches bauen nur testweise.
 - **Ablauf seit Dez. 2026 (Yannics Wahl): jede Iteration als Pull Request.** Branch → Testbau grün → PR öffnen (Beschreibung auf Deutsch, Alltagssprache) → Yannic gibt OK → zusammenführen (Squash) → Release entsteht. Nie direkt auf `main` pushen, ausser reine Vorschau-/Doku-Commits mit `[skip ci]`.
 - `versionCode` = Laufnummer des Workflows. **Workflow-Datei nie umbenennen**, sonst beginnt die Zählung neu.
