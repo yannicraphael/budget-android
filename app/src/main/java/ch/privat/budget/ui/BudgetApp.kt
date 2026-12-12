@@ -1,6 +1,11 @@
 package ch.privat.budget.ui
 
 import android.app.Activity
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -42,6 +47,7 @@ import ch.privat.budget.ui.screens.SavingsScreen
 import ch.privat.budget.ui.screens.CategoriesScreen
 import ch.privat.budget.ui.screens.SettingsScreen
 import ch.privat.budget.ui.screens.ProjectionScreen
+import ch.privat.budget.ui.screens.missingDate
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", "Übersicht", AppIcons.Overview),
@@ -67,6 +73,7 @@ fun BudgetApp() {
     val settingsMap by vm.settingsMap.collectAsStateWithLifecycle()
     val freeToSpend by vm.freeToSpend.collectAsStateWithLifecycle()
     val review by vm.review.collectAsStateWithLifecycle()
+    val yearReview by vm.yearReview.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
@@ -133,7 +140,14 @@ fun BudgetApp() {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice(); vm.refreshToday(); vm.autoBackupIfDue() }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
+    // Sanftes Öffnen der App: Inhalt blendet ein und rückt ein kleines Stück nach oben
+    val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
     androidx.compose.foundation.layout.Box {
+    androidx.compose.animation.AnimatedVisibility(
+        visibleState = appear,
+        enter = fadeIn(tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
+            androidx.compose.animation.slideInVertically(tween(500, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 30 },
+    ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
@@ -173,21 +187,36 @@ fun BudgetApp() {
             }
         },
     ) { padding ->
+        // Sanfte Übergänge: Hauptbereiche blenden über, Unterseiten gleiten leicht von rechts herein
+        val tabRoutes = Tab.entries.map { it.route }.toSet()
+        fun isTab(r: String?) = r in tabRoutes
+        val ease = androidx.compose.animation.core.FastOutSlowInEasing
         NavHost(
             navController = navController,
             startDestination = Tab.Overview.route,
             modifier = Modifier.padding(padding),
+            enterTransition = {
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeIn(tween(220, easing = ease))
+                else fadeIn(tween(260, easing = ease)) + slideInHorizontally(tween(300, easing = ease)) { it / 10 }
+            },
+            exitTransition = {
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
+                else fadeOut(tween(200))
+            },
+            popEnterTransition = { fadeIn(tween(260, easing = ease)) },
+            popExitTransition = {
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
+                else fadeOut(tween(200, easing = ease)) + slideOutHorizontally(tween(260, easing = ease)) { it / 10 }
+            },
         ) {
             composable(Tab.Overview.route) {
                 OverviewScreen(
                     state = state,
-                    onSetOpeningBalance = vm::setOpeningBalance,
                     onOpen = { openEntry(it) },
                     onAdd = { openNew() },
                     onAddBtc = { openNew(btc = true) },
                     onOpenSavings = { goTab(Tab.Savings) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
-                    onSaveBtcOpening = vm::saveBtcOpening,
                     onOpenSettings = { navController.navigate("settings") },
                     onToggleHide = vm::toggleHideAmounts,
                     lastBackup = lastBackup,
@@ -204,6 +233,10 @@ fun BudgetApp() {
                     free = freeToSpend,
                     review = review,
                     onDismissReview = vm::dismissReview,
+                    yearReview = yearReview,
+                    onDismissYearReview = vm::dismissYearReview,
+                    onSaveGoalDue = { d, a -> vm.handleDue(d, book = true, amount = a) },
+                    fixedWithoutDate = plan.fixedCosts.count { it.missingDate() },
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
@@ -212,6 +245,9 @@ fun BudgetApp() {
                     state, plan, monthPrices,
                     onOpenProjection = { navController.navigate("projection") },
                     onOpenYear = { navController.navigate("year") },
+                    onOpenPlan = { navController.navigate("plan") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m") },
+                    onOpenCategory = { id -> navController.navigate("category/$id") },
                     goals = goals,
                     onSaveGoal = vm::saveGoal,
                     onAddToGoal = vm::addToGoal,
@@ -224,19 +260,57 @@ fun BudgetApp() {
                 ProjectionScreen(
                     state = state,
                     plan = plan,
+                    onOpenPlan = { navController.navigate("plan") },
+                    onBack = { navController.popBackStack() },
+                    onSetScenario = vm::setScenario,
+                )
+            }
+            composable("plan") {
+                ch.privat.budget.ui.screens.PlanScreen(
+                    state = state,
+                    plan = plan,
                     onSetSalary = vm::setSalary,
                     onSetSalaryAverage = vm::setSalaryAverage,
                     onSetVariable = vm::setVariableOverride,
                     onSaveFixed = vm::saveFixedCost,
                     onDeleteFixed = vm::deleteFixedCost,
-                    onBack = { navController.popBackStack() },
-                    onSetScenario = vm::setScenario,
                     onSetBonus = vm::setBonus,
                     onSetBtcWeekly = vm::setBtcWeekly,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("year") {
-                ch.privat.budget.ui.screens.YearScreen(state, plan, onOpenProjection = { navController.navigate("projection") }) { navController.popBackStack() }
+                ch.privat.budget.ui.screens.YearScreen(
+                    state, plan,
+                    onOpenPlan = { navController.navigate("plan") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m") },
+                ) { navController.popBackStack() }
+            }
+            composable(
+                "month?m={m}&cat={cat}",
+                arguments = listOf(
+                    navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("cat") { type = NavType.LongType; defaultValue = -1L },
+                ),
+            ) { entry ->
+                ch.privat.budget.ui.screens.FilteredBookingsScreen(
+                    state = state,
+                    month = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
+                    categoryId = entry.arguments?.getLong("cat")?.takeIf { it > 0 },
+                    onOpen = { openEntry(it) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                "category/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { entry ->
+                ch.privat.budget.ui.screens.CategoryYearScreen(
+                    state = state,
+                    categoryId = entry.arguments?.getLong("id") ?: -1L,
+                    onOpenMonth = { m, cat -> navController.navigate("month?m=$m&cat=$cat") },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
             composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
@@ -259,6 +333,7 @@ fun BudgetApp() {
                 )
             }
         }
+    }
     }
     if (setupActive && !setupDone) ch.privat.budget.ui.screens.SetupScreen(vm) { vm.finishSetup(); setupActive = false }
     // Ergebnis einer Wiederherstellung aus der Ersteinrichtung (in den Einstellungen zeigt der Bildschirm es selbst)

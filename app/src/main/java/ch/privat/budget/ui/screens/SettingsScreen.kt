@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +59,10 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
     val activity = context as androidx.fragment.app.FragmentActivity
     var lockOn by remember { mutableStateOf(ch.privat.budget.ui.AppLock.isEnabled(context)) }
     var lockInfo by remember { mutableStateOf<String?>(null) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    var adjustBalance by remember { mutableStateOf(false) }
+    var editOpening by remember { mutableStateOf(false) }
+    var editBtcOpening by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportTo(uri)
@@ -159,12 +164,28 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                 }
             }
 
+            // Startwerte (Yannics Wunsch): nicht mehr auf der Übersicht, selten gebraucht
+            SectionLabel("Startwerte")
+            AppCard {
+                StartRow("Kontostand abgleichen", "Wenn SpendSense nicht mehr mit deiner Bank übereinstimmt") { adjustBalance = true }
+                RowDivider()
+                StartRow(
+                    "Startsaldo Lohnkonto",
+                    "Vor SpendSense: " + ch.privat.budget.util.Money.format(state.account?.openingBalance ?: 0),
+                ) { editOpening = true }
+                RowDivider()
+                StartRow(
+                    "Bitcoin von vor SpendSense",
+                    state.btcOpening?.let { ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
+                ) { editBtcOpening = true }
+            }
+
             SectionLabel("Erinnerungen")
             AppCard {
                 Column(Modifier.padding(16.dp)) {
                     Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Sparprojektion ein.",
+                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Mein Plan ein.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -242,6 +263,14 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
         }
     }
 
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = vm::setOpeningBalance)
+    if (editOpening) OpeningBalanceDialog(state.account?.openingBalance ?: 0, onDismiss = { editOpening = false }, onSave = vm::setOpeningBalance)
+    if (editBtcOpening) BtcOpeningDialog(
+        current = state.btcOpening,
+        priceRappenPerBtc = state.price.price?.rappenPerBtc,
+        onDismiss = { editBtcOpening = false },
+        onSave = vm::saveBtcOpening,
+    )
     if (confirmImport) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
@@ -293,6 +322,23 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                     }
                 )
             },
+        )
+    }
+}
+
+@Composable
+private fun StartRow(title: String, subtitle: String, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Icon(
+            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp),
         )
     }
 }

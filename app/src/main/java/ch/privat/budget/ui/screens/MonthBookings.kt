@@ -1,0 +1,197 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.Entry
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.money
+import ch.privat.budget.ui.theme.Gold
+import ch.privat.budget.util.Dates
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Summe einer Kategorie pro Monat für die letzten n Monate (inkl. laufendem), älteste zuerst. */
+internal fun categoryByMonth(entries: List<Entry>, categoryId: Long, now: YearMonth, n: Int = 12): List<Pair<YearMonth, Long>> {
+    val sums = entries.filter { it.categoryId == categoryId }
+        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+        .mapValues { (_, l) -> l.sumOf { it.amount } }
+    return (n - 1 downTo 0).map { k -> now.minusMonths(k.toLong()).let { it to (sums[it] ?: 0L) } }
+}
+
+/** Durchschnitt der abgeschlossenen Monate ab dem ersten Monat mit Daten (laufender Monat zählt nicht). null = noch keiner. */
+internal fun completedAverage(months: List<Pair<YearMonth, Long>>, firstData: YearMonth?, now: YearMonth): Long? {
+    if (firstData == null) return null
+    val done = months.filter { (m, _) -> m < now && m >= firstData }
+    return if (done.isEmpty()) null else done.sumOf { it.second } / done.size
+}
+
+/**
+ * Buchungen eines Monats, optional nur einer Kategorie (B39, B34).
+ * Eigene Seite statt Filter im Buchungen-Tab: «Zurück» führt dorthin, wo man herkam.
+ */
+@Composable
+fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?, onOpen: (Entry) -> Unit, onBack: () -> Unit) {
+    val cat = state.allCategories.firstOrNull { it.id == categoryId }
+    val shown = state.entries.filter { e ->
+        (month == null || YearMonth.from(LocalDate.ofEpochDay(e.date)) == month) && (categoryId == null || e.categoryId == categoryId)
+    }
+    Column(Modifier.fillMaxSize()) {
+        CenterAlignedTopAppBar(
+            title = {
+                Text(
+                    listOfNotNull(cat?.name, month?.let { Dates.month(it) }).joinToString(", "),
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        if (shown.isEmpty()) {
+            EmptyState("Keine Buchungen", "In diesem Zeitraum ist nichts gebucht.")
+            return
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                val income = shown.filter { it.signed > 0 }.sumOf { it.signed }
+                val out = -shown.filter { it.signed < 0 }.sumOf { it.signed }
+                Text(
+                    (if (shown.size == 1) "1 Buchung" else "${shown.size} Buchungen") +
+                        (if (income > 0) " · Ein " + money(income) else "") + (if (out > 0) " · Aus " + money(out) else ""),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+                )
+            }
+            item {
+                AppCard {
+                    shown.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+}
+
+/** Kategorie über das Jahr (B34): letzte 12 Monate als Säulen, Durchschnitt, Budget, Monat antippen = Buchungen. */
+@Composable
+fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth, Long) -> Unit, onBack: () -> Unit) {
+    val cat = state.allCategories.firstOrNull { it.id == categoryId }
+    val now = YearMonth.now()
+    val months = categoryByMonth(state.entries, categoryId, now)
+    val firstData = state.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+    val avg = completedAverage(months, firstData, now)
+    val budget = cat?.monthlyBudget?.takeIf { it > 0 }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val navy = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outlineVariant
+
+    Column(Modifier.fillMaxSize()) {
+        CenterAlignedTopAppBar(
+            title = { Text(cat?.name ?: "Kategorie", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            AppCard(Modifier.padding(top = 8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Ø pro Monat", style = MaterialTheme.typography.bodySmall, color = muted)
+                        Text(avg?.let { money(it) } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Letzte 12 Monate", style = MaterialTheme.typography.bodySmall, color = muted)
+                        Text(money(months.sumOf { it.second }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (budget != null) Text(
+                    "Budget " + money(budget) + " pro Monat (gestrichelte Linie)",
+                    style = MaterialTheme.typography.bodySmall, color = muted,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                )
+                val maxV = maxOf(months.maxOf { it.second }, budget ?: 0L, 1L)
+                Canvas(Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    val slot = size.width / months.size
+                    val w = slot * 0.6f
+                    drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                    months.forEachIndexed { i, (m, v) ->
+                        val h = size.height * v / maxV
+                        if (h > 0) drawRoundRect(
+                            if (m == now) Gold else navy,
+                            topLeft = Offset(i * slot + (slot - w) / 2, size.height - h), size = Size(w, h),
+                            cornerRadius = CornerRadius(3.dp.toPx()),
+                        )
+                    }
+                    if (budget != null) {
+                        val y = size.height - size.height * budget / maxV
+                        drawLine(muted, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    months.forEach { (m, _) ->
+                        Text(
+                            m.month.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.GERMAN),
+                            style = MaterialTheme.typography.labelSmall, color = if (m == now) Gold else muted,
+                            textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            SectionLabel("Monat antippen für die Buchungen")
+            AppCard {
+                // Nur Monate, seit du SpendSense nutzt: davor wäre «0» irreführend
+                months.reversed().filter { (m, _) -> firstData == null || m >= firstData }.forEachIndexed { i, (m, v) ->
+                    if (i > 0) RowDivider()
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenMonth(m, categoryId) }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Dates.month(m), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        val over = budget != null && v > budget
+                        Text(
+                            money(v), style = MaterialTheme.typography.bodyLarge,
+                            color = if (over) MaterialTheme.colorScheme.error else if (v == 0L) muted else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}

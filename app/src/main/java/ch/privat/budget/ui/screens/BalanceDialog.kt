@@ -49,3 +49,50 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
+
+/**
+ * Kontostand abgleichen: Man kennt meist den heutigen Stand aus der Bank-App, nicht den von vor SpendSense.
+ * Die App rechnet daraus den Startsaldo zurück (heutiger Stand minus alle Buchungen).
+ */
+@Composable
+fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val parsed = Money.parse(text)
+    val diff = parsed?.let { it - balance }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kontostand abgleichen") },
+        text = {
+            Column {
+                Text(
+                    "SpendSense zeigt " + Money.format(balance) + ". Was zeigt deine Bank-App heute? " +
+                        "Die App passt dann den Startwert an, deine Buchungen bleiben, wie sie sind.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Kontostand heute in CHF") },
+                    singleLine = true,
+                    isError = text.isNotBlank() && parsed == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    supportingText = {
+                        when {
+                            text.isNotBlank() && parsed == null -> Text("Bitte einen gültigen Betrag eingeben, z. B. 1250.50")
+                            diff != null && diff != 0L -> Text("Unterschied: " + (if (diff > 0) "+" else "-") + Money.format(kotlin.math.abs(diff)))
+                            diff == 0L -> Text("Stimmt schon überein")
+                        }
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = parsed != null && diff != 0L,
+                onClick = { onSaveOpening(opening + (diff ?: 0)); onDismiss() },
+            ) { Text("Übernehmen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}

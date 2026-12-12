@@ -1,0 +1,47 @@
+package ch.privat.budget.util
+
+import java.time.LocalDate
+
+/** Jahresrückblick (B35): im Januar ein Blick aufs vergangene Jahr, mit Vergleich zum Jahr davor. */
+object YearReview {
+    data class Result(
+        val year: Int,
+        val income: Long,
+        val expenses: Long,
+        /** In Bitcoin angelegt (Käufe minus Verkäufe), Teil vom Gesparten */
+        val btc: Long,
+        val prevIncome: Long?,
+        val prevExpenses: Long?,
+        /** Grösste Ausgaben-Kategorien (bis 3): Name, Summe */
+        val top: List<Pair<String, Long>>,
+        /** Anzahl Monate mit Buchungen (das erste Jahr ist oft unvollständig) */
+        val months: Int,
+    ) {
+        val saved: Long get() = income - expenses
+        val rate: Int? get() = if (income > 0) (saved * 100 / income).toInt() else null
+        val prevSaved: Long? get() = if (prevIncome != null && prevExpenses != null) prevIncome - prevExpenses else null
+        val prevRate: Int? get() = if ((prevIncome ?: 0) > 0) ((prevSaved ?: 0) * 100 / prevIncome!!).toInt() else null
+    }
+
+    /** kind: "INCOME", "EXPENSE" oder "BTC" (signedBtc: Kauf positiv, Verkauf negativ) */
+    data class Item(val date: Long, val kind: String, val amount: Long, val category: String)
+
+    /** null, wenn im Jahr nichts gebucht ist */
+    fun compute(items: List<Item>, year: Int): Result? {
+        fun of(y: Int) = items.filter { LocalDate.ofEpochDay(it.date).year == y }
+        val now = of(year)
+        if (now.none { it.kind != "BTC" }) return null
+        val prev = of(year - 1).filter { it.kind != "BTC" }
+        return Result(
+            year = year,
+            income = now.filter { it.kind == "INCOME" }.sumOf { it.amount },
+            expenses = now.filter { it.kind == "EXPENSE" }.sumOf { it.amount },
+            btc = now.filter { it.kind == "BTC" }.sumOf { it.amount },
+            prevIncome = if (prev.isEmpty()) null else prev.filter { it.kind == "INCOME" }.sumOf { it.amount },
+            prevExpenses = if (prev.isEmpty()) null else prev.filter { it.kind == "EXPENSE" }.sumOf { it.amount },
+            top = now.filter { it.kind == "EXPENSE" }.groupBy { it.category }
+                .map { (n, l) -> n to l.sumOf { it.amount } }.sortedByDescending { it.second }.take(3),
+            months = now.map { LocalDate.ofEpochDay(it.date).monthValue }.distinct().size,
+        )
+    }
+}

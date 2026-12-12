@@ -91,6 +91,14 @@ class ProjectionTest {
         org.junit.Assert.assertTrue(r.last().btc < paid * 2)
     }
 
+    @Test fun btcAmountAtEnd() {
+        // B37: 0.1 BTC heute, 60 Monate je CHF 500 zu CHF 50'000 -> 0.1 + 60 × 0.01 = 0.7 BTC
+        val r = Projection.run(base.copy(btcSats = 10_000_000, btcPerMonth = 50_000, btcPriceNow = 5_000_000))
+        assertEquals(70_000_000.0, r.last().sats!!.toDouble(), 2.0)
+        // Ohne Kurs ist die gekaufte Menge offen
+        org.junit.Assert.assertNull(Projection.run(base.copy(btcSats = 10_000_000, btcPerMonth = 50_000)).last().sats)
+    }
+
     @Test fun bonusOnlyInItsMonth() {
         val r = Projection.run(base.copy(bonus = 300_000, bonusMonth = 4))
         val plain = Projection.run(base)

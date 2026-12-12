@@ -1,6 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +52,9 @@ fun SavingsScreen(
     monthPrices: Map<YearMonth, Long>,
     onOpenProjection: () -> Unit,
     onOpenYear: () -> Unit = {},
+    onOpenPlan: () -> Unit = {},
+    onOpenMonth: (YearMonth) -> Unit = {},
+    onOpenCategory: (Long) -> Unit = {},
     goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
@@ -69,8 +74,8 @@ fun SavingsScreen(
     val budgeted = expenseCats.filter { (it.monthlyBudget ?: 0) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
     val unbudgeted = spentByCategory
         .filter { (id, _) -> budgeted.none { it.id == id } }
-        .map { (id, sum) -> (expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie") to sum }
-        .sortedByDescending { it.second }
+        .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum) }
+        .sortedByDescending { it.third }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle("Sparen")
@@ -104,54 +109,40 @@ fun SavingsScreen(
                     MiniStat("Ausgaben", expenses, Modifier.weight(1f))
                     if (btc > 0) MiniStat("in Bitcoin", btc, Modifier.weight(1f))
                 }
+                // B39: direkt zu den Buchungen dieses Monats
+                if (inMonth.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Gold,
+                        modifier = Modifier.clickable { onOpenMonth(month) }.padding(vertical = 4.dp),
+                    )
+                }
             }
         }
 
-        // Sparprojektion
-        SectionLabel("In 5 Jahren")
-        AppCard(onClick = onOpenProjection) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Sparprojektion", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (plan.ready) "Mit Lohn, Fixkosten und Bitcoin-Sparplan"
-                        else "Monatslohn und Fixkosten eintragen und sehen, wie viel du in 5 Jahren hast",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (plan.ready && plan.points.isNotEmpty()) {
-                    Text(
-                        ch.privat.budget.ui.money(plan.points.last().total, withCurrency = false),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                androidx.compose.material3.Icon(
-                    ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 6.dp).height(16.dp),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        AppCard(onClick = onOpenYear) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Jahresübersicht " + YearMonth.now().year, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Januar bis Dezember: gebucht und geplant, Fixkosten im Monat ihrer Zahlung",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                androidx.compose.material3.Icon(
-                    ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 6.dp).height(16.dp),
-                )
-            }
+        // Planen (F14): Plan bearbeiten, Jahr ansehen, 5 Jahre vorausschauen
+        SectionLabel("Planen")
+        AppCard {
+            val missing = plan.fixedCosts.count { it.missingDate() }
+            PlanLink(
+                "Mein Plan",
+                when {
+                    !plan.ready -> "Lohn und Fixkosten eintragen"
+                    missing > 0 -> null
+                    else -> "Lohn, Fixkosten, Bitcoin-Sparplan"
+                },
+                if (plan.ready) ch.privat.budget.ui.money(plan.savedPerMonth, withCurrency = false) + " / Mt." else null,
+                warning = if (plan.ready && missing > 0) (if (missing == 1) "1 Fixkost ohne Termin" else "$missing Fixkosten ohne Termin") else null,
+                onClick = onOpenPlan,
+            )
+            RowDivider()
+            PlanLink("Jahresübersicht " + YearMonth.now().year, "Januar bis Dezember, gebucht und geplant", null, onClick = onOpenYear)
+            RowDivider()
+            PlanLink(
+                "In 5 Jahren", "Sparprojektion mit «Was wäre, wenn»",
+                if (plan.ready && plan.points.isNotEmpty()) ch.privat.budget.ui.money(plan.points.last().total, withCurrency = false) else null,
+                onClick = onOpenProjection,
+            )
         }
 
         GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal)
@@ -183,7 +174,7 @@ fun SavingsScreen(
                     val totalSpent = budgeted.sumOf { spentByCategory[it.id] ?: 0 }
                     BudgetRow("Alle Budgets", totalSpent, totalBudget, bold = true)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    budgeted.forEach { c -> BudgetRow(c.name, spentByCategory[c.id] ?: 0, c.monthlyBudget ?: 0) }
+                    budgeted.forEach { c -> BudgetRow(c.name, spentByCategory[c.id] ?: 0, c.monthlyBudget ?: 0) { onOpenCategory(c.id) } }
                 }
             }
         }
@@ -196,11 +187,18 @@ fun SavingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    unbudgeted.forEachIndexed { i, (name, sum) ->
+                    unbudgeted.forEachIndexed { i, (id, name, sum) ->
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().then(if (id != null) Modifier.clickable { onOpenCategory(id) } else Modifier).padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             Text(ch.privat.budget.ui.money(sum), style = MaterialTheme.typography.bodyLarge)
+                            if (id != null) androidx.compose.material3.Icon(
+                                ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(14.dp),
+                            )
                         }
                     }
                 }
@@ -225,6 +223,23 @@ fun SavingsScreen(
         ChartCard { NetWorthLine(worth) }
 
         Spacer(Modifier.height(96.dp))
+    }
+}
+
+@Composable
+private fun PlanLink(title: String, subtitle: String?, value: String?, warning: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (warning != null) Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
+        }
+        if (value != null) Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+        androidx.compose.material3.Icon(
+            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp).size(16.dp),
+        )
     }
 }
 
@@ -272,7 +287,7 @@ private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false) {
+private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, onClick: (() -> Unit)? = null) {
     val ratio = if (budget > 0) spent.toFloat() / budget else 0f
     val color = when {
         ratio > 1f -> MaterialTheme.colorScheme.error
@@ -280,7 +295,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
         else -> MaterialTheme.colorScheme.primary
     }
     val left = budget - spent
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name,

@@ -45,9 +45,12 @@ object Projection {
         val bonusMonth: Int = 4,
         /** Fixkosten einzeln: dann zählt jede im Monat ihrer Zahlung (jährliche nur einmal im Jahr) statt gleichmässig verteilt */
         val fixedCosts: List<ch.privat.budget.data.FixedCost>? = null,
+        /** Heutiger Bitcoin-Bestand in Satoshi (B37: Menge am Ende anzeigen) */
+        val btcSats: Long = 0,
     )
 
-    data class Point(val month: YearMonth, val cash: Long, val btc: Long) {
+    /** sats = Bitcoin-Menge (Satoshi); null, wenn kein Kurs bekannt ist und die Menge der Käufe darum offen bleibt. */
+    data class Point(val month: YearMonth, val cash: Long, val btc: Long, val sats: Long? = null) {
         val total: Long get() = cash + btc
     }
 
@@ -56,11 +59,12 @@ object Projection {
         val out = ArrayList<Point>(i.months + 1)
         var cash = i.cash
         var btc = i.btcValue
-        out += Point(i.start, cash, btc)
         val now = i.btcPriceNow?.takeIf { it > 0 }
         val target = i.btcPriceEnd?.takeIf { it > 0 && now != null }
-        // Mit Zielkurs in Bitcoin-Menge rechnen (Satoshi als Kommazahl), sonst wie bisher in Franken zum heutigen Kurs
-        var sats = if (target != null) i.btcValue.toDouble() * Btc.SATS_PER_BTC / now!! else 0.0
+        // Bitcoin-Menge (Satoshi als Kommazahl): Käufe zum jeweiligen angenommenen Kurs
+        var sats = if (i.btcSats > 0 || now == null) i.btcSats.toDouble() else i.btcValue.toDouble() * Btc.SATS_PER_BTC / now
+        fun satsOrNull() = if (now != null || i.btcPerMonth == 0L) Math.round(sats) else null
+        out += Point(i.start, cash, btc, satsOrNull())
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
             val salary = Math.round(i.salary * Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble()))
@@ -73,9 +77,10 @@ object Projection {
                 sats += i.btcPerMonth * Btc.SATS_PER_BTC / price
                 btc = Math.round(sats * price / Btc.SATS_PER_BTC)
             } else {
+                if (now != null) sats += i.btcPerMonth * Btc.SATS_PER_BTC / now.toDouble()
                 btc += i.btcPerMonth
             }
-            out += Point(m, cash, btc)
+            out += Point(m, cash, btc, satsOrNull())
         }
         return out
     }

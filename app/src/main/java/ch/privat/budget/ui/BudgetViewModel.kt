@@ -99,7 +99,10 @@ data class UiState(
     val netWorth: Long get() = balance + (btcValue ?: btcInvested)
 }
 
-enum class DueKind { SALARY, SALARY13, FIXED, BTC }
+enum class DueKind { SALARY, SALARY13, FIXED, BTC, GOAL }
+
+/** Typ für den Sparziel-Vorschlag nach dem Lohn (B33): keine Buchung, nur reservieren. */
+const val DUE_GOAL_TYPE = "GOAL"
 
 private val monthTitleFmt = java.time.format.DateTimeFormatter.ofPattern("LLLL", java.util.Locale.forLanguageTag("de-CH"))
 
@@ -116,6 +119,10 @@ data class DueItem(
     val more: Int = 0,
     /** 13. Monatslohn in derselben Kategorie wie der Lohn: braucht zwei Buchungen, um als erledigt zu gelten */
     val sameCategoryAsSalary: Boolean = false,
+    /** B33: Sparziel, für das nach dem Lohn zurückgelegt werden soll */
+    val goalId: Long? = null,
+    /** B33: Lohnmonat, auf den sich der Vorschlag bezieht */
+    val goalPeriod: YearMonth? = null,
 ) {
     val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
 }
@@ -301,8 +308,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
             fixedCosts = fixed,
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
+            btcSats = st.btcSats, btcPriceNow = base.btcPriceNow,
         )
-        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcPriceEnd = base.scenarioBtcPrice, btcPriceNow = base.btcPriceNow)
+        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcPriceEnd = base.scenarioBtcPrice)
         base.copy(
             points = Projection.run(scenario),
             baselinePoints = if (base.scenarioActive) Projection.run(input) else emptyList(),
@@ -377,7 +385,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         .map { l -> l.associate { it.key to it.value } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    val due: StateFlow<List<DueItem>> = combine(settingsMap, db.fixedCosts().observeAll(), state, today) { set, fixed, st, now ->
+    val due: StateFlow<List<DueItem>> = combine(settingsMap, db.fixedCosts().observeAll(), state, today, db.goals().observeAll()) { set, fixed, st, now, goalList ->
         val items = mutableListOf<DueItem>()
         val salary = set[SettingKeys.SALARY]?.toLongOrNull()?.takeIf { it > 0 }
         val salaryDay = set[SettingKeys.SALARY_DAY]?.toIntOrNull()
@@ -423,7 +431,24 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
         val (matched, open) = items.partition { alreadyRecorded(it, st.entries) }
         if (matched.isNotEmpty()) viewModelScope.launch { matched.forEach { handleDue(it, book = false) } }
-        open.sortedBy { it.date }
+        // B33: Nach dem Lohn für jedes offene Sparziel einen Betrag zum Zurücklegen vorschlagen (frei änderbar)
+        val goalItems = mutableListOf<DueItem>()
+        val lastSalary = st.entries.firstOrNull {
+            it.type == EntryType.INCOME && it.categoryId == lohnCat && it.date <= now.toEpochDay() && it.date >= now.minusDays(40).toEpochDay()
+        }
+        if (lastSalary != null && lohnCat != null) {
+            val salaryDate = LocalDate.ofEpochDay(lastSalary.date)
+            val period = YearMonth.from(salaryDate)
+            goalList.filter { it.saved < it.target }.forEach { g ->
+                if (set[SettingKeys.GOAL_DONE_PREFIX + g.id] == period.toString()) return@forEach
+                val per = ch.privat.budget.ui.screens.goalPerMonth(g, YearMonth.from(now)) ?: 0
+                goalItems += DueItem(
+                    DueKind.GOAL, "Für «" + g.name + "» zurücklegen", per, salaryDate, DUE_GOAL_TYPE, null,
+                    goalId = g.id, goalPeriod = period,
+                )
+            }
+        }
+        open.sortedBy { it.date } + goalItems
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Gibt es schon eine passende Buchung zu dieser Erinnerung? */
@@ -439,13 +464,31 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     (if (d.categoryId != null) it.categoryId == d.categoryId else it.note.equals(d.title, ignoreCase = true))
             }
             DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
+            DueKind.GOAL -> false
         }
     }
 
     /** Fällige Buchung als erledigt markieren, mit (book = true) oder ohne Buchung. */
-    fun handleDue(item: DueItem, book: Boolean) {
+    fun handleDue(item: DueItem, book: Boolean, amount: Long? = null) {
         viewModelScope.launch {
             when (item.kind) {
+                DueKind.GOAL -> {
+                    val id = item.goalId ?: return@launch
+                    db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, item.goalPeriod.toString()))
+                    val a = amount ?: item.amount
+                    if (book && a > 0) {
+                        val old = db.goals().get(id) ?: return@launch
+                        db.goals().update(old.copy(saved = old.saved + a))
+                        _snack.value = Snack(
+                            ch.privat.budget.util.Money.format(a) + " für «" + old.name + "» zurückgelegt",
+                            undo = {
+                                db.goals().get(id)?.let { g -> db.goals().update(g.copy(saved = (g.saved - a).coerceAtLeast(0))) }
+                                db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, ""))
+                            },
+                        )
+                    }
+                    return@launch
+                }
                 DueKind.SALARY -> db.settings().put(Setting(SettingKeys.SALARY_DONE, YearMonth.from(item.date).toString()))
                 DueKind.SALARY13 -> db.settings().put(Setting(SettingKeys.SALARY13_DONE, item.date.year.toString()))
                 DueKind.BTC -> db.settings().put(Setting(SettingKeys.BTC_DONE, item.date.toEpochDay().toString()))
@@ -955,9 +998,27 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val _reviewDismissed = MutableStateFlow(uiPrefs.getString("reviewDismissed", "") ?: "")
 
     /** Rückblick auf den Vormonat, in den ersten 10 Tagen des Monats, bis er weggeklickt wird */
-    val review: StateFlow<ch.privat.budget.util.MonthReview.Result?> = combine(state, today, _reviewDismissed) { st, now, dismissed ->
+    private val _yearReviewDismissed = MutableStateFlow(uiPrefs.getInt("yearReviewDismissed", 0))
+
+    /** Jahresrückblick (B35): im Januar, bis «Erledigt» */
+    val yearReview: StateFlow<ch.privat.budget.util.YearReview.Result?> = combine(state, today, _yearReviewDismissed) { st, now, dismissed ->
+        val year = now.year - 1
+        if (now.monthValue != 1 || dismissed == year) return@combine null
+        val items = st.entries.map {
+            ch.privat.budget.util.YearReview.Item(it.date, if (it.type == EntryType.BTC) "BTC" else it.type, if (it.type == EntryType.BTC) -it.signed else it.amount, it.title)
+        }
+        ch.privat.budget.util.YearReview.compute(items, year)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun dismissYearReview(year: Int) {
+        uiPrefs.edit().putInt("yearReviewDismissed", year).apply()
+        _yearReviewDismissed.value = year
+    }
+
+    val review: StateFlow<ch.privat.budget.util.MonthReview.Result?> = combine(state, today, _reviewDismissed, yearReview) { st, now, dismissed, yr ->
         val prev = YearMonth.from(now).minusMonths(1)
-        if (now.dayOfMonth > 10 || dismissed == prev.toString()) return@combine null
+        // Im Januar zuerst der Jahresrückblick: immer nur eine Rückblick-Karte auf einmal
+        if (now.dayOfMonth > 10 || dismissed == prev.toString() || yr != null) return@combine null
         val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map {
             ch.privat.budget.util.MonthReview.Item(it.date, it.type == EntryType.INCOME, it.amount, it.title)
         }
