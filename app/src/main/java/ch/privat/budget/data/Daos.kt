@@ -180,3 +180,51 @@ interface SettingDao {
     @Query("DELETE FROM settings")
     suspend fun deleteAll()
 }
+
+@Dao
+interface SavingsGoalDao {
+    @Query("SELECT * FROM savings_goals ORDER BY sortOrder, id")
+    fun observeAll(): Flow<List<SavingsGoal>>
+
+    @Query("SELECT * FROM savings_goals ORDER BY id")
+    suspend fun all(): List<SavingsGoal>
+
+    @Query("SELECT * FROM savings_goals WHERE id = :id")
+    suspend fun get(id: Long): SavingsGoal?
+
+    @Insert
+    suspend fun insert(g: SavingsGoal): Long
+
+    @Update
+    suspend fun update(g: SavingsGoal)
+
+    @Query("DELETE FROM savings_goals WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Insert
+    suspend fun insertAll(items: List<SavingsGoal>)
+
+    @Query("DELETE FROM savings_goals")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface FavoriteDao {
+    @Query("SELECT * FROM favorites ORDER BY sortOrder, id")
+    fun observeAll(): Flow<List<Favorite>>
+
+    @Query("SELECT * FROM favorites ORDER BY id")
+    suspend fun all(): List<Favorite>
+
+    @Insert
+    suspend fun insert(f: Favorite): Long
+
+    @Query("DELETE FROM favorites WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Insert
+    suspend fun insertAll(items: List<Favorite>)
+
+    @Query("DELETE FROM favorites")
+    suspend fun deleteAll()
+}

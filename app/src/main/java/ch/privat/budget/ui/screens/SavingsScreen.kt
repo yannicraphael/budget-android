@@ -49,6 +49,10 @@ fun SavingsScreen(
     plan: ch.privat.budget.ui.PlanState,
     monthPrices: Map<YearMonth, Long>,
     onOpenProjection: () -> Unit,
+    goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
+    onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
+    onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
+    onDeleteGoal: (Long) -> Unit = {},
     onEditCategories: () -> Unit,
 ) {
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
@@ -56,7 +60,7 @@ fun SavingsScreen(
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
     val income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount }
     val expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount }
-    val btc = inMonth.filter { it.type == EntryType.BTC }.sumOf { it.amount }
+    val btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount }
     val saved = income - expenses
     val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null
     val spentByCategory = inMonth.filter { it.type == EntryType.EXPENSE }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
@@ -129,6 +133,8 @@ fun SavingsScreen(
                 )
             }
         }
+
+        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal)
 
         // Budgets
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -232,7 +238,7 @@ private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<
         val end = m.atEndOfMonth().toEpochDay()
         val upTo = state.entries.filter { it.date <= end }
         val balance = opening + upTo.sumOf { it.signed }
-        val sats = upTo.filter { it.type == EntryType.BTC }.sumOf { it.sats } + (openingBtc?.sats ?: 0)
+        val sats = upTo.filter { it.type == EntryType.BTC }.sumOf { it.signedSats } + (openingBtc?.sats ?: 0)
         m to balance + ch.privat.budget.util.Btc.valueRappen(sats, prices.getValue(m))
     }
 }

@@ -65,6 +65,22 @@ fun BudgetApp() {
     val due by vm.due.collectAsStateWithLifecycle()
     val setupDone by vm.setupDone.collectAsStateWithLifecycle()
     val settingsMap by vm.settingsMap.collectAsStateWithLifecycle()
+    val freeToSpend by vm.freeToSpend.collectAsStateWithLifecycle()
+    val review by vm.review.collectAsStateWithLifecycle()
+    val goals by vm.goals.collectAsStateWithLifecycle()
+    val snack by vm.snack.collectAsStateWithLifecycle()
+    val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    androidx.compose.runtime.LaunchedEffect(snack) {
+        val s = snack ?: return@LaunchedEffect
+        vm.snackShown(s)
+        snackHost.currentSnackbarData?.dismiss()
+        val r = snackHost.showSnackbar(
+            message = s.text,
+            actionLabel = if (s.undo != null) "Rückgängig" else null,
+            duration = androidx.compose.material3.SnackbarDuration.Short,
+        )
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undo(s)
+    }
 
     // Ersteinrichtung nur bei einer ganz leeren App. Einmal gestartet, bleibt sie offen bis "Fertig".
     val freshApp = state.loaded && state.entries.isEmpty() && (state.account?.openingBalance ?: 0L) == 0L &&
@@ -120,6 +136,7 @@ fun BudgetApp() {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackHost) },
         floatingActionButton = {
             // Auf der Übersicht gibt es den Knopf "Erfassen" im Kopfbereich
             if (onMainTab && !onOverview) FloatingActionButton(
@@ -183,11 +200,21 @@ fun BudgetApp() {
                         openNew(btc = d.type == EntryType.BTC)
                     },
                     onShowAll = { goTab(Tab.Bookings) },
+                    free = freeToSpend,
+                    review = review,
+                    onDismissReview = vm::dismissReview,
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
             composable(Tab.Savings.route) {
-                SavingsScreen(state, plan, monthPrices, onOpenProjection = { navController.navigate("projection") }) {
+                SavingsScreen(
+                    state, plan, monthPrices,
+                    onOpenProjection = { navController.navigate("projection") },
+                    goals = goals,
+                    onSaveGoal = vm::saveGoal,
+                    onAddToGoal = vm::addToGoal,
+                    onDeleteGoal = vm::deleteGoal,
+                ) {
                     navController.navigate("categories")
                 }
             }

@@ -77,7 +77,11 @@ fun OverviewScreen(
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onEditDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onSkipDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
+    free: ch.privat.budget.util.FreeToSpend.Result? = null,
+    review: ch.privat.budget.util.MonthReview.Result? = null,
+    onDismissReview: (YearMonth) -> Unit = {},
 ) {
+    var showFreeDetails by remember { mutableStateOf(false) }
     var editBalance by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
     val account = state.account
@@ -175,14 +179,27 @@ fun OverviewScreen(
                     }
                 }
 
+                review?.let { r ->
+                    SectionLabel("Rückblick " + Dates.month(r.month).substringBefore(" "))
+                    ReviewCard(r) { onDismissReview(r.month) }
+                }
+
                 SectionLabel("Konten")
-                AppCard(onClick = { editBalance = true }) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { editBalance = true }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(Modifier.weight(1f)) {
                             Text(account?.name ?: "Lohnkonto", style = MaterialTheme.typography.titleMedium)
-                            Text("Verfügbar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(fmt(state.balance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    // Frei verfügbar bis zum Lohn (B25)
+                    if (free != null) {
+                        RowDivider()
+                        FreeRow(free, showFreeDetails) { showFreeDetails = !showFreeDetails }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -294,9 +311,7 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                     fontWeight = FontWeight.SemiBold,
                 )
                 // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
-                val op0 = state.btcOpening
-                val satsWithCost0 = state.btcSats - (if (op0 != null && op0.chfAmount == 0L) op0.sats else 0L)
-                val value = state.price.price?.let { Btc.valueRappen(satsWithCost0, it.rappenPerBtc) }
+                val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     val pct = diff * 1000 / state.btcInvested
@@ -317,8 +332,7 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
             )
         } else {
             // Bitcoin-Details (B8): Durchschnittskurs und Gewinn/Verlust. Startbestand ohne Betrag zählt beim Kurs nicht mit.
-            val op = state.btcOpening
-            val satsWithCost = state.btcSats - (if (op != null && op.chfAmount == 0L) op.sats else 0L)
+            val satsWithCost = state.btcCostSats
             val avg = Btc.averagePrice(state.btcInvested, satsWithCost)
             // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
             val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
@@ -331,9 +345,18 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     Text(
-                        (if (diff >= 0) "Gewinn " else "Verlust ") + fmt(kotlin.math.abs(diff)) + " seit Start",
+                        (if (diff >= 0) "Gewinn " else "Verlust ") + fmt(kotlin.math.abs(diff)) + " auf dem Bestand",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                    )
+                }
+                // Verkäufe (F12): dieser Teil ist in Franken gesichert und schwankt nicht mehr mit dem Kurs
+                if (state.btcSales > 0) {
+                    val r = state.btcRealized
+                    Text(
+                        "Aus Verkäufen " + (if (r >= 0) "Gewinn " else "Verlust ") + fmt(kotlin.math.abs(r)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
                     )
                 }
             }
@@ -415,5 +438,107 @@ private fun DueRow(
             }
             TextButton(onClick = { onSkip(d) }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+}
+
+private val paydayFmt = DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.forLanguageTag("de-CH"))
+
+/** «Frei bis zum Lohn» mit aufklappbarer Herleitung (B25) */
+@Composable
+private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boolean, onToggle: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Frei bis zum Lohn", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "bis " + f.payday.format(paydayFmt) + " · noch " + f.days + (if (f.days == 1L) " Tag" else " Tage"),
+                    style = MaterialTheme.typography.bodySmall, color = muted,
+                )
+            }
+            Text(
+                (if (f.free < 0) "-" else "") + fmt(kotlin.math.abs(f.free), withCurrency = false),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (f.free >= 0) Positive else MaterialTheme.colorScheme.error,
+            )
+        }
+        if (expanded) {
+            Spacer(Modifier.height(8.dp))
+            if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
+            if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
+            if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
+            if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L) {
+                Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            if (f.perDay > 0) {
+                Spacer(Modifier.height(4.dp))
+                Text("Das sind etwa " + fmt(f.perDay) + " pro Tag.", style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Fixkosten zählen hier nur mit Zahltag (Sparen → In 5 Jahren → Fixkosten).",
+                style = MaterialTheme.typography.bodySmall, color = muted,
+            )
+        } else {
+            Text("Tippe für die Rechnung", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** Monatsrückblick (B26) */
+@Composable
+private fun ReviewCard(r: ch.privat.budget.util.MonthReview.Result, onDismiss: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val prevName = Dates.month(r.month.minusMonths(1)).substringBefore(" ")
+    AppCard {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (r.saved >= 0) "Gespart" else "Mehr ausgegeben",
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+                )
+                Text(
+                    fmt(kotlin.math.abs(r.saved), withCurrency = false),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (r.saved >= 0) Positive else MaterialTheme.colorScheme.error,
+                )
+            }
+            val rate = r.rate
+            val prevRate = r.prevRate
+            if (rate != null) Text(
+                "Sparquote $rate %" + (if (prevRate != null) " (im $prevName $prevRate %)" else ""),
+                style = MaterialTheme.typography.bodySmall, color = muted,
+            )
+            if (r.changes.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("Grösste Veränderungen gegenüber $prevName", style = MaterialTheme.typography.bodySmall, color = muted)
+                r.changes.forEach { c ->
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Text(c.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            (if (c.delta > 0) "+" else "-") + fmt(kotlin.math.abs(c.delta), withCurrency = false),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (c.delta > 0) MaterialTheme.colorScheme.error else Positive,
+                        )
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Erledigt") }
+        }
+    }
+}
+
+@Composable
+private fun FreeLine(label: String, amount: Long) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text("-" + fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }

@@ -1,7 +1,12 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.clip
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -78,7 +83,9 @@ fun EditBookingScreen(
     var note by rememberSaveable { mutableStateOf("") }
     var loaded by rememberSaveable { mutableStateOf(isNew) }
     var showDate by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var sale by rememberSaveable { mutableStateOf(false) }
+    var removeFavorite by remember { mutableStateOf<ch.privat.budget.data.Favorite?>(null) }
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
     var triedSave by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
     // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
@@ -97,6 +104,7 @@ fun EditBookingScreen(
         } else if (btcId != null && !loaded) {
             vm.loadBtc(btcId)?.let { p ->
                 kind = EntryType.BTC
+                sale = p.isSale
                 amountText = Money.format(p.chfAmount, withCurrency = false)
                 satsText = Btc.format(p.sats, withUnit = false)
                 dateEpoch = p.date
@@ -123,6 +131,10 @@ fun EditBookingScreen(
     val amount = Money.parse(amountText)?.takeIf { it > 0 }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
+    // Beim Bearbeiten eines Verkaufs ist seine eigene Menge wieder verfügbar
+    val ownSaleSats = remember(btcId, state.entries) { state.entries.firstOrNull { it.type == EntryType.BTC && it.id == btcId && it.sale }?.sats ?: 0L }
+    val available = state.btcSats + ownSaleSats
+    val tooMuch = isBtc && sale && sats != null && sats > available
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
     val visibleCategories = remember(categories, kind, state.entries) {
@@ -144,6 +156,7 @@ fun EditBookingScreen(
                 Text(
                     when {
                         isNew -> "Neue Buchung"
+                        isBtc && sale -> "Bitcoin-Verkauf bearbeiten"
                         isBtc -> "Bitcoin-Kauf bearbeiten"
                         else -> "Buchung bearbeiten"
                     }
@@ -181,16 +194,62 @@ fun EditBookingScreen(
                 }
             }
 
+            // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt
+            if (isNew && !isBtc && favorites.isNotEmpty()) {
+                Text("Favoriten", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    favorites.forEach { f ->
+                        val catName = categories.firstOrNull { it.id == f.categoryId }?.name
+                        val label = (f.note.ifBlank { catName ?: if (f.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe" }) +
+                            " " + Money.format(f.amount, withCurrency = false)
+                        androidx.compose.foundation.layout.Box(
+                            Modifier
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                .combinedClickable(
+                                    onClick = {
+                                        kind = f.kind
+                                        amountText = Money.format(f.amount, withCurrency = false)
+                                        categoryId = f.categoryId
+                                        note = f.note
+                                    },
+                                    onLongClick = { removeFavorite = f },
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                    }
+                }
+            }
+
+            // Bitcoin: Kauf oder Verkauf (F12)
+            if (isBtc) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(false to "Kauf", true to "Verkauf").forEachIndexed { i, (v, label) ->
+                    SegmentedButton(
+                        selected = sale == v,
+                        onClick = {
+                            if (sale != v) {
+                                sale = v
+                                // Vorschlag des letzten Kaufbetrags passt nicht zu einem Verkauf
+                                if (v && isNew && amountText == state.lastBtcAmount?.let { Money.format(it, withCurrency = false) }) amountText = ""
+                            }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    ) { Text(label) }
+                }
+            }
+
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                label = { Text(if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF") },
+                label = { Text(if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF") },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.headlineMedium,
                 isError = triedSave && amount == null,
                 supportingText = {
                     when {
                         triedSave && amount == null -> Text("Bitte einen Betrag grösser als 0 eingeben")
+                        isBtc && sale -> Text("So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs.")
                         isBtc -> Text("So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr")
                     }
                 },
@@ -202,13 +261,17 @@ fun EditBookingScreen(
                 OutlinedTextField(
                     value = satsText,
                     onValueChange = { satsText = it },
-                    label = { Text("Erhaltene Menge in BTC") },
+                    label = { Text(if (sale) "Verkaufte Menge in BTC" else "Erhaltene Menge in BTC") },
                     singleLine = true,
-                    isError = triedSave && sats == null,
+                    isError = (triedSave && sats == null) || tooMuch,
                     supportingText = {
                         Text(
-                            if (triedSave && sats == null) "Bitte die Menge eingeben, z. B. 0.00123456"
-                            else "Wie in deiner Kauf-App angezeigt (nach Gebühren)"
+                            when {
+                                triedSave && sats == null -> "Bitte die Menge eingeben, z. B. 0.00123456"
+                                tooMuch -> "Du hast nur " + Btc.format(available) + ". Stimmt die Menge?"
+                                sale -> "Wie in deiner App angezeigt. Du hast " + Btc.format(available) + "."
+                                else -> "Wie in deiner Kauf-App angezeigt (nach Gebühren)"
+                            }
                         )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -245,11 +308,18 @@ fun EditBookingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            if (!isBtc && amount != null) {
+                TextButton(onClick = { vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
+            }
             if (!isNew) {
+                // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
                 TextButton(
-                    onClick = { confirmDelete = true },
+                    onClick = {
+                        if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
+                        onClose()
+                    },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(if (isBtc) "Kauf löschen" else "Buchung löschen") }
+                ) { Text(if (isBtc && sale) "Verkauf löschen" else if (isBtc) "Kauf löschen" else "Buchung löschen") }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -257,9 +327,9 @@ fun EditBookingScreen(
             onClick = {
                 triedSave = true
                 if (isBtc) {
-                    if (amount != null && sats != null) {
-                        vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note)
-                        fromDue?.let { vm.handleDue(it, book = false) }
+                    if (amount != null && sats != null && !tooMuch) {
+                        vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
+                        if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                         onClose()
                     }
                 } else if (amount != null) {
@@ -295,22 +365,13 @@ fun EditBookingScreen(
         }
     }
 
-    if (confirmDelete && !isNew) {
+    removeFavorite?.let { f ->
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(if (isBtc) "Bitcoin-Kauf löschen?" else "Buchung löschen?") },
-            text = { Text("Das kann nicht rückgängig gemacht werden.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
-                        confirmDelete = false
-                        onClose()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Löschen") }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
+            onDismissRequest = { removeFavorite = null },
+            title = { Text("Favorit entfernen?") },
+            text = { Text("Er verschwindet nur aus der Favoriten-Liste. Deine Buchungen bleiben.") },
+            confirmButton = { TextButton(onClick = { vm.deleteFavorite(f.id); removeFavorite = null }) { Text("Entfernen") } },
+            dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text("Abbrechen") } },
         )
     }
 }

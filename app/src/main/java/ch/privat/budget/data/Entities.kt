@@ -99,6 +99,43 @@ data class BtcPurchase(
     val createdAt: Long = System.currentTimeMillis(),
     /** true = Startbestand (vor SpendSense gekauft), wird NICHT vom Lohnkonto abgezogen */
     @ColumnInfo(defaultValue = "0") val isOpening: Boolean = false,
+    /** true = Verkauf (F12): sats gehen weg, chfAmount kommt aufs Konto (nach Gebühren) */
+    @ColumnInfo(defaultValue = "0") val isSale: Boolean = false,
+)
+
+/**
+ * Sparziel (B27), z. B. «Ferien 3'000 bis Juli». saved = bereits zurückgelegt (reserviert, kein eigenes Konto).
+ * targetMonth = "JJJJ-MM" oder null (ohne Termin).
+ */
+@Entity(tableName = "savings_goals")
+data class SavingsGoal(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val target: Long,
+    val saved: Long = 0,
+    val targetMonth: String? = null,
+    val sortOrder: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+) {
+    val month: java.time.YearMonth? get() = targetMonth?.let { runCatching { java.time.YearMonth.parse(it) }.getOrNull() }
+}
+
+/** Favorit (B30): häufige Buchung zum schnellen Erfassen. */
+@Entity(
+    tableName = "favorites",
+    foreignKeys = [
+        ForeignKey(entity = Category::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("categoryId")],
+)
+data class Favorite(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** EXPENSE oder INCOME */
+    val kind: String,
+    val categoryId: Long?,
+    val amount: Long,
+    val note: String = "",
+    val sortOrder: Int = 0,
 )
 
 /** Bitcoin-Kurs pro Monat (letzter bekannter Kurs des Monats), für die Vermögenskurve */

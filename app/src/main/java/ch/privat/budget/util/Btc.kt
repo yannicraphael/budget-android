@@ -39,4 +39,42 @@ object Btc {
         if (sats <= 0 || investedRappen <= 0) null else
             java.math.BigInteger.valueOf(investedRappen).multiply(java.math.BigInteger.valueOf(SATS_PER_BTC))
                 .divide(java.math.BigInteger.valueOf(sats)).toLong()
+
+    /** Ein Eintrag für die Bestandsrechnung: Kauf, Startbestand oder Verkauf */
+    data class Move(val date: Long, val id: Long, val sats: Long, val chf: Long, val sale: Boolean)
+
+    /**
+     * Bestand nach allen Käufen und Verkäufen (F12), mit Durchschnittskosten-Methode:
+     * Ein Verkauf verkleinert den investierten Betrag im gleichen Verhältnis wie den Bestand.
+     * costSats = Menge mit bekanntem Kaufbetrag (Startbestand ohne Betrag zählt nicht).
+     * realized = bisher realisierter Gewinn/Verlust aus Verkäufen (nur Anteil mit bekanntem Kaufbetrag).
+     */
+    data class Position(val sats: Long = 0, val costSats: Long = 0, val cost: Long = 0, val realized: Long = 0)
+
+    fun position(moves: List<Move>): Position {
+        var free = 0L      // Menge ohne bekannten Kaufbetrag
+        var costSats = 0L
+        var cost = 0L
+        var realized = 0L
+        moves.sortedWith(compareBy<Move> { it.date }.thenBy { it.id }).forEach { m ->
+            if (!m.sale) {
+                if (m.chf > 0) { costSats += m.sats; cost += m.chf } else free += m.sats
+            } else {
+                val total = costSats + free
+                if (total <= 0) return@forEach
+                val sold = minOf(m.sats, total)
+                // Verkauf anteilig aus beiden Töpfen
+                val fromCost = mulDiv(sold, costSats, total)
+                val fromFree = sold - fromCost
+                val costOut = if (costSats > 0) mulDiv(cost, fromCost, costSats) else 0L
+                val proceedsForCost = if (sold > 0) mulDiv(m.chf, fromCost, sold) else 0L
+                realized += proceedsForCost - costOut
+                costSats -= fromCost; free -= fromFree; cost -= costOut
+            }
+        }
+        return Position(sats = costSats + free, costSats = costSats, cost = cost, realized = realized)
+    }
+
+    private fun mulDiv(a: Long, b: Long, c: Long): Long =
+        if (c == 0L) 0L else java.math.BigInteger.valueOf(a).multiply(java.math.BigInteger.valueOf(b)).divide(java.math.BigInteger.valueOf(c)).toLong()
 }
