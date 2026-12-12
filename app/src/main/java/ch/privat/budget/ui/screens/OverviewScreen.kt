@@ -293,7 +293,8 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                val value = state.btcValue
+                // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
+            val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     val pct = diff * 1000 / state.btcInvested
@@ -317,7 +318,8 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
             val op = state.btcOpening
             val satsWithCost = state.btcSats - (if (op != null && op.chfAmount == 0L) op.sats else 0L)
             val avg = Btc.averagePrice(state.btcInvested, satsWithCost)
-            val value = state.btcValue
+            // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
+            val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "Investiert " + fmt(state.btcInvested) + (avg?.let { " · Ø Kaufkurs " + fmt(it) } ?: ""),
