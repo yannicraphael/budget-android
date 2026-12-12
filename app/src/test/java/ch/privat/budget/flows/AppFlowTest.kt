@@ -55,7 +55,18 @@ class AppFlowTest {
     @org.junit.After
     fun close() { scenario?.close() }
 
-    private fun tree(): String = runCatching {
+    /** Kurzfassung: alle Texte und Eingabefelder auf dem Bildschirm */
+    private fun texts(): String = runCatching {
+        rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("alle") { true }, useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
+            val c = n.config
+            val t = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString()
+            val e = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text
+            val err = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Error)
+            listOfNotNull(t, e?.let { "[Feld: $it]" }, err?.let { "[Fehler: $it]" }).joinToString(" ").takeIf { it.isNotBlank() }
+        }.joinToString(" | ")
+    }.getOrElse { "(keine Texte: ${it.message})" }
+
+    private fun tree(): String = "TEXTE: " + texts() + "\n" + runCatching {
         rule.onAllNodes(isRoot()).fetchSemanticsNodes().indices.joinToString("\n---\n") { i ->
             rule.onAllNodes(isRoot())[i].printToString()
         }
