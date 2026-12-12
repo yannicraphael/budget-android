@@ -125,7 +125,6 @@ fun EditBookingScreen(
                 )
             },
             navigationIcon = { TextButton(onClick = onClose) { Text("Abbrechen") } },
-            windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(

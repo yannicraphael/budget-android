@@ -16,6 +16,10 @@ import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.BtcPurchase
 import ch.privat.budget.data.Category
 import ch.privat.budget.data.PriceService
+import ch.privat.budget.data.FixedCost
+import ch.privat.budget.data.Setting
+import ch.privat.budget.data.SettingKeys
+import ch.privat.budget.util.Projection
 import ch.privat.budget.util.Btc
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,6 +84,25 @@ data class UiState(
     val netWorth: Long get() = balance + (btcValue ?: btcInvested)
 }
 
+/** Alles, was die Sparprojektion braucht (Eingaben + Ergebnis). */
+data class PlanState(
+    val salary: Long? = null,
+    val salary13: Boolean = false,
+    val fixedCosts: List<FixedCost> = emptyList(),
+    val fixedPerMonth: Long = 0,
+    /** Eigener Wert für übrige Ausgaben (null = Durchschnitt verwenden) */
+    val variableOverride: Long? = null,
+    /** Durchschnitt der letzten abgeschlossenen Monate ohne Fixkosten-Kategorien (null = noch kein Monat abgeschlossen) */
+    val variableAverage: Long? = null,
+    val btcPerMonth: Long = 0,
+    val btcWeekly: Long? = null,
+    val points: List<Projection.Point> = emptyList(),
+    val savedPerMonth: Long = 0,
+) {
+    val variable: Long get() = variableOverride ?: variableAverage ?: 0
+    val ready: Boolean get() = salary != null && salary > 0
+}
+
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val application = app as BudgetApplication
     private val db = application.database
@@ -127,6 +150,65 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             price = price,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    // ---------- Sparprojektion ----------
+
+    val plan: StateFlow<PlanState> = combine(
+        state,
+        db.fixedCosts().observeAll(),
+        db.settings().observeAll(),
+    ) { st, fixed, settings ->
+        val map = settings.associate { it.key to it.value }
+        val salary = map[SettingKeys.SALARY]?.toLongOrNull()
+        val salary13 = map[SettingKeys.SALARY_13] == "1"
+        val override = map[SettingKeys.VARIABLE]?.toLongOrNull()
+        val fixedCats = fixed.mapNotNull { it.categoryId }.toSet()
+        val now = YearMonth.now()
+        val expenses = st.entries.filter { it.type == EntryType.EXPENSE && it.categoryId !in fixedCats }
+            .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+            .mapValues { (_, l) -> l.sumOf { it.amount } }
+        val first = st.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+        val avg = Projection.averageVariable(expenses, first, now)
+        val weekly = st.lastBtcAmount
+        val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
+        val fixedPerMonth = fixed.sumOf { it.perMonth }
+        val base = PlanState(
+            salary = salary, salary13 = salary13, fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
+            variableOverride = override, variableAverage = avg, btcPerMonth = btcPerMonth, btcWeekly = weekly,
+        )
+        if (!base.ready) return@combine base
+        val input = Projection.Input(
+            start = now, cash = st.balance, btcValue = st.btcValue ?: st.btcInvested,
+            salary = salary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
+            variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
+        )
+        base.copy(points = Projection.run(input), savedPerMonth = Projection.savedPerMonth(input))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
+
+    fun setSalary(rappen: Long?, thirteenth: Boolean) {
+        viewModelScope.launch {
+            db.settings().put(Setting(SettingKeys.SALARY, (rappen ?: 0).toString()))
+            db.settings().put(Setting(SettingKeys.SALARY_13, if (thirteenth) "1" else "0"))
+        }
+    }
+
+    /** null = Durchschnitt aus den Buchungen verwenden */
+    fun setVariableOverride(rappen: Long?) {
+        viewModelScope.launch { db.settings().put(Setting(SettingKeys.VARIABLE, rappen?.toString() ?: "")) }
+    }
+
+    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?) {
+        viewModelScope.launch {
+            val n = name.trim()
+            if (n.isEmpty() || amount <= 0) return@launch
+            val f = FixedCost(id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId)
+            if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
+        }
+    }
+
+    fun deleteFixedCost(f: FixedCost) {
+        viewModelScope.launch { db.fixedCosts().delete(f) }
+    }
 
     // ---------- Datensicherung ----------
 

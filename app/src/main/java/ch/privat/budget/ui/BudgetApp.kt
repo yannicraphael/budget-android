@@ -1,6 +1,15 @@
 package ch.privat.budget.ui
 
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -31,6 +41,7 @@ import ch.privat.budget.ui.screens.OverviewScreen
 import ch.privat.budget.ui.screens.SavingsScreen
 import ch.privat.budget.ui.screens.CategoriesScreen
 import ch.privat.budget.ui.screens.SettingsScreen
+import ch.privat.budget.ui.screens.ProjectionScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", "Übersicht", AppIcons.Overview),
@@ -47,43 +58,65 @@ fun BudgetApp() {
     val state by vm.state.collectAsStateWithLifecycle()
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
+    val plan by vm.plan.collectAsStateWithLifecycle()
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
+
+    fun goTab(tab: Tab) = navController.navigate(tab.route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    // Helle Statusleisten-Symbole über dem nachtblauen Kopf der Übersicht
+    val onOverview = current?.route == Tab.Overview.route
+    val dark = isSystemInDarkTheme()
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark && !onOverview
+        }
+    }
 
     // Bitcoin-Kurs nur holen, wenn die App sichtbar wird (nie im Hintergrund)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.navigationBars,
         floatingActionButton = {
-            if (onMainTab) FloatingActionButton(
+            // Auf der Übersicht gibt es den Knopf "Erfassen" im Kopfbereich
+            if (onMainTab && !onOverview) FloatingActionButton(
                 onClick = { openNew() },
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,
+                shape = androidx.compose.foundation.shape.CircleShape,
             ) {
                 Icon(AppIcons.Add, contentDescription = "Buchung erfassen")
             }
         },
         bottomBar = {
-            if (onMainTab) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                Tab.entries.forEach { tab ->
-                    val selected = current?.hierarchy?.any { it.route == tab.route } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        ),
-                    )
+            if (onMainTab) androidx.compose.foundation.layout.Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                    Tab.entries.forEach { tab ->
+                        val selected = current?.hierarchy?.any { it.route == tab.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { goTab(tab) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = Color.Transparent,
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -98,22 +131,33 @@ fun BudgetApp() {
                     state = state,
                     onSetOpeningBalance = vm::setOpeningBalance,
                     onOpen = { openEntry(it) },
+                    onAdd = { openNew() },
                     onAddBtc = { openNew(btc = true) },
+                    onOpenSavings = { goTab(Tab.Savings) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     onSaveBtcOpening = vm::saveBtcOpening,
                     onOpenSettings = { navController.navigate("settings") },
                     lastBackup = lastBackup,
-                    onShowAll = {
-                        navController.navigate(Tab.Bookings.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onShowAll = { goTab(Tab.Bookings) },
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
-            composable(Tab.Savings.route) { SavingsScreen(state, monthPrices) { navController.navigate("categories") } }
+            composable(Tab.Savings.route) {
+                SavingsScreen(state, plan, monthPrices, onOpenProjection = { navController.navigate("projection") }) {
+                    navController.navigate("categories")
+                }
+            }
+            composable("projection") {
+                ProjectionScreen(
+                    state = state,
+                    plan = plan,
+                    onSetSalary = vm::setSalary,
+                    onSetVariable = vm::setVariableOverride,
+                    onSaveFixed = vm::saveFixedCost,
+                    onDeleteFixed = vm::deleteFixedCost,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
             composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
             composable(

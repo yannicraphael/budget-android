@@ -44,7 +44,13 @@ import java.time.YearMonth
 import kotlin.math.roundToInt
 
 @Composable
-fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCategories: () -> Unit) {
+fun SavingsScreen(
+    state: UiState,
+    plan: ch.privat.budget.ui.PlanState,
+    monthPrices: Map<YearMonth, Long>,
+    onOpenProjection: () -> Unit,
+    onEditCategories: () -> Unit,
+) {
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     val month = YearMonth.parse(monthText)
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
@@ -78,7 +84,7 @@ fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCateg
             colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
         ) {
             Column(Modifier.padding(24.dp)) {
-                Text("GESPART IM " + Dates.month(month).substringBefore(" ").uppercase(), style = MaterialTheme.typography.labelMedium, color = Gold)
+                Text("Gespart im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
                 Text(Money.format(saved), style = MaterialTheme.typography.displaySmall)
                 Spacer(Modifier.height(4.dp))
@@ -96,6 +102,34 @@ fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCateg
             }
         }
 
+        // Sparprojektion
+        SectionLabel("In 5 Jahren")
+        AppCard(onClick = onOpenProjection) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sparprojektion", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (plan.ready) "Mit Lohn, Fixkosten und Bitcoin-Sparplan"
+                        else "Monatslohn und Fixkosten eintragen und sehen, wie viel du in 5 Jahren hast",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (plan.ready && plan.points.isNotEmpty()) {
+                    Text(
+                        Money.format(plan.points.last().total, withCurrency = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                androidx.compose.material3.Icon(
+                    ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp).height(16.dp),
+                )
+            }
+        }
+
         // Budgets
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("Budgets", Modifier.weight(1f))
@@ -103,7 +137,7 @@ fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCateg
         }
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = CardShape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             if (budgeted.isEmpty()) {
@@ -132,7 +166,7 @@ fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCateg
             SectionLabel("Ausgaben ohne Budget")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -172,7 +206,7 @@ fun SavingsScreen(state: UiState, monthPrices: Map<YearMonth, Long>, onEditCateg
 private fun ChartCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = CardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) { content() }
 }

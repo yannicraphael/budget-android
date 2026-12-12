@@ -138,3 +138,45 @@ interface BtcMonthPriceDao {
     @Query("DELETE FROM btc_month_prices")
     suspend fun deleteAll()
 }
+
+@Dao
+interface FixedCostDao {
+    @Query("SELECT * FROM fixed_costs ORDER BY amount / intervalMonths DESC, id")
+    fun observeAll(): Flow<List<FixedCost>>
+
+    @Query("SELECT * FROM fixed_costs ORDER BY id")
+    suspend fun all(): List<FixedCost>
+
+    @Insert
+    suspend fun insert(f: FixedCost): Long
+
+    @Update
+    suspend fun update(f: FixedCost)
+
+    @androidx.room.Delete
+    suspend fun delete(f: FixedCost)
+
+    @Insert
+    suspend fun insertAll(items: List<FixedCost>)
+
+    @Query("DELETE FROM fixed_costs")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface SettingDao {
+    @Query("SELECT * FROM settings")
+    fun observeAll(): Flow<List<Setting>>
+
+    @Query("SELECT * FROM settings")
+    suspend fun all(): List<Setting>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(s: Setting)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<Setting>)
+
+    @Query("DELETE FROM settings")
+    suspend fun deleteAll()
+}

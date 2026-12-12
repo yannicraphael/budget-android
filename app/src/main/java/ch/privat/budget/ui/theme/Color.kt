@@ -2,15 +2,17 @@ package ch.privat.budget.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Farbschema "Nachtblau & Gold"
+// Farbschema "Nachtblau & Gold" – Design B "Kontrast"
 val Navy = Color(0xFF14213D)
 val NavyDeep = Color(0xFF0D1526)
 val NavySoft = Color(0xFF2B3A5C)
+val NavyLine = Color(0xFF3A4A6B)   // feine Linien auf Nachtblau
+val OnNavyMuted = Color(0xFFAEB8CC) // Nebentext auf Nachtblau
 val Gold = Color(0xFFD4AF37)
 val GoldSoft = Color(0xFFF3E7C0)
-val Paper = Color(0xFFF6F7F9)
-val Ink = Color(0xFF1A1C22)
-val InkMuted = Color(0xFF6B7280)
-val Line = Color(0xFFE5E7EB)
-val Positive = Color(0xFF2E7D5B)
+val Paper = Color(0xFFF5F6F8)
+val Ink = Color(0xFF14213D)
+val InkMuted = Color(0xFF5B6478)
+val Line = Color(0xFFEEF0F3)
+val Positive = Color(0xFF1F7A4D)
 val Negative = Color(0xFFB4533A)

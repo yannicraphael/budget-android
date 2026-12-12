@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Datensicherung als JSON-Datei. Enthält alle Konten, Kategorien, Buchungen und Bitcoin-Käufe.
+ * Datensicherung als JSON-Datei. Enthält alle Konten, Kategorien, Buchungen, Bitcoin-Käufe, Fixkosten und Einstellungen.
  * Das Format ist bewusst einfach lesbar und versioniert ("format"), damit auch ältere
  * Sicherungen in neueren App-Versionen eingelesen werden können.
  */
@@ -44,6 +44,11 @@ object Backup {
         root.put("btcMonthPrices", JSONArray(db.btcMonthPrices().all().map {
             JSONObject().put("month", it.month).put("rappenPerBtc", it.rappenPerBtc).put("recordedAt", it.recordedAt)
         }))
+        root.put("fixedCosts", JSONArray(db.fixedCosts().all().map {
+            JSONObject().put("id", it.id).put("name", it.name).put("amount", it.amount)
+                .put("intervalMonths", it.intervalMonths).put("categoryId", it.categoryId ?: JSONObject.NULL)
+        }))
+        root.put("settings", JSONArray(db.settings().all().map { JSONObject().put("key", it.key).put("value", it.value) }))
         return root.toString(2)
     }
 
@@ -89,11 +94,22 @@ object Backup {
         val monthPrices = root.optJSONArray("btcMonthPrices").objects().map {
             BtcMonthPrice(month = it.getString("month"), rappenPerBtc = it.getLong("rappenPerBtc"), recordedAt = it.optLong("recordedAt", 0))
         }
+        // Ab Version 1.0.13 (ältere Sicherungen haben diese Felder nicht)
+        val fixedCosts = root.optJSONArray("fixedCosts").objects().map {
+            FixedCost(
+                id = it.getLong("id"), name = it.getString("name"), amount = it.getLong("amount"),
+                intervalMonths = it.optInt("intervalMonths", 1).coerceAtLeast(1),
+                categoryId = if (!it.has("categoryId") || it.isNull("categoryId")) null else it.getLong("categoryId").takeIf { c -> c in categoryIds },
+            )
+        }
+        val settings = root.optJSONArray("settings").objects().map { Setting(it.getString("key"), it.getString("value")) }
         if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds }) {
             throw InvalidBackup("Die Sicherung ist beschädigt (Buchung ohne Konto).")
         }
 
         db.withTransaction {
+            db.fixedCosts().deleteAll()
+            db.settings().deleteAll()
             db.bookings().deleteAll()
             db.btc().deleteAll()
             db.categories().deleteAll()
@@ -104,6 +120,8 @@ object Backup {
             db.btc().insertAll(btc)
             db.btcMonthPrices().deleteAll()
             db.btcMonthPrices().insertAll(monthPrices)
+            db.fixedCosts().insertAll(fixedCosts)
+            db.settings().insertAll(settings)
         }
         return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size)
     }

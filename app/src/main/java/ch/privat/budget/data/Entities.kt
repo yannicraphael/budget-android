@@ -109,3 +109,39 @@ data class BtcMonthPrice(
     val rappenPerBtc: Long,
     val recordedAt: Long,
 )
+
+/**
+ * Wiederkehrende Fixkosten (Miete, Krankenkasse, Abos …) für die Sparprojektion.
+ * amount = Betrag pro Zahlung in Rappen, intervalMonths = alle wie viele Monate (1, 3, 6 oder 12).
+ * categoryId: Ausgaben in dieser Kategorie zählen in der Projektion nicht noch einmal als variable Ausgaben.
+ */
+@Entity(
+    tableName = "fixed_costs",
+    foreignKeys = [
+        ForeignKey(entity = Category::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("categoryId")],
+)
+data class FixedCost(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amount: Long,
+    val intervalMonths: Int,
+    val categoryId: Long?,
+) {
+    /** Auf einen Monat umgerechnet (Rappen). */
+    val perMonth: Long get() = amount / intervalMonths.coerceAtLeast(1)
+}
+
+/** Einfache Einstellungen als Schlüssel/Wert (z. B. Monatslohn für die Projektion). */
+@Entity(tableName = "settings")
+data class Setting(
+    @PrimaryKey val key: String,
+    val value: String,
+)
+
+object SettingKeys {
+    const val SALARY = "salary"          // Netto-Monatslohn in Rappen
+    const val SALARY_13 = "salary13"     // "1" = 13. Monatslohn
+    const val VARIABLE = "variable"      // eigener Wert für übrige Ausgaben pro Monat in Rappen ("" = Durchschnitt)
+}

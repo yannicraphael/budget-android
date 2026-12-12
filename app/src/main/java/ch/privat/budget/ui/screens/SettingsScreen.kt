@@ -61,14 +61,13 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
         CenterAlignedTopAppBar(
             title = { Text("Einstellungen") },
             navigationIcon = { TextButton(onClick = onClose) { Text("Zurück") } },
-            windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SectionLabel("Datensicherung")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -96,14 +95,19 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
             SectionLabel("Über die App")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SpendSense, Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen, und sendet dabei keine Daten von dir.",
+                        "Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (CoinGecko, Ersatz Kraken), und sendet dabei keine Daten von dir.",
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "Schrift: Inter, SIL Open Font License 1.1, © The Inter Project Authors.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

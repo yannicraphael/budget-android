@@ -29,7 +29,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
         if (state.loaded && state.entries.isEmpty()) {
             EmptyState(
                 title = "Noch keine Buchungen",
-                text = "Tippe auf den goldenen „+“-Knopf, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.",
+                text = "Tippe auf den goldenen Knopf mit dem Plus, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.",
             )
             return
         }
@@ -39,11 +39,11 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                 item(key = "m$month") {
                     val sum = list.sumOf { it.signed }
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            Dates.month(month).uppercase(),
+                            Dates.month(month),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -55,8 +55,13 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                         )
                     }
                 }
-                items(list, key = { it.type + it.id }) { e ->
-                    EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                item(key = "l$month") {
+                    AppCard {
+                        list.forEachIndexed { i, e ->
+                            if (i > 0) RowDivider()
+                            EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                        }
+                    }
                 }
             }
             item { Spacer(Modifier.height(96.dp)) }

@@ -1,0 +1,441 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.data.BookingKind
+import ch.privat.budget.data.Category
+import ch.privat.budget.data.FixedCost
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.PlanState
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.theme.Gold
+import ch.privat.budget.ui.theme.Navy
+import ch.privat.budget.ui.theme.OnNavyMuted
+import ch.privat.budget.util.Dates
+import ch.privat.budget.util.Money
+import ch.privat.budget.util.Projection
+
+private val intervals = listOf(1 to "monatlich", 3 to "vierteljährlich", 6 to "halbjährlich", 12 to "jährlich")
+private fun intervalName(m: Int) = intervals.firstOrNull { it.first == m }?.second ?: "alle $m Monate"
+
+@Composable
+fun ProjectionScreen(
+    state: UiState,
+    plan: PlanState,
+    onSetSalary: (Long?, Boolean) -> Unit,
+    onSetVariable: (Long?) -> Unit,
+    onSaveFixed: (Long?, String, Long, Int, Long?) -> Unit,
+    onDeleteFixed: (FixedCost) -> Unit,
+    onBack: () -> Unit,
+) {
+    var editSalary by remember { mutableStateOf(false) }
+    var editVariable by remember { mutableStateOf(false) }
+    var editFixed by remember { mutableStateOf<FixedCost?>(null) }
+    var newFixed by remember { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(Modifier.fillMaxSize()) {
+        CenterAlignedTopAppBar(
+            title = { Text("Sparprojektion", style = MaterialTheme.typography.titleMedium) },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // Ergebnis
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .background(Navy, RoundedCornerShape(20.dp)).padding(24.dp),
+            ) {
+                if (!plan.ready) {
+                    Text("In 5 Jahren", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Trage zuerst deinen Monatslohn ein", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Dann rechnet SpendSense aus, wie viel du in 5 Jahren angespart hast, wenn alles so bleibt wie heute.",
+                        style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Monatslohn eintragen",
+                        style = MaterialTheme.typography.labelLarge, color = Navy,
+                        modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable { editSalary = true }
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                } else {
+                    val end = plan.points.last()
+                    Text("Vermögen " + Dates.month(end.month), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Spacer(Modifier.height(6.dp))
+                    Text(Money.format(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).background(Gold, CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            (if (plan.savedPerMonth >= 0) "Du sparst " + Money.format(plan.savedPerMonth) + " pro Monat"
+                            else "Du gibst " + Money.format(-plan.savedPerMonth) + " pro Monat mehr aus als du verdienst"),
+                            style = MaterialTheme.typography.bodySmall, color = Gold,
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        HeroStat("Lohnkonto", end.cash)
+                        HeroStat("Bitcoin", end.btc)
+                    }
+                }
+            }
+
+            if (plan.ready) {
+                SectionLabel("Verlauf")
+                AppCard { ProjectionChart(plan.points) }
+
+                SectionLabel("Pro Jahr")
+                AppCard {
+                    val start = plan.points.first()
+                    (12..plan.points.lastIndex step 12).forEachIndexed { i, idx ->
+                        val p = plan.points[idx]
+                        if (i > 0) RowDivider()
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    (if (p.total >= start.total) "+" else "") + Money.format(p.total - start.total) + " gegenüber heute",
+                                    style = MaterialTheme.typography.bodySmall, color = muted,
+                                )
+                            }
+                            Text(Money.format(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+
+            SectionLabel("Annahmen pro Monat")
+            AppCard {
+                AssumptionRow(
+                    "Monatslohn netto",
+                    if (plan.salary13) "mit 13. Monatslohn im Dezember" else "ohne 13. Monatslohn",
+                    plan.salary?.takeIf { it > 0 }?.let { "+" + Money.format(it, withCurrency = false) } ?: "eintragen",
+                ) { editSalary = true }
+                RowDivider()
+                AssumptionRow(
+                    "Fixkosten",
+                    if (plan.fixedCosts.isEmpty()) "noch keine erfasst" else "${plan.fixedCosts.size} Posten, siehe unten",
+                    "-" + Money.format(plan.fixedPerMonth, withCurrency = false),
+                    null,
+                )
+                RowDivider()
+                AssumptionRow(
+                    "Übrige Ausgaben",
+                    when {
+                        plan.variableOverride != null -> "eigener Wert"
+                        plan.variableAverage != null -> "Durchschnitt der letzten Monate"
+                        else -> "noch kein ganzer Monat erfasst, tippe für eigenen Wert"
+                    },
+                    "-" + Money.format(plan.variable, withCurrency = false),
+                ) { editVariable = true }
+                if (plan.btcPerMonth > 0) {
+                    RowDivider()
+                    AssumptionRow(
+                        "Bitcoin-Sparplan",
+                        "wöchentlich " + Money.format(plan.btcWeekly ?: 0) + ", zum heutigen Kurs",
+                        Money.format(plan.btcPerMonth, withCurrency = false),
+                        null,
+                    )
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                SectionLabel("Fixkosten", Modifier.weight(1f))
+                TextButton(onClick = { newFixed = true }, modifier = Modifier.padding(end = 12.dp)) { Text("Hinzufügen") }
+            }
+            AppCard {
+                if (plan.fixedCosts.isEmpty()) {
+                    Text(
+                        "Erfasse hier, was regelmässig weggeht: Miete, Krankenkasse, Versicherungen, Abos, Steuern. " +
+                            "Die Beträge bleiben nur auf deinem Handy.",
+                        style = MaterialTheme.typography.bodySmall, color = muted,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                plan.fixedCosts.forEachIndexed { i, f ->
+                    if (i > 0) RowDivider()
+                    val cat = state.allCategories.firstOrNull { it.id == f.categoryId }?.name
+                    AssumptionRow(
+                        f.name,
+                        listOfNotNull(Money.format(f.amount) + " " + intervalName(f.intervalMonths), cat).joinToString(" · "),
+                        "-" + Money.format(f.perMonth, withCurrency = false),
+                    ) { editFixed = f }
+                }
+            }
+
+            Text(
+                "So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Bitcoin zählt mit dem heutigen Kurs, " +
+                    "es wird keine Kursentwicklung geschätzt. Zinsen, Teuerung und Lohnerhöhungen sind nicht eingerechnet. " +
+                    "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.",
+                style = MaterialTheme.typography.bodySmall, color = muted,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+            )
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    if (editSalary) SalaryDialog(plan, onDismiss = { editSalary = false }, onSave = onSetSalary)
+    if (editVariable) VariableDialog(plan, onDismiss = { editVariable = false }, onSave = onSetVariable)
+    if (newFixed || editFixed != null) {
+        FixedCostDialog(
+            current = editFixed,
+            categories = state.categories.filter { it.kind == BookingKind.EXPENSE },
+            onDismiss = { newFixed = false; editFixed = null },
+            onSave = onSaveFixed,
+            onDelete = onDeleteFixed,
+        )
+    }
+}
+
+@Composable
+private fun HeroStat(label: String, amount: Long) {
+    Column {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+        Text(Money.format(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
+    }
+}
+
+@Composable
+private fun AssumptionRow(title: String, subtitle: String, value: String, onClick: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        if (onClick != null) {
+            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        }
+    }
+}
+
+/** Linie Gesamtvermögen (Nachtblau) und Bitcoin-Anteil (Gold) über 5 Jahre. */
+@Composable
+private fun ProjectionChart(points: List<Projection.Point>) {
+    val navy = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        val minV = minOf(0L, points.minOf { minOf(it.total, it.btc) })
+        val maxV = points.maxOf { maxOf(it.total, it.btc) }.coerceAtLeast(minV + 1)
+        val range = maxV - minV
+        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+            val stepX = size.width / (points.size - 1)
+            fun y(v: Long) = size.height - size.height * 0.92f * (v - minV) / range - size.height * 0.04f
+            drawLine(grid, Offset(0f, y(0)), Offset(size.width, y(0)), 1.dp.toPx())
+            for (k in 12 until points.size step 12) {
+                drawLine(grid, Offset(k * stepX, 0f), Offset(k * stepX, size.height), 1.dp.toPx())
+            }
+            fun line(sel: (Projection.Point) -> Long, color: Color, w: Float) {
+                val path = Path()
+                points.forEachIndexed { i, p ->
+                    val o = Offset(i * stepX, y(sel(p)))
+                    if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+                }
+                drawPath(path, color, style = Stroke(w, cap = StrokeCap.Round))
+            }
+            line({ it.btc }, Gold, 2.dp.toPx())
+            line({ it.total }, navy, 3.dp.toPx())
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Text("Heute", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+            Text(points.last().month.year.toString(), style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(navy, CircleShape))
+            Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = muted)
+            Box(Modifier.size(10.dp).background(Gold, CircleShape))
+            Text("davon Bitcoin", style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+    }
+}
+
+@Composable
+private fun AmountField(text: String, onChange: (String) -> Unit, label: String) {
+    val parsed = Money.parse(text)
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        isError = text.isNotBlank() && parsed == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        supportingText = { if (text.isNotBlank() && parsed == null) Text("Bitte einen gültigen Betrag eingeben, z. B. 1250.50") },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean) -> Unit) {
+    var text by remember { mutableStateOf(plan.salary?.takeIf { it > 0 }?.let { Money.format(it, withCurrency = false) } ?: "") }
+    var thirteenth by remember { mutableStateOf(plan.salary13) }
+    val parsed = Money.parse(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Monatslohn") },
+        text = {
+            Column {
+                Text(
+                    "Was kommt jeden Monat auf dein Lohnkonto (netto)? Der Betrag bleibt nur auf deinem Handy.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                AmountField(text, { text = it }, "Betrag in CHF")
+                Row(Modifier.fillMaxWidth().clickable { thirteenth = !thirteenth }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("13. Monatslohn im Dezember", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = text.isBlank() || parsed != null, onClick = { onSave(parsed, thirteenth); onDismiss() }) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
+private fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?) -> Unit) {
+    var text by remember { mutableStateOf(plan.variableOverride?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val parsed = Money.parse(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Übrige Ausgaben") },
+        text = {
+            Column {
+                Text(
+                    "Alles ausser Fixkosten: Einkauf, Ausgang, Kleider usw. " +
+                        (plan.variableAverage?.let { "Dein Durchschnitt der letzten Monate: " + Money.format(it) + ". " } ?: "") +
+                        "Lass das Feld leer, um den Durchschnitt zu verwenden.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                AmountField(text, { text = it }, "Eigener Wert pro Monat in CHF")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isBlank() || parsed != null,
+                onClick = { onSave(if (text.isBlank()) null else parsed); onDismiss() },
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
+private fun FixedCostDialog(
+    current: FixedCost?,
+    categories: List<Category>,
+    onDismiss: () -> Unit,
+    onSave: (Long?, String, Long, Int, Long?) -> Unit,
+    onDelete: (FixedCost) -> Unit,
+) {
+    var name by remember { mutableStateOf(current?.name ?: "") }
+    var text by remember { mutableStateOf(current?.let { Money.format(it.amount, withCurrency = false) } ?: "") }
+    var interval by remember { mutableStateOf(current?.intervalMonths ?: 1) }
+    var categoryId by remember { mutableStateOf(current?.categoryId) }
+    val amount = Money.parse(text)?.takeIf { it > 0 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (current == null) "Fixkosten hinzufügen" else "Fixkosten bearbeiten") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, label = { Text("Bezeichnung, z. B. Miete") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                Spacer(Modifier.height(8.dp))
+                AmountField(text, { text = it }, "Betrag pro Zahlung in CHF")
+                Text("Wie oft?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    intervals.forEach { (m, label) ->
+                        FilterChip(selected = interval == m, onClick = { interval = m }, label = { Text(label) })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Kategorie (optional): Buchungen in dieser Kategorie zählen dann nicht doppelt.",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = categoryId == null, onClick = { categoryId = null }, label = { Text("Keine") })
+                    categories.forEach { c ->
+                        FilterChip(selected = categoryId == c.id, onClick = { categoryId = c.id }, label = { Text(c.name) })
+                    }
+                }
+                if (current != null) {
+                    TextButton(onClick = { onDelete(current); onDismiss() }) {
+                        Text("Löschen", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && amount != null,
+                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId); onDismiss() },
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}

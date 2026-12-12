@@ -1,6 +1,11 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,13 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,25 +33,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ch.privat.budget.BuildConfig
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.UiState
-import ch.privat.budget.util.Btc
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.layout.size
-import ch.privat.budget.ui.theme.Positive
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Navy
+import ch.privat.budget.ui.theme.NavyLine
+import ch.privat.budget.ui.theme.OnNavyMuted
+import ch.privat.budget.ui.theme.Positive
+import ch.privat.budget.util.Btc
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun OverviewScreen(
@@ -53,7 +61,9 @@ fun OverviewScreen(
     onSetOpeningBalance: (Long) -> Unit,
     onOpen: (Entry) -> Unit,
     onShowAll: () -> Unit,
+    onAdd: () -> Unit,
     onAddBtc: () -> Unit,
+    onOpenSavings: () -> Unit,
     onRefreshPrice: () -> Unit,
     onSaveBtcOpening: (Long, Long) -> Unit,
     onOpenSettings: () -> Unit,
@@ -62,132 +72,120 @@ fun OverviewScreen(
     var editBalance by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
     val account = state.account
+    val monthName = Dates.month(YearMonth.now()).substringBefore(" ")
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("Übersicht") {
-            IconButton(onClick = onOpenSettings) {
-                Icon(AppIcons.Settings, contentDescription = "Einstellungen", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
+        // Kopfbereich in Nachtblau
+        Column(
+            Modifier.fillMaxWidth().background(Navy).statusBarsPadding()
+                .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 36.dp),
         ) {
-            Column(Modifier.padding(24.dp)) {
-                Text("GESAMTVERMÖGEN", style = MaterialTheme.typography.labelMedium, color = Gold)
-                Spacer(Modifier.height(8.dp))
-                Text(Money.format(state.netWorth), style = MaterialTheme.typography.displaySmall)
-                if (state.btcCount > 0) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Lohnkonto und Bitcoin",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.7f),
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "SpendSense",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onOpenSettings) {
+                    Icon(AppIcons.Settings, contentDescription = "Einstellungen", tint = Color.White)
                 }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+            Spacer(Modifier.height(6.dp))
+            Text(Money.format(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+            Spacer(Modifier.height(8.dp))
+            val saved = state.thisMonth.saved
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).background(if (saved >= 0) Gold else OnNavyMuted, CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (saved >= 0) Money.format(saved) + " gespart im " + monthName
+                    else Money.format(-saved) + " mehr ausgegeben als eingenommen",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (saved >= 0) Gold else OnNavyMuted,
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                QuickAction(AppIcons.Plus, "Erfassen", onAdd)
+                QuickAction(AppIcons.Bitcoin, "Bitcoin", onAddBtc)
+                QuickAction(AppIcons.Savings, "Budget", onOpenSavings)
+                QuickAction(AppIcons.Download, "Sichern", onOpenSettings)
             }
         }
 
-        // Hinweis, solange noch nichts erfasst ist
-        if (state.loaded && account != null && account.openingBalance == 0L && state.entries.isEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { editBalance = true },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        // Helles Blatt mit runden Ecken oben
+        Box(Modifier.fillMaxWidth().background(Navy)) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .padding(top = 4.dp),
             ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Startsaldo eintragen", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Text(
-                        "Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
+                // Hinweis, solange noch nichts erfasst ist
+                if (state.loaded && account != null && account.openingBalance == 0L && state.entries.isEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    HintCard("Startsaldo eintragen", "Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.") { editBalance = true }
                 }
-            }
-        }
 
-        // Erinnerung an die Datensicherung (alle 30 Tage)
-        val backupDue = state.entries.isNotEmpty() &&
-            (lastBackup == null || System.currentTimeMillis() - lastBackup > 30L * 24 * 60 * 60 * 1000)
-        if (backupDue) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { onOpenSettings() },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Daten sichern", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Text(
+                // Erinnerung an die Datensicherung (alle 30 Tage)
+                val backupDue = state.entries.isNotEmpty() &&
+                    (lastBackup == null || System.currentTimeMillis() - lastBackup > 30L * 24 * 60 * 60 * 1000)
+                if (backupDue) {
+                    Spacer(Modifier.height(16.dp))
+                    HintCard(
+                        "Daten sichern",
                         if (lastBackup == null) "Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht."
                         else "Deine letzte Sicherung ist über 30 Tage alt. Tippe hier, um jetzt zu sichern.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onOpenSettings,
                     )
                 }
-            }
-        }
 
-        SectionLabel("Konten")
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { editBalance = true },
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-            Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(account?.name ?: "Lohnkonto", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Startsaldo " + Money.format(account?.openingBalance ?: 0),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(Money.format(state.balance), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice, onEditOpening = { editBtcOpening = true })
-
-        SectionLabel(Dates.month(YearMonth.now()))
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                MonthRow("Einnahmen", state.thisMonth.income)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                MonthRow("Ausgaben", state.thisMonth.expenses)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                MonthRow("Gespart", state.thisMonth.saved, emphasize = true)
-                if (state.thisMonth.btc > 0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    MonthRow("davon in Bitcoin", state.thisMonth.btc)
-                }
-            }
-        }
-
-        if (state.entries.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel("Letzte Buchungen", Modifier.weight(1f))
-                TextButton(onClick = onShowAll, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Alle") }
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    state.entries.take(5).forEach { e ->
-                        EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                SectionLabel("Konten")
+                AppCard(onClick = { editBalance = true }) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(account?.name ?: "Lohnkonto", style = MaterialTheme.typography.titleMedium)
+                            Text("Verfügbar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(Money.format(state.balance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice, onEditOpening = { editBtcOpening = true })
+
+                SectionLabel(Dates.month(YearMonth.now()))
+                AppCard {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                        MonthStat("Einnahmen", Money.format(state.thisMonth.income, withCurrency = false), Modifier.weight(1f))
+                        MonthStat("Ausgaben", Money.format(state.thisMonth.expenses, withCurrency = false), Modifier.weight(1f))
+                        val income = state.thisMonth.income
+                        MonthStat(
+                            "Sparquote",
+                            if (income > 0) "${(state.thisMonth.saved * 100 / income)} %" else "–",
+                            Modifier.weight(1f),
+                            color = if (income > 0 && state.thisMonth.saved >= 0) Positive else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                if (state.entries.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        SectionLabel("Letzte Bewegungen", Modifier.weight(1f))
+                        TextButton(onClick = onShowAll, modifier = Modifier.padding(end = 12.dp)) { Text("Alle") }
+                    }
+                    AppCard {
+                        state.entries.take(5).forEachIndexed { i, e ->
+                            if (i > 0) RowDivider()
+                            EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(32.dp))
             }
         }
-        Spacer(Modifier.height(96.dp))
     }
 
     if (editBalance) {
@@ -206,31 +204,42 @@ fun OverviewScreen(
             onSave = onSaveBtcOpening,
         )
     }
-
 }
 
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
-    )
+private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(48.dp).border(BorderStroke(1.dp, NavyLine), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = Color.White)
+    }
 }
 
 @Composable
-private fun MonthRow(label: String, amount: Long, emphasize: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            Money.format(amount),
-            style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-        )
+private fun HintCard(title: String, text: String, onClick: () -> Unit) {
+    AppCard(onClick = onClick) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 7.dp).size(8.dp).background(Gold, CircleShape))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthStat(label: String, value: String, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Column(modifier.padding(horizontal = 16.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = color)
     }
 }
 
@@ -239,81 +248,77 @@ private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
 @Composable
 private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit, onEditOpening: () -> Unit) {
     val price = state.price
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { if (state.btcCount == 0) onAddBtc() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        Btc.format(state.btcSats),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    AppCard(onClick = if (state.btcCount == 0) onAddBtc else null) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
+                Text(Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    state.btcValue?.let { Money.format(it) } ?: "–",
+                    state.btcValue?.let { Money.format(it, withCurrency = false) } ?: "–",
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
-            }
-            if (state.btcCount == 0) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Noch keine Käufe. Tippe hier, um deinen ersten Bitcoin-Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
                 val value = state.btcValue
-                if (value != null) {
+                if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        Text(
-                            "Investiert " + Money.format(state.btcInvested),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            (if (diff >= 0) "+" else "") + Money.format(diff),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-            val opening = state.btcOpening
-            TextButton(onClick = onEditOpening, modifier = Modifier.padding(top = 4.dp)) {
-                Text(
-                    if (opening == null) "Bisherigen Bestand eintragen"
-                    else "Startbestand " + Btc.format(opening.sats) + " ändern"
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val p = price.price
-                Text(
-                    when {
-                        p == null && price.loading -> "Kurs wird geladen …"
-                        p == null -> "Kein Kurs verfügbar (keine Verbindung)"
-                        else -> "Kurs " + Money.format(p.rappenPerBtc) + " · Stand " +
-                            Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
-                            if (price.failed) " (offline)" else ""
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (price.loading) {
-                    CircularProgressIndicator(Modifier.padding(12.dp).size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    TextButton(onClick = onRefresh) { Text("Aktualisieren") }
+                    val pct = diff * 1000 / state.btcInvested
+                    Text(
+                        (if (diff >= 0) "+" else "-") + "${kotlin.math.abs(pct) / 10}.${kotlin.math.abs(pct) % 10} %",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
+        if (state.btcCount == 0) {
+            Text(
+                "Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.",
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+        } else {
+            Text(
+                "Investiert " + Money.format(state.btcInvested),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+            )
+        }
+        RowDivider()
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val p = price.price
+            Text(
+                when {
+                    p == null && price.loading -> "Kurs wird geladen …"
+                    p == null -> "Kein Kurs (keine Verbindung)"
+                    else -> "Kurs " + Money.format(p.rappenPerBtc) + " · " +
+                        Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
+                        if (price.failed) " (offline)" else ""
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                modifier = Modifier.weight(1f),
+            )
+            if (price.loading) {
+                CircularProgressIndicator(Modifier.padding(14.dp).size(18.dp), strokeWidth = 2.dp)
+            } else {
+                IconButton(onClick = onRefresh) {
+                    Icon(AppIcons.Refresh, contentDescription = "Kurs aktualisieren", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        RowDivider()
+        val opening = state.btcOpening
+        Text(
+            if (opening == null) "Bisherigen Bestand eintragen" else "Startbestand " + Btc.format(opening.sats) + " ändern",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onEditOpening).padding(16.dp),
+        )
     }
 }
