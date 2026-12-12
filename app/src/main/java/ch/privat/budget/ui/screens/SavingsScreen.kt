@@ -81,12 +81,14 @@ fun SavingsScreen(
     // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
     // sie stehen als Abhakliste in einer eigenen Karte, ihre Kategorien fehlen darum unter «Ausgaben ohne Budget».
     val fixedItems = ch.privat.budget.util.FixedMonth.items(plan.fixedCosts, month)
-    val fixedCats = plan.fixedCosts.mapNotNull { it.categoryId }.toSet()
     fun budgetOf(c: ch.privat.budget.data.Category): Long = c.monthlyBudget?.takeIf { it > 0 } ?: 0
     val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
+    // Was über die Fixkosten der Kategorie hinausgeht, bleibt unter «Ausgaben ohne Budget» sichtbar
+    val fixedByCat = fixedItems.filter { it.cost.categoryId != null }.groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val unbudgeted = spentByCategory
-        .filter { (id, _) -> budgeted.none { it.id == id } && (fixedItems.isEmpty() || id !in fixedCats) }
-        .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum) }
+        .filter { (id, _) -> budgeted.none { it.id == id } }
+        .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum - (fixedByCat[id] ?: 0)) }
+        .filter { it.third > 0 }
         .sortedByDescending { it.third }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
