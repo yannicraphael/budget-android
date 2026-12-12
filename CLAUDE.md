@@ -53,6 +53,8 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2),
 - **Web-Vorschau:** `preview/index.html` ist eine klickbare Browser-Nachbildung der App, veröffentlicht als Claude-Artefakt „SpendSense Testversion“ (slug e8a88c7c-a390-490f-8c51-a7b0eb70b12c). Bei jeder neuen Funktion mitpflegen und neu veröffentlichen, damit Yannic sie vorab testen kann. Commits nur an der Vorschau mit `[skip ci]`.
 - **Während ein Release-Bau auf `main` wartet oder läuft, nichts auf andere Branches pushen:** alle Bauten teilen die Gruppe `release`, ein neuer Push verdrängt den wartenden Release-Bau (so geschehen bei v1.0.22, musste neu gestartet werden).
 - Eine Version gilt erst als fertig, wenn der GitHub-Actions-Build grün ist.
+- **Kein `[skip ci]` in Commits auf PR-Branches:** Beim Squash landen alle Commit-Texte in der Nachricht auf `main`, und GitHub überspringt dann den Release-Bau (so geschehen bei Pull Request 6). Falls es trotzdem passiert: Workflow von Hand auf `main` starten (`gh api -X POST repos/yannicraphael/budget-android/actions/workflows/build.yml/dispatches -f ref=main`).
+- Nach dem Öffnen eines PR nur noch fertige, grün gebaute Änderungen nachschieben. Yannic führt oft sofort zusammen.
 
 ---
 
