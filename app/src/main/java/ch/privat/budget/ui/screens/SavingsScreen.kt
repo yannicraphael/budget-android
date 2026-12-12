@@ -49,6 +49,7 @@ fun SavingsScreen(
     plan: ch.privat.budget.ui.PlanState,
     monthPrices: Map<YearMonth, Long>,
     onOpenProjection: () -> Unit,
+    onOpenYear: () -> Unit = {},
     goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
@@ -124,6 +125,25 @@ fun SavingsScreen(
                         ch.privat.budget.ui.money(plan.points.last().total, withCurrency = false),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                androidx.compose.material3.Icon(
+                    ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp).height(16.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        AppCard(onClick = onOpenYear) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Jahresübersicht " + YearMonth.now().year, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Januar bis Dezember: gebucht und geplant, Fixkosten im Monat ihrer Zahlung",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 androidx.compose.material3.Icon(

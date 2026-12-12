@@ -295,6 +295,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
+            fixedCosts = fixed,
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
         )
         val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcGrowthPct = base.scenarioBtc)

@@ -72,7 +72,6 @@ fun BudgetApp() {
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     androidx.compose.runtime.LaunchedEffect(snack) {
         val s = snack ?: return@LaunchedEffect
-        vm.snackShown(s)
         snackHost.currentSnackbarData?.dismiss()
         val r = snackHost.showSnackbar(
             message = s.text,
@@ -80,6 +79,8 @@ fun BudgetApp() {
             duration = androidx.compose.material3.SnackbarDuration.Short,
         )
         if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undo(s)
+        // Erst danach leeren: sonst bricht der Neustart dieses Effekts die Meldung sofort ab
+        vm.snackShown(s)
     }
 
     // Ersteinrichtung nur bei einer ganz leeren App. Einmal gestartet, bleibt sie offen bis "Fertig".
@@ -210,6 +211,7 @@ fun BudgetApp() {
                 SavingsScreen(
                     state, plan, monthPrices,
                     onOpenProjection = { navController.navigate("projection") },
+                    onOpenYear = { navController.navigate("year") },
                     goals = goals,
                     onSaveGoal = vm::saveGoal,
                     onAddToGoal = vm::addToGoal,
@@ -232,6 +234,9 @@ fun BudgetApp() {
                     onSetBonus = vm::setBonus,
                     onSetBtcWeekly = vm::setBtcWeekly,
                 )
+            }
+            composable("year") {
+                ch.privat.budget.ui.screens.YearScreen(state, plan, onOpenProjection = { navController.navigate("projection") }) { navController.popBackStack() }
             }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
             composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
