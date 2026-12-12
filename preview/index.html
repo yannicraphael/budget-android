@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Neu: Daueraufträge (Lohn, Fixkosten und Bitcoin-Kauf als «Fällig» auf der Übersicht). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Neu: Verpasste Löhne, Fixkosten und Bitcoin-Käufe werden nachgeholt, auch wenn du die App erst später öffnest. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -150,7 +150,7 @@ const monthKey=s=>s.slice(0,7);const monthName=k=>MON[+k.slice(5)-1]+" "+k.slice
 const CATS={EXPENSE:["Wohnen","Lebensmittel","Restaurant & Ausgang","Verkehr","Krankenkasse & Gesundheit","Versicherungen","Abos & Telefon","Freizeit & Hobby","Kleidung","Ferien & Reisen","Geschenke","Steuern","Diverses"],INCOME:["Lohn","Bonus & 13. Monatslohn","Rückerstattung","Nebeneinkünfte","Diverses"]};
 const mkCats=()=>{let i=1;const b={Lebensmittel:60000,"Restaurant & Ausgang":20000,Wohnen:185000};return Object.entries(CATS).flatMap(([k,l])=>l.map(n=>({id:i++,name:n,kind:k,hidden:false,budget:k==="EXPENSE"?b[n]||null:null})))};
 const KEY="spendsense-preview-v6",OLDKEY="spendsense-preview-v5";const PRICE=8500000;
-const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};const nm=(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()+1,1))})();return{salary:520000,s13:true,salDay:22,btcDay:5,varOv:null,nextFix:3,fixed:[{id:1,name:"Miete",amount:185000,iv:1,cat:"Wohnen",next:nm,day:1},{id:2,name:"Krankenkasse",amount:38000,iv:1,cat:"Krankenkasse & Gesundheit",next:d(2),day:+d(2).slice(8)}],cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
+const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};const nm=(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()+1,1))})();return{salary:520000,s13:true,salDay:22,btcDay:5,varOv:null,nextFix:3,fixed:[{id:1,name:"Miete",amount:185000,iv:1,cat:"Wohnen",next:nm,day:1},{id:2,name:"Krankenkasse",amount:38000,iv:1,cat:"Krankenkasse & Gesundheit",next:d(33),day:+d(33).slice(8)}],cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
 {id:4,kind:"EXPENSE",amount:8740,date:d(0),cat:"Lebensmittel",note:"Wocheneinkauf"},
 {id:3,kind:"EXPENSE",amount:4500,date:d(1),cat:"Restaurant & Ausgang",note:""},
 {id:2,kind:"EXPENSE",amount:185000,date:d(9),cat:"Wohnen",note:"Miete"},
@@ -176,7 +176,7 @@ return`<div class="head"><div class="tl"><b>SpendSense</b><span style="display:f
 <div class="sheet">
 ${db.opening===0&&!entries().length?`<button class="hint" id="hint"><b>Startsaldo eintragen</b><span>Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.</span></button>`:""}
 ${entries().length&&!db.lastBackup?`<button class="hint" id="bkhint"><b>Daten sichern</b><span>Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht.</span></button>`:""}
-${(()=>{const L=dueList();return L.length?`<div class="sec">Fällig</div><div class="card">${L.map((x,i)=>`<div style="padding:12px 8px 4px 16px;${i?"border-top:1px solid var(--line)":""}"><div class="mrow" style="padding:0 8px 0 0"><span>${esc(x.title)}<small style="display:block;color:var(--muted);font-size:13px">${dueDate(x.date)}${x.k==="btc"?" · Betrag und Menge aus deiner Kauf-App":""}</small></span>${x.amount>0?`<span style="color:${x.type==="INCOME"?"#1F7A4D":"inherit"}">${x.type==="INCOME"?"+":"-"}${hn(x.amount)}</span>`:""}</div><div style="display:flex;gap:4px">${x.k!=="btc"?`<button class="link" style="padding:10px 8px;font-weight:600" data-dbook="${i}">Buchen</button>`:""}<button class="link" style="padding:10px 8px" data-dedit="${i}">${x.k==="btc"?"Erfassen":"Ändern"}</button><button class="link" style="padding:10px 8px;color:var(--muted)" data-dskip="${i}">Überspringen</button></div></div>`).join("")}</div>`:""})()}
+${(()=>{const L=dueList();return L.length?`<div class="sec">Fällig</div><div class="card">${L.map((x,i)=>`<div style="padding:12px 8px 4px 16px;${i?"border-top:1px solid var(--line)":""}"><div class="mrow" style="padding:0 8px 0 0"><span>${esc(x.title)}<small style="display:block;color:var(--muted);font-size:13px">${dueDate(x.date)}${x.k==="btc"?" · Betrag und Menge aus deiner Kauf-App":""}${x.more?" · danach noch "+x.more+" weitere":""}</small></span>${x.amount>0?`<span style="color:${x.type==="INCOME"?"#1F7A4D":"inherit"}">${x.type==="INCOME"?"+":"-"}${hn(x.amount)}</span>`:""}</div><div style="display:flex;gap:4px">${x.k!=="btc"?`<button class="link" style="padding:10px 8px;font-weight:600" data-dbook="${i}">Buchen</button>`:""}<button class="link" style="padding:10px 8px" data-dedit="${i}">${x.k==="btc"?"Erfassen":"Ändern"}</button><button class="link" style="padding:10px 8px;color:var(--muted)" data-dskip="${i}">Überspringen</button></div></div>`).join("")}</div>`:""})()}
 <div class="sec">Konten</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Verfügbar</small></span><span>${hn(bal)}</span></button>
 <div class="card" style="margin-top:12px"><button class="acc" id="btccard" style="width:100%"><span>Bitcoin<small>${H()?"••••":bfmt(btcSats())} BTC</small></span><span style="text-align:right">${hn(bv)}${pct!==null?`<small style="color:${pct>=0?"#1F7A4D":"#B4533A"}">${pct>=0?"+":"-"}${(Math.floor(Math.abs(pct))/10).toFixed(1)} %</small>`:""}</span></button>
 ${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${hc(inv)}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
@@ -339,13 +339,15 @@ const nextDue=(s,iv,day)=>{const d=pdl(s),t=new Date(d.getFullYear(),d.getMonth(
 const lastWd=wd=>{const d=new Date(),js=wd%7;while(d.getDay()!==js)d.setDate(d.getDate()-1);return iso(d)};
 const dueDate=s=>{const d=pdl(s);return WD[d.getDay()]+", "+d.getDate()+"."+(d.getMonth()+1)+"."};
 function dueList(){const t=today(),now=new Date(),it=[],mk=t.slice(0,7);
-  if(db.salary>0&&db.salDay){const sd=salDate(now.getFullYear(),now.getMonth(),db.salDay);if(sd<=t&&db.salDone!==mk)it.push({k:"sal",title:"Lohn",amount:db.salary,date:sd,type:"INCOME",cat:"Lohn"});
+  if(db.salary>0&&db.salDay){const sd=salDate(now.getFullYear(),now.getMonth(),db.salDay);
+    const prev=iso(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7),after=db.salDone||prev,open=[2,1,0].map(k=>new Date(now.getFullYear(),now.getMonth()-k,1)).filter(d=>iso(d).slice(0,7)>after&&salDate(d.getFullYear(),d.getMonth(),db.salDay)<=t);
+    if(open.length){const d=open[0],m=iso(d).slice(0,7);it.push({k:"sal",m,title:m===mk?"Lohn":"Lohn "+MON[d.getMonth()],amount:db.salary,date:salDate(d.getFullYear(),d.getMonth(),db.salDay),type:"INCOME",cat:db.salCat||"Lohn",more:open.length-1})}
     if(now.getMonth()===11&&db.s13&&sd<=t&&db.s13Done!==mk.slice(0,4))it.push({k:"s13",title:"13. Monatslohn",amount:db.salary,date:sd,type:"INCOME",cat:"Bonus & 13. Monatslohn"})}
-  db.fixed.forEach(x=>{if(x.next&&x.day&&x.next<=t)it.push({k:"fix",id:x.id,title:x.name,amount:x.amount,date:x.next,type:"EXPENSE",cat:x.cat})});
-  if(db.btcDay){const l=lastWd(db.btcDay);if(!db.btcDone||l>db.btcDone)it.push({k:"btc",title:"Bitcoin-Kauf",amount:parse(lastBtc()||"0")||0,date:l,type:"BTC"})}
+  db.fixed.forEach(x=>{if(x.next&&x.day&&x.next<=t){let more=0,n=nextDue(x.next,x.iv,x.day);while(n<=t&&more<12){more++;n=nextDue(n,x.iv,x.day)}it.push({k:"fix",id:x.id,title:x.name,amount:x.amount,date:x.next,type:"EXPENSE",cat:x.cat,more})}});
+  if(db.btcDay){const l=lastWd(db.btcDay),wk=k=>{const d=pdl(l);d.setDate(d.getDate()-7*k);return iso(d)},after=db.btcDone||wk(1),open=[3,2,1,0].map(wk).filter(d=>d>after);if(open.length)it.push({k:"btc",title:"Bitcoin-Kauf",amount:parse(lastBtc()||"0")||0,date:open[0],type:"BTC",more:open.length-1})}
   return it.sort((a,b)=>a.date.localeCompare(b.date))}
 function dueDone(x,book){const t=today();
-  if(x.k==="sal")db.salDone=t.slice(0,7);if(x.k==="s13")db.s13Done=t.slice(0,4);if(x.k==="btc")db.btcDone=x.date;
+  if(x.k==="sal")db.salDone=x.m;if(x.k==="s13")db.s13Done=t.slice(0,4);if(x.k==="btc")db.btcDone=x.date;
   if(x.k==="fix"){const fx=db.fixed.find(y=>y.id===x.id);if(fx)fx.next=nextDue(fx.next,fx.iv,fx.day)}
   if(book&&x.k!=="btc")db.bookings.push({id:db.next++,kind:x.type,amount:x.amount,date:x.date,cat:x.cat||null,note:x.k==="fix"?x.title:""});store()}
 const lastBtc=()=>{const l=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];return l?num(l.chf):""};
@@ -403,7 +405,7 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.a==="save"){const v=parse(f.amt);if(!(v>0)){f.tried=true;drawEdit();return}
     const rec={kind:f.kind,amount:v,date:f.date,cat:f.cat,note:f.note.trim()};
     if(f.id)Object.assign(db.bookings.find(x=>x.id===f.id),rec);else db.bookings.push({id:db.next++,...rec});
-    if(f.due)dueDone(f.due,false);store();closeEdit();toast("Gespeichert")}
+    if(f.due){if(f.due.k==="sal"&&f.cat)db.salCat=f.cat;dueDone(f.due,false)}store();closeEdit();toast("Gespeichert")}
 });
 dlg.addEventListener("input",e=>{if(e.target.id==="fdt")fd.t=e.target.value;if(e.target.id==="fdn")fd.n=e.target.value;if(e.target.id==="fdd")fd.day=e.target.value;if(e.target.id==="fdnx")fd.next=e.target.value});
 dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
