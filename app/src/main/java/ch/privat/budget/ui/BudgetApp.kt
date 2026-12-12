@@ -60,6 +60,7 @@ fun BudgetApp() {
     val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
     val hideAmounts by vm.hideAmounts.collectAsStateWithLifecycle()
+    val due by vm.due.collectAsStateWithLifecycle()
 
     // App-Sperre: beim Start und nach mehr als 2 Minuten im Hintergrund
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -98,7 +99,7 @@ fun BudgetApp() {
     }
 
     // Bitcoin-Kurs nur holen, wenn die App sichtbar wird (nie im Hintergrund)
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice(); vm.refreshToday() }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
     androidx.compose.foundation.layout.Box {
@@ -158,6 +159,13 @@ fun BudgetApp() {
                     onOpenSettings = { navController.navigate("settings") },
                     onToggleHide = vm::toggleHideAmounts,
                     lastBackup = lastBackup,
+                    due = due,
+                    onBookDue = { vm.handleDue(it, book = true) },
+                    onSkipDue = { vm.handleDue(it, book = false) },
+                    onEditDue = { d ->
+                        vm.prefill = d
+                        openNew(btc = d.type == EntryType.BTC)
+                    },
                     onShowAll = { goTab(Tab.Bookings) },
                 )
             }

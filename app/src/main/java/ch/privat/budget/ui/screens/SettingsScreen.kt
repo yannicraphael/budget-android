@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package ch.privat.budget.ui.screens
 
@@ -48,6 +48,7 @@ private val stamp = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
 fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val result by vm.backupResult.collectAsStateWithLifecycle()
+    val settings by vm.settingsMap.collectAsStateWithLifecycle()
     var confirmImport by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = context as androidx.fragment.app.FragmentActivity
@@ -93,6 +94,31 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         onClick = { confirmImport = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Sicherung wiederherstellen") }
+                }
+            }
+
+            SectionLabel("Erinnerungen")
+            AppCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Sparprojektion ein.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val current = settings[ch.privat.budget.data.SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        (listOf<Int?>(null) + (1..7)).forEach { d ->
+                            androidx.compose.material3.FilterChip(
+                                selected = current == d,
+                                onClick = { vm.setBtcReminder(d) },
+                                label = { Text(if (d == null) "Aus" else listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d - 1]) },
+                            )
+                        }
+                    }
                 }
             }
 

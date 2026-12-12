@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.19 (App-Sperre, Beträge verbergen, neues Symbol). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Neu: Daueraufträge (Lohn, Fixkosten und Bitcoin-Kauf als «Fällig» auf der Übersicht). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -150,7 +150,7 @@ const monthKey=s=>s.slice(0,7);const monthName=k=>MON[+k.slice(5)-1]+" "+k.slice
 const CATS={EXPENSE:["Wohnen","Lebensmittel","Restaurant & Ausgang","Verkehr","Krankenkasse & Gesundheit","Versicherungen","Abos & Telefon","Freizeit & Hobby","Kleidung","Ferien & Reisen","Geschenke","Steuern","Diverses"],INCOME:["Lohn","Bonus & 13. Monatslohn","Rückerstattung","Nebeneinkünfte","Diverses"]};
 const mkCats=()=>{let i=1;const b={Lebensmittel:60000,"Restaurant & Ausgang":20000,Wohnen:185000};return Object.entries(CATS).flatMap(([k,l])=>l.map(n=>({id:i++,name:n,kind:k,hidden:false,budget:k==="EXPENSE"?b[n]||null:null})))};
 const KEY="spendsense-preview-v6",OLDKEY="spendsense-preview-v5";const PRICE=8500000;
-const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};return{salary:520000,s13:true,varOv:null,nextFix:3,fixed:[{id:1,name:"Miete",amount:185000,iv:1,cat:"Wohnen"},{id:2,name:"Krankenkasse",amount:38000,iv:1,cat:"Krankenkasse & Gesundheit"}],cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
+const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};const nm=(()=>{const x=new Date();return iso(new Date(x.getFullYear(),x.getMonth()+1,1))})();return{salary:520000,s13:true,salDay:22,btcDay:5,varOv:null,nextFix:3,fixed:[{id:1,name:"Miete",amount:185000,iv:1,cat:"Wohnen",next:nm,day:1},{id:2,name:"Krankenkasse",amount:38000,iv:1,cat:"Krankenkasse & Gesundheit",next:d(2),day:+d(2).slice(8)}],cats:mkCats(),opening:250000,next:5,nextBtc:3,btc:[{id:2,chf:10000,sats:121500,date:d(2),note:""},{id:1,chf:10000,sats:124800,date:d(9),note:""}],bookings:[
 {id:4,kind:"EXPENSE",amount:8740,date:d(0),cat:"Lebensmittel",note:"Wocheneinkauf"},
 {id:3,kind:"EXPENSE",amount:4500,date:d(1),cat:"Restaurant & Ausgang",note:""},
 {id:2,kind:"EXPENSE",amount:185000,date:d(9),cat:"Wohnen",note:"Miete"},
@@ -176,6 +176,7 @@ return`<div class="head"><div class="tl"><b>SpendSense</b><span style="display:f
 <div class="sheet">
 ${db.opening===0&&!entries().length?`<button class="hint" id="hint"><b>Startsaldo eintragen</b><span>Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.</span></button>`:""}
 ${entries().length&&!db.lastBackup?`<button class="hint" id="bkhint"><b>Daten sichern</b><span>Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht.</span></button>`:""}
+${(()=>{const L=dueList();return L.length?`<div class="sec">Fällig</div><div class="card">${L.map((x,i)=>`<div style="padding:12px 8px 4px 16px;${i?"border-top:1px solid var(--line)":""}"><div class="mrow" style="padding:0 8px 0 0"><span>${esc(x.title)}<small style="display:block;color:var(--muted);font-size:13px">${dueDate(x.date)}${x.k==="btc"?" · Betrag und Menge aus deiner Kauf-App":""}</small></span>${x.amount>0?`<span style="color:${x.type==="INCOME"?"#1F7A4D":"inherit"}">${x.type==="INCOME"?"+":"-"}${hn(x.amount)}</span>`:""}</div><div style="display:flex;gap:4px">${x.k!=="btc"?`<button class="link" style="padding:10px 8px;font-weight:600" data-dbook="${i}">Buchen</button>`:""}<button class="link" style="padding:10px 8px" data-dedit="${i}">${x.k==="btc"?"Erfassen":"Ändern"}</button><button class="link" style="padding:10px 8px;color:var(--muted)" data-dskip="${i}">Überspringen</button></div></div>`).join("")}</div>`:""})()}
 <div class="sec">Konten</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Verfügbar</small></span><span>${hn(bal)}</span></button>
 <div class="card" style="margin-top:12px"><button class="acc" id="btccard" style="width:100%"><span>Bitcoin<small>${H()?"••••":bfmt(btcSats())} BTC</small></span><span style="text-align:right">${hn(bv)}${pct!==null?`<small style="color:${pct>=0?"#1F7A4D":"#B4533A"}">${pct>=0?"+":"-"}${(Math.floor(Math.abs(pct))/10).toFixed(1)} %</small>`:""}</span></button>
 ${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${hc(inv)}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
@@ -258,25 +259,26 @@ function openProj(){
   ${p.ready?`<div class="sec">Verlauf</div><div class="card" style="padding:16px">${projChart(p.pts)}</div>
   <div class="sec">Pro Jahr</div><div class="card">${[12,24,36,48,60].map(i=>{const q=p.pts[i];return`<div class="arow"><span class="t">${monthName(q.m)}<small>${q.total>=st.total?"+":""}${chf(q.total-st.total)} gegenüber heute</small></span><b class="v" style="font-weight:600">${num(q.total)}</b></div>`}).join("")}</div>`:""}
   <div class="sec">Annahmen pro Monat</div><div class="card">
-  ${arow("sal","Monatslohn netto",db.s13?"mit 13. Monatslohn im Dezember":"ohne 13. Monatslohn",db.salary?"+"+num(db.salary):"eintragen")}
+  ${arow("sal","Monatslohn netto",[db.s13?"mit 13. Monatslohn im Dezember":"ohne 13. Monatslohn",db.salDay?"Erinnerung am "+db.salDay+".":""].filter(Boolean).join(" · "),db.salary?"+"+num(db.salary):"eintragen")}
   ${arow(null,"Fixkosten",db.fixed.length?db.fixed.length+" Posten, siehe unten":"noch keine erfasst","-"+num(p.fixedPM))}
   ${arow("var","Übrige Ausgaben",db.varOv!=null?"eigener Wert":p.avg!=null?"Durchschnitt der letzten Monate":p.est!=null?(p.estB?"Schätzung aus deinen Budgets, tippe für eigenen Wert":"Schätzung aus diesem Monat, tippe für eigenen Wert"):"noch zu wenig erfasst, bitte eigenen Wert eintragen","-"+num(p.variable))}
   ${p.bpm?arow(null,"Bitcoin-Sparplan","wöchentlich "+chf(p.weekly)+", zum heutigen Kurs",num(p.bpm)):""}</div>
   <div class="sechead"><div class="sec">Fixkosten</div><button class="link" data-a="newfix">Hinzufügen</button></div>${db.fixed.some(x=>!x.cat)?`<p style="margin:0 24px 8px;font-size:13px;color:#B4533A">Fixkosten ohne Kategorie zählen doppelt, wenn du sie auch als Buchung erfasst. Ordne ihnen am besten eine Kategorie zu.</p>`:""}<div class="card">
-  ${db.fixed.length?[...db.fixed].sort((a,b)=>perMonth(b)-perMonth(a)||a.id-b.id).map(x=>`<button class="arow" data-fix="${x.id}"><span class="t">${esc(x.name)}<small>${esc([chf(x.amount)+" "+ivName(x.iv),x.cat].filter(Boolean).join(" · "))}</small></span><span class="v">-${num(perMonth(x))}</span>${chev}</button>`).join(""):`<p style="padding:16px;margin:0;font-size:13px;color:var(--muted)">Erfasse hier, was regelmässig weggeht: Miete, Krankenkasse, Versicherungen, Abos, Steuern. Die Beträge bleiben nur auf deinem Handy.</p>`}</div>
+  ${db.fixed.length?[...db.fixed].sort((a,b)=>perMonth(b)-perMonth(a)||a.id-b.id).map(x=>`<button class="arow" data-fix="${x.id}"><span class="t">${esc(x.name)}<small>${esc([chf(x.amount)+" "+ivName(x.iv),x.cat,x.next?"nächste "+(+x.next.slice(8))+"."+(+x.next.slice(5,7))+"."+x.next.slice(0,4):""].filter(Boolean).join(" · "))}</small></span><span class="v">-${num(perMonth(x))}</span>${chev}</button>`).join(""):`<p style="padding:16px;margin:0;font-size:13px;color:var(--muted)">Erfasse hier, was regelmässig weggeht: Miete, Krankenkasse, Versicherungen, Abos, Steuern. Die Beträge bleiben nur auf deinem Handy.</p>`}</div>
   <p style="padding:20px 24px;margin:0;font-size:13px;color:var(--muted)">So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Bitcoin zählt mit dem heutigen Kurs, es wird keine Kursentwicklung geschätzt. Zinsen, Teuerung und Lohnerhöhungen sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.</p></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";phone.classList.remove("navytop");f={proj:1};
 }
 let fd={};
-function salDlg(){fd={t:db.salary?num(db.salary):"",s13:!!db.s13};drawSal()}
-function drawSal(){dialog(`<h3>Monatslohn</h3><p>Was kommt jeden Monat auf dein Lohnkonto (netto)? Der Betrag bleibt nur auf deinem Handy.</p><input id="fdt" inputmode="decimal" placeholder="Betrag in CHF" value="${esc(fd.t)}"><div class="err" id="fderr"></div>
+function salDlg(){fd={t:db.salary?num(db.salary):"",s13:!!db.s13,day:db.salDay?String(db.salDay):""};drawSal()}
+function drawSal(){dialog(`<h3>Monatslohn</h3><p>Was kommt jeden Monat auf dein Lohnkonto (netto)? Der Betrag bleibt nur auf deinem Handy.</p><input id="fdt" inputmode="decimal" placeholder="Betrag in CHF" value="${esc(fd.t)}"><input id="fdd" inputmode="numeric" placeholder="Lohntag im Monat (freiwillig), z. B. 22" value="${esc(fd.day)}"><p style="font-size:12px;margin:0 0 8px">Am Lohntag fragt die App: Lohn eingegangen? Fällt er aufs Wochenende, am Freitag davor.</p><div class="err" id="fderr"></div>
 <button class="sw" role="switch" aria-checked="${fd.s13}" data-a="s13">13. Monatslohn im Dezember<i></i></button><div class="btns"><button data-a="close">Abbrechen</button><button data-a="salsave">Speichern</button></div>`)}
 function varDlg(){const p=plan();fd={t:db.varOv!=null?num(db.varOv):""};dialog(`<h3>Übrige Ausgaben</h3><p>Alles ausser Fixkosten: Einkauf, Ausgang, Kleider usw. ${p.avg!=null?"Dein Durchschnitt der letzten Monate: "+chf(p.avg)+". ":""}Lass das Feld leer, um den Durchschnitt zu verwenden.</p><input id="fdt" inputmode="decimal" placeholder="Eigener Wert pro Monat in CHF" value="${esc(fd.t)}"><div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="varsave">Speichern</button></div>`)}
-function fixDlg(id){const x=id?db.fixed.find(y=>y.id===id):null;fd={id,n:x?x.name:"",t:x?num(x.amount):"",iv:x?x.iv:1,cat:x?x.cat:null};drawFix()}
+function fixDlg(id){const x=id?db.fixed.find(y=>y.id===id):null;fd={id,n:x?x.name:"",t:x?num(x.amount):"",iv:x?x.iv:1,cat:x?x.cat:null,next:x&&x.next?x.next:""};drawFix()}
 function drawFix(){const cats=db.cats.filter(c=>c.kind==="EXPENSE"&&!c.hidden).map(c=>c.name);
 dialog(`<h3>${fd.id?"Fixkosten bearbeiten":"Fixkosten hinzufügen"}</h3><div style="max-height:56vh;overflow-y:auto"><input id="fdn" placeholder="Bezeichnung, z. B. Miete" value="${esc(fd.n)}"><input id="fdt" inputmode="decimal" placeholder="Betrag pro Zahlung in CHF" value="${esc(fd.t)}">
 <p style="margin:4px 0 6px;font-size:13px">Wie oft?</p><div class="chips">${IV.map(([m,l])=>`<button data-fiv="${m}" aria-pressed="${fd.iv===m}">${l}</button>`).join("")}</div>
-<p style="margin:12px 0 6px;font-size:13px">Kategorie: Buchungen in dieser Kategorie zählen dann nicht doppelt. Nur "Keine" wählen, wenn du diese Kosten nie als Buchung erfasst.</p><div class="chips"><button data-fcat="" aria-pressed="${!fd.cat}">Keine</button>${cats.map(c=>`<button data-fcat="${esc(c)}" aria-pressed="${fd.cat===c}">${esc(c)}</button>`).join("")}</div></div><div class="err" id="fderr"></div>
+<p style="margin:12px 0 6px;font-size:13px">Kategorie: Buchungen in dieser Kategorie zählen dann nicht doppelt. Nur "Keine" wählen, wenn du diese Kosten nie als Buchung erfasst.</p><div class="chips"><button data-fcat="" aria-pressed="${!fd.cat}">Keine</button>${cats.map(c=>`<button data-fcat="${esc(c)}" aria-pressed="${fd.cat===c}">${esc(c)}</button>`).join("")}</div>
+<p style="margin:12px 0 6px;font-size:13px">Dauerauftrag (freiwillig): Wann ist die nächste Zahlung? Dann erinnert dich die App an diesem Tag. Leer lassen = keine Erinnerung.</p><input id="fdnx" type="date" value="${esc(fd.next)}"></div><div class="err" id="fderr"></div>
 <div class="btns">${fd.id?`<button class="red" data-a="fixdel">Löschen</button>`:""}<button data-a="close">Abbrechen</button><button data-a="fixsave">Speichern</button></div>`)}
 function openCats(){
   const l=db.cats.filter(c=>c.kind===ck),vis=l.filter(c=>!c.hidden),hid=l.filter(c=>c.hidden);
@@ -323,17 +325,35 @@ function openSettings(){
   <span style="font-size:14px">Letzte Sicherung: ${lb}</span>
   <button class="save" style="margin:0" data-a="exp">Daten sichern</button>
   <button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="imp">Sicherung wiederherstellen</button></div>
+  <div class="sec">Erinnerungen</div><div class="card" style="padding:16px"><b>Bitcoin-Kauf</b><p style="color:var(--muted);font-size:13px;margin:4px 0 8px">An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Sparprojektion ein.</p><div class="chips">${[null,1,2,3,4,5,6,7].map(d=>`<button data-bwd="${d??""}" aria-pressed="${(db.btcDay||null)===d}">${d?["Mo","Di","Mi","Do","Fr","Sa","So"][d-1]:"Aus"}</button>`).join("")}</div></div>
   <div class="sec">Sicherheit</div><div class="card"><button class="sw" role="switch" aria-checked="${!!db.lock}" data-a="lock" style="padding:16px"><span>App-Sperre<small style="display:block;color:var(--muted);font-size:13px">Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren.</small></span><i></i></button></div>
-  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.19</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
+  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Testversion Daueraufträge</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
   <button class="link" style="padding:12px 0 0" data-a="reset2">Beispieldaten der Testversion zurücksetzen</button></div></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";f={settings:1};phone.classList.remove("navytop");
 }
 let f={};
+const pdl=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+const salDate=(y,m,day)=>{const d=new Date(y,m,Math.min(day,dim(y,m))),w=d.getDay();if(w===6)d.setDate(d.getDate()-1);if(w===0)d.setDate(d.getDate()-2);return iso(d)};
+const nextDue=(s,iv,day)=>{const d=pdl(s),t=new Date(d.getFullYear(),d.getMonth()+iv,1);return iso(new Date(t.getFullYear(),t.getMonth(),Math.min(day,dim(t.getFullYear(),t.getMonth()))))};
+const lastWd=wd=>{const d=new Date(),js=wd%7;while(d.getDay()!==js)d.setDate(d.getDate()-1);return iso(d)};
+const dueDate=s=>{const d=pdl(s);return WD[d.getDay()]+", "+d.getDate()+"."+(d.getMonth()+1)+"."};
+function dueList(){const t=today(),now=new Date(),it=[],mk=t.slice(0,7);
+  if(db.salary>0&&db.salDay){const sd=salDate(now.getFullYear(),now.getMonth(),db.salDay);if(sd<=t&&db.salDone!==mk)it.push({k:"sal",title:"Lohn",amount:db.salary,date:sd,type:"INCOME",cat:"Lohn"});
+    if(now.getMonth()===11&&db.s13&&sd<=t&&db.s13Done!==mk.slice(0,4))it.push({k:"s13",title:"13. Monatslohn",amount:db.salary,date:sd,type:"INCOME",cat:"Bonus & 13. Monatslohn"})}
+  db.fixed.forEach(x=>{if(x.next&&x.day&&x.next<=t)it.push({k:"fix",id:x.id,title:x.name,amount:x.amount,date:x.next,type:"EXPENSE",cat:x.cat})});
+  if(db.btcDay){const l=lastWd(db.btcDay);if(!db.btcDone||l>db.btcDone)it.push({k:"btc",title:"Bitcoin-Kauf",amount:parse(lastBtc()||"0")||0,date:l,type:"BTC"})}
+  return it.sort((a,b)=>a.date.localeCompare(b.date))}
+function dueDone(x,book){const t=today();
+  if(x.k==="sal")db.salDone=t.slice(0,7);if(x.k==="s13")db.s13Done=t.slice(0,4);if(x.k==="btc")db.btcDone=x.date;
+  if(x.k==="fix"){const fx=db.fixed.find(y=>y.id===x.id);if(fx)fx.next=nextDue(fx.next,fx.iv,fx.day)}
+  if(book&&x.k!=="btc")db.bookings.push({id:db.next++,kind:x.type,amount:x.amount,date:x.date,cat:x.cat||null,note:x.k==="fix"?x.title:""});store()}
 const lastBtc=()=>{const l=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];return l?num(l.chf):""};
-function openEdit(id,btcId,newBtc){
+function openEdit(id,btcId,newBtc,pre){
   const b=id?db.bookings.find(x=>x.id===id):null,x=btcId?db.btc.find(y=>y.id===btcId):null;
   f=b?{id:b.id,kind:b.kind,amt:num(b.amount),date:b.date,cat:b.cat,note:b.note,tried:false}
    :x?{id:x.id,kind:"BTC",amt:num(x.chf),sats:bfmt(x.sats),date:x.date,note:x.note,tried:false,edit:true}
+   :pre?{id:null,kind:pre.type,amt:pre.amount?num(pre.amount):"",sats:"",date:pre.date,cat:pre.cat||null,note:pre.k==="fix"?pre.title:"",tried:false,due:pre}
    :{id:null,kind:newBtc?"BTC":"EXPENSE",amt:newBtc?lastBtc():"",sats:"",date:today(),cat:null,note:"",tried:false};
   drawEdit();edit.classList.add("on");fab.style.display=nav.style.display="none";phone.classList.remove("navytop");
   if(!id)$("amt").focus();
@@ -372,26 +392,29 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.a==="newcat")catDlg(null);
   else if(b.dataset.a==="exp")dialog(`<h3>Speicherort wählen</h3><p>In der echten App öffnet sich hier die Dateiauswahl deines Handys (z. B. Downloads oder Google Drive). Die Datei heisst SpendSense-Sicherung-${today()}.json.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="expok">Speichern</button></div>`);
   else if(b.dataset.a==="imp")dialog(`<h3>Sicherung wiederherstellen?</h3><p>Alle Daten, die jetzt in der App sind, werden durch den Inhalt der Sicherung ersetzt. Das kann nicht rückgängig gemacht werden. Tipp: Sichere vorher die aktuellen Daten.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="impok">Datei auswählen</button></div>`);
+  else if(b.dataset.bwd!==undefined){const d=b.dataset.bwd?+b.dataset.bwd:null;db.btcDay=d;if(d)db.btcDone=lastWd(d);store();openSettings()}
   else if(b.dataset.a==="lock"){db.lock=!db.lock;store();openSettings();toast(db.lock?"In der App fragt das Handy jetzt nach Fingerabdruck oder PIN. Hier: Seite neu laden zum Ausprobieren.":"App-Sperre aus")}
   else if(b.dataset.a==="reset2"){db=sample();store();closeEdit();toast("Beispieldaten wiederhergestellt")}
   else if(b.dataset.a==="del")dialog(`<h3>${f.kind==="BTC"?"Bitcoin-Kauf löschen?":"Buchung löschen?"}</h3><p>Das kann nicht rückgängig gemacht werden.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="dodel">Löschen</button></div>`);
   else if(b.dataset.a==="save"&&f.kind==="BTC"){const v=parse(f.amt),q=bparse(f.sats||"");if(!(v>0)||!(q>0)){f.tried=true;drawEdit();return}
     const rec={chf:v,sats:q,date:f.date,note:f.note.trim()};
     if(f.id)Object.assign(db.btc.find(x=>x.id===f.id),rec);else db.btc.push({id:db.nextBtc++,...rec});
-    store();closeEdit();toast("Gespeichert")}
+    if(f.due)dueDone(f.due,false);store();closeEdit();toast("Gespeichert")}
   else if(b.dataset.a==="save"){const v=parse(f.amt);if(!(v>0)){f.tried=true;drawEdit();return}
     const rec={kind:f.kind,amount:v,date:f.date,cat:f.cat,note:f.note.trim()};
     if(f.id)Object.assign(db.bookings.find(x=>x.id===f.id),rec);else db.bookings.push({id:db.next++,...rec});
-    store();closeEdit();toast("Gespeichert")}
+    if(f.due)dueDone(f.due,false);store();closeEdit();toast("Gespeichert")}
 });
-dlg.addEventListener("input",e=>{if(e.target.id==="fdt")fd.t=e.target.value;if(e.target.id==="fdn")fd.n=e.target.value});
+dlg.addEventListener("input",e=>{if(e.target.id==="fdt")fd.t=e.target.value;if(e.target.id==="fdn")fd.n=e.target.value;if(e.target.id==="fdd")fd.day=e.target.value;if(e.target.id==="fdnx")fd.next=e.target.value});
 dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
   if(a==="s13"){fd.s13=!fd.s13;b.setAttribute("aria-checked",fd.s13)}
   if(b.dataset.fiv){fd.iv=+b.dataset.fiv;drawFix()}
   if(b.dataset.fcat!==undefined){fd.cat=b.dataset.fcat||null;drawFix()}
-  if(a==="salsave"){const v=fd.t.trim()?parse(fd.t):0;if(v===null){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.salary=v;db.s13=fd.s13;store();close();openProj()}
+  if(a==="salsave"){const v=fd.t.trim()?parse(fd.t):0;if(v===null){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}const dy=fd.day.trim()?+fd.day.trim():null;if(dy!==null&&!(Number.isInteger(dy)&&dy>=1&&dy<=31)){$("fderr").textContent="Bitte einen Tag zwischen 1 und 31 eingeben";return}
+    if(dy&&dy!==db.salDay){const n=new Date();if(salDate(n.getFullYear(),n.getMonth(),dy)<=today()){db.salDone=today().slice(0,7);if(n.getMonth()===11)db.s13Done=today().slice(0,4)}}
+    db.salary=v;db.s13=fd.s13;db.salDay=dy;store();close();openProj()}
   if(a==="varsave"){const v=fd.t.trim()?parse(fd.t):null;if(fd.t.trim()&&v===null){$("fderr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.varOv=v;store();close();openProj()}
-  if(a==="fixsave"){const v=parse(fd.t);if(!fd.n.trim()||!(v>0)){$("fderr").textContent="Bitte Bezeichnung und gültigen Betrag eingeben";return}const rec={name:fd.n.trim(),amount:v,iv:fd.iv,cat:fd.cat};if(fd.id)Object.assign(db.fixed.find(y=>y.id===fd.id),rec);else db.fixed.push({id:db.nextFix++,...rec});store();close();openProj()}
+  if(a==="fixsave"){const v=parse(fd.t);if(!fd.n.trim()||!(v>0)){$("fderr").textContent="Bitte Bezeichnung und gültigen Betrag eingeben";return}const rec={name:fd.n.trim(),amount:v,iv:fd.iv,cat:fd.cat,next:fd.next||null,day:fd.next?+fd.next.slice(8):null};if(fd.id)Object.assign(db.fixed.find(y=>y.id===fd.id),rec);else db.fixed.push({id:db.nextFix++,...rec});store();close();openProj()}
   if(a==="fixdel"){db.fixed=db.fixed.filter(y=>y.id!==fd.id);store();close();openProj()}
   if(a==="close")close();
   if(a==="ob"){const t=$("ob").value.trim(),v=t?parse(t):0;if(v===null){$("oberr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.opening=v;store();close();render()}
@@ -406,7 +429,7 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="reset"){db=sample();store();close();render();toast("Beispieldaten wiederhergestellt")}
 });
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id==="eye"){db.hide=!db.hide;store();render()}else if(b.id==="qadd")openEdit(null);else if(b.id==="qbtc")openEdit(null,null,true);else if(b.id==="qbud")navTo("savings");else if(b.id==="proj")openProj();else
+  if(b.dataset.dbook){dueDone(dueList()[+b.dataset.dbook],true);render();toast("Gebucht")}else if(b.dataset.dskip){dueDone(dueList()[+b.dataset.dskip],false);render();toast("Übersprungen")}else if(b.dataset.dedit){openEdit(null,null,false,dueList()[+b.dataset.dedit])}else if(b.id==="eye"){db.hide=!db.hide;store();render()}else if(b.id==="qadd")openEdit(null);else if(b.id==="qbtc")openEdit(null,null,true);else if(b.id==="qbud")navTo("savings");else if(b.id==="proj")openProj();else
   if(b.id==="gear"||b.id==="gear2"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.dataset.bar){selBar=+b.dataset.bar;const y=view.scrollTop;render();view.scrollTop=y}else if(b.id==="editcats"||b.id==="editcats2")openCats();else if(b.id==="mprev"||b.id==="mnext"){const[y,mo]=sm.split("-").map(Number),d=new Date(y,mo-1+(b.id==="mprev"?-1:1),1);sm=iso(d).slice(0,7);render()}else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
 nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render();view.scrollTop=0}};
 fab.onclick=()=>openEdit(null);

@@ -65,15 +65,16 @@ import ch.privat.budget.util.Money
 import ch.privat.budget.util.Projection
 
 private val intervals = listOf(1 to "monatlich", 3 to "vierteljährlich", 6 to "halbjährlich", 12 to "jährlich")
+private val shortDate = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")
 private fun intervalName(m: Int) = intervals.firstOrNull { it.first == m }?.second ?: "alle $m Monate"
 
 @Composable
 fun ProjectionScreen(
     state: UiState,
     plan: PlanState,
-    onSetSalary: (Long?, Boolean) -> Unit,
+    onSetSalary: (Long?, Boolean, Int?) -> Unit,
     onSetVariable: (Long?) -> Unit,
-    onSaveFixed: (Long?, String, Long, Int, Long?) -> Unit,
+    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -162,7 +163,10 @@ fun ProjectionScreen(
             AppCard {
                 AssumptionRow(
                     "Monatslohn netto",
-                    if (plan.salary13) "mit 13. Monatslohn im Dezember" else "ohne 13. Monatslohn",
+                    listOfNotNull(
+                        if (plan.salary13) "mit 13. Monatslohn" else "ohne 13. Monatslohn",
+                        plan.salaryDay?.let { "Erinnerung am $it." },
+                    ).joinToString(" · "),
                     plan.salary?.takeIf { it > 0 }?.let { "+" + Money.format(it, withCurrency = false) } ?: "eintragen",
                 ) { editSalary = true }
                 RowDivider()
@@ -220,7 +224,10 @@ fun ProjectionScreen(
                     val cat = state.allCategories.firstOrNull { it.id == f.categoryId }?.name
                     AssumptionRow(
                         f.name,
-                        listOfNotNull(Money.format(f.amount) + " " + intervalName(f.intervalMonths), cat).joinToString(" · "),
+                        listOfNotNull(
+                            Money.format(f.amount) + " " + intervalName(f.intervalMonths), cat,
+                            f.nextDue?.let { "nächste " + java.time.LocalDate.ofEpochDay(it).format(shortDate) },
+                        ).joinToString(" · "),
                         "-" + Money.format(f.perMonth, withCurrency = false),
                     ) { editFixed = f }
                 }
@@ -333,10 +340,13 @@ private fun AmountField(text: String, onChange: (String) -> Unit, label: String)
 }
 
 @Composable
-private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean) -> Unit) {
+private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?) -> Unit) {
     var text by remember { mutableStateOf(plan.salary?.takeIf { it > 0 }?.let { Money.format(it, withCurrency = false) } ?: "") }
     var thirteenth by remember { mutableStateOf(plan.salary13) }
+    var dayText by remember { mutableStateOf(plan.salaryDay?.toString() ?: "") }
     val parsed = Money.parse(text)
+    val day = dayText.trim().toIntOrNull()?.takeIf { it in 1..31 }
+    val dayOk = dayText.isBlank() || day != null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Monatslohn") },
@@ -352,10 +362,23 @@ private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
                     Text("13. Monatslohn im Dezember", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = dayText,
+                    onValueChange = { dayText = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Lohntag im Monat (freiwillig)") },
+                    singleLine = true,
+                    isError = !dayOk,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = {
+                        Text(if (!dayOk) "Bitte einen Tag zwischen 1 und 31 eingeben" else "Am Lohntag fragt die App: Lohn eingegangen? Fällt er aufs Wochenende, am Freitag davor.")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
-            TextButton(enabled = text.isBlank() || parsed != null, onClick = { onSave(parsed, thirteenth); onDismiss() }) { Text("Speichern") }
+            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk, onClick = { onSave(parsed, thirteenth, day); onDismiss() }) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
@@ -395,9 +418,11 @@ private fun FixedCostDialog(
     current: FixedCost?,
     categories: List<Category>,
     onDismiss: () -> Unit,
-    onSave: (Long?, String, Long, Int, Long?) -> Unit,
+    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?) -> Unit,
     onDelete: (FixedCost) -> Unit,
 ) {
+    var nextDue by remember { mutableStateOf(current?.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }) }
+    var pickDate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(current?.name ?: "") }
     var text by remember { mutableStateOf(current?.let { Money.format(it.amount, withCurrency = false) } ?: "") }
     var interval by remember { mutableStateOf(current?.intervalMonths ?: 1) }
@@ -432,6 +457,19 @@ private fun FixedCostDialog(
                         FilterChip(selected = categoryId == c.id, onClick = { categoryId = c.id }, label = { Text(c.name) })
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Dauerauftrag (optional): Am Zahltag fragt die App, ob du die Zahlung buchen willst.",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pickDate = true }) {
+                        Text(nextDue?.let { "Nächste Zahlung: " + it.format(shortDate) } ?: "Nächste Zahlung wählen")
+                    }
+                    if (nextDue != null) TextButton(onClick = { nextDue = null }) {
+                        Text("Keine Erinnerung", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 if (current != null) {
                     TextButton(onClick = { onDelete(current); onDismiss() }) {
                         Text("Löschen", color = MaterialTheme.colorScheme.error)
@@ -442,9 +480,27 @@ private fun FixedCostDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && amount != null,
-                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId); onDismiss() },
+                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+    if (pickDate) {
+        val zone = java.time.ZoneOffset.UTC
+        val pickerState = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = (nextDue ?: java.time.LocalDate.now()).atStartOfDay(zone).toInstant().toEpochMilli(),
+        )
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let {
+                        nextDue = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+                    }
+                    pickDate = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Abbrechen") } },
+        ) { androidx.compose.material3.DatePicker(state = pickerState) }
+    }
 }

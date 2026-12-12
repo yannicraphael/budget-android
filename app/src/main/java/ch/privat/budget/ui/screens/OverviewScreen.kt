@@ -71,6 +71,10 @@ fun OverviewScreen(
     onOpenSettings: () -> Unit,
     onToggleHide: () -> Unit,
     lastBackup: Long?,
+    due: List<ch.privat.budget.ui.DueItem> = emptyList(),
+    onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
+    onEditDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
+    onSkipDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
 ) {
     var editBalance by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
@@ -152,6 +156,16 @@ fun OverviewScreen(
                         else "Deine letzte Sicherung ist über 30 Tage alt. Tippe hier, um jetzt zu sichern.",
                         onOpenSettings,
                     )
+                }
+
+                if (due.isNotEmpty()) {
+                    SectionLabel("Fällig")
+                    AppCard {
+                        due.forEachIndexed { i, d ->
+                            if (i > 0) RowDivider()
+                            DueRow(d, onBookDue, onEditDue, onSkipDue)
+                        }
+                    }
                 }
 
                 SectionLabel("Konten")
@@ -337,3 +351,39 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
 
 @Composable
 private fun fmt(rappen: Long, withCurrency: Boolean = true) = amountText(LocalHideAmounts.current, rappen, withCurrency)
+
+private val dueDateFmt = DateTimeFormatter.ofPattern("d. MMM", java.util.Locale.forLanguageTag("de-CH"))
+
+/** Eine fällige Buchung aus einem Dauerauftrag mit "Buchen", "Ändern", "Überspringen". */
+@Composable
+private fun DueRow(
+    d: ch.privat.budget.ui.DueItem,
+    onBook: (ch.privat.budget.ui.DueItem) -> Unit,
+    onEdit: (ch.privat.budget.ui.DueItem) -> Unit,
+    onSkip: (ch.privat.budget.ui.DueItem) -> Unit,
+) {
+    val btc = d.type == ch.privat.budget.ui.EntryType.BTC
+    val income = d.type == ch.privat.budget.data.BookingKind.INCOME
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(d.title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    d.date.format(dueDateFmt) + if (btc) " · Betrag und Menge aus deiner Kauf-App" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (d.amount > 0) Text(
+                (if (income) "+" else "-") + fmt(d.amount, withCurrency = false),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (income) Positive else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!btc) TextButton(onClick = { onBook(d) }) { Text("Buchen", fontWeight = FontWeight.SemiBold) }
+            TextButton(onClick = { onEdit(d) }) { Text(if (btc) "Erfassen" else "Ändern") }
+            TextButton(onClick = { onSkip(d) }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
