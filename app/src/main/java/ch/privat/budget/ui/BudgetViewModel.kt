@@ -422,12 +422,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
         fixed.forEach { f ->
             val d = f.nextDue?.let { LocalDate.ofEpochDay(it) }
-            if (d != null && f.dueDay != null && !d.isAfter(now) && f.activeIn(YearMonth.from(d))) {
+            if (d != null && f.dueDay != null && !f.payDate(d).isAfter(now) && f.activeIn(YearMonth.from(d))) {
                 // Wie viele weitere Zahlungen sind seither schon fällig?
                 var more = 0
                 var n = Recurring.nextDue(d, f.dueDay, f.intervalMonths)
-                while (!n.isAfter(now) && more < 12 && f.activeIn(YearMonth.from(n))) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
-                items += DueItem(DueKind.FIXED, f.name, f.amount, d, BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more)
+                while (!f.payDate(n).isAfter(now) && more < 12 && f.activeIn(YearMonth.from(n))) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
+                // Daueraufträge am Wochenende: Erinnerung und Buchungsdatum am Freitag davor
+                items += DueItem(DueKind.FIXED, f.name, f.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more)
             }
         }
         val weekday = set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
@@ -505,7 +506,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 DueKind.FIXED -> {
                     val f = db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId }
                     if (f?.dueDay != null) {
-                        val next = Recurring.nextDue(item.date, f.dueDay, f.intervalMonths)
+                        // Vom gespeicherten Termin aus weiterrechnen, nicht vom (evtl. vorgezogenen) Zahltag
+                        val next = Recurring.nextDue(f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: item.date, f.dueDay, f.intervalMonths)
                         db.fixedCosts().update(f.copy(nextDue = next.toEpochDay()))
                     }
                 }
@@ -537,13 +539,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** nextDue = nächste Zahlung als Dauerauftrag (null = keine Erinnerung) */
-    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null) {
+    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null, standingOrder: Boolean = false) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty() || amount <= 0) return@launch
             val f = FixedCost(
                 id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
                 dueDay = nextDue?.dayOfMonth, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
+                standingOrder = standingOrder,
             )
             if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
         }

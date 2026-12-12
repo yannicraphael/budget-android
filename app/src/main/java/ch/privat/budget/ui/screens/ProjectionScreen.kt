@@ -534,7 +534,7 @@ internal fun FixedCostDialog(
     current: FixedCost?,
     categories: List<Category>,
     onDismiss: () -> Unit,
-    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?) -> Unit,
+    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?, Boolean) -> Unit,
     onDelete: (FixedCost) -> Unit,
     /** F13: Termin fehlt -> Datumsauswahl gleich öffnen */
     askDate: Boolean = false,
@@ -547,6 +547,7 @@ internal fun FixedCostDialog(
     var text by remember { mutableStateOf(current?.let { Money.format(it.amount, withCurrency = false) } ?: "") }
     var interval by remember { mutableStateOf(current?.intervalMonths ?: 1) }
     var categoryId by remember { mutableStateOf(current?.categoryId) }
+    var standingOrder by remember { mutableStateOf(current?.standingOrder ?: false) }
     val amount = Money.parse(text)?.takeIf { it > 0 }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -591,6 +592,21 @@ internal fun FixedCostDialog(
                         Text("Ohne Termin", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                // Zahlungsart: Daueraufträge rücken am Wochenende auf den Freitag davor, Kartenzahlungen nicht
+                nextDue?.let { due ->
+                    Text("Wie wird bezahlt?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !standingOrder, onClick = { standingOrder = false }, label = { Text("Karte / Lastschrift") })
+                        FilterChip(selected = standingOrder, onClick = { standingOrder = true }, label = { Text("Dauerauftrag") })
+                    }
+                    val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
+                    Text(
+                        if (!standingOrder) "Immer genau am gewählten Tag, auch am Wochenende (z. B. Abos)."
+                        else if (shifted != due) "Fällt der Tag aufs Wochenende, wird am Freitag davor bezahlt. Diesmal: " + shifted.format(shortDate) + "."
+                        else "Fällt der Tag aufs Wochenende, wird am Freitag davor bezahlt.",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Befristet (optional), z. B. ein Kredit: Nach dem letzten Monat zählt die Projektion diese Kosten nicht mehr.",
@@ -614,7 +630,7 @@ internal fun FixedCostDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && amount != null,
-                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth); onDismiss() },
+                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth, standingOrder); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },

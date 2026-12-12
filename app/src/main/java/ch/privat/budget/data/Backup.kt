@@ -48,7 +48,7 @@ object Backup {
             JSONObject().put("id", it.id).put("name", it.name).put("amount", it.amount)
                 .put("intervalMonths", it.intervalMonths).put("categoryId", it.categoryId ?: JSONObject.NULL)
                 .put("dueDay", it.dueDay ?: JSONObject.NULL).put("nextDue", it.nextDue ?: JSONObject.NULL)
-                .put("endMonth", it.endMonth ?: JSONObject.NULL)
+                .put("endMonth", it.endMonth ?: JSONObject.NULL).put("standingOrder", it.standingOrder)
         }))
         root.put("settings", JSONArray(db.settings().all().map { JSONObject().put("key", it.key).put("value", it.value) }))
         root.put("goals", JSONArray(db.goals().all().map {
@@ -114,6 +114,7 @@ object Backup {
                 dueDay = if (!it.has("dueDay") || it.isNull("dueDay")) null else it.getInt("dueDay"),
                 nextDue = if (!it.has("nextDue") || it.isNull("nextDue")) null else it.getLong("nextDue"),
                 endMonth = if (!it.has("endMonth") || it.isNull("endMonth")) null else it.getString("endMonth"),
+                standingOrder = it.optBoolean("standingOrder", false),
             )
         }
         val settings = root.optJSONArray("settings").objects().map { Setting(it.getString("key"), it.getString("value")) }

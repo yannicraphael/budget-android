@@ -171,7 +171,16 @@ data class FixedCost(
     val nextDue: Long? = null,
     /** Befristet (z. B. Kredit): letzter Monat mit Zahlung als "JJJJ-MM", null = unbefristet */
     val endMonth: String? = null,
+    /**
+     * Zahlungsart (DB-Version 10): true = Dauerauftrag/Überweisung, fällt der Tag aufs Wochenende,
+     * wird am Freitag davor ausgeführt. false = Karte/Lastschrift, immer am gleichen Tag.
+     */
+    @androidx.room.ColumnInfo(defaultValue = "0") val standingOrder: Boolean = false,
 ) {
+    /** Tatsächlicher Zahltag zu einem Termin (Daueraufträge am Wochenende am Freitag davor) */
+    fun payDate(nominal: java.time.LocalDate): java.time.LocalDate =
+        if (standingOrder) ch.privat.budget.util.Recurring.businessDayOnOrBefore(nominal) else nominal
+
     /** Letzter Monat mit Zahlung, null = unbefristet */
     val end: java.time.YearMonth? get() = endMonth?.let { runCatching { java.time.YearMonth.parse(it) }.getOrNull() }
     /** Läuft im Monat [m] noch? */
