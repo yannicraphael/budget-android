@@ -98,10 +98,10 @@ fun SavingsScreen(
                     color = Color.White.copy(alpha = 0.8f),
                 )
                 Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    MiniStat("Einnahmen", income)
-                    MiniStat("Ausgaben", expenses)
-                    if (btc > 0) MiniStat("davon Bitcoin", btc)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MiniStat("Einnahmen", income, Modifier.weight(1f))
+                    MiniStat("Ausgaben", expenses, Modifier.weight(1f))
+                    if (btc > 0) MiniStat("in Bitcoin", btc, Modifier.weight(1f))
                 }
             }
         }
@@ -244,10 +244,10 @@ private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<
 }
 
 @Composable
-private fun MiniStat(label: String, amount: Long) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium)
+private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+        FitText(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
 }
 

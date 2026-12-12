@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -128,7 +129,13 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                     FilterChip(
                         selected = categoryFilter != null,
                         onClick = { catMenu = true },
-                        label = { Text(state.categories.firstOrNull { it.id == categoryFilter }?.name ?: "Kategorie") },
+                        label = {
+                            Text(
+                                state.categories.firstOrNull { it.id == categoryFilter }?.name ?: "Kategorie",
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 180.dp),
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
                     )
                     DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {

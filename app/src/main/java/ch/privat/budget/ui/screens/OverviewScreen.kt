@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package ch.privat.budget.ui.screens
 
 import androidx.compose.foundation.BorderStroke
@@ -130,11 +132,12 @@ fun OverviewScreen(
                 )
             }
             Spacer(Modifier.height(28.dp))
-            Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                QuickAction(AppIcons.Plus, "Erfassen", onAdd)
-                QuickAction(AppIcons.Bitcoin, "Bitcoin", onAddBtc)
-                QuickAction(AppIcons.Savings, "Budget", onOpenSavings)
-                QuickAction(AppIcons.Download, "Sichern", onOpenSettings)
+            // Gleich breite Spalten: passt auch bei grosser Schrift in den Handy-Einstellungen
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
+                QuickAction(AppIcons.Plus, "Erfassen", onAdd, Modifier.weight(1f))
+                QuickAction(AppIcons.Bitcoin, "Bitcoin", onAddBtc, Modifier.weight(1f))
+                QuickAction(AppIcons.Savings, "Budget", onOpenSavings, Modifier.weight(1f))
+                QuickAction(AppIcons.Download, "Sichern", onOpenSettings, Modifier.weight(1f))
             }
         }
 
@@ -207,7 +210,7 @@ fun OverviewScreen(
 
                 SectionLabel(Dates.month(YearMonth.now()))
                 AppCard {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 16.dp)) {
                         MonthStat("Einnahmen", fmt(state.thisMonth.income, withCurrency = false), Modifier.weight(1f))
                         MonthStat("Ausgaben", fmt(state.thisMonth.expenses, withCurrency = false), Modifier.weight(1f))
                         val income = state.thisMonth.income
@@ -256,16 +259,17 @@ fun OverviewScreen(
 }
 
 @Composable
-private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(48.dp).border(BorderStroke(1.dp, NavyLine), CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = Color.White)
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = Color.White,
+            maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -285,10 +289,11 @@ private fun HintCard(title: String, text: String, onClick: () -> Unit) {
 
 @Composable
 private fun MonthStat(label: String, value: String, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Column(modifier.padding(horizontal = 16.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier.padding(horizontal = 12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Spacer(Modifier.height(4.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = color)
+        // Grosse Beträge werden kleiner statt abgeschnitten
+        FitText(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = color)
     }
 }
 
@@ -430,7 +435,7 @@ private fun DueRow(
                 color = if (income) Positive else MaterialTheme.colorScheme.onSurface,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val fixedAmount = !btc && d.amount > 0
             if (fixedAmount) TextButton(onClick = { onBook(d) }) { Text("Buchen", fontWeight = FontWeight.SemiBold) }
             TextButton(onClick = { onEdit(d) }) {
