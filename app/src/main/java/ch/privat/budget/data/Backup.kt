@@ -47,6 +47,7 @@ object Backup {
         root.put("fixedCosts", JSONArray(db.fixedCosts().all().map {
             JSONObject().put("id", it.id).put("name", it.name).put("amount", it.amount)
                 .put("intervalMonths", it.intervalMonths).put("categoryId", it.categoryId ?: JSONObject.NULL)
+                .put("dueDay", it.dueDay ?: JSONObject.NULL).put("nextDue", it.nextDue ?: JSONObject.NULL)
         }))
         root.put("settings", JSONArray(db.settings().all().map { JSONObject().put("key", it.key).put("value", it.value) }))
         return root.toString(2)
@@ -100,6 +101,8 @@ object Backup {
                 id = it.getLong("id"), name = it.getString("name"), amount = it.getLong("amount"),
                 intervalMonths = it.optInt("intervalMonths", 1).coerceAtLeast(1),
                 categoryId = if (!it.has("categoryId") || it.isNull("categoryId")) null else it.getLong("categoryId").takeIf { c -> c in categoryIds },
+                dueDay = if (!it.has("dueDay") || it.isNull("dueDay")) null else it.getInt("dueDay"),
+                nextDue = if (!it.has("nextDue") || it.isNull("nextDue")) null else it.getLong("nextDue"),
             )
         }
         val settings = root.optJSONArray("settings").objects().map { Setting(it.getString("key"), it.getString("value")) }

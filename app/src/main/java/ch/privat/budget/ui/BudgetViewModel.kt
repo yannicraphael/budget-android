@@ -20,6 +20,8 @@ import ch.privat.budget.data.FixedCost
 import ch.privat.budget.data.Setting
 import ch.privat.budget.data.SettingKeys
 import ch.privat.budget.util.Projection
+import ch.privat.budget.util.Recurring
+import java.time.DayOfWeek
 import ch.privat.budget.util.Btc
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,10 +86,27 @@ data class UiState(
     val netWorth: Long get() = balance + (btcValue ?: btcInvested)
 }
 
+enum class DueKind { SALARY, SALARY13, FIXED, BTC }
+
+/** Eine fällige Buchung aus einem Dauerauftrag. type = EXPENSE, INCOME oder BTC. */
+data class DueItem(
+    val kind: DueKind,
+    val title: String,
+    val amount: Long,
+    val date: LocalDate,
+    val type: String,
+    val categoryId: Long?,
+    val fixedCostId: Long? = null,
+) {
+    val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
+}
+
 /** Alles, was die Sparprojektion braucht (Eingaben + Ergebnis). */
 data class PlanState(
     val salary: Long? = null,
     val salary13: Boolean = false,
+    /** Lohntag für die Erinnerung (null = keine) */
+    val salaryDay: Int? = null,
     val fixedCosts: List<FixedCost> = emptyList(),
     val fixedPerMonth: Long = 0,
     /** Eigener Wert für übrige Ausgaben (null = Durchschnitt verwenden) */
@@ -183,7 +202,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
         val fixedPerMonth = fixed.sumOf { it.perMonth }
         val base = PlanState(
-            salary = salary, salary13 = salary13, fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
+            salary = salary, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly,
         )
@@ -196,23 +215,125 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         base.copy(points = Projection.run(input), savedPerMonth = Projection.savedPerMonth(input))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
 
-    fun setSalary(rappen: Long?, thirteenth: Boolean) {
+    /** day = Lohntag für die Erinnerung (null = keine Erinnerung) */
+    fun setSalary(rappen: Long?, thirteenth: Boolean, day: Int?) {
         viewModelScope.launch {
             db.settings().put(Setting(SettingKeys.SALARY, (rappen ?: 0).toString()))
             db.settings().put(Setting(SettingKeys.SALARY_13, if (thirteenth) "1" else "0"))
+            val old = db.settings().all().firstOrNull { it.key == SettingKeys.SALARY_DAY }?.value?.toIntOrNull()
+            db.settings().put(Setting(SettingKeys.SALARY_DAY, day?.toString() ?: ""))
+            if (day != null && day != old) {
+                // Lohn dieses Monats schon vorbei? Dann ist er vermutlich schon erfasst: erst ab nächstem Monat erinnern.
+                val month = YearMonth.now()
+                if (!Recurring.salaryDate(month, day).isAfter(LocalDate.now())) {
+                    db.settings().put(Setting(SettingKeys.SALARY_DONE, month.toString()))
+                    if (month.monthValue == 12) db.settings().put(Setting(SettingKeys.SALARY13_DONE, month.year.toString()))
+                }
+            }
         }
     }
+
+    /** Wöchentliche Bitcoin-Erinnerung: weekday 1 = Montag … 7 = Sonntag, null = aus */
+    fun setBtcReminder(weekday: Int?) {
+        viewModelScope.launch {
+            db.settings().put(Setting(SettingKeys.BTC_WEEKDAY, weekday?.toString() ?: ""))
+            if (weekday != null) {
+                // Ab dem nächsten Kauftag erinnern, nicht rückwirkend
+                val last = Recurring.lastWeekday(LocalDate.now(), DayOfWeek.of(weekday))
+                db.settings().put(Setting(SettingKeys.BTC_DONE, last.toEpochDay().toString()))
+            }
+        }
+    }
+
+    // ---------- Daueraufträge: fällige Buchungen ----------
+
+    private val today = MutableStateFlow(LocalDate.now())
+    /** Beim Öffnen der App aufrufen, damit Fälligkeiten auch über Mitternacht stimmen. */
+    fun refreshToday() { today.value = LocalDate.now() }
+
+    val settingsMap: StateFlow<Map<String, String>> = db.settings().observeAll()
+        .map { l -> l.associate { it.key to it.value } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val due: StateFlow<List<DueItem>> = combine(settingsMap, db.fixedCosts().observeAll(), state, today) { set, fixed, st, now ->
+        val items = mutableListOf<DueItem>()
+        val salary = set[SettingKeys.SALARY]?.toLongOrNull()?.takeIf { it > 0 }
+        val salaryDay = set[SettingKeys.SALARY_DAY]?.toIntOrNull()
+        val lohnCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name == "Lohn" }?.id
+        if (salary != null && salaryDay != null) {
+            val month = YearMonth.from(now)
+            val date = Recurring.salaryDate(month, salaryDay)
+            if (!date.isAfter(now) && set[SettingKeys.SALARY_DONE] != month.toString()) {
+                items += DueItem(DueKind.SALARY, "Lohn", salary, date, BookingKind.INCOME, lohnCat)
+            }
+            if (month.monthValue == 12 && set[SettingKeys.SALARY_13] == "1" && !date.isAfter(now) &&
+                set[SettingKeys.SALARY13_DONE] != month.year.toString()
+            ) {
+                val bonusCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name.startsWith("Bonus") }?.id ?: lohnCat
+                items += DueItem(DueKind.SALARY13, "13. Monatslohn", salary, date, BookingKind.INCOME, bonusCat)
+            }
+        }
+        fixed.forEach { f ->
+            val d = f.nextDue?.let { LocalDate.ofEpochDay(it) }
+            if (d != null && f.dueDay != null && !d.isAfter(now)) {
+                items += DueItem(DueKind.FIXED, f.name, f.amount, d, BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id)
+            }
+        }
+        val weekday = set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
+        if (weekday != null) {
+            val last = Recurring.lastWeekday(now, DayOfWeek.of(weekday))
+            val done = set[SettingKeys.BTC_DONE]?.toLongOrNull() ?: Long.MIN_VALUE
+            if (last.toEpochDay() > done) {
+                items += DueItem(DueKind.BTC, "Bitcoin-Kauf", st.lastBtcAmount ?: 0, last, EntryType.BTC, null)
+            }
+        }
+        items.sortedBy { it.date }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Fällige Buchung als erledigt markieren, mit (book = true) oder ohne Buchung. */
+    fun handleDue(item: DueItem, book: Boolean) {
+        viewModelScope.launch {
+            when (item.kind) {
+                DueKind.SALARY -> db.settings().put(Setting(SettingKeys.SALARY_DONE, YearMonth.from(item.date).toString()))
+                DueKind.SALARY13 -> db.settings().put(Setting(SettingKeys.SALARY13_DONE, item.date.year.toString()))
+                DueKind.BTC -> db.settings().put(Setting(SettingKeys.BTC_DONE, item.date.toEpochDay().toString()))
+                DueKind.FIXED -> {
+                    val f = db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId }
+                    if (f?.dueDay != null) {
+                        val next = Recurring.nextDue(item.date, f.dueDay, f.intervalMonths)
+                        db.fixedCosts().update(f.copy(nextDue = next.toEpochDay()))
+                    }
+                }
+            }
+            if (book && item.type != EntryType.BTC) {
+                val accountId = accountId() ?: return@launch
+                db.bookings().insert(
+                    Booking(
+                        accountId = accountId, categoryId = item.categoryId, kind = item.type, amount = item.amount,
+                        date = item.date.toEpochDay(), note = if (item.kind == DueKind.FIXED) item.title else "",
+                    )
+                )
+            }
+        }
+    }
+
+    /** Vorbelegung für das Erfassen-Formular ("Ändern" bei einer fälligen Buchung) */
+    var prefill: DueItem? = null
 
     /** null = Durchschnitt aus den Buchungen verwenden */
     fun setVariableOverride(rappen: Long?) {
         viewModelScope.launch { db.settings().put(Setting(SettingKeys.VARIABLE, rappen?.toString() ?: "")) }
     }
 
-    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?) {
+    /** nextDue = nächste Zahlung als Dauerauftrag (null = keine Erinnerung) */
+    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty() || amount <= 0) return@launch
-            val f = FixedCost(id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId)
+            val f = FixedCost(
+                id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
+                dueDay = nextDue?.dayOfMonth, nextDue = nextDue?.toEpochDay(),
+            )
             if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
         }
     }

@@ -81,6 +81,8 @@ fun EditBookingScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var triedSave by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
+    // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
+    val fromDue = remember { if (isNew) vm.prefill else null }
 
     LaunchedEffect(bookingId, btcId) {
         if (bookingId != null && !loaded) {
@@ -101,6 +103,17 @@ fun EditBookingScreen(
                 note = p.note
             }
             loaded = true
+        } else if (isNew && vm.prefill != null) {
+            // Aus einem Dauerauftrag ("Ändern"): Werte vorbelegen
+            vm.prefill?.let { p ->
+                kind = p.type
+                if (p.amount > 0) amountText = Money.format(p.amount, withCurrency = false)
+                dateEpoch = p.date.toEpochDay()
+                categoryId = p.categoryId
+                if (p.kind == ch.privat.budget.ui.DueKind.FIXED) note = p.title
+            }
+            vm.prefill = null
+            amountFocus.requestFocus()
         } else if (isNew) {
             if (kind == EntryType.BTC) state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false) }
             amountFocus.requestFocus()
@@ -234,10 +247,12 @@ fun EditBookingScreen(
                 if (isBtc) {
                     if (amount != null && sats != null) {
                         vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note)
+                        fromDue?.let { vm.handleDue(it, book = false) }
                         onClose()
                     }
                 } else if (amount != null) {
                     vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
+                    fromDue?.let { vm.handleDue(it, book = false) }
                     onClose()
                 }
             },

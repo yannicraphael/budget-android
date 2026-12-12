@@ -17,7 +17,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - **Bitcoin-Kursquelle:** Binance verworfen (kein BTC/CHF). Seit v1.0.17 zuerst Bitpanda (Yannic kauft vermutlich dort), CoinGecko/Kraken als Ersatz.
 - **Privatsphäre (v1.0.19):** App-Sperre (Einstellungen → Sicherheit, `ui/Privacy.kt` AppLock, BiometricPrompt mit Fingerabdruck ODER Displaysperre, sperrt beim Start und nach 2 Min. im Hintergrund; MainActivity ist darum FragmentActivity). „Beträge verbergen“ per Auge im Kopf der Übersicht (`LocalHideAmounts`, gilt für Übersicht und Buchungen, Einstellung in SharedPreferences "ui").
 - **App-Symbol:** goldenes geometrisches „S“ auf Nachtblau (`drawable/ic_launcher_foreground.xml`, gleiche Form als `BrandMark` auf dem Sperrbildschirm).
-- **Backlog:** Claude Doc „SpendSense Backlog“ (https://claude.ai/artifact/HJJLpPGQqqqSwZqBNiRsC4). Yannics Auftrag: **nach jedem Umbau die App erneut kritisch prüfen und das Backlog nachführen** (Erledigtes markieren, neue Punkte ergänzen).
+- **Backlog:** Claude Doc „SpendSense Backlog“ (https://claude.ai/artifact/HJJLpPGQqqqSwZqBNiRsC4). Yannics Auftrag: **nach jedem Umbau die App erneut kritisch prüfen und das Backlog nachführen**, damit es immer aktuell ist (neue Punkte ergänzen, Erledigtes und Überholtes streichen).
 - **Datensicherung:** JSON-Datei (`data/Backup.kt`, Feld `format`) über die Android-Dateiauswahl; Import ersetzt alle Daten nach Rückfrage. Neue Tabellen/Spalten immer auch in Backup aufnehmen und beim Import optional lesen (ältere Sicherungen müssen einlesbar bleiben). Einstellungen hinter dem Zahnrad, Erinnerung auf der Übersicht nach 30 Tagen ohne Sicherung.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
