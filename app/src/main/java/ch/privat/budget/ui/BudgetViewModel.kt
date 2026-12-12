@@ -131,7 +131,13 @@ data class PlanState(
     /** Durchschnitt der letzten bis 3 Monate mit Lohnbuchungen (null = noch keine) */
     val salaryAverage: Long? = null,
     val useSalaryAverage: Boolean = false,
+    /** Szenario (B11): Annahmen in Prozent pro Jahr, 0 = wie heute */
+    val scenarioRaise: Double = 0.0,
+    val scenarioBtc: Double = 0.0,
+    /** Verlauf "wie heute" zum Vergleich, nur gefüllt, wenn ein Szenario aktiv ist */
+    val baselinePoints: List<Projection.Point> = emptyList(),
 ) {
+    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtc != 0.0
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
     val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
@@ -222,7 +228,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             ?: Projection.extrapolateMonth(expenses[now] ?: 0, today.dayOfMonth, today.lengthOfMonth())
         val weekly = st.lastBtcAmount
         val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
-        val fixedPerMonth = fixed.sumOf { it.perMonth }
+        // Abgelaufene befristete Fixkosten zählen nicht mehr
+        val activeFixed = fixed.filter { it.activeIn(now) }
+        val fixedPerMonth = activeFixed.sumOf { it.perMonth }
         // Durchschnittslohn (B22): letzte bis 3 Monate, in denen ein Lohn gebucht ist
         val lohnCat = salaryCategoryId(map, st.allCategories)
         val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
@@ -236,15 +244,31 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly,
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
+            scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
+            scenarioBtc = map[SettingKeys.SC_BTC]?.toDoubleOrNull() ?: 0.0,
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
             start = now, cash = st.balance, btcValue = st.btcValue ?: st.btcInvested,
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
+            fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
         )
-        base.copy(points = Projection.run(input), savedPerMonth = Projection.savedPerMonth(input))
+        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcGrowthPct = base.scenarioBtc)
+        base.copy(
+            points = Projection.run(scenario),
+            baselinePoints = if (base.scenarioActive) Projection.run(input) else emptyList(),
+            savedPerMonth = Projection.savedPerMonth(input),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
+
+    /** Szenario-Annahmen (B11) in Prozent pro Jahr. 0/0 = wie heute. */
+    fun setScenario(raisePct: Double, btcPct: Double) {
+        viewModelScope.launch {
+            db.settings().put(Setting(SettingKeys.SC_RAISE, raisePct.toString()))
+            db.settings().put(Setting(SettingKeys.SC_BTC, btcPct.toString()))
+        }
+    }
 
     /** day = Lohntag für die Erinnerung (null = keine Erinnerung) */
     fun setSalary(rappen: Long?, thirteenth: Boolean, day: Int?) {
@@ -318,11 +342,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
         fixed.forEach { f ->
             val d = f.nextDue?.let { LocalDate.ofEpochDay(it) }
-            if (d != null && f.dueDay != null && !d.isAfter(now)) {
+            if (d != null && f.dueDay != null && !d.isAfter(now) && f.activeIn(YearMonth.from(d))) {
                 // Wie viele weitere Zahlungen sind seither schon fällig?
                 var more = 0
                 var n = Recurring.nextDue(d, f.dueDay, f.intervalMonths)
-                while (!n.isAfter(now) && more < 12) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
+                while (!n.isAfter(now) && more < 12 && f.activeIn(YearMonth.from(n))) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
                 items += DueItem(DueKind.FIXED, f.name, f.amount, d, BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more)
             }
         }
@@ -398,13 +422,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** nextDue = nächste Zahlung als Dauerauftrag (null = keine Erinnerung) */
-    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?) {
+    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty() || amount <= 0) return@launch
             val f = FixedCost(
                 id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
-                dueDay = nextDue?.dayOfMonth, nextDue = nextDue?.toEpochDay(),
+                dueDay = nextDue?.dayOfMonth, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
             )
             if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
         }

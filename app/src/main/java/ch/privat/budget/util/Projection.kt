@@ -6,6 +6,8 @@ import java.time.YearMonth
  * Sparprojektion: rechnet Monat für Monat vorwärts, wie sich Lohnkonto und Bitcoin entwickeln,
  * wenn Lohn, Fixkosten, übrige Ausgaben und Bitcoin-Sparplan so bleiben wie heute.
  * Bitcoin wird mit dem heutigen Kurs bewertet (keine Kursprognose).
+ * Szenarien (B11): optional Lohnerhöhung pro Jahr (jeweils ab Januar) und eine angenommene
+ * Bitcoin-Entwicklung pro Jahr. Beides sind Annahmen, standardmässig 0 %.
  */
 object Projection {
 
@@ -26,6 +28,12 @@ object Projection {
         /** Bitcoin-Kauf pro Monat (Rappen), wird vom Lohnkonto abgezogen */
         val btcPerMonth: Long,
         val months: Int = 60,
+        /** Befristete Fixkosten: (Betrag pro Monat, letzter Monat). Sind in fixedPerMonth enthalten und fallen danach weg. */
+        val fixedEnding: List<Pair<Long, YearMonth>> = emptyList(),
+        /** Annahme: Lohnerhöhung pro Jahr in Prozent, jeweils ab Januar */
+        val salaryRaisePct: Double = 0.0,
+        /** Annahme: Bitcoin-Kurs pro Jahr in Prozent */
+        val btcGrowthPct: Double = 0.0,
     )
 
     data class Point(val month: YearMonth, val cash: Long, val btc: Long) {
@@ -38,11 +46,14 @@ object Projection {
         var cash = i.cash
         var btc = i.btcValue
         out += Point(i.start, cash, btc)
+        val btcFactor = Math.pow(1 + i.btcGrowthPct / 100, 1.0 / 12)
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
-            val income = i.salary + if (i.salary13 && m.monthValue == 12) i.salary else 0
-            cash += income - i.fixedPerMonth - i.variablePerMonth - i.btcPerMonth
-            btc += i.btcPerMonth
+            val salary = Math.round(i.salary * Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble()))
+            val income = salary + if (i.salary13 && m.monthValue == 12) salary else 0
+            val fixed = i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first }
+            cash += income - fixed - i.variablePerMonth - i.btcPerMonth
+            btc = Math.round(btc * btcFactor) + i.btcPerMonth
             out += Point(m, cash, btc)
         }
         return out

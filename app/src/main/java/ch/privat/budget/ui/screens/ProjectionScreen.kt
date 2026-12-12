@@ -75,9 +75,10 @@ fun ProjectionScreen(
     onSetSalary: (Long?, Boolean, Int?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit = {},
     onSetVariable: (Long?) -> Unit,
-    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?) -> Unit,
+    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
     onBack: () -> Unit,
+    onSetScenario: (Double, Double) -> Unit = { _, _ -> },
 ) {
     var editSalary by remember { mutableStateOf(false) }
     var editVariable by remember { mutableStateOf(false) }
@@ -115,9 +116,19 @@ fun ProjectionScreen(
                     )
                 } else {
                     val end = plan.points.last()
-                    Text("Vermögen " + Dates.month(end.month), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Text(
+                        "Vermögen " + Dates.month(end.month) + if (plan.scenarioActive) ", mit deinen Annahmen" else "",
+                        style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
+                    )
                     Spacer(Modifier.height(6.dp))
                     FitText(ch.privat.budget.ui.money(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    plan.baselinePoints.lastOrNull()?.let { b ->
+                        val d = end.total - b.total
+                        Text(
+                            (if (d >= 0) "+" else "-") + ch.privat.budget.ui.money(kotlin.math.abs(d)) + " gegenüber «wie heute»",
+                            style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(6.dp).background(Gold, CircleShape))
@@ -138,7 +149,10 @@ fun ProjectionScreen(
 
             if (plan.ready) {
                 SectionLabel("Verlauf")
-                AppCard { ProjectionChart(plan.points) }
+                AppCard { ProjectionChart(plan.points, plan.baselinePoints) }
+
+                SectionLabel("Was wäre, wenn")
+                AppCard { ScenarioCard(plan, onSetScenario) }
 
                 SectionLabel("Pro Jahr")
                 AppCard {
@@ -174,7 +188,8 @@ fun ProjectionScreen(
                 RowDivider()
                 AssumptionRow(
                     "Fixkosten",
-                    if (plan.fixedCosts.isEmpty()) "noch keine erfasst" else "${plan.fixedCosts.size} Posten, siehe unten",
+                    if (plan.fixedCosts.isEmpty()) "noch keine erfasst"
+                    else "${plan.fixedCosts.size} Posten, siehe unten" + if (plan.fixedCosts.any { it.end != null }) ", befristete fallen später weg" else "",
                     "-" + ch.privat.budget.ui.money(plan.fixedPerMonth, withCurrency = false),
                     null,
                 )
@@ -228,7 +243,8 @@ fun ProjectionScreen(
                         f.name,
                         listOfNotNull(
                             ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths), cat,
-                            f.nextDue?.let { "nächste " + java.time.LocalDate.ofEpochDay(it).format(shortDate) },
+                            f.end?.let { e -> if (f.activeIn(java.time.YearMonth.now())) "bis " + Dates.month(e) else "beendet" },
+                            f.nextDue?.takeIf { f.activeIn(java.time.YearMonth.now()) }?.let { "nächste " + java.time.LocalDate.ofEpochDay(it).format(shortDate) },
                         ).joinToString(" · "),
                         "-" + ch.privat.budget.ui.money(f.perMonth, withCurrency = false),
                     ) { editFixed = f }
@@ -236,8 +252,9 @@ fun ProjectionScreen(
             }
 
             Text(
-                "So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Bitcoin zählt mit dem heutigen Kurs, " +
-                    "es wird keine Kursentwicklung geschätzt. Zinsen, Teuerung und Lohnerhöhungen sind nicht eingerechnet. " +
+                "So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. " +
+                    "Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. " +
+                    "Zinsen und Teuerung sind nicht eingerechnet. " +
                     "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.",
                 style = MaterialTheme.typography.bodySmall, color = muted,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
@@ -285,15 +302,48 @@ private fun AssumptionRow(title: String, subtitle: String, value: String, onClic
     }
 }
 
+/** Szenario-Regler (B11): Lohnerhöhung und Bitcoin-Kurs pro Jahr. Annahmen, keine Prognose. */
+@Composable
+private fun ScenarioCard(plan: PlanState, onSet: (Double, Double) -> Unit) {
+    var raise by remember(plan.scenarioRaise) { mutableStateOf(plan.scenarioRaise.toFloat()) }
+    var btc by remember(plan.scenarioBtc) { mutableStateOf(plan.scenarioBtc.toFloat()) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    fun pct(v: Float) = (if (v > 0) "+" else "") + (if (v % 1f == 0f) v.toInt().toString() else v.toString()) + " %"
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text("Lohnerhöhung pro Jahr", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(pct(raise), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+        androidx.compose.material3.Slider(
+            value = raise, onValueChange = { raise = Math.round(it * 2) / 2f }, valueRange = 0f..5f, steps = 9,
+            onValueChangeFinished = { onSet(raise.toDouble(), btc.toDouble()) },
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text("Bitcoin-Kurs pro Jahr", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(pct(btc), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+        androidx.compose.material3.Slider(
+            value = btc, onValueChange = { btc = (Math.round(it / 5) * 5).toFloat() }, valueRange = -50f..50f, steps = 19,
+            onValueChangeFinished = { onSet(raise.toDouble(), btc.toDouble()) },
+        )
+        Text(
+            "Annahmen, keine Prognose. Niemand kann Lohn oder Bitcoin-Kurs vorhersagen. Die gestrichelte Linie zeigt «wie heute».",
+            style = MaterialTheme.typography.bodySmall, color = muted,
+        )
+        if (raise != 0f || btc != 0f) TextButton(onClick = { raise = 0f; btc = 0f; onSet(0.0, 0.0) }) { Text("Zurücksetzen auf «wie heute»") }
+    }
+}
+
 /** Linie Gesamtvermögen (Nachtblau) und Bitcoin-Anteil (Gold) über 5 Jahre. */
 @Composable
-private fun ProjectionChart(points: List<Projection.Point>) {
+private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList()) {
     val navy = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        val minV = minOf(0L, points.minOf { minOf(it.total, it.btc) })
-        val maxV = points.maxOf { maxOf(it.total, it.btc) }.coerceAtLeast(minV + 1)
+        val all = points + baseline
+        val minV = minOf(0L, all.minOf { minOf(it.total, it.btc) })
+        val maxV = all.maxOf { maxOf(it.total, it.btc) }.coerceAtLeast(minV + 1)
         val range = maxV - minV
         Canvas(Modifier.fillMaxWidth().height(160.dp)) {
             val stepX = size.width / (points.size - 1)
@@ -302,14 +352,18 @@ private fun ProjectionChart(points: List<Projection.Point>) {
             for (k in 12 until points.size step 12) {
                 drawLine(grid, Offset(k * stepX, 0f), Offset(k * stepX, size.height), 1.dp.toPx())
             }
-            fun line(sel: (Projection.Point) -> Long, color: Color, w: Float) {
+            fun line(sel: (Projection.Point) -> Long, color: Color, w: Float, pts: List<Projection.Point> = points, dashed: Boolean = false) {
                 val path = Path()
-                points.forEachIndexed { i, p ->
+                pts.forEachIndexed { i, p ->
                     val o = Offset(i * stepX, y(sel(p)))
                     if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
                 }
-                drawPath(path, color, style = Stroke(w, cap = StrokeCap.Round))
+                drawPath(
+                    path, color,
+                    style = Stroke(w, cap = StrokeCap.Round, pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null),
+                )
             }
+            if (baseline.isNotEmpty()) line({ it.total }, muted.copy(alpha = 0.7f), 1.5.dp.toPx(), baseline, dashed = true)
             line({ it.btc }, Gold, 2.dp.toPx())
             line({ it.total }, navy, 3.dp.toPx())
         }
@@ -322,6 +376,10 @@ private fun ProjectionChart(points: List<Projection.Point>) {
             Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = muted)
             Box(Modifier.size(10.dp).background(Gold, CircleShape))
             Text("davon Bitcoin", style = MaterialTheme.typography.bodySmall, color = muted)
+            if (baseline.isNotEmpty()) {
+                Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted))
+                Text("wie heute", style = MaterialTheme.typography.bodySmall, color = muted)
+            }
         }
     }
 }
@@ -432,9 +490,11 @@ private fun FixedCostDialog(
     current: FixedCost?,
     categories: List<Category>,
     onDismiss: () -> Unit,
-    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?) -> Unit,
+    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?) -> Unit,
     onDelete: (FixedCost) -> Unit,
 ) {
+    var endMonth by remember { mutableStateOf(current?.end) }
+    var pickEnd by remember { mutableStateOf(false) }
     var nextDue by remember { mutableStateOf(current?.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }) }
     var pickDate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(current?.name ?: "") }
@@ -484,6 +544,19 @@ private fun FixedCostDialog(
                         Text("Keine Erinnerung", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Befristet (optional), z. B. ein Kredit: Nach dem letzten Monat zählt die Projektion diese Kosten nicht mehr.",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pickEnd = true }) {
+                        Text(endMonth?.let { "Letzte Zahlung: " + Dates.month(it) } ?: "Letzte Zahlung wählen")
+                    }
+                    if (endMonth != null) TextButton(onClick = { endMonth = null }) {
+                        Text("Unbefristet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 if (current != null) {
                     TextButton(onClick = { onDelete(current); onDismiss() }) {
                         Text("Löschen", color = MaterialTheme.colorScheme.error)
@@ -494,7 +567,7 @@ private fun FixedCostDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && amount != null,
-                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue); onDismiss() },
+                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
@@ -516,5 +589,28 @@ private fun FixedCostDialog(
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Abbrechen") } },
         ) { androidx.compose.material3.DatePicker(state = pickerState) }
+    }
+    if (pickEnd) {
+        val zone = java.time.ZoneOffset.UTC
+        val endState = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = (endMonth ?: java.time.YearMonth.now().plusYears(1)).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+        )
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { pickEnd = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    endState.selectedDateMillis?.let {
+                        endMonth = java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate())
+                    }
+                    pickEnd = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickEnd = false }) { Text("Abbrechen") } },
+        ) {
+            androidx.compose.material3.DatePicker(
+                state = endState,
+                title = { Text("Monat der letzten Zahlung (Tag egal)", modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+            )
+        }
     }
 }

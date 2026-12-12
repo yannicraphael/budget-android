@@ -111,4 +111,14 @@ class MigrationTest {
         assertEquals(150000L, count(db, "SELECT monthlyBudget FROM categories"))
         db.close()
     }
+
+    @Test
+    fun fixedCostsFromVersion7StayUnlimited() {
+        createOld("v7.db", 7) { d ->
+            d.execSQL("INSERT INTO fixed_costs VALUES (1, 'Miete', 150000, 1, NULL, 1, 20000)")
+        }
+        val db = openCurrent("v7.db")
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM fixed_costs WHERE endMonth IS NULL AND dueDay = 1 AND nextDue = 20000"))
+        db.close()
+    }
 }

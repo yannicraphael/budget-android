@@ -58,4 +58,25 @@ class ProjectionTest {
         assertNull(Projection.extrapolateMonth(0, 20, 30))
         assertEquals(150_000L, Projection.extrapolateMonth(50_000, 10, 30))
     }
+
+    @Test fun limitedFixedCostStopsAfterEndMonth() {
+        // Kredit 300 pro Monat bis März 2027, in fixedPerMonth enthalten
+        val r = Projection.run(base.copy(fixedEnding = listOf(30_000L to YearMonth.of(2027, 3))))
+        val plain = Projection.run(base)
+        assertEquals(plain[3].cash, r[3].cash) // März 2027: noch bezahlt
+        assertEquals(plain[4].cash - plain[3].cash + 30_000, r[4].cash - r[3].cash) // April: 300 mehr übrig
+    }
+
+    @Test fun salaryRaiseFromJanuary() {
+        val r = Projection.run(base.copy(salaryRaisePct = 10.0))
+        val plain = Projection.run(base)
+        // Januar 2027 ist das erste neue Jahr: 10 % von 5000 = 500 mehr
+        assertEquals(plain[1].cash + 50_000, r[1].cash)
+    }
+
+    @Test fun btcGrowthCompoundsOverYear() {
+        val r = Projection.run(base.copy(btcGrowthPct = 100.0, btcPerMonth = 0))
+        // Ohne Käufe verdoppelt sich der Wert in 12 Monaten (Rundung: höchstens ein paar Rappen)
+        assertEquals(100_000.0, r[12].btc.toDouble(), 20.0)
+    }
 }
