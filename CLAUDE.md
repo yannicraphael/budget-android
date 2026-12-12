@@ -15,12 +15,15 @@ Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisung
 - **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Quelle: **Bitpanda** öffentlicher Ticker `api.bitpanda.com/v1/ticker` (Yannics Wunsch, aus der Sandbox nicht prüfbar), Ersatz CoinGecko, dann Kraken (`data/PriceService.kt`); die Quelle wird neben dem Kurs angezeigt, Kurs-Cache in SharedPreferences. Neuer Kauf schlägt den CHF-Betrag des letzten Kaufs vor (Yannic kauft wöchentlich denselben Betrag). Startbestand (`isOpening = 1`) = Bitcoin von vor SpendSense, wird nicht vom Lohnkonto abgezogen, zählt aber zu Bestand/Investiert. Die Web-Vorschau nutzt einen festen Beispielkurs (Browser darf nichts laden). Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
 - **Sparprojektion 5 Jahre (Sparen → „In 5 Jahren“, `ui/screens/ProjectionScreen.kt`, Rechnung in `util/Projection.kt`):** fester Netto-Monatslohn + optional 13. Monatslohn im Dezember (Tabelle `settings`), Fixkosten-Liste (Tabelle `fixed_costs`: Name, Betrag pro Zahlung, Intervall 1/3/6/12 Monate, optionale Kategorie), übrige Ausgaben = Durchschnitt der letzten bis 3 abgeschlossenen Monate ohne Fixkosten-Kategorien (oder eigener Wert). Bitcoin: Bestand + wöchentlicher Kauf (letzter Betrag × 52/12 pro Monat) zum **heutigen Kurs**, keine Kursprognose. Keine Zinsen/Teuerung. Lohn/Fixkosten nur in der App, nie im Repo.
 - **Bitcoin-Kursquelle:** Binance verworfen (kein BTC/CHF). Seit v1.0.17 zuerst Bitpanda (Yannic kauft vermutlich dort), CoinGecko/Kraken als Ersatz.
+- **Privatsphäre (v1.0.19):** App-Sperre (Einstellungen → Sicherheit, `ui/Privacy.kt` AppLock, BiometricPrompt mit Fingerabdruck ODER Displaysperre, sperrt beim Start und nach 2 Min. im Hintergrund; MainActivity ist darum FragmentActivity). „Beträge verbergen“ per Auge im Kopf der Übersicht (`LocalHideAmounts`, gilt für Übersicht und Buchungen, Einstellung in SharedPreferences "ui").
+- **App-Symbol:** goldenes geometrisches „S“ auf Nachtblau (`drawable/ic_launcher_foreground.xml`, gleiche Form als `BrandMark` auf dem Sperrbildschirm).
+- **Backlog:** Claude Doc „SpendSense Backlog“ (https://claude.ai/artifact/HJJLpPGQqqqSwZqBNiRsC4). Yannics Auftrag: **nach jedem Umbau die App erneut kritisch prüfen und das Backlog nachführen** (Erledigtes markieren, neue Punkte ergänzen).
 - **Datensicherung:** JSON-Datei (`data/Backup.kt`, Feld `format`) über die Android-Dateiauswahl; Import ersetzt alle Daten nach Rückfrage. Neue Tabellen/Spalten immer auch in Backup aufnehmen und beim Import optional lesen (ältere Sicherungen müssen einlesbar bleiben). Einstellungen hinter dem Zahnrad, Erinnerung auf der Übersicht nach 30 Tagen ohne Sicherung.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.15, DB-Version 6).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.15, DB-Version 6), immer hell (v1.0.16), Bitpanda-Kurs (v1.0.17), App-Sperre/Beträge verbergen/Symbol/Projektions-Schätzung (v1.0.19).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
@@ -28,7 +31,7 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2),
 4. Datensicherung: Export/Import als Datei auf dem Handy
 5. Spar-Überblick pro Monat, Kategorien anpassbar, Monatsbudgets pro Kategorie mit Fortschritt
 6. Diagramme (Ausgaben nach Kategorie, Verlauf über Monate)
-7. Feinschliff Design, Icon, Wünsche aus Tests (läuft: Design B und Sparprojektion umgesetzt; offen: eigenes App-Icon)
+7. Feinschliff Design, Icon, Wünsche aus Tests (läuft, siehe Backlog)
 
 ## Technische Regeln
 

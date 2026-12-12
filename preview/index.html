@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.17 (neues Design, immer hell, Sparprojektion). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.19 (App-Sperre, Beträge verbergen, neues Symbol). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -125,16 +125,18 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
   <div class="snack" id="snack"></div>
   <div class="edit" id="edit"></div>
   <nav id="nav"></nav>
+  <div id="lock" style="position:absolute;inset:0;z-index:20;background:var(--navy);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 108 108" style="width:88px;height:88px;stroke:#D4AF37;stroke-width:6;fill:none"><path d="M69,35 H46 A9.5,9.5 0 0,0 46,54 H62 A9.5,9.5 0 0,1 62,73 H39"/></svg><b style="font-size:22px;margin-top:14px">SpendSense</b><span style="font-size:13px;color:#AEB8CC">Gesperrt</span><button id="unlock" style="margin-top:28px;background:var(--gold);color:var(--navy);border-radius:24px;padding:12px 28px;font-weight:500">Entsperren</button><span style="font-size:12px;color:#AEB8CC;margin-top:10px">In der Testversion genügt ein Tipp.</span></div>
   <div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
 </div>
 <footer>Diese Vorschau läuft im Browser und sieht der App sehr ähnlich, ist aber nicht die echte App. Massgebend ist immer die installierte Version.</footer>
 <script>
 {
-const P={home:"M3 11l9-7 9 7v9h-6v-6H9v6H3z",list:"M4 6h16M4 12h16M4 18h10",trend:"M4 19V10M10 19V5M16 19v-7M22 19H2",plus:"M12 5v14M5 12h14",btc:"M8 4v16M12 4v2M12 18v2M8 7h6a3 3 0 010 6H8m0 0h7a3 3 0 010 6H8",dl:"M12 3v12M7 10l5 5 5-5M4 21h16",chev:"M9 6l6 6-6 6",refresh:"M20 12a8 8 0 11-2.34-5.66M20 4v5h-5",gear:"M12 8.5a3.5 3.5 0 110 7 3.5 3.5 0 110-7zM10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z",oldgear:"M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"};
+const P={home:"M3 11l9-7 9 7v9h-6v-6H9v6H3z",list:"M4 6h16M4 12h16M4 18h10",trend:"M4 19V10M10 19V5M16 19v-7M22 19H2",plus:"M12 5v14M5 12h14",btc:"M8 4v16M12 4v2M12 18v2M8 7h6a3 3 0 010 6H8m0 0h7a3 3 0 010 6H8",dl:"M12 3v12M7 10l5 5 5-5M4 21h16",chev:"M9 6l6 6-6 6",eye:"M2 12Q12 2 22 12Q12 22 2 12zM12 9a3 3 0 110 6 3 3 0 110-6z",eyeoff:"M2 12Q12 2 22 12Q12 22 2 12zM12 9a3 3 0 110 6 3 3 0 110-6zM4 20L20 4",refresh:"M20 12a8 8 0 11-2.34-5.66M20 4v5h-5",gear:"M12 8.5a3.5 3.5 0 110 7 3.5 3.5 0 110-7zM10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z",oldgear:"M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"};
 const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[p]}"/></svg>`;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=r=>{const a=Math.abs(r);return(r<0?"-":"")+Math.floor(a/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"'")+"."+String(a%100).padStart(2,"0")};
 const chf=r=>"CHF "+num(r);
+const H=()=>!!db.hide;const hn=r=>H()?"••••":num(r);const hc=r=>H()?"CHF ••••":chf(r);
 const parse=t=>{t=String(t).trim().replace(/^CHF/,"").replace(/['’\s]/g,"").replace(",",".");if(!/^-?\d+(\.\d{0,2})?$/.test(t))return null;const n=t.startsWith("-"),[f,c=""]=t.replace("-","").split(".");const v=+f*100+ +(c.padEnd(2,"0")||0);return n?-v:v};
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const MS=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sept.","Okt.","Nov.","Dez."];
@@ -162,28 +164,28 @@ const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const signed=b=>(b.type||b.kind)==="INCOME"?b.amount:-b.amount;
 const sorted=entries;
 const balance=()=>db.opening+entries().reduce((s,b)=>s+signed(b),0);
-const row=b=>{const inc=b.type==="INCOME",bt=b.type==="BTC",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[rel(b.date),bt?bfmt(b.sats)+" BTC":"",b.note].filter(Boolean).join(" · ");
-return`<button class="bk" data-${bt?"x":"b"}="${b.id}"><span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span><span class="amt${inc?" in":""}">${inc?"+":"-"}${num(b.amount)}</span></button>`};
+const row=b=>{const inc=b.type==="INCOME",bt=b.type==="BTC",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[rel(b.date),bt?(H()?"••••":bfmt(b.sats))+" BTC":"",b.note].filter(Boolean).join(" · ");
+return`<button class="bk" data-${bt?"x":"b"}="${b.id}"><span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span><span class="amt${inc?" in":""}">${inc?"+":"-"}${hn(b.amount)}</span></button>`};
 const tabs=[["overview","Übersicht","home"],["bookings","Buchungen","list"],["savings","Sparen","trend"]];
 const views={
 overview:()=>{const mk=monthKey(today()),m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),sv=inc-ex,bal=balance(),list=sorted().slice(0,5),bv=btcVal(),inv=btcInv(),nb=db.btc.length+(db.btcOpen?1:0),pct=inv>0?(bv-inv)*1000/inv:null;
-return`<div class="head"><div class="tl"><b>SpendSense</b><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></div>
-<div class="lb">Gesamtvermögen</div><div class="v">${chf(bal+bv)}</div>
-<div class="g" style="${sv<0?"color:#AEB8CC":""}">${sv>=0?chf(sv)+" gespart im "+MON[+mk.slice(5)-1]:chf(-sv)+" mehr ausgegeben als eingenommen"}</div>
+return`<div class="head"><div class="tl"><b>SpendSense</b><span style="display:flex"><button class="icon" id="eye" aria-label="${H()?"Beträge anzeigen":"Beträge verbergen"}">${ic(H()?"eyeoff":"eye")}</button><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></span></div>
+<div class="lb">Gesamtvermögen</div><div class="v">${hc(bal+bv)}</div>
+<div class="g" style="${sv<0?"color:#AEB8CC":""}">${sv>=0?hc(sv)+" gespart im "+MON[+mk.slice(5)-1]:hc(-sv)+" mehr ausgegeben als eingenommen"}</div>
 <div class="qa"><button id="qadd"><span>${ic("plus")}</span>Erfassen</button><button id="qbtc"><span>${ic("btc")}</span>Bitcoin</button><button id="qbud"><span>${ic("trend")}</span>Budget</button><button id="gear2"><span>${ic("dl")}</span>Sichern</button></div></div>
 <div class="sheet">
 ${db.opening===0&&!entries().length?`<button class="hint" id="hint"><b>Startsaldo eintragen</b><span>Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.</span></button>`:""}
 ${entries().length&&!db.lastBackup?`<button class="hint" id="bkhint"><b>Daten sichern</b><span>Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht.</span></button>`:""}
-<div class="sec">Konten</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Verfügbar</small></span><span>${num(bal)}</span></button>
-<div class="card" style="margin-top:12px"><button class="acc" id="btccard" style="width:100%"><span>Bitcoin<small>${bfmt(btcSats())} BTC</small></span><span style="text-align:right">${num(bv)}${pct!==null?`<small style="color:${pct>=0?"#1F7A4D":"#B4533A"}">${pct>=0?"+":"-"}${(Math.floor(Math.abs(pct))/10).toFixed(1)} %</small>`:""}</span></button>
-${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${chf(inv)}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
+<div class="sec">Konten</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Verfügbar</small></span><span>${hn(bal)}</span></button>
+<div class="card" style="margin-top:12px"><button class="acc" id="btccard" style="width:100%"><span>Bitcoin<small>${H()?"••••":bfmt(btcSats())} BTC</small></span><span style="text-align:right">${hn(bv)}${pct!==null?`<small style="color:${pct>=0?"#1F7A4D":"#B4533A"}">${pct>=0?"+":"-"}${(Math.floor(Math.abs(pct))/10).toFixed(1)} %</small>`:""}</span></button>
+${nb?`<div style="padding:0 16px 4px;font-size:13px;color:var(--muted);margin-top:-8px">Investiert ${hc(inv)}</div>`:`<div style="padding:0 16px 12px;font-size:13px;color:var(--muted)">Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.</div>`}
 <div class="mrow" style="border-top:1px solid var(--line);font-size:13px;color:var(--muted);align-items:center;padding:2px 4px 2px 16px;margin-top:8px"><span>Beispielkurs ${chf(PRICE)} · ${new Date().getDate()}.${new Date().getMonth()+1}. · Bitpanda</span><button class="icon" style="color:var(--navyish)" id="refresh" aria-label="Kurs aktualisieren">${ic("refresh")}</button></div>
 <button class="link" id="btcopen" style="padding:16px;border-top:1px solid var(--line);width:100%;text-align:left;font-size:13px">${db.btcOpen?`Startbestand ${bfmt(db.btcOpen.sats)} BTC ändern`:"Bisherigen Bestand eintragen"}</button></div>
-<div class="sec">${monthName(mk)}</div><div class="card stats"><div><small>Einnahmen</small><b>${num(inc)}</b></div><div><small>Ausgaben</small><b>${num(ex)}</b></div><div><small>Sparquote</small><b style="color:${inc>0&&sv>=0?"#1F7A4D":"inherit"}">${inc>0?Math.trunc(sv*100/inc)+" %":"–"}</b></div></div>
+<div class="sec">${monthName(mk)}</div><div class="card stats"><div><small>Einnahmen</small><b>${hn(inc)}</b></div><div><small>Ausgaben</small><b>${hn(ex)}</b></div><div><small>Sparquote</small><b style="color:${inc>0&&sv>=0?"#1F7A4D":"inherit"}">${H()?"••":inc>0?Math.trunc(sv*100/inc)+" %":"–"}</b></div></div>
 ${list.length?`<div class="sechead"><div class="sec">Letzte Bewegungen</div><button class="link" id="all">Alle</button></div><div class="card">${list.map(row).join("")}</div>`:""}<div style="height:24px"></div></div>`},
 bookings:()=>{const l=sorted();if(!l.length)return`<div class="top"><h2>Buchungen</h2></div><div class="empty"><div><b>Noch keine Buchungen</b><p>Tippe auf den goldenen Knopf mit dem Plus, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.</p></div></div>`;
 const g={};l.forEach(b=>(g[monthKey(b.date)]??=[]).push(b));
-return`<div class="top"><h2>Buchungen</h2></div>`+Object.entries(g).map(([k,a])=>{const s=a.reduce((x,b)=>x+signed(b),0);return`<div class="mhead"><span>${monthName(k)}</span><span>${s>0?"+":""}${chf(s)}</span></div><div class="card">${a.map(row).join("")}</div>`}).join("")},
+return`<div class="top"><h2>Buchungen</h2></div>`+Object.entries(g).map(([k,a])=>{const s=a.reduce((x,b)=>x+signed(b),0);return`<div class="mhead"><span>${monthName(k)}</span><span>${s>0?"+":""}${hc(s)}</span></div><div class="card">${a.map(row).join("")}</div>`}).join("")},
 savings:()=>{const mk=sm,m=entries().filter(b=>monthKey(b.date)===mk),sum=k=>m.filter(b=>b.type===k).reduce((s,b)=>s+b.amount,0),inc=sum("INCOME"),ex=sum("EXPENSE"),bm=sum("BTC"),sv=inc-ex,rate=inc>0?Math.round(sv*100/inc):null;
 const sp={};m.filter(b=>b.type==="EXPENSE").forEach(b=>sp[b.cat||"Ohne Kategorie"]=(sp[b.cat||"Ohne Kategorie"]||0)+b.amount);
 const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&c.budget>0&&(!c.hidden||sp[c.name]));const nob=Object.entries(sp).filter(([n])=>!bud.some(c=>c.name===n)).sort((a,b)=>b[1]-a[1]);
@@ -231,11 +233,13 @@ function plan(){
   const first=entries().map(e=>monthKey(e.date)).sort()[0];
   const addM=(k,n)=>{const[y,m]=k.split("-").map(Number);return iso(new Date(y,m-1+n,1)).slice(0,7)};
   let avg=null;if(first){const ms=[1,2,3].map(i=>addM(now,-i)).filter(k=>k>=first);if(ms.length)avg=Math.trunc(ms.reduce((s,k)=>s+(ex[k]||0),0)/ms.length)}
+  const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&!c.hidden&&!fc.has(c.name)).reduce((s,c)=>s+(c.budget||0),0),td=new Date(),dim=new Date(td.getFullYear(),td.getMonth()+1,0).getDate();
+  const est=avg!=null?null:bud>0?bud:(td.getDate()>=7&&(ex[now]||0)>0?Math.trunc((ex[now]||0)*dim/td.getDate()):null),estB=avg==null&&bud>0;
   const lb=[...db.btc].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0],weekly=lb?lb.chf:null,bpm=weekly?Math.trunc(weekly*52/12):0;
-  const fixedPM=db.fixed.reduce((s,x)=>s+perMonth(x),0),variable=db.varOv??avg??0,sal=db.salary||0,ready=sal>0;
+  const fixedPM=db.fixed.reduce((s,x)=>s+perMonth(x),0),variable=db.varOv??avg??est??0,sal=db.salary||0,ready=sal>0;
   const pts=[];let cash=balance(),btc=btcVal();pts.push({m:now,cash,btc,total:cash+btc});
   for(let k=1;k<=60;k++){const m=addM(now,k);cash+=sal+(db.s13&&m.endsWith("-12")?sal:0)-fixedPM-variable-bpm;btc+=bpm;pts.push({m,cash,btc,total:cash+btc})}
-  return{ready,avg,variable,weekly,bpm,fixedPM,pts,saved:sal+(db.s13?Math.trunc(sal/12):0)-fixedPM-variable};
+  return{ready,avg,est,estB,variable,weekly,bpm,fixedPM,pts,saved:sal+(db.s13?Math.trunc(sal/12):0)-fixedPM-variable};
 }
 function projChart(pts){
   const W=320,H=160,mn=Math.min(0,...pts.map(p=>Math.min(p.total,p.btc))),mx=Math.max(mn+1,...pts.map(p=>Math.max(p.total,p.btc))),r=mx-mn;
@@ -256,9 +260,9 @@ function openProj(){
   <div class="sec">Annahmen pro Monat</div><div class="card">
   ${arow("sal","Monatslohn netto",db.s13?"mit 13. Monatslohn im Dezember":"ohne 13. Monatslohn",db.salary?"+"+num(db.salary):"eintragen")}
   ${arow(null,"Fixkosten",db.fixed.length?db.fixed.length+" Posten, siehe unten":"noch keine erfasst","-"+num(p.fixedPM))}
-  ${arow("var","Übrige Ausgaben",db.varOv!=null?"eigener Wert":p.avg!=null?"Durchschnitt der letzten Monate":"noch kein ganzer Monat erfasst, tippe für eigenen Wert","-"+num(p.variable))}
+  ${arow("var","Übrige Ausgaben",db.varOv!=null?"eigener Wert":p.avg!=null?"Durchschnitt der letzten Monate":p.est!=null?(p.estB?"Schätzung aus deinen Budgets, tippe für eigenen Wert":"Schätzung aus diesem Monat, tippe für eigenen Wert"):"noch zu wenig erfasst, bitte eigenen Wert eintragen","-"+num(p.variable))}
   ${p.bpm?arow(null,"Bitcoin-Sparplan","wöchentlich "+chf(p.weekly)+", zum heutigen Kurs",num(p.bpm)):""}</div>
-  <div class="sechead"><div class="sec">Fixkosten</div><button class="link" data-a="newfix">Hinzufügen</button></div><div class="card">
+  <div class="sechead"><div class="sec">Fixkosten</div><button class="link" data-a="newfix">Hinzufügen</button></div>${db.fixed.some(x=>!x.cat)?`<p style="margin:0 24px 8px;font-size:13px;color:#B4533A">Fixkosten ohne Kategorie zählen doppelt, wenn du sie auch als Buchung erfasst. Ordne ihnen am besten eine Kategorie zu.</p>`:""}<div class="card">
   ${db.fixed.length?[...db.fixed].sort((a,b)=>perMonth(b)-perMonth(a)||a.id-b.id).map(x=>`<button class="arow" data-fix="${x.id}"><span class="t">${esc(x.name)}<small>${esc([chf(x.amount)+" "+ivName(x.iv),x.cat].filter(Boolean).join(" · "))}</small></span><span class="v">-${num(perMonth(x))}</span>${chev}</button>`).join(""):`<p style="padding:16px;margin:0;font-size:13px;color:var(--muted)">Erfasse hier, was regelmässig weggeht: Miete, Krankenkasse, Versicherungen, Abos, Steuern. Die Beträge bleiben nur auf deinem Handy.</p>`}</div>
   <p style="padding:20px 24px;margin:0;font-size:13px;color:var(--muted)">So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Bitcoin zählt mit dem heutigen Kurs, es wird keine Kursentwicklung geschätzt. Zinsen, Teuerung und Lohnerhöhungen sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.</p></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";phone.classList.remove("navytop");f={proj:1};
@@ -272,7 +276,7 @@ function fixDlg(id){const x=id?db.fixed.find(y=>y.id===id):null;fd={id,n:x?x.nam
 function drawFix(){const cats=db.cats.filter(c=>c.kind==="EXPENSE"&&!c.hidden).map(c=>c.name);
 dialog(`<h3>${fd.id?"Fixkosten bearbeiten":"Fixkosten hinzufügen"}</h3><div style="max-height:56vh;overflow-y:auto"><input id="fdn" placeholder="Bezeichnung, z. B. Miete" value="${esc(fd.n)}"><input id="fdt" inputmode="decimal" placeholder="Betrag pro Zahlung in CHF" value="${esc(fd.t)}">
 <p style="margin:4px 0 6px;font-size:13px">Wie oft?</p><div class="chips">${IV.map(([m,l])=>`<button data-fiv="${m}" aria-pressed="${fd.iv===m}">${l}</button>`).join("")}</div>
-<p style="margin:12px 0 6px;font-size:13px">Kategorie (optional): Buchungen in dieser Kategorie zählen dann nicht doppelt.</p><div class="chips"><button data-fcat="" aria-pressed="${!fd.cat}">Keine</button>${cats.map(c=>`<button data-fcat="${esc(c)}" aria-pressed="${fd.cat===c}">${esc(c)}</button>`).join("")}</div></div><div class="err" id="fderr"></div>
+<p style="margin:12px 0 6px;font-size:13px">Kategorie: Buchungen in dieser Kategorie zählen dann nicht doppelt. Nur "Keine" wählen, wenn du diese Kosten nie als Buchung erfasst.</p><div class="chips"><button data-fcat="" aria-pressed="${!fd.cat}">Keine</button>${cats.map(c=>`<button data-fcat="${esc(c)}" aria-pressed="${fd.cat===c}">${esc(c)}</button>`).join("")}</div></div><div class="err" id="fderr"></div>
 <div class="btns">${fd.id?`<button class="red" data-a="fixdel">Löschen</button>`:""}<button data-a="close">Abbrechen</button><button data-a="fixsave">Speichern</button></div>`)}
 function openCats(){
   const l=db.cats.filter(c=>c.kind===ck),vis=l.filter(c=>!c.hidden),hid=l.filter(c=>c.hidden);
@@ -319,7 +323,8 @@ function openSettings(){
   <span style="font-size:14px">Letzte Sicherung: ${lb}</span>
   <button class="save" style="margin:0" data-a="exp">Daten sichern</button>
   <button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="imp">Sicherung wiederherstellen</button></div>
-  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.17</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
+  <div class="sec">Sicherheit</div><div class="card"><button class="sw" role="switch" aria-checked="${!!db.lock}" data-a="lock" style="padding:16px"><span>App-Sperre<small style="display:block;color:var(--muted);font-size:13px">Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren.</small></span><i></i></button></div>
+  <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Version 1.0.19</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
   <button class="link" style="padding:12px 0 0" data-a="reset2">Beispieldaten der Testversion zurücksetzen</button></div></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";f={settings:1};phone.classList.remove("navytop");
 }
@@ -339,7 +344,7 @@ function drawEdit(){
   edit.innerHTML=`<div class="ebar"><button data-a="cancel">Abbrechen</button><h3>${!f.id?"Neue Buchung":bt?"Bitcoin-Kauf bearbeiten":"Buchung bearbeiten"}</h3></div>
   <div class="ebody">
    ${opts.length?`<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr)">${opts.map(([k,l])=>`<button data-k="${k}" aria-pressed="${f.kind===k}">${l}</button>`).join("")}</div>`:""}
-   <label class="fld">${bt?"Bezahlt in CHF":"Betrag in CHF"}<input class="big" id="amt" inputmode="decimal" value="${esc(f.amt)}"></label>
+   <label class="fld">${bt?"Bezahlt in CHF, inkl. Gebühren":"Betrag in CHF"}<input class="big" id="amt" inputmode="decimal" value="${esc(f.amt)}"></label>${bt&&!(f.tried&&!ok)?`<div class="fld">So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr</div>`:""}
    ${f.tried&&!ok?`<div class="err">Bitte einen Betrag grösser als 0 eingeben</div>`:""}
    ${bt?`<label class="fld">Erhaltene Menge in BTC<input id="sats" inputmode="decimal" value="${esc(f.sats||"")}"></label>
    <div class="${f.tried&&!sok?"err":"fld"}">${f.tried&&!sok?"Bitte die Menge eingeben, z. B. 0.00123456":"Wie in deiner Kauf-App angezeigt (nach Gebühren)"}</div>
@@ -367,6 +372,7 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.a==="newcat")catDlg(null);
   else if(b.dataset.a==="exp")dialog(`<h3>Speicherort wählen</h3><p>In der echten App öffnet sich hier die Dateiauswahl deines Handys (z. B. Downloads oder Google Drive). Die Datei heisst SpendSense-Sicherung-${today()}.json.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="expok">Speichern</button></div>`);
   else if(b.dataset.a==="imp")dialog(`<h3>Sicherung wiederherstellen?</h3><p>Alle Daten, die jetzt in der App sind, werden durch den Inhalt der Sicherung ersetzt. Das kann nicht rückgängig gemacht werden. Tipp: Sichere vorher die aktuellen Daten.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="impok">Datei auswählen</button></div>`);
+  else if(b.dataset.a==="lock"){db.lock=!db.lock;store();openSettings();toast(db.lock?"In der App fragt das Handy jetzt nach Fingerabdruck oder PIN. Hier: Seite neu laden zum Ausprobieren.":"App-Sperre aus")}
   else if(b.dataset.a==="reset2"){db=sample();store();closeEdit();toast("Beispieldaten wiederhergestellt")}
   else if(b.dataset.a==="del")dialog(`<h3>${f.kind==="BTC"?"Bitcoin-Kauf löschen?":"Buchung löschen?"}</h3><p>Das kann nicht rückgängig gemacht werden.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="dodel">Löschen</button></div>`);
   else if(b.dataset.a==="save"&&f.kind==="BTC"){const v=parse(f.amt),q=bparse(f.sats||"");if(!(v>0)||!(q>0)){f.tried=true;drawEdit();return}
@@ -400,13 +406,14 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="reset"){db=sample();store();close();render();toast("Beispieldaten wiederhergestellt")}
 });
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id==="qadd")openEdit(null);else if(b.id==="qbtc")openEdit(null,null,true);else if(b.id==="qbud")navTo("savings");else if(b.id==="proj")openProj();else
+  if(b.id==="eye"){db.hide=!db.hide;store();render()}else if(b.id==="qadd")openEdit(null);else if(b.id==="qbtc")openEdit(null,null,true);else if(b.id==="qbud")navTo("savings");else if(b.id==="proj")openProj();else
   if(b.id==="gear"||b.id==="gear2"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.dataset.bar){selBar=+b.dataset.bar;const y=view.scrollTop;render();view.scrollTop=y}else if(b.id==="editcats"||b.id==="editcats2")openCats();else if(b.id==="mprev"||b.id==="mnext"){const[y,mo]=sm.split("-").map(Number),d=new Date(y,mo-1+(b.id==="mprev"?-1:1),1);sm=iso(d).slice(0,7);render()}else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
 nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render();view.scrollTop=0}};
 fab.onclick=()=>openEdit(null);
 scrim.onclick=e=>{if(e.target===scrim)close()};
 const tick=()=>{const d=new Date();$("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 tick();setInterval(tick,30000);render();
+if(db.lock)$("lock").style.display="flex";$("unlock").onclick=()=>{$("lock").style.display="none"};
 }
 </script>
 </body>
