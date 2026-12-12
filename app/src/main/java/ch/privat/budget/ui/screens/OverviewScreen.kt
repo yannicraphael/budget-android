@@ -62,14 +62,12 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun OverviewScreen(
     state: UiState,
-    onSetOpeningBalance: (Long) -> Unit,
     onOpen: (Entry) -> Unit,
     onShowAll: () -> Unit,
     onAdd: () -> Unit,
     onAddBtc: () -> Unit,
     onOpenSavings: () -> Unit,
     onRefreshPrice: () -> Unit,
-    onSaveBtcOpening: (Long, Long) -> Unit,
     onOpenSettings: () -> Unit,
     onToggleHide: () -> Unit,
     lastBackup: Long?,
@@ -89,8 +87,6 @@ fun OverviewScreen(
 ) {
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
     var showFreeDetails by remember { mutableStateOf(false) }
-    var editBalance by remember { mutableStateOf(false) }
-    var editBtcOpening by remember { mutableStateOf(false) }
     val account = state.account
     val monthName = Dates.month(YearMonth.now()).substringBefore(" ")
 
@@ -153,11 +149,6 @@ fun OverviewScreen(
                     .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .padding(top = 4.dp),
             ) {
-                // Hinweis, solange noch nichts erfasst ist
-                if (state.loaded && account != null && account.openingBalance == 0L && state.entries.isEmpty()) {
-                    Spacer(Modifier.height(16.dp))
-                    HintCard("Startsaldo eintragen", "Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.") { editBalance = true }
-                }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
                 // Mit automatischer Sicherung: monatlich an eine Kopie ausserhalb des Handys erinnern (F10)
@@ -200,7 +191,8 @@ fun OverviewScreen(
                 SectionLabel("Konten")
                 AppCard {
                     Row(
-                        Modifier.fillMaxWidth().clickable { editBalance = true }.padding(16.dp),
+                        // Antippen zeigt die Buchungen; Startwerte stehen in den Einstellungen (Yannics Wunsch)
+                        Modifier.fillMaxWidth().clickable(onClick = onShowAll).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -208,6 +200,7 @@ fun OverviewScreen(
                             Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(fmt(state.balance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     }
                     // Frei verfügbar bis zum Lohn (B25)
                     if (free != null) {
@@ -216,7 +209,7 @@ fun OverviewScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice, onEditOpening = { editBtcOpening = true })
+                BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
 
                 SectionLabel(Dates.month(YearMonth.now()))
                 AppCard {
@@ -251,22 +244,7 @@ fun OverviewScreen(
     }
 
     goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }) { a -> onSaveGoalDue(d, a) } }
-    if (editBalance) {
-        OpeningBalanceDialog(
-            current = account?.openingBalance ?: 0,
-            onDismiss = { editBalance = false },
-            onSave = onSetOpeningBalance,
-        )
-    }
 
-    if (editBtcOpening) {
-        BtcOpeningDialog(
-            current = state.btcOpening,
-            priceRappenPerBtc = state.price.price?.rappenPerBtc,
-            onDismiss = { editBtcOpening = false },
-            onSave = onSaveBtcOpening,
-        )
-    }
 }
 
 @Composable
@@ -311,7 +289,7 @@ private fun MonthStat(label: String, value: String, modifier: Modifier, color: C
 private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
 
 @Composable
-private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit, onEditOpening: () -> Unit) {
+private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit) {
     val price = state.price
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(onClick = if (state.btcCount == 0) onAddBtc else null) {
@@ -341,7 +319,7 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
         }
         if (state.btcCount == 0) {
             Text(
-                "Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.",
+                "Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen. Bitcoin von vor SpendSense trägst du unter Zahnrad → Startwerte ein.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -394,15 +372,6 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                 }
             }
         }
-        RowDivider()
-        val opening = state.btcOpening
-        Text(
-            if (opening == null) "Bisherigen Bestand eintragen" else "Startbestand " + Btc.format(opening.sats) + " ändern",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onEditOpening).padding(16.dp),
-        )
     }
 }
 

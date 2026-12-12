@@ -1,6 +1,11 @@
 package ch.privat.budget.ui
 
 import android.app.Activity
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -135,7 +140,14 @@ fun BudgetApp() {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice(); vm.refreshToday(); vm.autoBackupIfDue() }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
+    // Sanftes Öffnen der App: Inhalt blendet ein und rückt ein kleines Stück nach oben
+    val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
     androidx.compose.foundation.layout.Box {
+    androidx.compose.animation.AnimatedVisibility(
+        visibleState = appear,
+        enter = fadeIn(tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
+            androidx.compose.animation.slideInVertically(tween(500, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 30 },
+    ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
@@ -175,21 +187,36 @@ fun BudgetApp() {
             }
         },
     ) { padding ->
+        // Sanfte Übergänge: Hauptbereiche blenden über, Unterseiten gleiten leicht von rechts herein
+        val tabRoutes = Tab.entries.map { it.route }.toSet()
+        fun isTab(r: String?) = r in tabRoutes
+        val ease = androidx.compose.animation.core.FastOutSlowInEasing
         NavHost(
             navController = navController,
             startDestination = Tab.Overview.route,
             modifier = Modifier.padding(padding),
+            enterTransition = {
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeIn(tween(220, easing = ease))
+                else fadeIn(tween(260, easing = ease)) + slideInHorizontally(tween(300, easing = ease)) { it / 10 }
+            },
+            exitTransition = {
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
+                else fadeOut(tween(200))
+            },
+            popEnterTransition = { fadeIn(tween(260, easing = ease)) },
+            popExitTransition = {
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
+                else fadeOut(tween(200, easing = ease)) + slideOutHorizontally(tween(260, easing = ease)) { it / 10 }
+            },
         ) {
             composable(Tab.Overview.route) {
                 OverviewScreen(
                     state = state,
-                    onSetOpeningBalance = vm::setOpeningBalance,
                     onOpen = { openEntry(it) },
                     onAdd = { openNew() },
                     onAddBtc = { openNew(btc = true) },
                     onOpenSavings = { goTab(Tab.Savings) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
-                    onSaveBtcOpening = vm::saveBtcOpening,
                     onOpenSettings = { navController.navigate("settings") },
                     onToggleHide = vm::toggleHideAmounts,
                     lastBackup = lastBackup,
@@ -306,6 +333,7 @@ fun BudgetApp() {
                 )
             }
         }
+    }
     }
     if (setupActive && !setupDone) ch.privat.budget.ui.screens.SetupScreen(vm) { vm.finishSetup(); setupActive = false }
     // Ergebnis einer Wiederherstellung aus der Ersteinrichtung (in den Einstellungen zeigt der Bildschirm es selbst)
