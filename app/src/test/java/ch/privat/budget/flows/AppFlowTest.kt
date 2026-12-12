@@ -140,11 +140,17 @@ class AppFlowTest {
     // Ein durchgehender Ablauf wie im Alltag: Robolectric startet die App pro Testklasse nur einmal sauber,
     // darum sind alle Schritte in einem Test. Jeder Schritt nennt bei einem Fehler seinen Namen.
 
+    private val failures = mutableListOf<String>()
+
+    /** Ein fehlgeschlagener Schritt wird gemerkt, die weiteren laufen trotzdem (so zeigt ein Bau alle Fehler). */
     private fun step(name: String, block: () -> Unit) {
         try {
             block()
         } catch (e: Throwable) {
-            throw AssertionError("Schritt «$name» fehlgeschlagen: ${e.message}", e)
+            failures += "Schritt «$name»: " + (e.message ?: e.toString()).take(4000)
+            // Offene Dialoge schliessen, damit der nächste Schritt eine Chance hat
+            runCatching { scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+            runCatching { scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
         }
     }
 
@@ -286,5 +292,6 @@ class AppFlowTest {
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
         }
+        if (failures.isNotEmpty()) throw AssertionError("${failures.size} Schritte fehlgeschlagen:\n" + failures.joinToString("\n"))
     }
 }
