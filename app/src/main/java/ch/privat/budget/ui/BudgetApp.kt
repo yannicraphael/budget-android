@@ -224,6 +224,8 @@ fun BudgetApp() {
                     onAdd = { openNew() },
                     onAddBtc = { openNew(btc = true) },
                     onOpenSavings = { goTab(Tab.Savings) },
+                    onOpenPlan = { navController.navigate("plan") },
+                    onOpenYear = { navController.navigate("year") },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     onOpenSettings = { navController.navigate("settings") },
                     onToggleHide = vm::toggleHideAmounts,

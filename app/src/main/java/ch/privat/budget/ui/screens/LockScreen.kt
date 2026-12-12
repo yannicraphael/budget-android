@@ -40,7 +40,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
     val draw = remember { androidx.compose.animation.core.Animatable(0f) }
     val textAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        draw.animateTo(1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        draw.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         textAlpha.animateTo(1f, androidx.compose.animation.core.tween(350))
     }
     Column(
@@ -51,7 +51,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(0.6f))
-        BrandMark(Modifier.size(96.dp), progress = draw.value)
+        BrandMark(Modifier.size(152.dp), progress = draw.value)
         Spacer(Modifier.height(20.dp))
         Column(
             Modifier.graphicsLayer { alpha = textAlpha.value },
@@ -82,7 +82,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
 }
 
 /** So lange steht der Startbildschirm, bevor die Fingerabdruck-Abfrage erscheint (Zeichnen + Einblenden + kurze Pause). */
-const val LOCK_PROMPT_DELAY_MS = 1300L
+const val LOCK_PROMPT_DELAY_MS = 1500L
 
 /** Das goldene "S" aus dem App-Symbol. [progress] < 1 zeichnet nur einen Teil (Animation beim Start). */
 @Composable

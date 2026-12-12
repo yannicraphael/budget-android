@@ -76,7 +76,15 @@ fun SavingsScreen(
     val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null
     val spentByCategory = inMonth.filter { it.type == EntryType.EXPENSE }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val expenseCats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
-    val budgeted = expenseCats.filter { (it.monthlyBudget ?: 0) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
+    // Kategorien mit Fixkosten ohne eigenes Budget: der geplante Betrag aus «Mein Plan» gilt als Budget (B50)
+    val fixedBudget: Map<Long, Long> = plan.fixedCosts.filter { it.categoryId != null }
+        .groupBy { it.categoryId!! }
+        .mapValues { (_, l) -> l.sumOf { ch.privat.budget.util.FixedSchedule.amountIn(it, month) } }
+        .filterValues { it > 0 }
+    fun budgetOf(c: ch.privat.budget.data.Category): Long =
+        c.monthlyBudget?.takeIf { it > 0 } ?: fixedBudget[c.id] ?: 0
+    fun fromPlan(c: ch.privat.budget.data.Category): Boolean = (c.monthlyBudget ?: 0) <= 0 && budgetOf(c) > 0
+    val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
     val unbudgeted = spentByCategory
         .filter { (id, _) -> budgeted.none { it.id == id } }
         .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum) }
@@ -191,11 +199,13 @@ fun SavingsScreen(
                 }
             } else {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    val totalBudget = budgeted.sumOf { it.monthlyBudget ?: 0 }
+                    val totalBudget = budgeted.sumOf { budgetOf(it) }
                     val totalSpent = budgeted.sumOf { spentByCategory[it.id] ?: 0 }
                     BudgetRow("Alle Budgets", totalSpent, totalBudget, bold = true)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    budgeted.forEach { c -> BudgetRow(c.name, spentByCategory[c.id] ?: 0, c.monthlyBudget ?: 0) { onOpenCategory(c.id) } }
+                    budgeted.forEach { c ->
+                        BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c), fromPlan = fromPlan(c)) { onOpenCategory(c.id) }
+                    }
                 }
             }
         }
@@ -312,7 +322,7 @@ private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, onClick: (() -> Unit)? = null) {
     val ratio = if (budget > 0) spent.toFloat() / budget else 0f
     val color = when {
         ratio > 1f -> MaterialTheme.colorScheme.error
@@ -346,7 +356,8 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            if (left >= 0) "Noch " + ch.privat.budget.ui.money(left) + " übrig" else ch.privat.budget.ui.money(-left) + " überschritten",
+            (if (left >= 0) "Noch " + ch.privat.budget.ui.money(left) + " übrig" else ch.privat.budget.ui.money(-left) + " überschritten") +
+                (if (fromPlan) " · Fixkosten aus Mein Plan" else ""),
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )

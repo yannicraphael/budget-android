@@ -67,6 +67,8 @@ fun OverviewScreen(
     onAdd: () -> Unit,
     onAddBtc: () -> Unit,
     onOpenSavings: () -> Unit,
+    onOpenPlan: () -> Unit = {},
+    onOpenYear: () -> Unit = {},
     onRefreshPrice: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleHide: () -> Unit,
@@ -126,7 +128,11 @@ fun OverviewScreen(
             FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
             Spacer(Modifier.height(8.dp))
             val saved = state.thisMonth.saved
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Antippen öffnet Sparen; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(Modifier.size(6.dp).background(if (saved >= 0) Gold else OnNavyMuted, CircleShape))
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -135,14 +141,17 @@ fun OverviewScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (saved >= 0) Gold else OnNavyMuted,
                 )
+                Icon(AppIcons.Chevron, contentDescription = "Zu Sparen", tint = if (saved >= 0) Gold else OnNavyMuted,
+                    modifier = Modifier.padding(start = 2.dp).size(14.dp))
             }
             Spacer(Modifier.height(28.dp))
             // Gleich breite Spalten: passt auch bei grosser Schrift in den Handy-Einstellungen
             Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
                 QuickAction(AppIcons.Plus, "Erfassen", onAdd, Modifier.weight(1f))
                 QuickAction(AppIcons.Bitcoin, "Bitcoin", onAddBtc, Modifier.weight(1f))
-                QuickAction(AppIcons.Savings, "Budget", onOpenSavings, Modifier.weight(1f))
-                QuickAction(AppIcons.Download, "Sichern", onOpenSettings, Modifier.weight(1f))
+                // Mein Plan und Jahr statt Budget/Sichern, die schon über Tab und Zahnrad erreichbar sind (B48)
+                QuickAction(AppIcons.Plan, "Mein Plan", onOpenPlan, Modifier.weight(1f))
+                QuickAction(AppIcons.Calendar, "Jahr", onOpenYear, Modifier.weight(1f))
             }
         }
 
@@ -233,21 +242,6 @@ fun OverviewScreen(
                 Spacer(Modifier.height(12.dp))
                 BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
 
-                SectionLabel(Dates.month(YearMonth.now()))
-                AppCard {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 16.dp)) {
-                        MonthStat("Einnahmen", fmt(state.thisMonth.income, withCurrency = false), Modifier.weight(1f))
-                        MonthStat("Ausgaben", fmt(state.thisMonth.expenses, withCurrency = false), Modifier.weight(1f))
-                        val income = state.thisMonth.income
-                        MonthStat(
-                            "Sparquote",
-                            if (LocalHideAmounts.current) "••" else if (income > 0) "${(state.thisMonth.saved * 100 / income)} %" else "–",
-                            Modifier.weight(1f),
-                            color = if (income > 0 && state.thisMonth.saved >= 0) Positive else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-
                 if (state.entries.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         SectionLabel("Letzte Bewegungen", Modifier.weight(1f))
@@ -299,15 +293,6 @@ private fun HintCard(title: String, text: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun MonthStat(label: String, value: String, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Column(modifier.padding(horizontal = 12.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        // Grosse Beträge werden kleiner statt abgeschnitten
-        FitText(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = color)
-    }
-}
 
 private const val DUE_VISIBLE = 3
 
