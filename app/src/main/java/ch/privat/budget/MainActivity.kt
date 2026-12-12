@@ -18,6 +18,7 @@ class MainActivity : FragmentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
+        ch.privat.budget.ui.AppLock.applySecureWindow(this)
         setContent {
             BudgetTheme {
                 BudgetApp()

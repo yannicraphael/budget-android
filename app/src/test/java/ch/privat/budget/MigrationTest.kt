@@ -21,7 +21,7 @@ import java.io.File
  * Room prüft beim Öffnen zusätzlich, dass das Ergebnis genau dem aktuellen Code entspricht.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class MigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val schemaDir = listOf(

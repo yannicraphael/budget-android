@@ -30,6 +30,15 @@ object AppLock {
     fun isEnabled(c: Context) = prefs(c).getBoolean("lock", false)
     fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("lock", on).apply()
 
+    /**
+     * Mit App-Sperre: Inhalt im App-Wechsler verbergen (zeigt eine leere Fläche) und Bildschirmfotos verhindern.
+     * Ohne App-Sperre bleibt alles wie bisher.
+     */
+    fun applySecureWindow(activity: android.app.Activity) {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+        if (isEnabled(activity)) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+    }
+
     /** Ist auf dem Handy eine Displaysperre oder ein Fingerabdruck eingerichtet? */
     fun available(c: Context): Boolean =
         BiometricManager.from(c).canAuthenticate(AUTH) == BiometricManager.BIOMETRIC_SUCCESS

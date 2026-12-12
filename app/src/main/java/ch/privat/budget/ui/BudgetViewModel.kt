@@ -432,6 +432,97 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Automatische Sicherung (B10) ----------
+    // Ordner einmal wählen (Android-Dateiauswahl), danach sichert die App beim Öffnen selbst,
+    // höchstens einmal pro Woche. Läuft nur beim Öffnen, nie im Hintergrund. Behält die letzten 8 Dateien.
+
+    data class AutoBackupState(val folder: Uri? = null, val folderName: String? = null, val lastAuto: Long? = null, val error: String? = null)
+
+    private val _auto = MutableStateFlow(loadAutoState())
+    val autoBackup: StateFlow<AutoBackupState> = _auto.asStateFlow()
+
+    private fun loadAutoState() = AutoBackupState(
+        folder = backupPrefs.getString("autoFolder", null)?.let(Uri::parse),
+        folderName = backupPrefs.getString("autoFolderName", null),
+        lastAuto = backupPrefs.getLong("lastAuto", 0L).takeIf { it > 0 },
+        error = backupPrefs.getString("autoError", null),
+    )
+
+    fun setAutoFolder(tree: Uri?) {
+        val resolver = getApplication<Application>().contentResolver
+        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        _auto.value.folder?.let { old -> runCatching { resolver.releasePersistableUriPermission(old, flags) } }
+        if (tree == null) {
+            backupPrefs.edit().remove("autoFolder").remove("autoFolderName").remove("autoError").apply()
+            _auto.value = loadAutoState()
+            return
+        }
+        runCatching { resolver.takePersistableUriPermission(tree, flags) }
+        val name = runCatching {
+            val doc = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+            resolver.query(doc, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+        backupPrefs.edit().putString("autoFolder", tree.toString()).putString("autoFolderName", name).remove("autoError").apply()
+        _auto.value = loadAutoState()
+        autoBackupIfDue(force = true)
+    }
+
+    /** Beim Öffnen aufrufen. Sichert, wenn ein Ordner gewählt ist und die letzte Sicherung 7 Tage oder älter ist. */
+    fun autoBackupIfDue(force: Boolean = false) {
+        val tree = _auto.value.folder ?: return
+        val last = maxOf(_lastBackup.value ?: 0L, _auto.value.lastAuto ?: 0L)
+        val now = System.currentTimeMillis()
+        if (!force && now - last < 7L * 24 * 60 * 60 * 1000) return
+        viewModelScope.launch {
+            val error = try {
+                val json = Backup.export(db, BuildConfig.VERSION_NAME)
+                withContext(Dispatchers.IO) { writeAutoBackup(tree, "SpendSense-Auto-${LocalDate.now()}.json", json) }
+                null
+            } catch (e: Exception) {
+                "Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu."
+            }
+            val ed = backupPrefs.edit()
+            if (error == null) {
+                ed.putLong("lastAuto", now).putLong("lastExport", now).remove("autoError")
+                _lastBackup.value = now
+            } else {
+                ed.putString("autoError", error)
+            }
+            ed.apply()
+            _auto.value = loadAutoState()
+        }
+    }
+
+    private fun writeAutoBackup(tree: Uri, fileName: String, json: String) {
+        val dc = android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID
+        val resolver = getApplication<Application>().contentResolver
+        val treeId = android.provider.DocumentsContract.getTreeDocumentId(tree)
+        val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
+        // Bisherige automatische Sicherungen auflisten (nur eigene Dateien "SpendSense-Auto-…")
+        val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
+        val own = mutableListOf<Pair<String, String>>() // name, documentId
+        resolver.query(children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, dc), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val n = c.getString(0) ?: continue
+                if (n.startsWith("SpendSense-Auto-") && n.endsWith(".json")) own += n to c.getString(1)
+            }
+        }
+        // Gleicher Tag: alte Datei ersetzen statt "(1)" anzuhängen
+        own.firstOrNull { it.first == fileName }?.let {
+            android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it.second))
+            own.remove(it)
+        }
+        val file = android.provider.DocumentsContract.createDocument(resolver, parent, "application/json", fileName)
+            ?: error("Datei konnte nicht angelegt werden")
+        resolver.openOutputStream(file, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: error("Datei konnte nicht geöffnet werden")
+        // Nur die neuesten 8 behalten (Name enthält das Datum, darum alphabetisch = zeitlich)
+        own.sortedByDescending { it.first }.drop(7).forEach {
+            runCatching { android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it.second)) }
+        }
+    }
+
     fun importFrom(uri: Uri) {
         viewModelScope.launch {
             _backupResult.value = try {

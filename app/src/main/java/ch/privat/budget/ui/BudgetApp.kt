@@ -99,7 +99,7 @@ fun BudgetApp() {
     }
 
     // Bitcoin-Kurs nur holen, wenn die App sichtbar wird (nie im Hintergrund)
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice(); vm.refreshToday() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice(); vm.refreshToday(); vm.autoBackupIfDue() }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
     androidx.compose.foundation.layout.Box {
