@@ -126,7 +126,7 @@ fun MonthBars(bars: List<MonthBar>) {
             }
         ) {
             val slot = size.width / bars.size
-            val barW = slot * 0.32f
+            val barW = minOf(slot * 0.32f, 14.dp.toPx())
             drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             bars.forEachIndexed { i, b ->
                 val x = i * slot + slot / 2

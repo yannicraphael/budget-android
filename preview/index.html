@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SpendSense Testversion</title>
-<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man erfasst Einnahmen und Ausgaben mit Kategorie, Datum und Notiz, erfasst Bitcoin-Käufe, sichert Daten, trägt einen Startsaldo ein und sieht Gesamtvermögen, Sparquote, Monatsbudgets pro Kategorie und eine Buchungsliste. Ruhiges Banking-App-Design in Nachtblau und Gold.">
+<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man erfasst Einnahmen und Ausgaben mit Kategorie, Datum und Notiz, erfasst Bitcoin-Käufe, sichert Daten, trägt einen Startsaldo ein und sieht Gesamtvermögen, Sparquote, Monatsbudgets pro Kategorie, Diagramme zu Ausgaben und Monatsverlauf und eine Buchungsliste. Ruhiges Banking-App-Design in Nachtblau und Gold.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -97,7 +97,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.10 (Etappe 5). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.11 (Etappe 6). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -169,7 +169,31 @@ return`<div class="top"><h2>Sparen</h2></div>
 <div style="display:flex;gap:24px;margin-top:16px;flex-wrap:wrap">${[["Einnahmen",inc],["Ausgaben",ex],...(bm?[["davon Bitcoin",bm]]:[])].map(([l,v])=>`<div><div style="font-size:12px;opacity:.7">${l}</div><b>${num(v)}</b></div>`).join("")}</div></div>
 <div class="sechead"><div class="sec">BUDGETS</div><button class="link" id="editcats">Bearbeiten</button></div>
 <div class="card" style="padding:8px 0">${bud.length?brow("Alle Budgets",bud.reduce((s,c)=>s+(sp[c.name]||0),0),bud.reduce((s,c)=>s+c.budget,0),1)+bud.map(c=>brow(c.name,sp[c.name]||0,c.budget)).join(""):`<div style="padding:12px 20px"><b>Noch keine Budgets</b><p style="color:var(--muted);font-size:14px">Lege fest, wie viel du pro Monat z. B. für Lebensmittel oder Restaurant ausgeben willst.</p><button class="link" id="editcats2" style="padding:0">Budgets festlegen</button></div>`}</div>
-${nob.length?`<div class="sec">AUSGABEN OHNE BUDGET</div><div class="card">${nob.map(([n,v])=>`<div class="mrow"><span>${esc(n)}</span><span>${chf(v)}</span></div>`).join("")}</div>`:""}`}};
+${nob.length?`<div class="sec">AUSGABEN OHNE BUDGET</div><div class="card">${nob.map(([n,v])=>`<div class="mrow"><span>${esc(n)}</span><span>${chf(v)}</span></div>`).join("")}</div>`:""}
+${charts(m)}`}};
+const PAL=["var(--navyish)","#D4AF37","#4C6A92","#B08D57","#8FA9C9","#2B3A5C","#C9D0DC"];
+let selBar=null;
+function charts(m){
+  let out="";const bc={};m.filter(b=>b.type==="EXPENSE").forEach(b=>{const k=b.cat||"Ausgabe";bc[k]=(bc[k]||0)+b.amount});
+  let it=Object.entries(bc).sort((a,b)=>b[1]-a[1]);if(it.length>7)it=[...it.slice(0,6),["Übrige",it.slice(6).reduce((s,x)=>s+x[1],0)]];
+  const tot=it.reduce((s,x)=>s+x[1],0)||1;
+  if(it.length){let a=0;const stops=it.map(([n,v],i)=>{const st=a;a+=v/tot*360;return`${PAL[i%7]} ${st}deg ${a-1.5}deg, transparent ${a-1.5}deg ${a}deg`}).join(",");
+    out+=`<div class="sec">WOFÜR GING DAS GELD WEG?</div><div class="card" style="padding:20px"><div style="width:180px;height:180px;margin:0 auto;border-radius:50%;background:conic-gradient(${stops});display:grid;place-items:center;-webkit-mask:radial-gradient(circle,transparent 62px,#000 63px);mask:radial-gradient(circle,transparent 62px,#000 63px)"></div>
+    <div style="text-align:center;margin-top:-112px;height:112px"><div style="font-size:12px;color:var(--muted)">Ausgaben</div><b>${num(tot)}</b></div>
+    ${it.map(([n,v],i)=>`<div class="mrow" style="padding:6px 0;align-items:center;gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:${PAL[i%7]};flex:none"></span><span style="flex:1">${esc(n)}</span><span style="color:var(--muted);font-size:12px">${Math.round(v*100/tot)} %</span><span>${num(v)}</span></div>`).join("")}</div>`}
+  const now=new Date(),ms=[];const first=entries().map(e=>e.date.slice(0,7)).sort()[0]||monthKey(today());
+  for(let i=11;i>=0;i--){const k=iso(new Date(now.getFullYear(),now.getMonth()-i,1)).slice(0,7);if(k>=first)ms.push(k)}
+  const bars=ms.map(k=>{const l=entries().filter(e=>monthKey(e.date)===k);return{k,inc:l.filter(e=>e.type==="INCOME").reduce((s,e)=>s+e.amount,0),ex:l.filter(e=>e.type==="EXPENSE").reduce((s,e)=>s+e.amount,0)}});
+  if(bars.some(b=>b.inc||b.ex)){const mx=Math.max(1,...bars.map(b=>Math.max(b.inc,b.ex)));const si=selBar===null||selBar>=bars.length?bars.length-1:selBar,sb=bars[si];
+    out+=`<div class="sec">LETZTE 12 MONATE</div><div class="card" style="padding:20px"><b>${monthName(sb.k)}</b>
+    <div style="display:flex;gap:16px;font-size:12px;color:var(--muted);margin:4px 0 12px;flex-wrap:wrap"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--navyish)"></span> Einnahmen ${num(sb.inc)}</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#D4AF37"></span> Ausgaben ${num(sb.ex)}</span></div>
+    <b style="color:${sb.inc-sb.ex>=0?"inherit":"#B4533A"}">Gespart ${chf(sb.inc-sb.ex)}</b>
+    <div style="display:flex;align-items:flex-end;height:160px;margin-top:12px;border-bottom:1px solid var(--line)">${bars.map((b,i)=>`<button data-bar="${i}" style="flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px;opacity:${i===si?1:.45}"><span style="width:32%;max-width:14px;height:${b.inc/mx*100}%;background:var(--navyish)"></span><span style="width:32%;max-width:14px;height:${b.ex/mx*100}%;background:#D4AF37"></span></button>`).join("")}</div>
+    <div style="display:flex;font-size:12px;color:var(--muted);margin-top:6px">${bars.map((b,i)=>`<span style="flex:1;text-align:center;${i===si?"color:var(--ink)":""}">${MON[+b.k.slice(5)-1][0]}</span>`).join("")}</div></div>`}
+  const bal=balance(),nw=bal+btcVal();
+  out+=`<div class="sec">GESAMTVERMÖGEN</div><div class="card" style="padding:20px;color:var(--muted);font-size:14px">Gesamtvermögen ${monthName(monthKey(today()))}: ${chf(nw)}. Ab nächstem Monat siehst du hier die Entwicklung als Kurve.</div>`;
+  return out;
+}
 let sm=monthKey(today()),ck="EXPENSE";
 function openCats(){
   const l=db.cats.filter(c=>c.kind===ck),vis=l.filter(c=>!c.hidden),hid=l.filter(c=>c.hidden);
@@ -284,7 +308,7 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="reset"){db=sample();store();close();render();toast("Beispieldaten wiederhergestellt")}
 });
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id==="gear"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.id==="editcats"||b.id==="editcats2")openCats();else if(b.id==="mprev"||b.id==="mnext"){const[y,mo]=sm.split("-").map(Number),d=new Date(y,mo-1+(b.id==="mprev"?-1:1),1);sm=iso(d).slice(0,7);render()}else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
+  if(b.id==="gear"||b.id==="bkhint")openSettings();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b);else if(b.dataset.x)openEdit(null,+b.dataset.x);else if(b.id==="btcopen")openDlg();else if(b.dataset.bar){selBar=+b.dataset.bar;const y=view.scrollTop;render();view.scrollTop=y}else if(b.id==="editcats"||b.id==="editcats2")openCats();else if(b.id==="mprev"||b.id==="mnext"){const[y,mo]=sm.split("-").map(Number),d=new Date(y,mo-1+(b.id==="mprev"?-1:1),1);sm=iso(d).slice(0,7);render()}else if(b.id==="btccard"&&!db.btc.length&&!db.btcOpen)openEdit(null,null,true);else if(b.id==="refresh")toast("In der Testversion gibt es nur einen Beispielkurs")});
 nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render();view.scrollTop=0}};
 fab.onclick=()=>openEdit(null);
 scrim.onclick=e=>{if(e.target===scrim)close()};
