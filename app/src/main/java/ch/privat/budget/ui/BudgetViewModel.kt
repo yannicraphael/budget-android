@@ -225,7 +225,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val lohnCat = salaryCategoryId(map, st.allCategories)
         val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
             .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
-            .mapValues { (_, l) -> l.sumOf { it.amount } }
+            // Wurde der 13. Monatslohn als Lohn gebucht, zählt im Dezember nur der halbe Betrag (sonst doppelt in der Projektion)
+            .mapValues { (m, l) -> l.sumOf { it.amount }.let { if (salary13 && m.monthValue == 12 && l.size >= 2) it / 2 else it } }
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         val base = PlanState(
