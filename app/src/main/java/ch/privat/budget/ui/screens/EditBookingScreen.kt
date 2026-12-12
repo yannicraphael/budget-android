@@ -252,7 +252,10 @@ fun EditBookingScreen(
                     }
                 } else if (amount != null) {
                     vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
-                    fromDue?.let { vm.handleDue(it, book = false) }
+                    fromDue?.let {
+                        if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
+                        vm.handleDue(it, book = false)
+                    }
                     onClose()
                 }
             },

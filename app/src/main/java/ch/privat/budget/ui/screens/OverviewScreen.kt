@@ -369,7 +369,9 @@ private fun DueRow(
             Column(Modifier.weight(1f)) {
                 Text(d.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    d.date.format(dueDateFmt) + if (btc) " · Betrag und Menge aus deiner Kauf-App" else "",
+                    d.date.format(dueDateFmt) +
+                        (if (btc) " · Betrag und Menge aus deiner Kauf-App" else "") +
+                        (if (d.more > 0) " · danach noch ${d.more} weitere" else ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

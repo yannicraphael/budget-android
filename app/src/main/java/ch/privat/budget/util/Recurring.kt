@@ -28,4 +28,25 @@ object Recurring {
     /** Letzter Wochentag (z. B. Freitag) am oder vor dem Datum. */
     fun lastWeekday(onOrBefore: LocalDate, weekday: DayOfWeek): LocalDate =
         onOrBefore.with(TemporalAdjusters.previousOrSame(weekday))
+
+    /**
+     * Lohnmonate, die noch offen sind: nach dem letzten erledigten Monat [done], Lohntag schon erreicht,
+     * höchstens [maxBack] Monate zurück (inkl. aktuellem Monat). Ohne [done] nur der aktuelle Monat.
+     */
+    fun openSalaryMonths(now: LocalDate, day: Int, done: YearMonth?, maxBack: Int = 3): List<YearMonth> {
+        val current = YearMonth.from(now)
+        val after = done ?: current.minusMonths(1)
+        return (maxBack - 1 downTo 0).map { current.minusMonths(it.toLong()) }
+            .filter { it.isAfter(after) && !salaryDate(it, day).isAfter(now) }
+    }
+
+    /**
+     * Kauftage (z. B. jeder Freitag) nach dem letzten erledigten [done] bis heute, höchstens [maxWeeks] zurück.
+     * Ohne [done] nur der letzte Kauftag.
+     */
+    fun openWeekdays(now: LocalDate, weekday: DayOfWeek, done: LocalDate?, maxWeeks: Int = 4): List<LocalDate> {
+        val last = lastWeekday(now, weekday)
+        val after = done ?: last.minusWeeks(1)
+        return (maxWeeks - 1 downTo 0).map { last.minusWeeks(it.toLong()) }.filter { it.isAfter(after) }
+    }
 }
