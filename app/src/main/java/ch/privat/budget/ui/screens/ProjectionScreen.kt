@@ -369,7 +369,7 @@ private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
                     Column(Modifier.weight(1f)) {
                         Text("Mit Durchschnitt rechnen", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            plan.salaryAverage?.let { "Schnitt deiner letzten 3 Lohnbuchungen: " + Money.format(it) + ". Gut, wenn dein Lohn schwankt." }
+                            plan.salaryAverage?.let { "Schnitt deiner letzten 3 Lohnmonate: " + Money.format(it) + ". Gut, wenn dein Lohn schwankt." }
                                 ?: "Sobald du Löhne erfasst hast, rechnet die Projektion mit deren Durchschnitt. Bis dahin mit dem Betrag oben.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
