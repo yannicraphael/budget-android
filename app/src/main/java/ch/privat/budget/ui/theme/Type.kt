@@ -23,7 +23,6 @@ private fun TextStyle.inter(weight: FontWeight = FontWeight.Normal, size: Int? =
         fontWeight = weight,
         fontSize = size?.sp ?: fontSize,
         letterSpacing = spacing.sp,
-        fontFeatureSettings = "tnum", // Ziffern gleich breit, Beträge stehen sauber untereinander
     )
 
 val AppTypography = Typography(

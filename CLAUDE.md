@@ -2,22 +2,25 @@
 
 Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisungen (unverändert) und die seither getroffenen Entscheidungen.
 
-## Getroffene Entscheidungen (Stand Etappe 6)
+## Getroffene Entscheidungen (Stand Etappe 7)
 
 - **Name:** SpendSense
 - **Farbschema:** Nachtblau (#14213D) mit Gold-Akzent (#D4AF37), hell mit viel Weissraum; dunkler Modus folgt der Systemeinstellung.
-- **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener „+“-Knopf zum Erfassen. Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
+- **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener runder „+“-Knopf zum Erfassen (nur auf Buchungen/Sparen; auf der Übersicht übernehmen das die Schnellaktionen). Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
+- **Design B „Kontrast“ (von Yannic gewählt, Dez. 2026, weil das alte Design „zu sehr nach KI-App“ aussah):** moderner Schweizer Banking-Stil. Übersicht: nachtblauer Kopf bis unter die Statusleiste mit „SpendSense“, Gesamtvermögen gross, goldene Zeile „CHF … gespart im <Monat>“, 4 runde Schnellaktionen mit feinem Rand (Erfassen, Bitcoin, Budget → Sparen, Sichern → Einstellungen). Darunter hellgraues Blatt (#F5F6F8) mit runden Ecken oben, weisse Karten (Radius 14 dp), Abschnittstitel in normaler Schreibweise (keine GROSSBUCHSTABEN), Buchungszeilen ohne farbige Kreise, feine Linien-Symbole (`ui/Icons.kt`), Navigationsleiste weiss ohne Pille. Schrift **Inter** (OFL, `res/font`, Lizenz in `assets/inter-license.txt`). Entwürfe im Design-Canvas „SpendSense Design-Vorschläge“ (slug 42e17cbb-e61f-4f65-9315-24e807a17405).
 - **Umfang vorerst:** Fokus auf Einnahmen/Ausgaben tracken, um das Sparen im Überblick zu behalten. Vorerst nur **ein Konto (Lohnkonto)** sichtbar; Datenmodell aber so, dass weitere Konten später ohne Datenverlust dazukommen können.
 - **Sparen-Bereich (Variante a, von Yannic gewählt):** Monatswahl, grosse Karte „Gespart im Monat“ mit Sparquote (Gespart/Einnahmen), darunter Budgets pro Kategorie als Balken (Navy < 80 %, Gold ab 80 %, Rot über 100 %), dann „Ausgaben ohne Budget“.
 - **Diagramme (im Bereich Sparen, unter den Budgets):** Ring Ausgaben nach Kategorie (gewählter Monat), Säulen Einnahmen/Ausgaben der letzten 12 Monate (antippbar), Linie Gesamtvermögen. Eigene Compose-Canvas-Diagramme, keine Bibliothek (`ui/screens/Charts.kt`). Vermögenskurve nutzt `btc_month_prices` (letzter Kurs je Monat, gespeichert bei jedem Kursabruf, ab Dez. 2026 – frühere Monate bewusst ohne Wert, so mit Yannic vereinbart).
 - **Kategorien/Budgets:** `categories.monthlyBudget` (Rappen, null = kein Budget, gleich für jeden Monat). Kategorien umbenennen, neu, ausblenden (`archived`) statt löschen.
 - **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Quelle: CoinGecko, Ersatz Kraken (`data/PriceService.kt`), Kurs-Cache in SharedPreferences. Neuer Kauf schlägt den CHF-Betrag des letzten Kaufs vor (Yannic kauft wöchentlich denselben Betrag). Startbestand (`isOpening = 1`) = Bitcoin von vor SpendSense, wird nicht vom Lohnkonto abgezogen, zählt aber zu Bestand/Investiert. Die Web-Vorschau nutzt einen festen Beispielkurs (Browser darf nichts laden). Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
+- **Sparprojektion 5 Jahre (Sparen → „In 5 Jahren“, `ui/screens/ProjectionScreen.kt`, Rechnung in `util/Projection.kt`):** fester Netto-Monatslohn + optional 13. Monatslohn im Dezember (Tabelle `settings`), Fixkosten-Liste (Tabelle `fixed_costs`: Name, Betrag pro Zahlung, Intervall 1/3/6/12 Monate, optionale Kategorie), übrige Ausgaben = Durchschnitt der letzten bis 3 abgeschlossenen Monate ohne Fixkosten-Kategorien (oder eigener Wert). Bitcoin: Bestand + wöchentlicher Kauf (letzter Betrag × 52/12 pro Monat) zum **heutigen Kurs**, keine Kursprognose. Keine Zinsen/Teuerung. Lohn/Fixkosten nur in der App, nie im Repo.
+- **Bitcoin-Kursquelle:** Yannic fragte nach Binance; Binance hat keinen direkten BTC/CHF-Markt (wäre Umrechnung über USD) → bei CoinGecko/Kraken geblieben, Binance nur auf seinen ausdrücklichen Wunsch.
 - **Datensicherung:** JSON-Datei (`data/Backup.kt`, Feld `format`) über die Android-Dateiauswahl; Import ersetzt alle Daten nach Rückfrage. Neue Tabellen/Spalten immer auch in Backup aufnehmen und beim Import optional lesen (ältere Sicherungen müssen einlesbar bleiben). Einstellungen hinter dem Zahnrad, Erinnerung auf der Übersicht nach 30 Tagen ohne Sicherung.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.13+, DB-Version 6).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
@@ -25,7 +28,7 @@ Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2),
 4. Datensicherung: Export/Import als Datei auf dem Handy
 5. Spar-Überblick pro Monat, Kategorien anpassbar, Monatsbudgets pro Kategorie mit Fortschritt
 6. Diagramme (Ausgaben nach Kategorie, Verlauf über Monate)
-7. Feinschliff Design, Icon, Wünsche aus Tests
+7. Feinschliff Design, Icon, Wünsche aus Tests (läuft: Design B und Sparprojektion umgesetzt; offen: eigenes App-Icon)
 
 ## Technische Regeln
 
