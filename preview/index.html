@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Neu: Automatische Sicherung (Zahnrad → Automatisch sichern). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Neu: Ersteinrichtung beim ersten Start (Zahnrad → «Ersteinrichtung ausprobieren»). Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -317,6 +317,26 @@ function openDlg(){const o=db.btcOpen;dialog(`<h3>Bitcoin-Startbestand</h3><p>Wi
 <input id="os" inputmode="decimal" placeholder="Menge in BTC" value="${o?bfmt(o.sats):""}"><input id="oc" inputmode="decimal" placeholder="Dafür bezahlt in CHF (freiwillig)" value="${o?num(o.chf):""}">
 <p style="font-size:12px">Leer lassen: Es zählt der heutige Wert.</p><div class="err" id="operr"></div>
 <div class="btns">${o?`<button class="red" data-a="opdel">Entfernen</button>`:""}<button data-a="close">Abbrechen</button><button data-a="opsave">Speichern</button></div>`)}
+let su={};
+function openSetup(){su={step:0,bal:"",sal:"",day:"",s13:false,btc:"",inv:"",wd:null,err:""};db={...sample(),salary:null,salDay:null,btcDay:null,fixed:[],btc:[],btcOpen:null,bookings:[],opening:0,lastBackup:null,autoFolder:null};store();drawSetup()}
+function drawSetup(){const S=5,st=su.step,dots=[...Array(S)].map((_,i)=>`<span style="width:${i===st?10:8}px;height:${i===st?10:8}px;border-radius:50%;background:${i<=st?"var(--navy)":"#D5D9E0"};display:inline-block"></span>`).join(""),
+ inp=(id,ph,v)=>`<input id="${id}" inputmode="decimal" placeholder="${ph}" value="${esc(v)}" style="width:100%;margin:0">`,t=x=>`<h2 style="margin:4px 0 0;font-size:24px">${x}</h2>`,p=x=>`<p style="color:var(--muted);margin:0;line-height:1.5">${x}</p>`;
+ const body=[
+  `<div style="width:64px;height:64px;border-radius:16px;background:var(--navy);display:grid;place-items:center;color:#D4AF37;font-size:34px;font-weight:600">S</div>${t("Willkommen bei SpendSense")}${p("In wenigen Schritten richtest du die App ein. Jeden Schritt kannst du überspringen und später ändern. Deine Daten bleiben nur auf diesem Handy.")}${p("Hast du SpendSense schon auf einem anderen Handy benutzt? Dann stelle deine Sicherung wieder her.")}`,
+  `${t("Dein Lohnkonto")}${p("Wie viel ist jetzt auf deinem Lohnkonto? Schau im E-Banking nach.")}${inp("subal","Aktueller Kontostand in CHF",su.bal)}`,
+  `${t("Dein Lohn")}${p("Für die Sparprojektion. Schwankt dein Lohn, trag den ungefähren Durchschnitt ein.")}${inp("susal","Monatslohn netto in CHF",su.sal)}${inp("suday","Lohntag im Monat, z. B. 22 (freiwillig)",su.day)}<p style="font-size:12px;color:var(--muted);margin:-6px 0 0">An diesem Tag erinnert dich die App. Fällt er aufs Wochenende, am Freitag davor.</p><button class="sw" role="switch" aria-checked="${su.s13}" data-su="s13">13. Monatslohn im Dezember<i></i></button>`,
+  `${t("Bitcoin")}${p("Hast du schon Bitcoin? Trag deinen heutigen Bestand ein. Er wird nicht vom Lohnkonto abgezogen. Kein Bitcoin? Einfach überspringen.")}${inp("subtc","Bestand in BTC, z. B. 0.05",su.btc)}${inp("suinv","Dafür bezahlt in CHF (freiwillig)",su.inv)}<p style="margin:0">An welchem Tag kaufst du jeweils?</p><div class="chips">${[null,1,2,3,4,5,6,7].map(d=>`<button data-suwd="${d??""}" aria-pressed="${su.wd===d}">${d?["Mo","Di","Mi","Do","Fr","Sa","So"][d-1]:"Keine Erinnerung"}</button>`).join("")}</div>`,
+  `${t("Automatisch sichern")}${p("Wähle einen Ordner. Danach sichert die App beim Öffnen selbst, höchstens einmal pro Woche. So geht bei einem Fehler nichts verloren.")}${db.autoFolder?`<b>Ordner: ${esc(db.autoFolder)}</b>`:""}<button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-su="folder">${db.autoFolder?"Anderen Ordner wählen":"Ordner wählen"}</button>${p("Fixkosten wie Miete oder Krankenkasse erfasst du danach unter Sparen → In 5 Jahren.")}`][st];
+ edit.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;padding:0 24px"><div style="display:flex;gap:6px;align-items:center;padding:56px 0 24px">${dots}</div><div style="flex:1;overflow-y:auto;display:grid;gap:14px;align-content:start">${body}<div class="err">${su.err}</div></div>
+ <div style="display:grid;gap:8px;padding:16px 0 24px">${st===0?`<button class="save" style="margin:0" data-su="next">Neu beginnen</button><button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-su="restore">Sicherung wiederherstellen</button>`
+ :`<button class="save" style="margin:0" data-su="save">${st===S-1?"Fertig":"Weiter"}</button><div style="display:flex;justify-content:space-between"><button class="link" data-su="back">Zurück</button>${st<S-1?`<button class="link" style="color:var(--muted)" data-su="next">Überspringen</button>`:""}</div>`}</div></div>`;
+ edit.classList.add("on");fab.style.display=nav.style.display="none";f={settings:1};phone.classList.remove("navytop")}
+function suNext(){su.err="";if(su.step<4){su.step++;drawSetup()}else{closeEdit();toast("Eingerichtet")}}
+function suSave(){const v=$,r=x=>x.trim()?parse(x):0;
+ if(su.step===1&&su.bal.trim()){const x=parse(su.bal);if(x===null){su.err="Bitte einen gültigen Betrag eingeben, z. B. 2500.00";return drawSetup()}db.opening=x}
+ if(su.step===2&&(su.sal.trim()||su.day.trim())){const x=r(su.sal),d=su.day.trim()?+su.day:null;if(x===null){su.err="Bitte einen gültigen Betrag eingeben, z. B. 5200.00";return drawSetup()}if(d!==null&&!(d>=1&&d<=31)){su.err="Bitte einen Tag zwischen 1 und 31 eingeben";return drawSetup()}db.salary=x;db.s13=su.s13;db.salDay=d;if(d){const n=new Date();db.salDone=salDate(n.getFullYear(),n.getMonth(),d)<=today()?today().slice(0,7):iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7)}}
+ if(su.step===3){if(su.btc.trim()){const q=bparse(su.btc),c=su.inv.trim()?parse(su.inv):0;if(!(q>0)||c===null){su.err="Bitte die Menge so eingeben: 0.05";return drawSetup()}db.btcOpen={sats:q,chf:c}}if(su.wd){db.btcDay=su.wd;db.btcDone=lastWd(su.wd)}}
+ store();suNext()}
 function openSettings(){
   const lb=db.lastBackup?new Date(db.lastBackup).toLocaleString("de-CH",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):"noch nie";
   edit.innerHTML=`<div class="ebar"><button data-a="cancel">Zurück</button><h3>Einstellungen</h3></div><div style="overflow-y:auto;flex:1">
@@ -329,7 +349,7 @@ function openSettings(){
   <div class="sec">Erinnerungen</div><div class="card" style="padding:16px"><b>Bitcoin-Kauf</b><p style="color:var(--muted);font-size:13px;margin:4px 0 8px">An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Sparprojektion ein.</p><div class="chips">${[null,1,2,3,4,5,6,7].map(d=>`<button data-bwd="${d??""}" aria-pressed="${(db.btcDay||null)===d}">${d?["Mo","Di","Mi","Do","Fr","Sa","So"][d-1]:"Aus"}</button>`).join("")}</div></div>
   <div class="sec">Sicherheit</div><div class="card"><button class="sw" role="switch" aria-checked="${!!db.lock}" data-a="lock" style="padding:16px"><span>App-Sperre<small style="display:block;color:var(--muted);font-size:13px">Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren. Im App-Wechsler sind deine Beträge dann verborgen, Bildschirmfotos der App sind nicht möglich.</small></span><i></i></button></div>
   <div class="sec">Über die App</div><div class="card" style="padding:20px"><b>SpendSense, Testversion Daueraufträge</b><p style="color:var(--muted);font-size:14px;margin:6px 0 0">Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.</p><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Schrift: Inter, SIL Open Font License 1.1.</p>
-  <button class="link" style="padding:12px 0 0" data-a="reset2">Beispieldaten der Testversion zurücksetzen</button></div></div>`;
+  <button class="link" style="padding:12px 0 0" data-a="reset2">Beispieldaten der Testversion zurücksetzen</button><br><button class="link" style="padding:12px 0 0" data-a="setup">Ersteinrichtung ausprobieren (leert die Testdaten)</button></div></div>`;
   edit.classList.add("on");fab.style.display=nav.style.display="none";f={settings:1};phone.classList.remove("navytop");
 }
 let f={};
@@ -385,8 +405,11 @@ function drawEdit(){
 }
 function closeEdit(){edit.classList.remove("on");fab.style.display=nav.style.display="";render()}
 const navTo=t=>{cur=t;render();view.scrollTop=0};
-edit.addEventListener("input",e=>{if(e.target.id==="amt")f.amt=e.target.value;if(e.target.id==="nt")f.note=e.target.value;if(e.target.id==="dt"&&e.target.value)f.date=e.target.value;if(e.target.id==="sats")f.sats=e.target.value;if(e.target.id==="amt"&&f.kind==="BTC"&&((parse(f.amt)||0)>0)!==!!edit.querySelector('[data-a="est"]')){const p=e.target.selectionStart;drawEdit();const a=$("amt");a.focus();a.setSelectionRange(p,p)}});
+edit.addEventListener("input",e=>{{const m={subal:"bal",susal:"sal",suday:"day",subtc:"btc",suinv:"inv"}[e.target.id];if(m)su[m]=e.target.value}if(e.target.id==="amt")f.amt=e.target.value;if(e.target.id==="nt")f.note=e.target.value;if(e.target.id==="dt"&&e.target.value)f.date=e.target.value;if(e.target.id==="sats")f.sats=e.target.value;if(e.target.id==="amt"&&f.kind==="BTC"&&((parse(f.amt)||0)>0)!==!!edit.querySelector('[data-a="est"]')){const p=e.target.selectionStart;drawEdit();const a=$("amt");a.focus();a.setSelectionRange(p,p)}});
 edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.su){const k=b.dataset.su;if(k==="next")suNext();else if(k==="back"){su.err="";su.step--;drawSetup()}else if(k==="save")suSave();else if(k==="s13"){su.s13=!su.s13;drawSetup()}else if(k==="folder"){db.autoFolder="Documents/SpendSense";db.lastAuto=db.lastBackup=Date.now();store();drawSetup()}else if(k==="restore"){db=sample();store();closeEdit();toast("In der App öffnet sich die Dateiauswahl. Hier: Beispieldaten geladen.")}return}
+  if(b.dataset.suwd!==undefined){su.wd=b.dataset.suwd?+b.dataset.suwd:null;drawSetup();return}
+  if(b.dataset.a==="setup"){openSetup();return}
   if(b.dataset.k&&b.dataset.k!==f.kind){f.kind=b.dataset.k;f.cat=null;if(f.kind==="BTC"&&!f.amt)f.amt=lastBtc();drawEdit()}
   else if(b.dataset.a==="est"){f.sats=bfmt(Math.floor(parse(f.amt)*1e8/PRICE));drawEdit()}
   else if(b.dataset.c){f.cat=f.cat===b.dataset.c?null:b.dataset.c;drawEdit()}

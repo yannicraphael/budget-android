@@ -61,6 +61,18 @@ fun BudgetApp() {
     val plan by vm.plan.collectAsStateWithLifecycle()
     val hideAmounts by vm.hideAmounts.collectAsStateWithLifecycle()
     val due by vm.due.collectAsStateWithLifecycle()
+    val setupDone by vm.setupDone.collectAsStateWithLifecycle()
+    val settingsMap by vm.settingsMap.collectAsStateWithLifecycle()
+
+    // Ersteinrichtung nur bei einer ganz leeren App. Einmal gestartet, bleibt sie offen bis "Fertig".
+    val freshApp = state.loaded && state.entries.isEmpty() && (state.account?.openingBalance ?: 0L) == 0L &&
+        state.btcOpening == null && settingsMap[ch.privat.budget.data.SettingKeys.SALARY] == null
+    var setupActive by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(state.loaded, freshApp, setupDone) {
+        if (state.loaded && !setupDone && !setupActive) {
+            if (freshApp) setupActive = true else vm.finishSetup() // bestehende Installation: nie zeigen
+        }
+    }
 
     // App-Sperre: beim Start und nach mehr als 2 Minuten im Hintergrund
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -93,7 +105,7 @@ fun BudgetApp() {
         SideEffect {
             val window = (view.context as Activity).window
             val c = WindowCompat.getInsetsController(window, view)
-            c.isAppearanceLightStatusBars = !onOverview && !locked
+            c.isAppearanceLightStatusBars = (!onOverview || setupActive) && !locked
             c.isAppearanceLightNavigationBars = true
         }
     }
@@ -207,6 +219,25 @@ fun BudgetApp() {
                 )
             }
         }
+    }
+    if (setupActive && !setupDone) ch.privat.budget.ui.screens.SetupScreen(vm) { vm.finishSetup(); setupActive = false }
+    // Ergebnis einer Wiederherstellung aus der Ersteinrichtung (in den Einstellungen zeigt der Bildschirm es selbst)
+    val backupResult by vm.backupResult.collectAsStateWithLifecycle()
+    if (current?.route != "settings") backupResult?.let { r ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = vm::clearBackupResult,
+            confirmButton = { androidx.compose.material3.TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
+            title = { Text(if (r is BudgetViewModel.BackupResult.Failed) "Hat nicht geklappt" else "Wiederhergestellt") },
+            text = {
+                Text(
+                    when (r) {
+                        is BudgetViewModel.BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
+                        is BudgetViewModel.BackupResult.Failed -> r.message + " Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen."
+                        is BudgetViewModel.BackupResult.Exported -> "Gesichert."
+                    }
+                )
+            },
+        )
     }
     if (locked) ch.privat.budget.ui.screens.LockScreen(lockMessage) { unlock() }
     }
