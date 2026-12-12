@@ -10,7 +10,10 @@ val ciVersionName = (project.findProperty("versionName") as String?) ?: "0.0.$ci
 
 android {
     namespace = "ch.privat.budget"
-    compileSdk = 37
+    // Neue Compose-Bibliotheken verlangen Android 37.1 zum Kompilieren (ändert nichts am Verhalten der App, das steuert targetSdk)
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // NIE ÄNDERN: sonst lässt sich die App nicht mehr über die alte Version installieren.
