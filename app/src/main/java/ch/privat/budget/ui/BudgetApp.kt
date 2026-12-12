@@ -96,6 +96,7 @@ fun BudgetApp() {
                     onOpen = { openEntry(it) },
                     onAddBtc = { openNew(btc = true) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
+                    onSaveBtcOpening = vm::saveBtcOpening,
                     onShowAll = {
                         navController.navigate(Tab.Bookings.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }

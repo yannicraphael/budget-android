@@ -61,6 +61,7 @@ data class UiState(
     val btcInvested: Long = 0,
     val btcCount: Int = 0,
     val lastBtcAmount: Long? = null,
+    val btcOpening: BtcPurchase? = null,
     val price: PriceState = PriceState(),
 ) {
     /** Wert des Bitcoin-Bestands in Rappen, null wenn noch nie ein Kurs geladen wurde */
@@ -83,7 +84,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     ) { accounts, bookings, categories, btc, price ->
         val account = accounts.firstOrNull()
         val own = bookings.filter { it.accountId == account?.id }
-        val ownBtc = btc.filter { it.accountId == account?.id }
+        val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
         val entries = (
             own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note) } +
                 ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, "Bitcoin-Kauf", it.note, it.sats) }
@@ -104,7 +105,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             btcSats = btc.sumOf { it.sats },
             btcInvested = btc.sumOf { it.chfAmount },
             btcCount = btc.size,
-            lastBtcAmount = btc.firstOrNull()?.chfAmount,
+            lastBtcAmount = btc.firstOrNull { !it.isOpening }?.chfAmount,
+            btcOpening = btc.firstOrNull { it.isOpening },
             price = price,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -160,6 +162,21 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 val old = db.btc().get(id) ?: return@launch
                 db.btc().update(old.copy(chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim()))
+            }
+        }
+    }
+
+    /** Startbestand setzen/ändern. sats <= 0 entfernt ihn. */
+    fun saveBtcOpening(sats: Long, chf: Long) {
+        viewModelScope.launch {
+            val accountId = accountId() ?: return@launch
+            val old = db.btc().opening()
+            when {
+                sats <= 0 -> old?.let { db.btc().delete(it.id) }
+                old == null -> db.btc().insert(
+                    BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = LocalDate.now().toEpochDay(), note = "Startbestand", isOpening = true)
+                )
+                else -> db.btc().update(old.copy(chfAmount = chf, sats = sats))
             }
         }
     }

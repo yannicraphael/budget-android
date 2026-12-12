@@ -1,5 +1,6 @@
 package ch.privat.budget.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -93,4 +94,6 @@ data class BtcPurchase(
     val date: Long,
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    /** true = Startbestand (vor SpendSense gekauft), wird NICHT vom Lohnkonto abgezogen */
+    @ColumnInfo(defaultValue = "0") val isOpening: Boolean = false,
 )

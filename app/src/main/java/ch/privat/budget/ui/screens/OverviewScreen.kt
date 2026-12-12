@@ -55,9 +55,11 @@ fun OverviewScreen(
     onShowAll: () -> Unit,
     onAddBtc: () -> Unit,
     onRefreshPrice: () -> Unit,
+    onSaveBtcOpening: (Long, Long) -> Unit,
 ) {
     var showInfo by remember { mutableStateOf(false) }
     var editBalance by remember { mutableStateOf(false) }
+    var editBtcOpening by remember { mutableStateOf(false) }
     val account = state.account
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -125,7 +127,7 @@ fun OverviewScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
+        BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice, onEditOpening = { editBtcOpening = true })
 
         SectionLabel(Dates.month(YearMonth.now()))
         Card(
@@ -174,6 +176,15 @@ fun OverviewScreen(
         )
     }
 
+    if (editBtcOpening) {
+        BtcOpeningDialog(
+            current = state.btcOpening,
+            priceRappenPerBtc = state.price.price?.rappenPerBtc,
+            onDismiss = { editBtcOpening = false },
+            onSave = onSaveBtcOpening,
+        )
+    }
+
     if (showInfo) {
         AlertDialog(
             onDismissRequest = { showInfo = false },
@@ -214,7 +225,7 @@ private fun MonthRow(label: String, amount: Long, emphasize: Boolean = false) {
 private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
 
 @Composable
-private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit) {
+private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit, onEditOpening: () -> Unit) {
     val price = state.price
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { if (state.btcCount == 0) onAddBtc() },
@@ -239,7 +250,7 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
             if (state.btcCount == 0) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Noch keine Käufe. Tippe hier, um deinen ersten Bitcoin-Kauf zu erfassen.",
+                    "Noch keine Käufe. Tippe hier, um deinen ersten Bitcoin-Kauf zu erfassen, oder trage unten deinen bisherigen Bestand ein.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -263,7 +274,14 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                     }
                 }
             }
-            HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            val opening = state.btcOpening
+            TextButton(onClick = onEditOpening, modifier = Modifier.padding(top = 4.dp)) {
+                Text(
+                    if (opening == null) "Bisherigen Bestand eintragen"
+                    else "Startbestand " + Btc.format(opening.sats) + " ändern"
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val p = price.price
                 Text(
