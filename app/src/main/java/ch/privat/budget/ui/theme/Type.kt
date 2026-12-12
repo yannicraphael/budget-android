@@ -23,6 +23,10 @@ private fun TextStyle.inter(weight: FontWeight = FontWeight.Normal, size: Int? =
         fontWeight = weight,
         fontSize = size?.sp ?: fontSize,
         letterSpacing = spacing.sp,
+        // Saubere deutsche Worttrennung statt abgeschnittener oder umbrechender Wörter mitten im Wort
+        localeList = androidx.compose.ui.text.intl.LocaleList("de-CH"),
+        hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
+        lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
     )
 
 val AppTypography = Typography(

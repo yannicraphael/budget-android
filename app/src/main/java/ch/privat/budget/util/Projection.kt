@@ -32,12 +32,19 @@ object Projection {
         val fixedEnding: List<Pair<Long, YearMonth>> = emptyList(),
         /** Annahme: Lohnerhöhung pro Jahr in Prozent, jeweils ab Januar */
         val salaryRaisePct: Double = 0.0,
-        /** Annahme: Bitcoin-Kurs pro Jahr in Prozent */
-        val btcGrowthPct: Double = 0.0,
+        /**
+         * Annahme (Yannics Wunsch): Bitcoin-Kurs am Ende der Projektion in Rappen pro BTC. null = heutiger Kurs bleibt.
+         * Der Kurs wird dazwischen gleichmässig angenähert; Käufe unterwegs bekommen so mehr oder weniger Bitcoin.
+         */
+        val btcPriceEnd: Long? = null,
+        /** Heutiger Kurs (Rappen pro BTC), nötig für btcPriceEnd */
+        val btcPriceNow: Long? = null,
         /** Jährlicher Bonus (Rappen), 0 = keiner (B24) */
         val bonus: Long = 0,
         /** Monat des Bonus, 1 = Januar … 12 = Dezember */
         val bonusMonth: Int = 4,
+        /** Fixkosten einzeln: dann zählt jede im Monat ihrer Zahlung (jährliche nur einmal im Jahr) statt gleichmässig verteilt */
+        val fixedCosts: List<ch.privat.budget.data.FixedCost>? = null,
     )
 
     data class Point(val month: YearMonth, val cash: Long, val btc: Long) {
@@ -50,14 +57,24 @@ object Projection {
         var cash = i.cash
         var btc = i.btcValue
         out += Point(i.start, cash, btc)
-        val btcFactor = Math.pow(1 + i.btcGrowthPct / 100, 1.0 / 12)
+        val now = i.btcPriceNow?.takeIf { it > 0 }
+        val target = i.btcPriceEnd?.takeIf { it > 0 && now != null }
+        // Mit Zielkurs in Bitcoin-Menge rechnen (Satoshi als Kommazahl), sonst wie bisher in Franken zum heutigen Kurs
+        var sats = if (target != null) i.btcValue.toDouble() * Btc.SATS_PER_BTC / now!! else 0.0
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
             val salary = Math.round(i.salary * Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble()))
             val income = salary + (if (i.salary13 && m.monthValue == 12) salary else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
-            val fixed = i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first }
+            val fixed = i.fixedCosts?.let { FixedSchedule.totalIn(it, m) }
+                ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
-            btc = Math.round(btc * btcFactor) + i.btcPerMonth
+            if (target != null) {
+                val price = now!! + (target - now).toDouble() * k / i.months
+                sats += i.btcPerMonth * Btc.SATS_PER_BTC / price
+                btc = Math.round(sats * price / Btc.SATS_PER_BTC)
+            } else {
+                btc += i.btcPerMonth
+            }
             out += Point(m, cash, btc)
         }
         return out

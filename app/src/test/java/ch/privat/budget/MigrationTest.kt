@@ -121,4 +121,17 @@ class MigrationTest {
         assertEquals(1L, count(db, "SELECT COUNT(*) FROM fixed_costs WHERE endMonth IS NULL AND dueDay = 1 AND nextDue = 20000"))
         db.close()
     }
+
+    @Test
+    fun btcFromVersion8StaysPurchase() {
+        createOld("v8.db", 8) { d ->
+            d.execSQL("INSERT INTO accounts VALUES (1, 'Lohnkonto', 'CHECKING', 0, 0, 0)")
+            d.execSQL("INSERT INTO btc_purchases VALUES (1, 1, 10000, 100000, 20000, '', 1700000000000, 0)")
+        }
+        val db = openCurrent("v8.db")
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM btc_purchases WHERE isSale = 0"))
+        assertEquals(0L, count(db, "SELECT COUNT(*) FROM savings_goals"))
+        assertEquals(0L, count(db, "SELECT COUNT(*) FROM favorites"))
+        db.close()
+    }
 }

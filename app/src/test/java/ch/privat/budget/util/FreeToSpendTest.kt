@@ -1,0 +1,38 @@
+package ch.privat.budget.util
+
+import ch.privat.budget.data.FixedCost
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+
+class FreeToSpendTest {
+    @Test fun paydayMovesToFridayAndNextMonth() {
+        // 22. Nov. 2026 ist ein Sonntag -> Freitag 20.
+        assertEquals(LocalDate.of(2026, 11, 20), FreeToSpend.nextPayday(LocalDate.of(2026, 11, 5), 22))
+        // Lohntag heute -> nächster Monat (22. Dez. 2026 ist ein Dienstag)
+        assertEquals(LocalDate.of(2026, 12, 22), FreeToSpend.nextPayday(LocalDate.of(2026, 11, 20), 22))
+    }
+
+    @Test fun subtractsFixedBtcAndGoals() {
+        val today = LocalDate.of(2026, 12, 12) // Samstag
+        val rent = FixedCost(id = 1, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = null,
+            dueDay = 15, nextDue = LocalDate.of(2026, 12, 15).toEpochDay())
+        val noDay = FixedCost(id = 2, name = "Abo", amount = 1_000, intervalMonths = 1, categoryId = null)
+        val r = FreeToSpend.compute(
+            today = today, balance = 300_000, salaryDay = 22, fixed = listOf(rent, noDay),
+            btcWeekday = 5, btcDone = LocalDate.of(2026, 12, 11), btcAmount = 10_200, reserved = 20_000,
+        )
+        assertEquals(LocalDate.of(2026, 12, 22), r.payday)
+        assertEquals(150_000L, r.fixed)
+        assertEquals(1, r.btcCount) // Freitag 18.
+        assertEquals(300_000L - 150_000 - 10_200 - 20_000, r.free)
+        assertEquals(10L, r.days)
+    }
+
+    @Test fun endedFixedCostNotCounted() {
+        val loan = FixedCost(id = 1, name = "Kredit", amount = 50_000, intervalMonths = 1, categoryId = null,
+            dueDay = 1, nextDue = LocalDate.of(2027, 1, 1).toEpochDay(), endMonth = "2026-12")
+        val r = FreeToSpend.compute(LocalDate.of(2026, 12, 23), 100_000, 22, listOf(loan), null, null, null, 0)
+        assertEquals(0L, r.fixed)
+    }
+}

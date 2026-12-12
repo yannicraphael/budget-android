@@ -1,0 +1,228 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.ui.EntryType
+import ch.privat.budget.ui.LocalHideAmounts
+import ch.privat.budget.ui.PlanState
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.money
+import ch.privat.budget.ui.theme.Gold
+import ch.privat.budget.ui.theme.Navy
+import ch.privat.budget.ui.theme.OnNavyMuted
+import ch.privat.budget.ui.theme.Positive
+import ch.privat.budget.util.Dates
+import ch.privat.budget.util.YearPlan
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Betrag in ganzen Franken für die enge Jahrestabelle, z. B. 5'200 */
+@Composable
+private fun fr(rappen: Long): String {
+    if (LocalHideAmounts.current) return "••••"
+    val f = Math.round(rappen / 100.0)
+    val g = kotlin.math.abs(f).toString().reversed().chunked(3).joinToString("'").reversed()
+    return (if (f < 0) "-" else "") + g
+}
+
+/** Jahresansicht: Januar bis Dezember, vergangen gebucht, kommend geplant. */
+@Composable
+fun YearScreen(state: UiState, plan: PlanState, onOpenProjection: () -> Unit, onBack: () -> Unit) {
+    val today = LocalDate.now()
+    var year by rememberSaveable { mutableIntStateOf(today.year) }
+    var open by rememberSaveable { mutableStateOf<String?>(today.let { YearMonth.from(it).toString() }) }
+    val bookings = remember(state.entries) {
+        state.entries.map {
+            YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale)
+        }
+    }
+    val p = if (plan.ready) YearPlan.Plan(
+        salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
+        fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
+    ) else null
+    val months = remember(year, bookings, p) { YearPlan.compute(year, today, bookings, p) }
+    val total = months.sumOf { it.savedForYear }
+    val soFar = months.filter { it.kind == YearPlan.Kind.PAST }.sumOf { it.saved }
+    val hasFuture = months.any { it.kind != YearPlan.Kind.PAST }
+
+    Column(Modifier.fillMaxSize()) {
+        CenterAlignedTopAppBar(
+            title = { Text("Jahresübersicht", style = MaterialTheme.typography.titleMedium) },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { year-- }) { Text("‹ ${year - 1}") }
+                Text("$year", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                TextButton(onClick = { year++ }, enabled = year < today.year + 4) { Text("${year + 1} ›") }
+            }
+
+            // Jahrestotal
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .background(Navy, RoundedCornerShape(20.dp)).padding(24.dp),
+            ) {
+                Text(
+                    if (!hasFuture) "Gespart im Jahr $year" else if (p == null) "Bisher gespart $year" else "Gespart $year, voraussichtlich",
+                    style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
+                )
+                Spacer(Modifier.height(8.dp))
+                FitText(money(if (p == null) soFar else total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                if (hasFuture && p != null && months.any { it.kind == YearPlan.Kind.PAST }) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Bis Ende " + Dates.month(YearMonth.from(today).minusMonths(1)).substringBefore(" ") + " gebucht: " + money(soFar),
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
+                    )
+                }
+            }
+            if (hasFuture && p == null) {
+                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenProjection) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Kommende Monate planen", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Trag unter Sparprojektion deinen Monatslohn und deine Fixkosten ein. Dann zeigt die Jahresübersicht auch die kommenden Monate.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // Tabelle
+            Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp)) {
+                val st = MaterialTheme.typography.labelSmall
+                val c = MaterialTheme.colorScheme.onSurfaceVariant
+                Text("Monat", style = st, color = c, modifier = Modifier.width(48.dp))
+                Text("Ein", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text("Aus", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text("Gespart", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+            AppCard {
+                months.forEachIndexed { i, m ->
+                    if (i > 0) RowDivider()
+                    MonthLine(m, p != null, open == m.month.toString()) {
+                        open = if (open == m.month.toString()) null else m.month.toString()
+                    }
+                }
+            }
+            Text(
+                "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt. " +
+                    "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, onClick: () -> Unit) {
+    val current = m.kind == YearPlan.Kind.CURRENT
+    val future = m.kind == YearPlan.Kind.FUTURE
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = m.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, Locale.GERMAN).take(3)
+    // Kommende Monate etwas heller, der laufende mit goldenem Strich markiert
+    val color = if (future) muted else MaterialTheme.colorScheme.onSurface
+    val showPlan = m.kind != YearPlan.Kind.PAST && planned
+    val inc = if (showPlan) m.planIncome else m.income
+    val exp = if (showPlan) m.planExpenses else m.expenses
+    val saved = inc - exp
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick)) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(if (current) Gold else Color.Transparent))
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    name, style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = color,
+                    modifier = Modifier.width(48.dp),
+                )
+                val st = MaterialTheme.typography.bodyMedium
+                // Vergangene Monate ohne Buchung (vor SpendSense) und kommende ohne Plan: Strich statt Nullen
+                val empty = (m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L) || (future && !planned)
+                if (empty) {
+                    Text("–", style = st, color = muted, modifier = Modifier.weight(3f), textAlign = TextAlign.End)
+                } else {
+                    Text(fr(inc), style = st, color = color, modifier = Modifier.weight(1f), textAlign = TextAlign.End, maxLines = 1)
+                    Text(fr(exp), style = st, color = color, modifier = Modifier.weight(1f), textAlign = TextAlign.End, maxLines = 1)
+                    Text(
+                        fr(saved), style = st, fontWeight = FontWeight.Medium, maxLines = 1,
+                        color = if (saved < 0) MaterialTheme.colorScheme.error else if (future) muted else Positive,
+                        modifier = Modifier.weight(1f), textAlign = TextAlign.End,
+                    )
+                }
+            }
+            if (current) Text(if (planned) "heute · geplant" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = Gold)
+            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned)
+        }
+    }
+}
+
+@Composable
+private fun MonthDetails(m: YearPlan.Month, planned: Boolean) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(start = 48.dp, top = 8.dp)) {
+        if (m.kind != YearPlan.Kind.FUTURE) {
+            Text(if (m.kind == YearPlan.Kind.CURRENT) "Bisher gebucht" else "Gebucht", style = MaterialTheme.typography.labelMedium, color = muted)
+            DetailLine("Einnahmen", m.income, "+")
+            DetailLine("Ausgaben", m.expenses, "-")
+            if (m.btc != 0L) DetailLine(if (m.btc > 0) "In Bitcoin angelegt, Teil vom Gesparten" else "Aus Bitcoin verkauft", kotlin.math.abs(m.btc))
+        }
+        if (m.kind != YearPlan.Kind.PAST && planned) {
+            if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))
+            Text("Geplant", style = MaterialTheme.typography.labelMedium, color = muted)
+            DetailLine("Lohn und Bonus", m.planIncome, "+")
+            m.fixedItems.forEach { (n, a, sched) -> DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
+            DetailLine("Übrige Ausgaben", m.planVariable, "-")
+            if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan, Teil vom Gesparten", m.planBtc)
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, amount: Long, sign: String = "") {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text(sign + money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
+    }
+}

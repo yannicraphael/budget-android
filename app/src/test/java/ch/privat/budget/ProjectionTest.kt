@@ -74,10 +74,21 @@ class ProjectionTest {
         assertEquals(plain[1].cash + 50_000, r[1].cash)
     }
 
-    @Test fun btcGrowthCompoundsOverYear() {
-        val r = Projection.run(base.copy(btcGrowthPct = 100.0, btcPerMonth = 0))
-        // Ohne Käufe verdoppelt sich der Wert in 12 Monaten (Rundung: höchstens ein paar Rappen)
-        assertEquals(100_000.0, r[12].btc.toDouble(), 20.0)
+    @Test fun btcTargetPriceOnlyEndCounts() {
+        // Ohne Käufe: Wert am Ende = Bestand zum Zielkurs (heute 50'000, Ziel 100'000 -> doppelt)
+        val r = Projection.run(base.copy(btcPerMonth = 0, btcPriceNow = 5_000_000, btcPriceEnd = 10_000_000))
+        assertEquals(base.btcValue * 2.0, r.last().btc.toDouble(), 5.0)
+        // Ohne Zielkurs bleibt alles wie heute
+        val plain = Projection.run(base.copy(btcPerMonth = 0))
+        assertEquals(base.btcValue, plain.last().btc)
+    }
+
+    @Test fun btcTargetPriceBuysGetFewerCoinsWhenRising() {
+        // Steigender Kurs: monatliche Käufe sind am Ende mehr wert als eingezahlt, aber weniger als alles zum Zielkurs gekauft
+        val r = Projection.run(base.copy(btcValue = 0, btcPerMonth = 10_000, btcPriceNow = 5_000_000, btcPriceEnd = 10_000_000))
+        val paid = 10_000L * base.months
+        org.junit.Assert.assertTrue(r.last().btc > paid)
+        org.junit.Assert.assertTrue(r.last().btc < paid * 2)
     }
 
     @Test fun bonusOnlyInItsMonth() {

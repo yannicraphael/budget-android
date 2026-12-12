@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class, BtcMonthPrice::class, FixedCost::class, Setting::class],
-    version = 8,
+    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class, BtcMonthPrice::class, FixedCost::class, Setting::class, SavingsGoal::class, Favorite::class],
+    version = 9,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -20,6 +20,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun btcMonthPrices(): BtcMonthPriceDao
     abstract fun fixedCosts(): FixedCostDao
     abstract fun settings(): SettingDao
+    abstract fun goals(): SavingsGoalDao
+    abstract fun favorites(): FavoriteDao
 
     companion object {
         // Neue Versionen: hier Migrationen ergänzen (MIGRATION_1_2 usw.). Nie Daten löschen.
@@ -89,7 +91,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        /** Version 8 -> 9: Bitcoin-Verkauf (F12), Sparziele (B27) und Favoriten (B30). Bestehende Käufe bleiben Käufe. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `btc_purchases` ADD COLUMN `isSale` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `savings_goals` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`target` INTEGER NOT NULL, `saved` INTEGER NOT NULL, `targetMonth` TEXT, `sortOrder` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `favorites` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, " +
+                        "`categoryId` INTEGER, `amount` INTEGER NOT NULL, `note` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_favorites_categoryId` ON `favorites` (`categoryId`)")
+            }
+        }
+
+        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "spendsense.db")

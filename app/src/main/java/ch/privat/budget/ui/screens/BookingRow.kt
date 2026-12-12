@@ -25,7 +25,7 @@ import ch.privat.budget.util.Money
 /** Eine Bewegung: Titel, darunter Datum/Kategorie, rechts der Betrag. */
 @Composable
 fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
-    val income = e.type == EntryType.INCOME
+    val income = e.type == EntryType.INCOME || e.sale
     val btc = e.type == EntryType.BTC
     val hide = LocalHideAmounts.current
     Row(
@@ -36,7 +36,7 @@ fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
             Text(e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
                 subtitle,
-                if (btc) (if (hide) "•••• BTC" else Btc.format(e.sats)) else null,
+                if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
                 e.note.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
             if (sub.isNotEmpty()) {

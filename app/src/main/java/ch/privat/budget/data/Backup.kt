@@ -39,7 +39,7 @@ object Backup {
         root.put("btcPurchases", JSONArray(db.btc().all().map {
             JSONObject().put("id", it.id).put("accountId", it.accountId).put("chfAmount", it.chfAmount)
                 .put("sats", it.sats).put("date", it.date).put("note", it.note)
-                .put("createdAt", it.createdAt).put("isOpening", it.isOpening)
+                .put("createdAt", it.createdAt).put("isOpening", it.isOpening).put("isSale", it.isSale)
         }))
         root.put("btcMonthPrices", JSONArray(db.btcMonthPrices().all().map {
             JSONObject().put("month", it.month).put("rappenPerBtc", it.rappenPerBtc).put("recordedAt", it.recordedAt)
@@ -51,6 +51,14 @@ object Backup {
                 .put("endMonth", it.endMonth ?: JSONObject.NULL)
         }))
         root.put("settings", JSONArray(db.settings().all().map { JSONObject().put("key", it.key).put("value", it.value) }))
+        root.put("goals", JSONArray(db.goals().all().map {
+            JSONObject().put("id", it.id).put("name", it.name).put("target", it.target).put("saved", it.saved)
+                .put("targetMonth", it.targetMonth ?: JSONObject.NULL).put("sortOrder", it.sortOrder).put("createdAt", it.createdAt)
+        }))
+        root.put("favorites", JSONArray(db.favorites().all().map {
+            JSONObject().put("id", it.id).put("kind", it.kind).put("categoryId", it.categoryId ?: JSONObject.NULL)
+                .put("amount", it.amount).put("note", it.note).put("sortOrder", it.sortOrder)
+        }))
         return root.toString(2)
     }
 
@@ -91,6 +99,7 @@ object Backup {
                 id = it.getLong("id"), accountId = it.getLong("accountId"), chfAmount = it.getLong("chfAmount"),
                 sats = it.getLong("sats"), date = it.getLong("date"), note = it.optString("note", ""),
                 createdAt = it.optLong("createdAt", System.currentTimeMillis()), isOpening = it.optBoolean("isOpening", false),
+                isSale = it.optBoolean("isSale", false),
             )
         }
         val monthPrices = root.optJSONArray("btcMonthPrices").objects().map {
@@ -108,11 +117,28 @@ object Backup {
             )
         }
         val settings = root.optJSONArray("settings").objects().map { Setting(it.getString("key"), it.getString("value")) }
+        // Ab Pull Request 9 (ältere Sicherungen haben sie nicht)
+        val goals = root.optJSONArray("goals").objects().map {
+            SavingsGoal(
+                id = it.getLong("id"), name = it.getString("name"), target = it.getLong("target"), saved = it.optLong("saved", 0),
+                targetMonth = if (!it.has("targetMonth") || it.isNull("targetMonth")) null else it.getString("targetMonth"),
+                sortOrder = it.optInt("sortOrder", 0), createdAt = it.optLong("createdAt", System.currentTimeMillis()),
+            )
+        }
+        val favorites = root.optJSONArray("favorites").objects().map {
+            Favorite(
+                id = it.getLong("id"), kind = it.getString("kind"),
+                categoryId = if (!it.has("categoryId") || it.isNull("categoryId")) null else it.getLong("categoryId").takeIf { c -> c in categoryIds },
+                amount = it.getLong("amount"), note = it.optString("note", ""), sortOrder = it.optInt("sortOrder", 0),
+            )
+        }
         if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds }) {
             throw InvalidBackup("Die Sicherung ist beschädigt (Buchung ohne Konto).")
         }
 
         db.withTransaction {
+            db.favorites().deleteAll()
+            db.goals().deleteAll()
             db.fixedCosts().deleteAll()
             db.settings().deleteAll()
             db.bookings().deleteAll()
@@ -127,6 +153,8 @@ object Backup {
             db.btcMonthPrices().insertAll(monthPrices)
             db.fixedCosts().insertAll(fixedCosts)
             db.settings().insertAll(settings)
+            db.goals().insertAll(goals)
+            db.favorites().insertAll(favorites)
         }
         return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size)
     }

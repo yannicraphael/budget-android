@@ -1,0 +1,52 @@
+package ch.privat.budget.util
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** Monatsrückblick (B26): Vormonat im Vergleich zum Monat davor. */
+object MonthReview {
+    data class Change(val name: String, val before: Long, val now: Long) {
+        val delta: Long get() = now - before
+    }
+
+    data class Result(
+        val month: YearMonth,
+        val income: Long,
+        val expenses: Long,
+        val prevIncome: Long,
+        val prevExpenses: Long,
+        /** Grösste Veränderungen bei den Ausgaben pro Kategorie (bis 3) */
+        val changes: List<Change>,
+    ) {
+        val saved: Long get() = income - expenses
+        val rate: Int? get() = if (income > 0) (saved * 100 / income).toInt() else null
+        val prevRate: Int? get() = if (prevIncome > 0) ((prevIncome - prevExpenses) * 100 / prevIncome).toInt() else null
+    }
+
+    /** Eine Buchung für den Rückblick: type "INCOME"/"EXPENSE", Kategoriename */
+    data class Item(val date: Long, val income: Boolean, val amount: Long, val category: String)
+
+    /** null, wenn im Monat nichts gebucht ist */
+    fun compute(items: List<Item>, month: YearMonth): Result? {
+        fun of(m: YearMonth) = items.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == m }
+        val now = of(month)
+        if (now.isEmpty()) return null
+        val prev = of(month.minusMonths(1))
+        val nowCat = now.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        val prevCat = prev.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        // Vergleich nur, wenn es den Vormonat gibt; kleine Schwankungen unter CHF 20 interessieren nicht
+        val changes = if (prev.isEmpty()) emptyList() else (nowCat.keys + prevCat.keys)
+            .map { Change(it, prevCat[it] ?: 0, nowCat[it] ?: 0) }
+            .filter { kotlin.math.abs(it.delta) >= 2000 }
+            .sortedByDescending { kotlin.math.abs(it.delta) }
+            .take(3)
+        return Result(
+            month = month,
+            income = now.filter { it.income }.sumOf { it.amount },
+            expenses = now.filter { !it.income }.sumOf { it.amount },
+            prevIncome = prev.filter { it.income }.sumOf { it.amount },
+            prevExpenses = prev.filter { !it.income }.sumOf { it.amount },
+            changes = changes,
+        )
+    }
+}

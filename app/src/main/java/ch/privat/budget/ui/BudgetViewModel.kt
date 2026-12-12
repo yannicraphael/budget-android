@@ -52,8 +52,13 @@ data class Entry(
     val note: String,
     val sats: Long = 0,
     val categoryId: Long? = null,
+    /** Bitcoin-Verkauf (F12): Geld kommt aufs Konto, Bitcoin geht weg */
+    val sale: Boolean = false,
 ) {
-    val signed: Long get() = if (type == EntryType.INCOME) amount else -amount
+    val signed: Long get() = if (type == EntryType.INCOME || sale) amount else -amount
+    /** Bitcoin-Menge mit Vorzeichen (Kauf +, Verkauf -) */
+    val signedSats: Long get() = if (sale) -sats else sats
+    val isBtcBuy: Boolean get() = type == EntryType.BTC && !sale
 }
 
 data class MonthSummary(val income: Long = 0, val expenses: Long = 0, val btc: Long = 0) {
@@ -77,7 +82,13 @@ data class UiState(
     /** Alle Kategorien inkl. ausgeblendete (zum Verwalten) */
     val allCategories: List<Category> = emptyList(),
     val btcSats: Long = 0,
+    /** Noch investierter Betrag (nach Verkäufen anteilig kleiner) */
     val btcInvested: Long = 0,
+    /** Menge mit bekanntem Kaufbetrag (für Ø Kaufkurs und Gewinn) */
+    val btcCostSats: Long = 0,
+    /** Realisierter Gewinn/Verlust aus Verkäufen */
+    val btcRealized: Long = 0,
+    val btcSales: Int = 0,
     val btcCount: Int = 0,
     val lastBtcAmount: Long? = null,
     val btcOpening: BtcPurchase? = null,
@@ -135,7 +146,10 @@ data class PlanState(
     val useSalaryAverage: Boolean = false,
     /** Szenario (B11): Annahmen in Prozent pro Jahr, 0 = wie heute */
     val scenarioRaise: Double = 0.0,
-    val scenarioBtc: Double = 0.0,
+    /** Angenommener Bitcoin-Kurs am Ende der Projektion (Rappen pro BTC), null = heutiger Kurs */
+    val scenarioBtcPrice: Long? = null,
+    /** Heutiger Kurs, null wenn noch nie geladen */
+    val btcPriceNow: Long? = null,
     /** Verlauf "wie heute" zum Vergleich, nur gefüllt, wenn ein Szenario aktiv ist */
     val baselinePoints: List<Projection.Point> = emptyList(),
     val bonusOnSetting: Boolean = false,
@@ -147,7 +161,7 @@ data class PlanState(
     /** Bonus (B24): eingerechnet? Eigener Betrag oder Durchschnitt der gebuchten Boni pro Jahr */
     val bonusOn: Boolean get() = bonusOnSetting
     val effectiveBonus: Long get() = if (bonusOnSetting) (bonusOverride ?: bonusAverage ?: 0) else 0
-    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtc != 0.0
+    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtcPrice != null
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
     val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
@@ -188,9 +202,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
         val entries = (
             own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note, categoryId = it.categoryId) } +
-                ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, "Bitcoin-Kauf", it.note, it.sats) }
+                ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
             ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
         val month = YearMonth.now()
+        val pos = Btc.position(btc.map { Btc.Move(it.date, it.id, it.sats, it.chfAmount, it.isSale) })
         val inMonth = entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
         UiState(
             loaded = true,
@@ -199,15 +214,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             thisMonth = MonthSummary(
                 income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount },
                 expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount },
-                btc = inMonth.filter { it.type == EntryType.BTC }.sumOf { it.amount },
+                btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount },
             ),
             entries = entries,
             categories = categories.filter { !it.archived },
             allCategories = categories,
-            btcSats = btc.sumOf { it.sats },
-            btcInvested = btc.sumOf { it.chfAmount },
+            btcSats = pos.sats,
+            btcInvested = pos.cost,
+            btcCostSats = pos.costSats,
+            btcRealized = pos.realized,
+            btcSales = btc.count { it.isSale },
             btcCount = btc.size,
-            lastBtcAmount = btc.firstOrNull { !it.isOpening }?.chfAmount,
+            lastBtcAmount = btc.firstOrNull { !it.isOpening && !it.isSale }?.chfAmount,
             btcOpening = btc.firstOrNull { it.isOpening },
             price = price,
         )
@@ -268,7 +286,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
-            scenarioBtc = map[SettingKeys.SC_BTC]?.toDoubleOrNull() ?: 0.0,
+            scenarioBtcPrice = map[SettingKeys.SC_BTC_PRICE]?.toLongOrNull()?.takeIf { it > 0 && st.price.price != null },
+            btcPriceNow = st.price.price?.rappenPerBtc,
             bonusOnSetting = map[SettingKeys.BONUS_ON] == "1",
             bonusOverride = map[SettingKeys.BONUS]?.toLongOrNull(),
             bonusAverage = bonusAverage,
@@ -280,9 +299,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
+            fixedCosts = fixed,
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
         )
-        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcGrowthPct = base.scenarioBtc)
+        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcPriceEnd = base.scenarioBtcPrice, btcPriceNow = base.btcPriceNow)
         base.copy(
             points = Projection.run(scenario),
             baselinePoints = if (base.scenarioActive) Projection.run(input) else emptyList(),
@@ -290,11 +310,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
 
-    /** Szenario-Annahmen (B11) in Prozent pro Jahr. 0/0 = wie heute. */
-    fun setScenario(raisePct: Double, btcPct: Double) {
+    /** Szenario: Lohnerhöhung pro Jahr in Prozent und Bitcoin-Kurs in 5 Jahren (Rappen pro BTC, null = wie heute) */
+    fun setScenario(raisePct: Double, btcPrice: Long?) {
         viewModelScope.launch {
             db.settings().put(Setting(SettingKeys.SC_RAISE, raisePct.toString()))
-            db.settings().put(Setting(SettingKeys.SC_BTC, btcPct.toString()))
+            db.settings().put(Setting(SettingKeys.SC_BTC_PRICE, btcPrice?.toString() ?: ""))
         }
     }
 
@@ -418,7 +438,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount &&
                     (if (d.categoryId != null) it.categoryId == d.categoryId else it.note.equals(d.title, ignoreCase = true))
             }
-            DueKind.BTC -> entries.any { it.type == EntryType.BTC && near(it, 3) }
+            DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
         }
     }
 
@@ -741,6 +761,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun saveBooking(id: Long?, kind: String, amount: Long, date: LocalDate, categoryId: Long?, note: String) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
+            if (kind == BookingKind.EXPENSE) budgetHint(categoryId, date, amount, id)
             if (id == null) {
                 db.bookings().insert(
                     Booking(accountId = accountId, categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim())
@@ -754,18 +775,55 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Löschen ohne Rückfrage, dafür kurz «Rückgängig» (B31) */
     fun deleteBooking(id: Long) {
-        viewModelScope.launch { db.bookings().delete(id) }
+        viewModelScope.launch {
+            val old = db.bookings().get(id) ?: return@launch
+            db.bookings().delete(id)
+            _snack.value = Snack("Buchung gelöscht", undo = { db.bookings().insert(old) })
+        }
     }
 
-    fun saveBtc(id: Long?, chf: Long, sats: Long, date: LocalDate, note: String) {
+    // ---------- Kurze Meldungen unten (Rückgängig, Budget-Hinweis) ----------
+
+    /** Meldung unten am Bildschirm. undo != null zeigt «Rückgängig». */
+    class Snack(val text: String, val undo: (suspend () -> Unit)? = null) {
+        val id: Long = System.nanoTime()
+    }
+
+    private val _snack = MutableStateFlow<Snack?>(null)
+    val snack: StateFlow<Snack?> = _snack.asStateFlow()
+    fun snackShown(s: Snack) { if (_snack.value?.id == s.id) _snack.value = null }
+    fun undo(s: Snack) { viewModelScope.launch { s.undo?.invoke() } }
+
+    /** Budget-Hinweis nach dem Speichern einer Ausgabe (B29) */
+    private fun budgetHint(categoryId: Long?, date: LocalDate, amount: Long, replacingId: Long?) {
+        val st = state.value
+        val cat = st.allCategories.firstOrNull { it.id == categoryId } ?: return
+        val budget = cat.monthlyBudget?.takeIf { it > 0 } ?: return
+        val m = YearMonth.from(date)
+        val spent = st.entries.filter {
+            it.type == EntryType.EXPENSE && it.categoryId == cat.id && it.id != replacingId &&
+                YearMonth.from(LocalDate.ofEpochDay(it.date)) == m
+        }.sumOf { it.amount } + amount
+        val left = budget - spent
+        val pct = spent * 100 / budget
+        val monthName = m.format(monthTitleFmt)
+        _snack.value = Snack(
+            if (_hideAmounts.value) "${cat.name}: $pct % vom Budget im $monthName gebraucht"
+            else if (left >= 0) "${cat.name}: noch ${ch.privat.budget.util.Money.format(left)} übrig im $monthName"
+            else "${cat.name}: ${ch.privat.budget.util.Money.format(-left)} über dem Budget im $monthName"
+        )
+    }
+
+    fun saveBtc(id: Long?, chf: Long, sats: Long, date: LocalDate, note: String, sale: Boolean = false) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
             if (id == null) {
-                db.btc().insert(BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim()))
+                db.btc().insert(BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim(), isSale = sale))
             } else {
                 val old = db.btc().get(id) ?: return@launch
-                db.btc().update(old.copy(chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim()))
+                db.btc().update(old.copy(chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim(), isSale = sale))
             }
         }
     }
@@ -809,6 +867,105 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteBtc(id: Long) {
-        viewModelScope.launch { db.btc().delete(id) }
+        viewModelScope.launch {
+            val old = db.btc().get(id) ?: return@launch
+            db.btc().delete(id)
+            _snack.value = Snack(if (old.isSale) "Verkauf gelöscht" else "Kauf gelöscht", undo = { db.btc().insert(old) })
+        }
+    }
+
+    // ---------- Sparziele (B27) ----------
+
+    val goals: StateFlow<List<ch.privat.budget.data.SavingsGoal>> = db.goals().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun saveGoal(id: Long?, name: String, target: Long, saved: Long, month: YearMonth?) {
+        viewModelScope.launch {
+            val n = name.trim()
+            if (n.isEmpty() || target <= 0) return@launch
+            if (id == null) {
+                val order = (db.goals().all().maxOfOrNull { it.sortOrder } ?: 0) + 1
+                db.goals().insert(ch.privat.budget.data.SavingsGoal(name = n, target = target, saved = saved.coerceAtLeast(0), targetMonth = month?.toString(), sortOrder = order))
+            } else {
+                val old = db.goals().get(id) ?: return@launch
+                db.goals().update(old.copy(name = n, target = target, saved = saved.coerceAtLeast(0), targetMonth = month?.toString()))
+            }
+        }
+    }
+
+    /** Betrag zum Ziel legen (positiv) oder herausnehmen (negativ) */
+    fun addToGoal(id: Long, delta: Long) {
+        viewModelScope.launch {
+            val old = db.goals().get(id) ?: return@launch
+            db.goals().update(old.copy(saved = (old.saved + delta).coerceAtLeast(0)))
+        }
+    }
+
+    fun deleteGoal(id: Long) {
+        viewModelScope.launch {
+            val old = db.goals().get(id) ?: return@launch
+            db.goals().delete(id)
+            _snack.value = Snack("Sparziel «${old.name}» gelöscht", undo = { db.goals().insert(old) })
+        }
+    }
+
+    // ---------- Favoriten (B30) ----------
+
+    val favorites: StateFlow<List<ch.privat.budget.data.Favorite>> = db.favorites().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addFavorite(kind: String, categoryId: Long?, amount: Long, note: String) {
+        viewModelScope.launch {
+            val n = note.trim()
+            if (db.favorites().all().any { it.kind == kind && it.categoryId == categoryId && it.amount == amount && it.note == n }) {
+                _snack.value = Snack("Ist schon ein Favorit")
+                return@launch
+            }
+            val order = (db.favorites().all().maxOfOrNull { it.sortOrder } ?: 0) + 1
+            db.favorites().insert(ch.privat.budget.data.Favorite(kind = kind, categoryId = categoryId, amount = amount, note = n, sortOrder = order))
+            _snack.value = Snack("Als Favorit gespeichert")
+        }
+    }
+
+    fun deleteFavorite(id: Long) {
+        viewModelScope.launch {
+            val old = db.favorites().all().firstOrNull { it.id == id } ?: return@launch
+            db.favorites().delete(id)
+            _snack.value = Snack("Favorit entfernt", undo = { db.favorites().insert(old) })
+        }
+    }
+
+    // ---------- Frei verfügbar bis zum Lohn (B25) ----------
+
+    val freeToSpend: StateFlow<ch.privat.budget.util.FreeToSpend.Result?> =
+        combine(state, settingsMap, db.fixedCosts().observeAll(), goals, today) { st, set, fixed, goals, now ->
+            val day = set[SettingKeys.SALARY_DAY]?.toIntOrNull() ?: return@combine null
+            if (!st.loaded) return@combine null
+            ch.privat.budget.util.FreeToSpend.compute(
+                today = now, balance = st.balance, salaryDay = day, fixed = fixed,
+                btcWeekday = set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull(),
+                btcDone = set[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
+                btcAmount = set[SettingKeys.BTC_WEEKLY]?.toLongOrNull() ?: st.lastBtcAmount,
+                reserved = goals.sumOf { it.saved },
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // ---------- Monatsrückblick (B26) ----------
+
+    private val _reviewDismissed = MutableStateFlow(uiPrefs.getString("reviewDismissed", "") ?: "")
+
+    /** Rückblick auf den Vormonat, in den ersten 10 Tagen des Monats, bis er weggeklickt wird */
+    val review: StateFlow<ch.privat.budget.util.MonthReview.Result?> = combine(state, today, _reviewDismissed) { st, now, dismissed ->
+        val prev = YearMonth.from(now).minusMonths(1)
+        if (now.dayOfMonth > 10 || dismissed == prev.toString()) return@combine null
+        val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map {
+            ch.privat.budget.util.MonthReview.Item(it.date, it.type == EntryType.INCOME, it.amount, it.title)
+        }
+        ch.privat.budget.util.MonthReview.compute(items, prev)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun dismissReview(month: YearMonth) {
+        uiPrefs.edit().putString("reviewDismissed", month.toString()).apply()
+        _reviewDismissed.value = month.toString()
     }
 }
