@@ -35,6 +35,8 @@ object AppIcons {
     val Refresh = line("Refresh", "M20,12a8,8 0,1 1,-2.34 -5.66M20,4v5h-5")
     val Eye = line("Eye", "M2,12Q12,2 22,12Q12,22 2,12z", "M12,9a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z")
     val EyeOff = line("EyeOff", "M2,12Q12,2 22,12Q12,22 2,12z", "M12,9a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z", "M4,20L20,4")
+    val Search = line("Search", "M11,4a7,7 0,1 1,0 14a7,7 0,1 1,0 -14zM16,16l5,5")
+    val Close = line("Close", "M6,6l12,12M18,6L6,18")
     val Chevron = line("Chevron", "M9,6l6,6 -6,6")
     val Settings = line(
         "Settings",

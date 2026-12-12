@@ -126,11 +126,25 @@ data class PlanState(
     val btcWeekly: Long? = null,
     val points: List<Projection.Point> = emptyList(),
     val savedPerMonth: Long = 0,
+    /** Durchschnitt der letzten bis 3 Monate mit Lohnbuchungen (null = noch keine) */
+    val salaryAverage: Long? = null,
+    val useSalaryAverage: Boolean = false,
 ) {
+    /** Lohn, mit dem die Projektion rechnet */
+    val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
     val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
     /** Mindestens eine Fixkost ohne Kategorie: Gefahr der Doppelzählung */
     val fixedWithoutCategory: Boolean get() = fixedCosts.any { it.categoryId == null }
-    val ready: Boolean get() = salary != null && salary > 0
+    val ready: Boolean get() = (effectiveSalary ?: 0) > 0
+}
+
+/** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
+internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
+    val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
+    return (settings[SettingKeys.SALARY_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } })
+        ?: income.firstOrNull { it.name == "Lohn" }?.id
+        ?: income.firstOrNull { it.name.contains("lohn", ignoreCase = true) && !it.name.startsWith("Bonus") }?.id
+        ?: income.firstOrNull()?.id
 }
 
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
@@ -207,15 +221,23 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val weekly = st.lastBtcAmount
         val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
         val fixedPerMonth = fixed.sumOf { it.perMonth }
+        // Durchschnittslohn (B22): letzte bis 3 Monate, in denen ein Lohn gebucht ist
+        val lohnCat = salaryCategoryId(map, st.allCategories)
+        val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
+            .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+            .mapValues { (_, l) -> l.sumOf { it.amount } }
+            .toSortedMap().values.toList().takeLast(3)
+            .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         val base = PlanState(
             salary = salary, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly,
+            salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
             start = now, cash = st.balance, btcValue = st.btcValue ?: st.btcInvested,
-            salary = salary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
+            salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
         )
         base.copy(points = Projection.run(input), savedPerMonth = Projection.savedPerMonth(input))
@@ -238,6 +260,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.settings().put(Setting(SettingKeys.SALARY13_DONE, done13.toString()))
             }
         }
+    }
+
+    fun setSalaryAverage(on: Boolean) {
+        viewModelScope.launch { db.settings().put(Setting(SettingKeys.SALARY_AVG, if (on) "1" else "0")) }
     }
 
     /** Wöchentliche Bitcoin-Erinnerung: weekday 1 = Montag … 7 = Sonntag, null = aus */
@@ -268,10 +294,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val salaryDay = set[SettingKeys.SALARY_DAY]?.toIntOrNull()
         val income = st.allCategories.filter { it.kind == BookingKind.INCOME && !it.archived }
         // Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie
-        val lohnCat = (set[SettingKeys.SALARY_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } })
-            ?: income.firstOrNull { it.name == "Lohn" }?.id
-            ?: income.firstOrNull { it.name.contains("lohn", ignoreCase = true) && !it.name.startsWith("Bonus") }?.id
-            ?: income.firstOrNull()?.id
+        val lohnCat = salaryCategoryId(set, st.allCategories)
         if (salary != null && salaryDay != null) {
             val done = set[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
             val open = Recurring.openSalaryMonths(now, salaryDay, done)
@@ -417,6 +440,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val backupPrefs = app.getSharedPreferences("backup", android.content.Context.MODE_PRIVATE)
     private val _lastBackup = MutableStateFlow(backupPrefs.getLong("lastExport", 0L).takeIf { it > 0 })
     val lastBackup: StateFlow<Long?> = _lastBackup.asStateFlow()
+    /** Letzte Sicherung von Hand (z. B. in Google Drive). Die automatische Sicherung bleibt auf dem Handy. */
+    private val _lastManual = MutableStateFlow(
+        backupPrefs.getLong("lastManual", 0L).takeIf { it > 0 }
+            ?: backupPrefs.getLong("lastExport", 0L).takeIf { it > 0 && backupPrefs.getLong("lastAuto", 0L) == 0L }
+    )
+    val lastManualBackup: StateFlow<Long?> = _lastManual.asStateFlow()
     private val _backupResult = MutableStateFlow<BackupResult?>(null)
     val backupResult: StateFlow<BackupResult?> = _backupResult.asStateFlow()
     fun clearBackupResult() { _backupResult.value = null }
@@ -430,8 +459,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         ?: error("Datei konnte nicht geöffnet werden")
                 }
                 val now = System.currentTimeMillis()
-                backupPrefs.edit().putLong("lastExport", now).apply()
+                backupPrefs.edit().putLong("lastExport", now).putLong("lastManual", now).apply()
                 _lastBackup.value = now
+                _lastManual.value = now
                 BackupResult.Exported(now)
             } catch (e: Exception) {
                 BackupResult.Failed("Speichern fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))

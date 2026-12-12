@@ -57,6 +57,8 @@ fun BudgetApp() {
     val vm: BudgetViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
+    val lastManualBackup by vm.lastManualBackup.collectAsStateWithLifecycle()
+    val autoBackup by vm.autoBackup.collectAsStateWithLifecycle()
     val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
     val hideAmounts by vm.hideAmounts.collectAsStateWithLifecycle()
@@ -171,6 +173,8 @@ fun BudgetApp() {
                     onOpenSettings = { navController.navigate("settings") },
                     onToggleHide = vm::toggleHideAmounts,
                     lastBackup = lastBackup,
+                    lastManualBackup = lastManualBackup,
+                    autoBackupOn = autoBackup.folder != null,
                     due = due,
                     onBookDue = { vm.handleDue(it, book = true) },
                     onSkipDue = { vm.handleDue(it, book = false) },
@@ -192,6 +196,7 @@ fun BudgetApp() {
                     state = state,
                     plan = plan,
                     onSetSalary = vm::setSalary,
+                    onSetSalaryAverage = vm::setSalaryAverage,
                     onSetVariable = vm::setVariableOverride,
                     onSaveFixed = vm::saveFixedCost,
                     onDeleteFixed = vm::deleteFixedCost,

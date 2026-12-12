@@ -17,6 +17,11 @@ val LocalHideAmounts = compositionLocalOf { false }
 fun amountText(hide: Boolean, rappen: Long, withCurrency: Boolean = true): String =
     if (hide) (if (withCurrency) "CHF ••••" else "••••") else Money.format(rappen, withCurrency)
 
+/** Betrag für die Anzeige, verborgen wenn "Beträge verbergen" eingeschaltet ist. */
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.ReadOnlyComposable
+fun money(rappen: Long, withCurrency: Boolean = true): String = amountText(LocalHideAmounts.current, rappen, withCurrency)
+
 /**
  * App-Sperre mit Fingerabdruck/Gesicht oder der normalen Displaysperre (PIN, Muster, Passwort).
  * Es wird nichts gespeichert ausser "Sperre an/aus"; die Prüfung macht Android selbst.

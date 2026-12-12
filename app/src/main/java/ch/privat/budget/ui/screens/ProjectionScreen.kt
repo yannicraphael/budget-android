@@ -73,6 +73,7 @@ fun ProjectionScreen(
     state: UiState,
     plan: PlanState,
     onSetSalary: (Long?, Boolean, Int?) -> Unit,
+    onSetSalaryAverage: (Boolean) -> Unit = {},
     onSetVariable: (Long?) -> Unit,
     onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
@@ -116,14 +117,14 @@ fun ProjectionScreen(
                     val end = plan.points.last()
                     Text("Vermögen " + Dates.month(end.month), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(6.dp))
-                    FitText(Money.format(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    FitText(ch.privat.budget.ui.money(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(6.dp).background(Gold, CircleShape))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            (if (plan.savedPerMonth >= 0) "Du sparst " + Money.format(plan.savedPerMonth) + " pro Monat"
-                            else "Du gibst " + Money.format(-plan.savedPerMonth) + " pro Monat mehr aus als du verdienst"),
+                            (if (plan.savedPerMonth >= 0) "Du sparst " + ch.privat.budget.ui.money(plan.savedPerMonth) + " pro Monat"
+                            else "Du gibst " + ch.privat.budget.ui.money(-plan.savedPerMonth) + " pro Monat mehr aus als du verdienst"),
                             style = MaterialTheme.typography.bodySmall, color = Gold,
                         )
                     }
@@ -149,11 +150,11 @@ fun ProjectionScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    (if (p.total >= start.total) "+" else "") + Money.format(p.total - start.total) + " gegenüber heute",
+                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.money(p.total - start.total) + " gegenüber heute",
                                     style = MaterialTheme.typography.bodySmall, color = muted,
                                 )
                             }
-                            Text(Money.format(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(ch.privat.budget.ui.money(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -164,16 +165,17 @@ fun ProjectionScreen(
                 AssumptionRow(
                     "Monatslohn netto",
                     listOfNotNull(
+                        if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
                         if (plan.salary13) "mit 13. Monatslohn" else "ohne 13. Monatslohn",
                         plan.salaryDay?.let { "Erinnerung am $it." },
                     ).joinToString(" · "),
-                    plan.salary?.takeIf { it > 0 }?.let { "+" + Money.format(it, withCurrency = false) } ?: "eintragen",
+                    plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.money(it, withCurrency = false) } ?: "eintragen",
                 ) { editSalary = true }
                 RowDivider()
                 AssumptionRow(
                     "Fixkosten",
                     if (plan.fixedCosts.isEmpty()) "noch keine erfasst" else "${plan.fixedCosts.size} Posten, siehe unten",
-                    "-" + Money.format(plan.fixedPerMonth, withCurrency = false),
+                    "-" + ch.privat.budget.ui.money(plan.fixedPerMonth, withCurrency = false),
                     null,
                 )
                 RowDivider()
@@ -186,14 +188,14 @@ fun ProjectionScreen(
                         plan.variableEstimate != null -> "Schätzung aus diesem Monat, tippe für eigenen Wert"
                         else -> "noch zu wenig erfasst, bitte eigenen Wert eintragen"
                     },
-                    "-" + Money.format(plan.variable, withCurrency = false),
+                    "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false),
                 ) { editVariable = true }
                 if (plan.btcPerMonth > 0) {
                     RowDivider()
                     AssumptionRow(
                         "Bitcoin-Sparplan",
-                        "wöchentlich " + Money.format(plan.btcWeekly ?: 0) + ", zum heutigen Kurs",
-                        Money.format(plan.btcPerMonth, withCurrency = false),
+                        "wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) + ", zum heutigen Kurs",
+                        ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false),
                         null,
                     )
                 }
@@ -225,10 +227,10 @@ fun ProjectionScreen(
                     AssumptionRow(
                         f.name,
                         listOfNotNull(
-                            Money.format(f.amount) + " " + intervalName(f.intervalMonths), cat,
+                            ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths), cat,
                             f.nextDue?.let { "nächste " + java.time.LocalDate.ofEpochDay(it).format(shortDate) },
                         ).joinToString(" · "),
-                        "-" + Money.format(f.perMonth, withCurrency = false),
+                        "-" + ch.privat.budget.ui.money(f.perMonth, withCurrency = false),
                     ) { editFixed = f }
                 }
             }
@@ -244,7 +246,7 @@ fun ProjectionScreen(
         }
     }
 
-    if (editSalary) SalaryDialog(plan, onDismiss = { editSalary = false }, onSave = onSetSalary)
+    if (editSalary) SalaryDialog(plan, onDismiss = { editSalary = false }, onSave = onSetSalary, onSetAverage = onSetSalaryAverage)
     if (editVariable) VariableDialog(plan, onDismiss = { editVariable = false }, onSave = onSetVariable)
     if (newFixed || editFixed != null) {
         FixedCostDialog(
@@ -261,7 +263,7 @@ fun ProjectionScreen(
 private fun HeroStat(label: String, amount: Long) {
     Column {
         Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-        Text(Money.format(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
 }
 
@@ -340,7 +342,8 @@ private fun AmountField(text: String, onChange: (String) -> Unit, label: String)
 }
 
 @Composable
-private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?) -> Unit) {
+private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?) -> Unit, onSetAverage: (Boolean) -> Unit) {
+    var useAvg by remember { mutableStateOf(plan.useSalaryAverage) }
     var text by remember { mutableStateOf(plan.salary?.takeIf { it > 0 }?.let { Money.format(it, withCurrency = false) } ?: "") }
     var thirteenth by remember { mutableStateOf(plan.salary13) }
     var dayText by remember { mutableStateOf(plan.salaryDay?.toString() ?: "") }
@@ -362,6 +365,17 @@ private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
                     Text("13. Monatslohn im Dezember", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                 }
+                Row(Modifier.fillMaxWidth().clickable { useAvg = !useAvg }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Mit Durchschnitt rechnen", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            plan.salaryAverage?.let { "Schnitt deiner letzten 3 Lohnbuchungen: " + Money.format(it) + ". Gut, wenn dein Lohn schwankt." }
+                                ?: "Sobald du Löhne erfasst hast, rechnet die Projektion mit deren Durchschnitt. Bis dahin mit dem Betrag oben.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = useAvg, onCheckedChange = { useAvg = it })
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = dayText,
@@ -378,7 +392,7 @@ private fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
             }
         },
         confirmButton = {
-            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk, onClick = { onSave(parsed, thirteenth, day); onDismiss() }) { Text("Speichern") }
+            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk, onClick = { onSave(parsed, thirteenth, day); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
@@ -395,7 +409,7 @@ private fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
             Column {
                 Text(
                     "Alles ausser Fixkosten: Einkauf, Ausgang, Kleider usw. " +
-                        (plan.variableAverage?.let { "Dein Durchschnitt der letzten Monate: " + Money.format(it) + ". " } ?: "") +
+                        (plan.variableAverage?.let { "Dein Durchschnitt der letzten Monate: " + ch.privat.budget.ui.money(it) + ". " } ?: "") +
                         "Lass das Feld leer, um den Durchschnitt zu verwenden.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

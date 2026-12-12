@@ -124,7 +124,19 @@ fun EditBookingScreen(
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
     val livePrice = state.price.price
-    val visibleCategories = categories.filter { it.kind == kind }
+    // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
+    val visibleCategories = remember(categories, kind, state.entries) {
+        val ofKind = categories.filter { it.kind == kind }
+        val recentIds = state.entries.asSequence()
+            .filter { it.type == kind && it.categoryId != null }
+            .sortedByDescending { it.date }
+            .mapNotNull { it.categoryId }
+            .distinct()
+            .take(4)
+            .toList()
+        val recent = recentIds.mapNotNull { id -> ofKind.firstOrNull { it.id == id } }
+        recent + ofKind.filter { it !in recent }
+    }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         CenterAlignedTopAppBar(

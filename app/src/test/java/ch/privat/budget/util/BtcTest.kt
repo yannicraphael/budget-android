@@ -26,4 +26,10 @@ class BtcTest {
         assertEquals(80_000L, Btc.valueRappen(1_000_000, 8_000_000))
         assertEquals(1_000_000L, Btc.satsFor(80_000, 8_000_000))
     }
+
+    @Test fun averagePrice() {
+        // 200 CHF für 0.0025 BTC -> 80'000 CHF pro BTC
+        org.junit.Assert.assertEquals(8_000_000L, Btc.averagePrice(20_000, 250_000))
+        org.junit.Assert.assertEquals(null, Btc.averagePrice(0, 250_000))
+    }
 }

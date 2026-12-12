@@ -86,7 +86,7 @@ fun SavingsScreen(
             Column(Modifier.padding(24.dp)) {
                 Text("Gespart im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
-                FitText(Money.format(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                FitText(ch.privat.budget.ui.money(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
@@ -117,7 +117,7 @@ fun SavingsScreen(
                 }
                 if (plan.ready && plan.points.isNotEmpty()) {
                     Text(
-                        Money.format(plan.points.last().total, withCurrency = false),
+                        ch.privat.budget.ui.money(plan.points.last().total, withCurrency = false),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -174,7 +174,7 @@ fun SavingsScreen(
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                             Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Text(Money.format(sum), style = MaterialTheme.typography.bodyLarge)
+                            Text(ch.privat.budget.ui.money(sum), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -241,7 +241,7 @@ private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<
 private fun MiniStat(label: String, amount: Long) {
     Column {
         Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-        Text(Money.format(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium)
+        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -263,7 +263,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
                 modifier = Modifier.weight(1f),
             )
             Text(
-                Money.format(spent, withCurrency = false) + " / " + Money.format(budget, withCurrency = false),
+                ch.privat.budget.ui.money(spent, withCurrency = false) + " / " + ch.privat.budget.ui.money(budget, withCurrency = false),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -280,7 +280,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            if (left >= 0) "Noch " + Money.format(left) + " übrig" else Money.format(-left) + " überschritten",
+            if (left >= 0) "Noch " + ch.privat.budget.ui.money(left) + " übrig" else ch.privat.budget.ui.money(-left) + " überschritten",
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
