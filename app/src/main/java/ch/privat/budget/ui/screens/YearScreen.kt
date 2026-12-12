@@ -206,7 +206,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, on
                     )
                 }
             }
-            if (current) Text(if (planned) "heute · geplant" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = Gold)
+            if (current) Text(if (planned) "heute · geplant" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = ch.privat.budget.ui.theme.GoldInk)
             if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, onOpenMonth)
         }
     }

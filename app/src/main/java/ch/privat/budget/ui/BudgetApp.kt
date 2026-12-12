@@ -237,6 +237,8 @@ fun BudgetApp() {
                     onDismissYearReview = vm::dismissYearReview,
                     onSaveGoalDue = { d, a -> vm.handleDue(d, book = true, amount = a) },
                     fixedWithoutDate = plan.fixedCosts.count { it.missingDate() },
+                    savingsTarget = plan.savingsTarget,
+                    onSetOpeningBalance = vm::setOpeningBalance,
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
@@ -276,6 +278,7 @@ fun BudgetApp() {
                     onDeleteFixed = vm::deleteFixedCost,
                     onSetBonus = vm::setBonus,
                     onSetBtcWeekly = vm::setBtcWeekly,
+                    onSetSavingsTarget = vm::setSavingsTarget,
                     onBack = { navController.popBackStack() },
                 )
             }

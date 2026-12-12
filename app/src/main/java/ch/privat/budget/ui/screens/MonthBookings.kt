@@ -166,7 +166,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     months.forEach { (m, _) ->
                         Text(
                             m.month.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.GERMAN),
-                            style = MaterialTheme.typography.labelSmall, color = if (m == now) Gold else muted,
+                            style = MaterialTheme.typography.labelSmall, color = if (m == now) ch.privat.budget.ui.theme.GoldInk else muted,
                             textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                         )
                     }

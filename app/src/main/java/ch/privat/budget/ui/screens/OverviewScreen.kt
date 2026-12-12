@@ -84,9 +84,13 @@ fun OverviewScreen(
     onDismissYearReview: (Int) -> Unit = {},
     onSaveGoalDue: (ch.privat.budget.ui.DueItem, Long) -> Unit = { _, _ -> },
     fixedWithoutDate: Int = 0,
+    savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
+    onSetOpeningBalance: (Long) -> Unit = {},
 ) {
+    var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
     var showFreeDetails by remember { mutableStateOf(false) }
+    var showAllDue by remember { mutableStateOf(false) }
     val account = state.account
     val monthName = Dates.month(YearMonth.now()).substringBefore(" ")
 
@@ -170,10 +174,28 @@ fun OverviewScreen(
 
                 if (due.isNotEmpty()) {
                     SectionLabel("Fällig")
+                    // Am Lohntag kommen viele Posten zusammen: die 3 ältesten zeigen, Rest auf Wunsch (F15)
+                    val shown = if (showAllDue || due.size <= DUE_VISIBLE) due else due.take(DUE_VISIBLE)
                     AppCard {
-                        due.forEachIndexed { i, d ->
+                        shown.forEachIndexed { i, d ->
                             if (i > 0) RowDivider()
                             DueRow(d, onBookDue, { if (it.kind == ch.privat.budget.ui.DueKind.GOAL) goalDue = it else onEditDue(it) }, onSkipDue)
+                        }
+                        if (due.size > DUE_VISIBLE) {
+                            RowDivider()
+                            Row(
+                                Modifier.fillMaxWidth().clickable { showAllDue = !showAllDue }.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    if (showAllDue) "Weniger anzeigen" else "Alle ${due.size} anzeigen",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!showAllDue) Text("+${due.size - DUE_VISIBLE}", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -185,7 +207,7 @@ fun OverviewScreen(
 
                 review?.let { r ->
                     SectionLabel("Rückblick " + Dates.month(r.month).substringBefore(" "))
-                    ReviewCard(r) { onDismissReview(r.month) }
+                    ReviewCard(r, savingsTarget, state.balance, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
                 }
 
                 SectionLabel("Konten")
@@ -243,6 +265,7 @@ fun OverviewScreen(
         }
     }
 
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance)
     goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }) { a -> onSaveGoalDue(d, a) } }
 
 }
@@ -285,6 +308,8 @@ private fun MonthStat(label: String, value: String, modifier: Modifier, color: C
         FitText(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = color)
     }
 }
+
+private const val DUE_VISIBLE = 3
 
 private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
 
@@ -440,7 +465,7 @@ private fun GoalDueRow(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (d.amount > 0) Text(fmt(d.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, color = Gold)
+            if (d.amount > 0) Text(fmt(d.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, color = ch.privat.budget.ui.theme.GoldInk)
         }
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (d.amount > 0) TextButton(onClick = { onBook(d) }) { Text("Zurücklegen", fontWeight = FontWeight.SemiBold) }
@@ -573,7 +598,13 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
 
 /** Monatsrückblick (B26) */
 @Composable
-private fun ReviewCard(r: ch.privat.budget.util.MonthReview.Result, onDismiss: () -> Unit) {
+private fun ReviewCard(
+    r: ch.privat.budget.util.MonthReview.Result,
+    target: ch.privat.budget.util.SavingsTarget.Target?,
+    balance: Long,
+    onAdjustBalance: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val prevName = Dates.month(r.month.minusMonths(1)).substringBefore(" ")
     AppCard {
@@ -595,6 +626,16 @@ private fun ReviewCard(r: ch.privat.budget.util.MonthReview.Result, onDismiss: (
                 "Sparquote $rate %" + (if (prevRate != null) " (im $prevName $prevRate %)" else ""),
                 style = MaterialTheme.typography.bodySmall, color = muted,
             )
+            // Sparziel (B46)
+            target?.let { t -> ch.privat.budget.util.SavingsTarget.check(t, r.income, r.saved)?.let { c ->
+                val label = if (t.percent) "${t.value} %" else fmt(t.value)
+                Text(
+                    if (c.reached) "Sparziel $label erreicht" else "Sparziel $label um " + fmt(c.missing) + " verfehlt",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (c.reached) Positive else muted,
+                    fontWeight = if (c.reached) FontWeight.Medium else null,
+                )
+            } }
             if (r.changes.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text("Grösste Veränderungen gegenüber $prevName", style = MaterialTheme.typography.bodySmall, color = muted)
@@ -612,8 +653,18 @@ private fun ReviewCard(r: ch.privat.budget.util.MonthReview.Result, onDismiss: (
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDismiss) { Text("Erledigt") }
+        // Kontostand-Check (B44): einmal im Monat mit der Bank vergleichen, damit Vergessenes früh auffällt
+        Spacer(Modifier.height(12.dp))
+        RowDivider()
+        Text(
+            "Stimmt dein Lohnkonto noch mit der Bank überein? In SpendSense: " + fmt(balance),
+            style = MaterialTheme.typography.bodySmall, color = muted,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onAdjustBalance) { Text("Abgleichen") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDismiss) { Text("Stimmt, erledigt") }
         }
     }
 }

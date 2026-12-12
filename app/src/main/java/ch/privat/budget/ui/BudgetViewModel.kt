@@ -164,6 +164,8 @@ data class PlanState(
     /** Durchschnitt der gebuchten Boni pro Jahr (letzte bis 3 Jahre), null = noch keiner gebucht */
     val bonusAverage: Long? = null,
     val bonusMonth: Int = 4,
+    /** Sparziel pro Monat (B46), null = keins */
+    val savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
 ) {
     /** Bonus (B24): eingerechnet? Eigener Betrag oder Durchschnitt der gebuchten Boni pro Jahr */
     val bonusOn: Boolean get() = bonusOnSetting
@@ -171,6 +173,8 @@ data class PlanState(
     val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtcPrice != null
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
+    /** Geplante Einnahmen pro Monat im Schnitt: Lohn, 13. Monatslohn und Bonus verteilt */
+    val incomePerMonth: Long get() = (effectiveSalary ?: 0).let { it + (if (salary13) it / 12 else 0) } + effectiveBonus / 12
     val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
     /** Mindestens eine Fixkost ohne Kategorie: Gefahr der Doppelzählung */
     val fixedWithoutCategory: Boolean get() = fixedCosts.any { it.categoryId == null }
@@ -299,6 +303,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             bonusOverride = map[SettingKeys.BONUS]?.toLongOrNull(),
             bonusAverage = bonusAverage,
             bonusMonth = map[SettingKeys.BONUS_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 4,
+            savingsTarget = ch.privat.budget.util.SavingsTarget.parse(map[SettingKeys.SAVE_TARGET]),
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
@@ -343,6 +348,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.settings().put(Setting(SettingKeys.SALARY13_DONE, done13.toString()))
             }
         }
+    }
+
+    /** Sparziel pro Monat (B46), null = keins */
+    fun setSavingsTarget(t: ch.privat.budget.util.SavingsTarget.Target?) {
+        viewModelScope.launch { db.settings().put(Setting(SettingKeys.SAVE_TARGET, ch.privat.budget.util.SavingsTarget.encode(t))) }
     }
 
     /** Wöchentlicher Bitcoin-Betrag für die Projektion, null = letzter Kauf */
