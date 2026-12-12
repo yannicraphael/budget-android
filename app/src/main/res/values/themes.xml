@@ -1,5 +1,6 @@
 <resources>
     <style name="Theme.Budget" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/background</item>
+        <!-- Nachtblau: beim Start kein weisser Blitz, die App blendet aus dem Nachtblau ein -->
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
     </style>
 </resources>
