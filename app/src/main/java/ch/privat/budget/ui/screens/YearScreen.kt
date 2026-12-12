@@ -176,7 +176,9 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, on
                     modifier = Modifier.width(48.dp),
                 )
                 val st = MaterialTheme.typography.bodyMedium
-                if (future && !planned) {
+                // Vergangene Monate ohne Buchung (vor SpendSense) und kommende ohne Plan: Strich statt Nullen
+                val empty = (m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L) || (future && !planned)
+                if (empty) {
                     Text("–", style = st, color = muted, modifier = Modifier.weight(3f), textAlign = TextAlign.End)
                 } else {
                     Text(fr(inc), style = st, color = color, modifier = Modifier.weight(1f), textAlign = TextAlign.End, maxLines = 1)
@@ -189,7 +191,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, on
                 }
             }
             if (current) Text(if (planned) "heute · geplant" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = Gold)
-            if (expanded) MonthDetails(m, planned)
+            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned)
         }
     }
 }
@@ -202,7 +204,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean) {
             Text(if (m.kind == YearPlan.Kind.CURRENT) "Bisher gebucht" else "Gebucht", style = MaterialTheme.typography.labelMedium, color = muted)
             DetailLine("Einnahmen", m.income, "+")
             DetailLine("Ausgaben", m.expenses, "-")
-            if (m.btc != 0L) DetailLine(if (m.btc > 0) "davon in Bitcoin angelegt" else "aus Bitcoin verkauft", kotlin.math.abs(m.btc))
+            if (m.btc != 0L) DetailLine(if (m.btc > 0) "In Bitcoin angelegt, Teil vom Gesparten" else "Aus Bitcoin verkauft", kotlin.math.abs(m.btc))
         }
         if (m.kind != YearPlan.Kind.PAST && planned) {
             if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))
@@ -210,7 +212,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean) {
             DetailLine("Lohn und Bonus", m.planIncome, "+")
             m.fixedItems.forEach { (n, a, sched) -> DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
             DetailLine("Übrige Ausgaben", m.planVariable, "-")
-            if (m.planBtc > 0) DetailLine("davon Bitcoin-Sparplan", m.planBtc)
+            if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan, Teil vom Gesparten", m.planBtc)
         }
     }
 }

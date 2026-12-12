@@ -336,33 +336,26 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
         } else {
-            // Bitcoin-Details (B8): Durchschnittskurs und Gewinn/Verlust. Startbestand ohne Betrag zählt beim Kurs nicht mit.
+            // Bitcoin-Details (B8), eine Angabe pro Zeile. Startbestand ohne Betrag zählt beim Kurs nicht mit.
             val satsWithCost = state.btcCostSats
             val avg = Btc.averagePrice(state.btcInvested, satsWithCost)
-            // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
             val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Investiert " + fmt(state.btcInvested) + (avg?.let { " · Ø Kaufkurs " + fmt(it) } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                DetailRow("Investiert", fmt(state.btcInvested))
+                if (avg != null) DetailRow("Ø Kaufkurs", fmt(avg))
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
-                    Text(
-                        (if (diff >= 0) "Gewinn " else "Verlust ") + fmt(kotlin.math.abs(diff)) + " auf dem Bestand",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                    // Prozent steht schon oben neben dem Wert
+                    DetailRow(
+                        if (diff >= 0) "Gewinn seit Start" else "Verlust seit Start",
+                        (if (diff >= 0) "+" else "-") + fmt(kotlin.math.abs(diff)),
+                        if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
                     )
                 }
                 // Verkäufe (F12): dieser Teil ist in Franken gesichert und schwankt nicht mehr mit dem Kurs
                 if (state.btcSales > 0) {
                     val r = state.btcRealized
-                    Text(
-                        "Aus Verkäufen " + (if (r >= 0) "Gewinn " else "Verlust ") + fmt(kotlin.math.abs(r)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                    )
+                    DetailRow(if (r >= 0) "Gewinn aus Verkäufen" else "Verlust aus Verkäufen", (if (r >= 0) "+" else "-") + fmt(kotlin.math.abs(r)))
                 }
             }
         }
@@ -545,5 +538,15 @@ private fun FreeLine(label: String, amount: Long) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         Text("-" + fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
+    }
+}
+
+/** Eine Zeile «Bezeichnung … Wert» in einer Karte */
+@Composable
+private fun DetailRow(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
     }
 }
