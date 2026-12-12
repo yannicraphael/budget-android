@@ -393,6 +393,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
     private val _hideAmounts = MutableStateFlow(uiPrefs.getBoolean("hideAmounts", false))
     val hideAmounts: StateFlow<Boolean> = _hideAmounts.asStateFlow()
+    private val _setupDone = MutableStateFlow(uiPrefs.getBoolean("setupDone", false))
+    val setupDone: StateFlow<Boolean> = _setupDone.asStateFlow()
+    fun finishSetup() {
+        uiPrefs.edit().putBoolean("setupDone", true).apply()
+        _setupDone.value = true
+    }
+
     fun toggleHideAmounts() {
         val v = !_hideAmounts.value
         uiPrefs.edit().putBoolean("hideAmounts", v).apply()
