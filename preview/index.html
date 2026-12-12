@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SpendSense Testversion</title>
-<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man wechselt unten zwischen Übersicht, Buchungen und Sparen, sieht Gesamtsaldo und Kontokarte und kann neue Funktionen ausprobieren. Ruhiges Banking-App-Design in Nachtblau und Gold.">
+<meta name="claude:search" content="Klickbare Vorschau einer Android-Budget-App im Handyrahmen. Man erfasst Einnahmen und Ausgaben mit Kategorie, Datum und Notiz, trägt einen Startsaldo ein und sieht Gesamtsaldo, Monatszahlen und eine Buchungsliste. Ruhiges Banking-App-Design in Nachtblau und Gold.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -45,9 +45,9 @@ nav span.pill{width:64px;height:32px;border-radius:16px;display:grid;place-items
 nav button[aria-current=page]{color:var(--ink)}
 nav button[aria-current=page] span.pill{background:var(--ind)}
 .fab{position:absolute;right:16px;bottom:104px;width:56px;height:56px;border-radius:16px;background:var(--gold);color:var(--navy);display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.2)}
-.snack{position:absolute;left:12px;right:12px;bottom:170px;background:#2b3140;color:#fff;border-radius:6px;padding:14px 16px;font-size:14px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}
+.snack{position:absolute;z-index:9;left:12px;right:12px;bottom:170px;background:#2b3140;color:#fff;border-radius:6px;padding:14px 16px;font-size:14px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}
 .snack.on{opacity:1;transform:none}
-.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);display:none;place-items:center;padding:24px}
+.scrim{position:absolute;inset:0;z-index:10;background:rgba(0,0,0,.4);display:none;place-items:center;padding:24px}
 .scrim.on{display:grid}
 .dlg{background:var(--surf);border-radius:28px;padding:24px;max-width:320px}
 .dlg h3{margin:0 0 16px;font-size:24px;font-weight:400}
@@ -55,49 +55,164 @@ nav button[aria-current=page] span.pill{background:var(--ind)}
 .dlg .ok{float:right;color:var(--navy);font-weight:500;padding:10px 12px}
 :root[data-theme=dark] .dlg .ok{color:#B9C6E4}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .dlg .ok{color:#B9C6E4}}
+
+.hint{margin:8px 16px;background:var(--ind);border-radius:16px;padding:18px 20px;text-align:left;width:calc(100% - 32px);display:block}
+.hint b{display:block;font-weight:600}.hint span{font-size:14px}
+.acc{display:flex;justify-content:space-between;align-items:center;padding:20px;width:calc(100% - 32px);text-align:left}
+.acc small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.sechead{display:flex;justify-content:space-between;align-items:center}
+.link{color:var(--ink);font-weight:500;padding:24px 20px 8px;font-size:14px}
+.bk{display:flex;align-items:center;gap:14px;padding:12px 20px;width:100%;text-align:left}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:light-dark(#EEF0F4,#1E2A44);color:var(--muted);font-weight:600;flex:none}
+.av.in{background:rgba(46,125,91,.12);color:#2E7D5B}
+.bk .t{flex:1}.bk .t b{display:block;font-weight:500}.bk .t small{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{font-weight:600;white-space:nowrap}.amt.in{color:#2E7D5B}
+.mhead{display:flex;justify-content:space-between;font-size:12px;font-weight:500;letter-spacing:.4px;color:var(--muted);padding:20px 20px 4px}
+.edit{position:absolute;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:5}
+.edit.on{display:flex}
+.ebar{display:flex;align-items:center;padding:36px 8px 8px}.ebar h3{flex:1;text-align:center;margin:0 80px 0 0;font-size:20px;font-weight:400}
+.ebar button{color:var(--ink);font-weight:500;padding:10px 12px}
+.ebody{flex:1;overflow-y:auto;padding:0 20px;display:grid;gap:16px;align-content:start}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--muted);border-radius:20px;overflow:hidden}
+.seg button{padding:10px;font-weight:500}.seg button[aria-pressed=true]{background:var(--ind)}
+.seg button+button{border-left:1px solid var(--muted)}
+.fld{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.fld input{font:inherit;font-size:16px;color:var(--ink);background:transparent;border:1px solid var(--muted);border-radius:4px;padding:14px}
+.fld input.big{font-size:28px}
+.fld input:focus{outline:2px solid var(--navy);border-color:transparent}
+.err{color:#B4533A;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ind);border-color:transparent}
+.del{color:#B4533A;font-weight:500;justify-self:start;padding:10px 0}
+.save{margin:16px 20px 24px;background:var(--navy);color:#fff;border-radius:26px;height:52px;font-weight:500}
+:root[data-theme=dark] .save{background:#B9C6E4;color:#0D1526}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .save{background:#B9C6E4;color:#0D1526}}
+.dlg input{font:inherit;font-size:16px;width:100%;padding:12px;border:1px solid var(--muted);border-radius:4px;background:transparent;color:var(--ink);margin:4px 0 8px}
+.dlg .btns{display:flex;justify-content:flex-end;gap:4px}.dlg .btns button{color:var(--navy);font-weight:500;padding:10px 12px}
+.dlg .btns button.red{color:#B4533A}
 footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font-size:13px}
 @media(prefers-reduced-motion:reduce){.snack{transition:none}}
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0 (Etappe 1). Zum Ausprobieren, speichert nichts.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Entspricht Version 1.0.5 (Etappe 2). Beispieldaten, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
   <button class="fab" id="fab" aria-label="Buchung erfassen"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
-  <div class="snack" id="snack">Erfassen kommt in der nächsten Version</div>
+  <div class="snack" id="snack"></div>
+  <div class="edit" id="edit"></div>
   <nav id="nav"></nav>
-  <div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true">
-    <h3>SpendSense</h3><p>Version 1.0 (Testversion)</p>
-    <p>Alle Daten bleiben nur auf diesem Handy. Einstellungen und Datensicherung folgen in einer späteren Version.</p>
-    <button class="ok" id="ok">OK</button><div style="clear:both"></div></div></div>
+  <div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
 </div>
 <footer>Diese Vorschau läuft im Browser und sieht der App sehr ähnlich, ist aber nicht die echte App. Massgebend ist immer die installierte Version.</footer>
 <script>
 {
 const P={home:"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",list:"M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",trend:"M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z",gear:"M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"};
 const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[p]}"/></svg>`;
-const chf=r=>{const n=r<0,a=Math.abs(r),f=Math.floor(a/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"'");return"CHF "+(n?"-":"")+f+"."+String(a%100).padStart(2,"0")};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=r=>{const a=Math.abs(r);return(r<0?"-":"")+Math.floor(a/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"'")+"."+String(a%100).padStart(2,"0")};
+const chf=r=>"CHF "+num(r);
+const parse=t=>{t=String(t).trim().replace(/^CHF/,"").replace(/['’\s]/g,"").replace(",",".");if(!/^-?\d+(\.\d{0,2})?$/.test(t))return null;const n=t.startsWith("-"),[f,c=""]=t.replace("-","").split(".");const v=+f*100+ +(c.padEnd(2,"0")||0);return n?-v:v};
+const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const MS=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sept.","Okt.","Nov.","Dez."];
+const WD=["So.","Mo.","Di.","Mi.","Do.","Fr.","Sa."];
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const pd=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const today=()=>iso(new Date());
+const rel=s=>{const t=new Date();if(s===iso(t))return"Heute";t.setDate(t.getDate()-1);if(s===iso(t))return"Gestern";const d=pd(s);return d.getFullYear()===new Date().getFullYear()?`${WD[d.getDay()]}, ${d.getDate()}. ${MS[d.getMonth()]}`:`${d.getDate()}. ${MON[d.getMonth()]} ${d.getFullYear()}`};
+const longd=s=>{const d=pd(s);return`${d.getDate()}. ${MON[d.getMonth()]} ${d.getFullYear()}`};
+const monthKey=s=>s.slice(0,7);const monthName=k=>MON[+k.slice(5)-1]+" "+k.slice(0,4);
+const CATS={EXPENSE:["Wohnen","Lebensmittel","Restaurant & Ausgang","Verkehr","Krankenkasse & Gesundheit","Versicherungen","Abos & Telefon","Freizeit & Hobby","Kleidung","Ferien & Reisen","Geschenke","Steuern","Diverses"],INCOME:["Lohn","Bonus & 13. Monatslohn","Rückerstattung","Nebeneinkünfte","Diverses"]};
+const KEY="spendsense-preview-v2";
+const sample=()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return iso(x)};return{opening:250000,next:5,bookings:[
+{id:4,kind:"EXPENSE",amount:8740,date:d(0),cat:"Lebensmittel",note:"Wocheneinkauf"},
+{id:3,kind:"EXPENSE",amount:4500,date:d(1),cat:"Restaurant & Ausgang",note:""},
+{id:2,kind:"EXPENSE",amount:185000,date:d(9),cat:"Wohnen",note:"Miete"},
+{id:1,kind:"INCOME",amount:520000,date:d(10),cat:"Lohn",note:""}]}};
+let db;try{db=JSON.parse(localStorage.getItem(KEY))||sample()}catch(e){db=sample()}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const signed=b=>b.kind==="INCOME"?b.amount:-b.amount;
+const sorted=()=>[...db.bookings].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+const balance=()=>db.opening+db.bookings.reduce((s,b)=>s+signed(b),0);
+const row=b=>{const inc=b.kind==="INCOME",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[rel(b.date),b.note].filter(Boolean).join(" · ");
+return`<button class="bk" data-b="${b.id}"><span class="av${inc?" in":""}">${esc(t[0].toUpperCase())}</span><span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span><span class="amt${inc?" in":""}">${inc?"+":"-"}${num(b.amount)}</span></button>`};
 const tabs=[["overview","Übersicht","home"],["bookings","Buchungen","list"],["savings","Sparen","trend"]];
 const views={
-overview:()=>`<div class="top"><h2>Übersicht</h2><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></div>
-<div class="hero"><div class="lab">GESAMTSALDO</div><div class="big">${chf(0)}</div></div>
-<div class="sec">KONTEN</div><div class="card row"><span>Lohnkonto</span><span>${chf(0)}</span></div>
-<div class="sec">DIESER MONAT</div><div class="card">${[["Einnahmen",0],["Ausgaben",0],["Gespart",0,1]].map(([l,v,e])=>`<div class="mrow${e?" em":""}"><span>${l}</span><span>${chf(v)}</span></div>`).join("")}</div>`,
-bookings:()=>`<div class="top"><h2>Buchungen</h2></div><div class="empty"><div><b>Noch keine Buchungen</b><p>Hier erscheinen bald deine Einnahmen und Ausgaben.</p></div></div>`,
+overview:()=>{const mk=monthKey(today()),m=db.bookings.filter(b=>monthKey(b.date)===mk),inc=m.filter(b=>b.kind==="INCOME").reduce((s,b)=>s+b.amount,0),ex=m.filter(b=>b.kind==="EXPENSE").reduce((s,b)=>s+b.amount,0),bal=balance(),list=sorted().slice(0,5);
+return`<div class="top"><h2>Übersicht</h2><button class="icon" id="gear" aria-label="Einstellungen">${ic("gear")}</button></div>
+<div class="hero"><div class="lab">GESAMTSALDO</div><div class="big">${chf(bal)}</div></div>
+${db.opening===0&&!db.bookings.length?`<button class="hint" id="hint"><b>Startsaldo eintragen</b><span>Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.</span></button>`:""}
+<div class="sec">KONTEN</div><button class="card acc" id="accbtn"><span>Lohnkonto<small>Startsaldo ${chf(db.opening)}</small></span><span>${chf(bal)}</span></button>
+<div class="sec">${monthName(mk).toUpperCase()}</div><div class="card">${[["Einnahmen",inc],["Ausgaben",ex],["Gespart",inc-ex,1]].map(([l,v,e])=>`<div class="mrow${e?" em":""}"><span>${l}</span><span>${chf(v)}</span></div>`).join("")}</div>
+${list.length?`<div class="sechead"><div class="sec">LETZTE BUCHUNGEN</div><button class="link" id="all">Alle</button></div><div class="card" style="padding:4px 0">${list.map(row).join("")}</div>`:""}`},
+bookings:()=>{const l=sorted();if(!l.length)return`<div class="top"><h2>Buchungen</h2></div><div class="empty"><div><b>Noch keine Buchungen</b><p>Tippe auf den goldenen „+“-Knopf, um deine erste Einnahme oder Ausgabe zu erfassen.</p></div></div>`;
+const g={};l.forEach(b=>(g[monthKey(b.date)]??=[]).push(b));
+return`<div class="top"><h2>Buchungen</h2></div>`+Object.entries(g).map(([k,a])=>{const s=a.reduce((x,b)=>x+signed(b),0);return`<div class="mhead"><span>${monthName(k).toUpperCase()}</span><span>${s>0?"+":""}${chf(s)}</span></div>${a.map(row).join("")}`}).join("")},
 savings:()=>`<div class="top"><h2>Sparen</h2></div><div class="empty"><div><b>Dein Spar-Überblick</b><p>Hier siehst du bald, wie viel du jeden Monat sparst, deine Budgets und Diagramme.</p></div></div>`};
-const view=document.getElementById("view"),nav=document.getElementById("nav"),scrim=document.getElementById("scrim"),snack=document.getElementById("snack");
+const $=id=>document.getElementById(id);
+const view=$("view"),nav=$("nav"),scrim=$("scrim"),dlg=$("dlg"),snack=$("snack"),edit=$("edit"),fab=$("fab");
 let cur="overview",t;
+function toast(m){snack.textContent=m;snack.classList.add("on");clearTimeout(t);t=setTimeout(()=>snack.classList.remove("on"),2500)}
 function render(){
-  view.innerHTML=views[cur]();view.scrollTop=0;
+  view.innerHTML=views[cur]();
   nav.innerHTML=tabs.map(([id,l,i])=>`<button data-t="${id}"${id===cur?' aria-current="page"':""}><span class="pill">${ic(i)}</span>${l}</button>`).join("");
-  const g=document.getElementById("gear");if(g)g.onclick=()=>scrim.classList.add("on");
 }
-nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render()}};
-document.getElementById("fab").onclick=()=>{snack.classList.add("on");clearTimeout(t);t=setTimeout(()=>snack.classList.remove("on"),2500)};
-document.getElementById("ok").onclick=()=>scrim.classList.remove("on");
-scrim.onclick=e=>{if(e.target===scrim)scrim.classList.remove("on")};
-const tick=()=>{const d=new Date();document.getElementById("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+function dialog(html){dlg.innerHTML=html;scrim.classList.add("on")}
+const close=()=>scrim.classList.remove("on");
+function balanceDialog(){
+  dialog(`<h3>Startsaldo Lohnkonto</h3><p>Wie viel Geld war auf dem Konto, bevor du mit SpendSense begonnen hast? Alle Buchungen werden dazugerechnet.</p>
+  <input id="ob" inputmode="decimal" placeholder="Betrag in CHF" value="${db.opening?num(db.opening):""}"><div class="err" id="oberr"></div>
+  <div class="btns"><button data-a="close">Abbrechen</button><button data-a="ob">Speichern</button></div>`);
+  $("ob").focus();
+}
+function info(){dialog(`<h3>SpendSense</h3><p>Version 1.0.5 (Testversion)</p><p>Alle Daten bleiben nur auf diesem Handy. Den Startsaldo änderst du durch Tippen auf die Lohnkonto-Karte.</p>
+<div class="btns"><button data-a="reset">Beispieldaten zurücksetzen</button><button data-a="close">OK</button></div>`)}
+let f={};
+function openEdit(id){
+  const b=id?db.bookings.find(x=>x.id===id):null;
+  f=b?{id:b.id,kind:b.kind,amt:num(b.amount),date:b.date,cat:b.cat,note:b.note,tried:false}:{id:null,kind:"EXPENSE",amt:"",date:today(),cat:null,note:"",tried:false};
+  drawEdit();edit.classList.add("on");fab.style.display=nav.style.display="none";
+  if(!id)$("amt").focus();
+}
+function drawEdit(){
+  const ok=(parse(f.amt)||0)>0;
+  edit.innerHTML=`<div class="ebar"><button data-a="cancel">Abbrechen</button><h3>${f.id?"Buchung bearbeiten":"Neue Buchung"}</h3></div>
+  <div class="ebody">
+   <div class="seg">${[["EXPENSE","Ausgabe"],["INCOME","Einnahme"]].map(([k,l])=>`<button data-k="${k}" aria-pressed="${f.kind===k}">${l}</button>`).join("")}</div>
+   <label class="fld">Betrag in CHF<input class="big" id="amt" inputmode="decimal" value="${esc(f.amt)}"></label>
+   ${f.tried&&!ok?`<div class="err">Bitte einen Betrag grösser als 0 eingeben</div>`:""}
+   <label class="fld">Datum<input type="date" id="dt" value="${f.date}"></label>
+   <div><div style="font-weight:500;margin-bottom:8px">Kategorie</div><div class="chips">${CATS[f.kind].map(c=>`<button data-c="${esc(c)}" aria-pressed="${f.cat===c}">${esc(c)}</button>`).join("")}</div></div>
+   <label class="fld">Notiz (freiwillig)<input id="nt" value="${esc(f.note)}"></label>
+   ${f.id?`<button class="del" data-a="del">Buchung löschen</button>`:""}
+  </div><button class="save" data-a="save">Speichern</button>`;
+}
+function closeEdit(){edit.classList.remove("on");fab.style.display=nav.style.display="";render()}
+edit.addEventListener("input",e=>{if(e.target.id==="amt")f.amt=e.target.value;if(e.target.id==="nt")f.note=e.target.value;if(e.target.id==="dt"&&e.target.value)f.date=e.target.value});
+edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.k&&b.dataset.k!==f.kind){f.kind=b.dataset.k;f.cat=null;drawEdit()}
+  else if(b.dataset.c){f.cat=f.cat===b.dataset.c?null:b.dataset.c;drawEdit()}
+  else if(b.dataset.a==="cancel")closeEdit();
+  else if(b.dataset.a==="del")dialog(`<h3>Buchung löschen?</h3><p>Das kann nicht rückgängig gemacht werden.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="dodel">Löschen</button></div>`);
+  else if(b.dataset.a==="save"){const v=parse(f.amt);if(!(v>0)){f.tried=true;drawEdit();return}
+    const rec={kind:f.kind,amount:v,date:f.date,cat:f.cat,note:f.note.trim()};
+    if(f.id)Object.assign(db.bookings.find(x=>x.id===f.id),rec);else db.bookings.push({id:db.next++,...rec});
+    store();closeEdit();toast("Gespeichert")}
+});
+dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+  if(a==="close")close();
+  if(a==="ob"){const t=$("ob").value.trim(),v=t?parse(t):0;if(v===null){$("oberr").textContent="Bitte einen gültigen Betrag eingeben, z. B. 1250.50";return}db.opening=v;store();close();render()}
+  if(a==="dodel"){db.bookings=db.bookings.filter(x=>x.id!==f.id);store();close();closeEdit();toast("Gelöscht")}
+  if(a==="reset"){db=sample();store();close();render();toast("Beispieldaten wiederhergestellt")}
+});
+view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="gear")info();else if(b.id==="hint"||b.id==="accbtn")balanceDialog();else if(b.id==="all"){cur="bookings";render()}else if(b.dataset.b)openEdit(+b.dataset.b)});
+nav.onclick=e=>{const b=e.target.closest("button");if(b){cur=b.dataset.t;render();view.scrollTop=0}};
+fab.onclick=()=>openEdit(null);
+scrim.onclick=e=>{if(e.target===scrim)close()};
+const tick=()=>{const d=new Date();$("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 tick();setInterval(tick,30000);render();
 }
 </script>
