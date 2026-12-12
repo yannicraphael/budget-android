@@ -203,7 +203,8 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
         LazyColumn(Modifier.fillMaxSize()) {
             byMonth.forEach { (month, list) ->
                 item(key = "m$month") {
-                    val sum = list.sumOf { it.signed }
+                    // Wie überall in der App: gespart = Einnahmen minus Ausgaben, Bitcoin-Käufe zählen nicht als Ausgabe
+                    val sum = list.filter { it.type != ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
                     Row(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -215,7 +216,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            (if (sum > 0) "+" else "") + ch.privat.budget.ui.amountText(ch.privat.budget.ui.LocalHideAmounts.current, sum),
+                            "gespart " + (if (sum > 0) "+" else "") + ch.privat.budget.ui.amountText(ch.privat.budget.ui.LocalHideAmounts.current, sum),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
