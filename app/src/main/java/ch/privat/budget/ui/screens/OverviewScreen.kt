@@ -573,7 +573,8 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
             if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
             if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
             if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
-            if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L) {
+            if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
+            if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
                 Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
             }
             if (f.perDay > 0) {

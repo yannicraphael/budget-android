@@ -35,4 +35,16 @@ class FreeToSpendTest {
         val r = FreeToSpend.compute(LocalDate.of(2026, 12, 23), 100_000, 22, listOf(loan), null, null, null, 0)
         assertEquals(0L, r.fixed)
     }
+
+    @Test
+    fun vorerfassteAusgabeZaehltBisZumLohn() {
+        val today = LocalDate.of(2026, 12, 13)
+        val r = FreeToSpend.compute(
+            today, 500_000, 22, emptyList(), null, null, null, 0,
+            planned = listOf(LocalDate.of(2026, 12, 18) to 120_000, LocalDate.of(2026, 12, 31) to 300_000),
+        )
+        // Lohn am 22.: nur die Zahlung vom 18. zählt, die vom 31. kommt nach dem Lohn
+        assertEquals(1, r.plannedCount)
+        assertEquals(380_000L, r.free)
+    }
 }

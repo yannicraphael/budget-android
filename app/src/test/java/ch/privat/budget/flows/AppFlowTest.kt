@@ -310,10 +310,19 @@ class AppFlowTest {
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
         }
-        step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
+        step("Vorerfasste Ausgabe ändert das Vermögen von heute nicht") {
             // Zurück aus den Einstellungen zur Übersicht
             scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             rule.waitForIdle()
+            val before = vm().state.value.balance
+            val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
+            vm().saveBooking(null, "EXPENSE", 99_000, java.time.LocalDate.now().plusDays(20), food.id, "Steuern Test")
+            tab("Buchungen")
+            waitFor("Vorerfasst · Steuern Test")
+            assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
+            assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
+        }
+        step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
             tab("Sparen")
             waitFor("‹ Zurück")
             // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht

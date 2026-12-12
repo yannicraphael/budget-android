@@ -181,8 +181,8 @@ const btcSats=()=>pos().sats,btcInv=()=>pos().cost,btcVal=()=>Math.floor(btcSats
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const signed=b=>(b.type||b.kind)==="INCOME"||b.sale?b.amount:-b.amount;
 const sorted=entries;
-const balance=()=>db.opening+entries().reduce((s,b)=>s+signed(b),0);
-const row=b=>{const inc=b.type==="INCOME"||b.sale,bt=b.type==="BTC",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[rel(b.date),bt?(H()?"••••":(b.sale?"-":"")+bfmt(b.sats))+" BTC":"",b.note].filter(Boolean).join(" · ");
+const balance=()=>{const t=today();return db.opening+entries().filter(b=>b.date<=t).reduce((s,b)=>s+signed(b),0)};
+const row=b=>{const inc=b.type==="INCOME"||b.sale,bt=b.type==="BTC",t=b.cat||(inc?"Einnahme":"Ausgabe"),sub=[b.date>today()?"Vorerfasst":"",rel(b.date),bt?(H()?"••••":(b.sale?"-":"")+bfmt(b.sats))+" BTC":"",b.note].filter(Boolean).join(" · ");
 return`<button class="bk" data-${bt?"x":"b"}="${b.id}"><span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span><span class="amt${inc?" in":""}">${inc?"+":"-"}${hn(b.amount)}</span></button>`};
 let freeOpen=false;
 // B25: frei bis zum Lohn, gleiche Regeln wie in der App
