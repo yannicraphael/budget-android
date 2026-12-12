@@ -1,0 +1,103 @@
+package ch.privat.budget.data
+
+import androidx.room.withTransaction
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Datensicherung als JSON-Datei. Enthält alle Konten, Kategorien, Buchungen und Bitcoin-Käufe.
+ * Das Format ist bewusst einfach lesbar und versioniert ("format"), damit auch ältere
+ * Sicherungen in neueren App-Versionen eingelesen werden können.
+ */
+object Backup {
+    const val FORMAT = 1
+
+    data class Summary(val bookings: Int, val btc: Int, val categories: Int)
+
+    class InvalidBackup(message: String) : Exception(message)
+
+    suspend fun export(db: AppDatabase, appVersion: String): String {
+        val root = JSONObject()
+        root.put("app", "SpendSense")
+        root.put("format", FORMAT)
+        root.put("appVersion", appVersion)
+        root.put("exportedAt", System.currentTimeMillis())
+        root.put("accounts", JSONArray(db.accounts().all().map {
+            JSONObject().put("id", it.id).put("name", it.name).put("type", it.type)
+                .put("openingBalance", it.openingBalance).put("sortOrder", it.sortOrder).put("archived", it.archived)
+        }))
+        root.put("categories", JSONArray(db.categories().all().map {
+            JSONObject().put("id", it.id).put("name", it.name).put("kind", it.kind)
+                .put("sortOrder", it.sortOrder).put("archived", it.archived)
+        }))
+        root.put("bookings", JSONArray(db.bookings().all().map {
+            JSONObject().put("id", it.id).put("accountId", it.accountId).put("categoryId", it.categoryId ?: JSONObject.NULL)
+                .put("kind", it.kind).put("amount", it.amount).put("date", it.date)
+                .put("note", it.note).put("createdAt", it.createdAt)
+        }))
+        root.put("btcPurchases", JSONArray(db.btc().all().map {
+            JSONObject().put("id", it.id).put("accountId", it.accountId).put("chfAmount", it.chfAmount)
+                .put("sats", it.sats).put("date", it.date).put("note", it.note)
+                .put("createdAt", it.createdAt).put("isOpening", it.isOpening)
+        }))
+        return root.toString(2)
+    }
+
+    /** Liest die Sicherung und ersetzt ALLE aktuellen Daten. Bei Fehlern bleibt alles unverändert. */
+    suspend fun import(db: AppDatabase, text: String): Summary {
+        val root = try { JSONObject(text) } catch (e: Exception) { throw InvalidBackup("Die Datei ist keine SpendSense-Sicherung.") }
+        if (root.optString("app") != "SpendSense") throw InvalidBackup("Die Datei ist keine SpendSense-Sicherung.")
+        if (root.optInt("format", 0) > FORMAT) throw InvalidBackup("Diese Sicherung stammt aus einer neueren App-Version. Bitte zuerst SpendSense aktualisieren.")
+
+        // Zuerst alles lesen und prüfen, erst dann die Datenbank anfassen
+        val accounts = root.getJSONArray("accounts").objects().map {
+            Account(
+                id = it.getLong("id"), name = it.getString("name"), type = it.optString("type", AccountType.CHECKING),
+                openingBalance = it.optLong("openingBalance", 0), sortOrder = it.optInt("sortOrder", 0),
+                archived = it.optBoolean("archived", false),
+            )
+        }
+        if (accounts.isEmpty()) throw InvalidBackup("Die Sicherung enthält kein Konto.")
+        val categories = root.optJSONArray("categories").objects().map {
+            Category(
+                id = it.getLong("id"), name = it.getString("name"), kind = it.getString("kind"),
+                sortOrder = it.optInt("sortOrder", 0), archived = it.optBoolean("archived", false),
+            )
+        }
+        val accountIds = accounts.map { it.id }.toSet()
+        val categoryIds = categories.map { it.id }.toSet()
+        val bookings = root.optJSONArray("bookings").objects().map {
+            Booking(
+                id = it.getLong("id"), accountId = it.getLong("accountId"),
+                categoryId = if (it.isNull("categoryId")) null else it.getLong("categoryId").takeIf { c -> c in categoryIds },
+                kind = it.getString("kind"), amount = it.getLong("amount"), date = it.getLong("date"),
+                note = it.optString("note", ""), createdAt = it.optLong("createdAt", System.currentTimeMillis()),
+            )
+        }
+        val btc = root.optJSONArray("btcPurchases").objects().map {
+            BtcPurchase(
+                id = it.getLong("id"), accountId = it.getLong("accountId"), chfAmount = it.getLong("chfAmount"),
+                sats = it.getLong("sats"), date = it.getLong("date"), note = it.optString("note", ""),
+                createdAt = it.optLong("createdAt", System.currentTimeMillis()), isOpening = it.optBoolean("isOpening", false),
+            )
+        }
+        if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds }) {
+            throw InvalidBackup("Die Sicherung ist beschädigt (Buchung ohne Konto).")
+        }
+
+        db.withTransaction {
+            db.bookings().deleteAll()
+            db.btc().deleteAll()
+            db.categories().deleteAll()
+            db.accounts().deleteAll()
+            db.accounts().insertAll(accounts)
+            db.categories().insertAll(categories)
+            db.bookings().insertAll(bookings)
+            db.btc().insertAll(btc)
+        }
+        return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size)
+    }
+
+    private fun JSONArray?.objects(): List<JSONObject> =
+        if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+}

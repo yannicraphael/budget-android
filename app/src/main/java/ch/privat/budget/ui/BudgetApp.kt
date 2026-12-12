@@ -29,6 +29,7 @@ import ch.privat.budget.ui.screens.EditBookingScreen
 import ch.privat.budget.ui.screens.BookingsScreen
 import ch.privat.budget.ui.screens.OverviewScreen
 import ch.privat.budget.ui.screens.SavingsScreen
+import ch.privat.budget.ui.screens.SettingsScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", "Übersicht", AppIcons.Overview),
@@ -43,6 +44,7 @@ fun BudgetApp() {
     val current = backStack?.destination
     val vm: BudgetViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
+    val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
@@ -97,6 +99,8 @@ fun BudgetApp() {
                     onAddBtc = { openNew(btc = true) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     onSaveBtcOpening = vm::saveBtcOpening,
+                    onOpenSettings = { navController.navigate("settings") },
+                    lastBackup = lastBackup,
                     onShowAll = {
                         navController.navigate(Tab.Bookings.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -108,6 +112,7 @@ fun BudgetApp() {
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
             composable(Tab.Savings.route) { SavingsScreen() }
+            composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
             composable(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}",
                 arguments = listOf(

@@ -1,0 +1,153 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package ch.privat.budget.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.privat.budget.BuildConfig
+import ch.privat.budget.ui.BudgetViewModel
+import ch.privat.budget.ui.BudgetViewModel.BackupResult
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val stamp = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
+
+@Composable
+fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
+    val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
+    val result by vm.backupResult.collectAsStateWithLifecycle()
+    var confirmImport by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) vm.exportTo(uri)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importFrom(uri)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        CenterAlignedTopAppBar(
+            title = { Text("Einstellungen") },
+            navigationIcon = { TextButton(onClick = onClose) { Text("Zurück") } },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            SectionLabel("Datensicherung")
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Speichere alle deine Daten regelmässig als Datei, z. B. in Downloads oder Google Drive. " +
+                            "Bei einem Handywechsel oder Problem kannst du sie damit wiederherstellen.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "Letzte Sicherung: " + (lastBackup?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: "noch nie"),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(
+                        onClick = { exportLauncher.launch("SpendSense-Sicherung-${LocalDate.now()}.json") },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) { Text("Daten sichern") }
+                    OutlinedButton(
+                        onClick = { confirmImport = true },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) { Text("Sicherung wiederherstellen") }
+                }
+            }
+
+            SectionLabel("Über die App")
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SpendSense, Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen, und sendet dabei keine Daten von dir.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    if (confirmImport) {
+        AlertDialog(
+            onDismissRequest = { confirmImport = false },
+            title = { Text("Sicherung wiederherstellen?") },
+            text = { Text("Alle Daten, die jetzt in der App sind, werden durch den Inhalt der Sicherung ersetzt. Das kann nicht rückgängig gemacht werden. Tipp: Sichere vorher die aktuellen Daten.") },
+            confirmButton = {
+                TextButton(
+                    onClick = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Datei auswählen") }
+            },
+            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Abbrechen") } },
+        )
+    }
+
+    result?.let { r ->
+        AlertDialog(
+            onDismissRequest = vm::clearBackupResult,
+            confirmButton = { TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
+            title = {
+                Text(
+                    when (r) {
+                        is BackupResult.Exported -> "Gesichert"
+                        is BackupResult.Imported -> "Wiederhergestellt"
+                        is BackupResult.Failed -> "Hat nicht geklappt"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    when (r) {
+                        is BackupResult.Exported -> "Deine Daten wurden als Datei gespeichert."
+                        is BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
+                        is BackupResult.Failed -> r.message
+                    }
+                )
+            },
+        )
+    }
+}

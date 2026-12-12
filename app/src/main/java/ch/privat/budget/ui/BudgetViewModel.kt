@@ -3,7 +3,13 @@ package ch.privat.budget.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.net.Uri
 import ch.privat.budget.BudgetApplication
+import ch.privat.budget.BuildConfig
+import ch.privat.budget.data.Backup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.asStateFlow
 import ch.privat.budget.data.Account
 import ch.privat.budget.data.Booking
 import ch.privat.budget.data.BookingKind
@@ -110,6 +116,55 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             price = price,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    // ---------- Datensicherung ----------
+
+    sealed interface BackupResult {
+        data class Exported(val at: Long) : BackupResult
+        data class Imported(val summary: Backup.Summary) : BackupResult
+        data class Failed(val message: String) : BackupResult
+    }
+
+    private val backupPrefs = app.getSharedPreferences("backup", android.content.Context.MODE_PRIVATE)
+    private val _lastBackup = MutableStateFlow(backupPrefs.getLong("lastExport", 0L).takeIf { it > 0 })
+    val lastBackup: StateFlow<Long?> = _lastBackup.asStateFlow()
+    private val _backupResult = MutableStateFlow<BackupResult?>(null)
+    val backupResult: StateFlow<BackupResult?> = _backupResult.asStateFlow()
+    fun clearBackupResult() { _backupResult.value = null }
+
+    fun exportTo(uri: Uri) {
+        viewModelScope.launch {
+            _backupResult.value = try {
+                val json = Backup.export(db, BuildConfig.VERSION_NAME)
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Datei konnte nicht geöffnet werden")
+                }
+                val now = System.currentTimeMillis()
+                backupPrefs.edit().putLong("lastExport", now).apply()
+                _lastBackup.value = now
+                BackupResult.Exported(now)
+            } catch (e: Exception) {
+                BackupResult.Failed("Speichern fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
+            }
+        }
+    }
+
+    fun importFrom(uri: Uri) {
+        viewModelScope.launch {
+            _backupResult.value = try {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                        ?: error("Datei konnte nicht geöffnet werden")
+                }
+                BackupResult.Imported(Backup.import(db, text))
+            } catch (e: Backup.InvalidBackup) {
+                BackupResult.Failed(e.message ?: "Ungültige Datei")
+            } catch (e: Exception) {
+                BackupResult.Failed("Einlesen fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
+            }
+        }
+    }
 
     /** Kurs holen. Ohne force nur, wenn der letzte Kurs älter als 5 Minuten ist. */
     fun refreshPrice(force: Boolean = false) {

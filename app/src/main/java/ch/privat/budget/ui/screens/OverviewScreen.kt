@@ -56,15 +56,16 @@ fun OverviewScreen(
     onAddBtc: () -> Unit,
     onRefreshPrice: () -> Unit,
     onSaveBtcOpening: (Long, Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    lastBackup: Long?,
 ) {
-    var showInfo by remember { mutableStateOf(false) }
     var editBalance by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
     val account = state.account
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle("Übersicht") {
-            IconButton(onClick = { showInfo = true }) {
+            IconButton(onClick = onOpenSettings) {
                 Icon(AppIcons.Settings, contentDescription = "Einstellungen", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -100,6 +101,27 @@ fun OverviewScreen(
                     Text("Startsaldo eintragen", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     Text(
                         "Tippe hier und trage ein, wie viel aktuell auf deinem Lohnkonto ist.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+        }
+
+        // Erinnerung an die Datensicherung (alle 30 Tage)
+        val backupDue = state.entries.isNotEmpty() &&
+            (lastBackup == null || System.currentTimeMillis() - lastBackup > 30L * 24 * 60 * 60 * 1000)
+        if (backupDue) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { onOpenSettings() },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Daten sichern", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        if (lastBackup == null) "Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht."
+                        else "Deine letzte Sicherung ist über 30 Tage alt. Tippe hier, um jetzt zu sichern.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
@@ -185,16 +207,6 @@ fun OverviewScreen(
         )
     }
 
-    if (showInfo) {
-        AlertDialog(
-            onDismissRequest = { showInfo = false },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("OK") } },
-            title = { Text("SpendSense") },
-            text = {
-                Text("Version ${BuildConfig.VERSION_NAME}\n\nAlle Daten bleiben nur auf diesem Handy. Den Startsaldo änderst du durch Tippen auf die Lohnkonto-Karte.")
-            },
-        )
-    }
 }
 
 @Composable

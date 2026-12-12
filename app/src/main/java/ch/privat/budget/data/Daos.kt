@@ -14,6 +14,15 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY sortOrder, id LIMIT 1")
     suspend fun first(): Account?
 
+    @Query("SELECT * FROM accounts ORDER BY id")
+    suspend fun all(): List<Account>
+
+    @Insert
+    suspend fun insertAll(items: List<Account>)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAll()
+
     @Query("UPDATE accounts SET openingBalance = :rappen WHERE id = :id")
     suspend fun setOpeningBalance(id: Long, rappen: Long)
 }
@@ -22,6 +31,15 @@ interface AccountDao {
 interface CategoryDao {
     @Query("SELECT * FROM categories WHERE archived = 0 ORDER BY kind, sortOrder, id")
     fun observeAll(): Flow<List<Category>>
+
+    @Query("SELECT * FROM categories ORDER BY id")
+    suspend fun all(): List<Category>
+
+    @Insert
+    suspend fun insertAll(items: List<Category>)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -34,6 +52,15 @@ interface BookingDao {
         """
     )
     fun observeAll(): Flow<List<BookingWithCategory>>
+
+    @Query("SELECT * FROM bookings ORDER BY id")
+    suspend fun all(): List<Booking>
+
+    @Insert
+    suspend fun insertAll(items: List<Booking>)
+
+    @Query("DELETE FROM bookings")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM bookings WHERE id = :id")
     suspend fun get(id: Long): Booking?
@@ -61,6 +88,15 @@ interface BtcDao {
 
     @Update
     suspend fun update(p: BtcPurchase)
+
+    @Query("SELECT * FROM btc_purchases ORDER BY id")
+    suspend fun all(): List<BtcPurchase>
+
+    @Insert
+    suspend fun insertAll(items: List<BtcPurchase>)
+
+    @Query("DELETE FROM btc_purchases")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM btc_purchases WHERE isOpening = 1 LIMIT 1")
     suspend fun opening(): BtcPurchase?
