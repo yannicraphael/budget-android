@@ -2,19 +2,19 @@
 
 Diese Datei gilt in jeder Sitzung. Sie enthält Yannics ursprüngliche Anweisungen (unverändert) und die seither getroffenen Entscheidungen.
 
-## Getroffene Entscheidungen (Stand Etappe 2)
+## Getroffene Entscheidungen (Stand Etappe 3)
 
 - **Name:** SpendSense
 - **Farbschema:** Nachtblau (#14213D) mit Gold-Akzent (#D4AF37), hell mit viel Weissraum; dunkler Modus folgt der Systemeinstellung.
 - **Navigation:** 3 Bereiche unten (Übersicht, Buchungen, Sparen) + goldener „+“-Knopf zum Erfassen. Info/Einstellungen über Zahnrad oben rechts auf der Übersicht.
 - **Umfang vorerst:** Fokus auf Einnahmen/Ausgaben tracken, um das Sparen im Überblick zu behalten. Vorerst nur **ein Konto (Lohnkonto)** sichtbar; Datenmodell aber so, dass weitere Konten später ohne Datenverlust dazukommen können.
 - **Monatsbudgets pro Kategorie:** ja (Etappe 5).
-- **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
+- **Bitcoin:** Wöchentliche Käufe erfassen (CHF-Betrag + BTC-Menge). Kauf = Umbuchung vom Lohnkonto in eine Bitcoin-Karte (zählt als Gespartes, nicht als Ausgabe). Wert in CHF fliesst ins Gesamtvermögen. Kurs **automatisch aus dem Internet**, aber **nur beim Öffnen der App bzw. manuellem Aktualisieren** – keine Hintergrund-Aktualisierung. Offline: letzter Kurs mit Datum. Quelle: CoinGecko, Ersatz Kraken (`data/PriceService.kt`), Kurs-Cache in SharedPreferences. Neuer Kauf schlägt den CHF-Betrag des letzten Kaufs vor (Yannic kauft wöchentlich denselben Betrag). Die Web-Vorschau nutzt einen festen Beispielkurs (Browser darf nichts laden). Einzige Ausnahme von „keine Internet-Berechtigung“; es werden nie persönliche Daten gesendet.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 ## Fahrplan
 
-Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5).
+Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2).
 
 1. Grundgerüst und automatischer Bau (Release + feste Signatur)
 2. Einnahmen und Ausgaben erfassen (Lohnkonto, Saldo, Buchungen mit Betrag, Datum, Kategorie, Notiz)
