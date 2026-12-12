@@ -369,7 +369,9 @@ private fun DueRow(
             Column(Modifier.weight(1f)) {
                 Text(d.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    d.date.format(dueDateFmt) + if (btc) " · Betrag und Menge aus deiner Kauf-App" else "",
+                    d.date.format(dueDateFmt) +
+                        (if (btc) " · Betrag und Menge aus deiner Kauf-App" else if (d.amount == 0L) " · eingegangenen Betrag eintragen" else "") +
+                        (if (d.more > 0) " · danach noch ${d.more} weitere" else ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -381,8 +383,11 @@ private fun DueRow(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!btc) TextButton(onClick = { onBook(d) }) { Text("Buchen", fontWeight = FontWeight.SemiBold) }
-            TextButton(onClick = { onEdit(d) }) { Text(if (btc) "Erfassen" else "Ändern") }
+            val fixedAmount = !btc && d.amount > 0
+            if (fixedAmount) TextButton(onClick = { onBook(d) }) { Text("Buchen", fontWeight = FontWeight.SemiBold) }
+            TextButton(onClick = { onEdit(d) }) {
+                Text(if (fixedAmount) "Ändern" else "Erfassen", fontWeight = if (fixedAmount) FontWeight.Normal else FontWeight.SemiBold)
+            }
             TextButton(onClick = { onSkip(d) }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }

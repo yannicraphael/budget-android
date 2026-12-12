@@ -33,4 +33,27 @@ class RecurringTest {
         assertEquals(LocalDate.of(2026, 12, 11), Recurring.lastWeekday(LocalDate.of(2026, 12, 12), DayOfWeek.FRIDAY))
         assertEquals(LocalDate.of(2026, 12, 11), Recurring.lastWeekday(LocalDate.of(2026, 12, 11), DayOfWeek.FRIDAY))
     }
+
+    @Test fun missedSalaryMonthsAreCaughtUp() {
+        val now = LocalDate.of(2027, 1, 5)
+        // Letzter erledigter Lohn: Oktober -> November und Dezember offen, Januar noch nicht fällig
+        assertEquals(
+            listOf(YearMonth.of(2026, 11), YearMonth.of(2026, 12)),
+            Recurring.openSalaryMonths(now, 22, YearMonth.of(2026, 10)),
+        )
+        // Höchstens 3 Monate zurück
+        assertEquals(3, Recurring.openSalaryMonths(LocalDate.of(2027, 1, 25), 22, YearMonth.of(2026, 1)).size)
+        // Ohne erledigten Monat nur der aktuelle
+        assertEquals(listOf(YearMonth.of(2027, 1)), Recurring.openSalaryMonths(LocalDate.of(2027, 1, 25), 22, null))
+        assertEquals(emptyList<YearMonth>(), Recurring.openSalaryMonths(now, 22, null))
+    }
+
+    @Test fun missedFridaysAreCaughtUp() {
+        val now = LocalDate.of(2026, 12, 28) // Montag
+        val open = Recurring.openWeekdays(now, DayOfWeek.FRIDAY, LocalDate.of(2026, 12, 11))
+        assertEquals(listOf(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 25)), open)
+        // Höchstens 4 Wochen zurück
+        assertEquals(4, Recurring.openWeekdays(now, DayOfWeek.FRIDAY, LocalDate.of(2026, 1, 2)).size)
+        assertEquals(listOf(LocalDate.of(2026, 12, 25)), Recurring.openWeekdays(now, DayOfWeek.FRIDAY, null))
+    }
 }

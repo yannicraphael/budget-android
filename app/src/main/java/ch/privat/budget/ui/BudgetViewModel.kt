@@ -88,6 +88,8 @@ data class UiState(
 
 enum class DueKind { SALARY, SALARY13, FIXED, BTC }
 
+private val monthTitleFmt = java.time.format.DateTimeFormatter.ofPattern("LLLL", java.util.Locale.forLanguageTag("de-CH"))
+
 /** Eine fällige Buchung aus einem Dauerauftrag. type = EXPENSE, INCOME oder BTC. */
 data class DueItem(
     val kind: DueKind,
@@ -97,6 +99,10 @@ data class DueItem(
     val type: String,
     val categoryId: Long?,
     val fixedCostId: Long? = null,
+    /** Wie viele weitere gleiche Posten danach noch offen sind (verpasste Monate/Wochen) */
+    val more: Int = 0,
+    /** 13. Monatslohn in derselben Kategorie wie der Lohn: braucht zwei Buchungen, um als erledigt zu gelten */
+    val sameCategoryAsSalary: Boolean = false,
 ) {
     val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
 }
@@ -225,10 +231,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             if (day != null && day != old) {
                 // Lohn dieses Monats schon vorbei? Dann ist er vermutlich schon erfasst: erst ab nächstem Monat erinnern.
                 val month = YearMonth.now()
-                if (!Recurring.salaryDate(month, day).isAfter(LocalDate.now())) {
-                    db.settings().put(Setting(SettingKeys.SALARY_DONE, month.toString()))
-                    if (month.monthValue == 12) db.settings().put(Setting(SettingKeys.SALARY13_DONE, month.year.toString()))
-                }
+                val passed = !Recurring.salaryDate(month, day).isAfter(LocalDate.now())
+                // Erinnern erst ab dem nächsten Lohn, nicht rückwirkend
+                db.settings().put(Setting(SettingKeys.SALARY_DONE, (if (passed) month else month.minusMonths(1)).toString()))
+                val done13 = if (passed && month.monthValue == 12) month.year else month.year - 1
+                db.settings().put(Setting(SettingKeys.SALARY13_DONE, done13.toString()))
             }
         }
     }
@@ -259,36 +266,69 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val items = mutableListOf<DueItem>()
         val salary = set[SettingKeys.SALARY]?.toLongOrNull()?.takeIf { it > 0 }
         val salaryDay = set[SettingKeys.SALARY_DAY]?.toIntOrNull()
-        val lohnCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name == "Lohn" }?.id
+        val income = st.allCategories.filter { it.kind == BookingKind.INCOME && !it.archived }
+        // Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie
+        val lohnCat = (set[SettingKeys.SALARY_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } })
+            ?: income.firstOrNull { it.name == "Lohn" }?.id
+            ?: income.firstOrNull { it.name.contains("lohn", ignoreCase = true) && !it.name.startsWith("Bonus") }?.id
+            ?: income.firstOrNull()?.id
         if (salary != null && salaryDay != null) {
-            val month = YearMonth.from(now)
-            val date = Recurring.salaryDate(month, salaryDay)
-            if (!date.isAfter(now) && set[SettingKeys.SALARY_DONE] != month.toString()) {
-                items += DueItem(DueKind.SALARY, "Lohn", salary, date, BookingKind.INCOME, lohnCat)
+            val done = set[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+            val open = Recurring.openSalaryMonths(now, salaryDay, done)
+            open.firstOrNull()?.let { m ->
+                val title = if (m == YearMonth.from(now)) "Lohn" else "Lohn " + m.format(monthTitleFmt)
+                // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
+                items += DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
             }
-            if (month.monthValue == 12 && set[SettingKeys.SALARY_13] == "1" && !date.isAfter(now) &&
-                set[SettingKeys.SALARY13_DONE] != month.year.toString()
-            ) {
-                val bonusCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name.startsWith("Bonus") }?.id ?: lohnCat
-                items += DueItem(DueKind.SALARY13, "13. Monatslohn", salary, date, BookingKind.INCOME, bonusCat)
+            // 13. Monatslohn: im Dezember, verpasst auch noch im Januar und Februar
+            val dec = if (now.monthValue == 12) YearMonth.of(now.year, 12) else YearMonth.of(now.year - 1, 12)
+            val done13 = set[SettingKeys.SALARY13_DONE]?.toIntOrNull()
+            val date13 = Recurring.salaryDate(dec, salaryDay)
+            val inWindow = now.monthValue == 12 || now.monthValue <= 2
+            if (set[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
+                val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
+                items += DueItem(DueKind.SALARY13, "13. Monatslohn", 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)
             }
         }
         fixed.forEach { f ->
             val d = f.nextDue?.let { LocalDate.ofEpochDay(it) }
             if (d != null && f.dueDay != null && !d.isAfter(now)) {
-                items += DueItem(DueKind.FIXED, f.name, f.amount, d, BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id)
+                // Wie viele weitere Zahlungen sind seither schon fällig?
+                var more = 0
+                var n = Recurring.nextDue(d, f.dueDay, f.intervalMonths)
+                while (!n.isAfter(now) && more < 12) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
+                items += DueItem(DueKind.FIXED, f.name, f.amount, d, BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more)
             }
         }
         val weekday = set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
         if (weekday != null) {
-            val last = Recurring.lastWeekday(now, DayOfWeek.of(weekday))
-            val done = set[SettingKeys.BTC_DONE]?.toLongOrNull() ?: Long.MIN_VALUE
-            if (last.toEpochDay() > done) {
-                items += DueItem(DueKind.BTC, "Bitcoin-Kauf", st.lastBtcAmount ?: 0, last, EntryType.BTC, null)
+            val done = set[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
+            val open = Recurring.openWeekdays(now, DayOfWeek.of(weekday), done)
+            open.firstOrNull()?.let { d ->
+                items += DueItem(DueKind.BTC, "Bitcoin-Kauf", st.lastBtcAmount ?: 0, d, EntryType.BTC, null, more = open.size - 1)
             }
         }
-        items.sortedBy { it.date }
+        // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
+        val (matched, open) = items.partition { alreadyRecorded(it, st.entries) }
+        if (matched.isNotEmpty()) viewModelScope.launch { matched.forEach { handleDue(it, book = false) } }
+        open.sortedBy { it.date }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Gibt es schon eine passende Buchung zu dieser Erinnerung? */
+    private fun alreadyRecorded(d: DueItem, entries: List<Entry>): Boolean {
+        fun near(e: Entry, days: Long) = kotlin.math.abs(e.date - d.date.toEpochDay()) <= days
+        return when (d.kind) {
+            DueKind.SALARY -> entries.any { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) }
+            DueKind.SALARY13 -> entries.count { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) } >=
+                (if (d.sameCategoryAsSalary) 2 else 1)
+            DueKind.FIXED -> entries.any {
+                it.type == EntryType.EXPENSE && near(it, 5) &&
+                    kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount &&
+                    (if (d.categoryId != null) it.categoryId == d.categoryId else it.note.equals(d.title, ignoreCase = true))
+            }
+            DueKind.BTC -> entries.any { it.type == EntryType.BTC && near(it, 3) }
+        }
+    }
 
     /** Fällige Buchung als erledigt markieren, mit (book = true) oder ohne Buchung. */
     fun handleDue(item: DueItem, book: Boolean) {
@@ -315,6 +355,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    /** Kategorie merken, die beim Lohn gewählt wurde (über "Ändern"), damit die nächste Erinnerung sie vorschlägt. */
+    fun rememberSalaryCategory(categoryId: Long?) {
+        if (categoryId == null) return
+        viewModelScope.launch { db.settings().put(Setting(SettingKeys.SALARY_CAT, categoryId.toString())) }
     }
 
     /** Vorbelegung für das Erfassen-Formular ("Ändern" bei einer fälligen Buchung) */

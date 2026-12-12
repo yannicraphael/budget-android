@@ -148,6 +148,7 @@ object SettingKeys {
     const val SALARY = "salary"          // Netto-Monatslohn in Rappen
     const val SALARY_13 = "salary13"     // "1" = 13. Monatslohn
     const val SALARY_DAY = "salaryDay"   // Lohntag im Monat ("" = keine Erinnerung)
+    const val SALARY_CAT = "salaryCategory" // zuletzt für den Lohn gewählte Kategorie (id)
     const val SALARY_DONE = "salaryDone" // letzter erledigter Lohnmonat "YYYY-MM"
     const val SALARY13_DONE = "salary13Done" // letztes Jahr mit erledigtem 13. Monatslohn "YYYY"
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)
