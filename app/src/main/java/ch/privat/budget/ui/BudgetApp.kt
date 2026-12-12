@@ -42,6 +42,7 @@ import ch.privat.budget.ui.screens.SavingsScreen
 import ch.privat.budget.ui.screens.CategoriesScreen
 import ch.privat.budget.ui.screens.SettingsScreen
 import ch.privat.budget.ui.screens.ProjectionScreen
+import ch.privat.budget.ui.screens.missingDate
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", "Übersicht", AppIcons.Overview),
@@ -67,6 +68,7 @@ fun BudgetApp() {
     val settingsMap by vm.settingsMap.collectAsStateWithLifecycle()
     val freeToSpend by vm.freeToSpend.collectAsStateWithLifecycle()
     val review by vm.review.collectAsStateWithLifecycle()
+    val yearReview by vm.yearReview.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
@@ -204,6 +206,10 @@ fun BudgetApp() {
                     free = freeToSpend,
                     review = review,
                     onDismissReview = vm::dismissReview,
+                    yearReview = yearReview,
+                    onDismissYearReview = vm::dismissYearReview,
+                    onSaveGoalDue = { d, a -> vm.handleDue(d, book = true, amount = a) },
+                    fixedWithoutDate = plan.fixedCosts.count { it.missingDate() },
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
@@ -212,6 +218,9 @@ fun BudgetApp() {
                     state, plan, monthPrices,
                     onOpenProjection = { navController.navigate("projection") },
                     onOpenYear = { navController.navigate("year") },
+                    onOpenPlan = { navController.navigate("plan") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m") },
+                    onOpenCategory = { id -> navController.navigate("category/$id") },
                     goals = goals,
                     onSaveGoal = vm::saveGoal,
                     onAddToGoal = vm::addToGoal,
@@ -224,19 +233,57 @@ fun BudgetApp() {
                 ProjectionScreen(
                     state = state,
                     plan = plan,
+                    onOpenPlan = { navController.navigate("plan") },
+                    onBack = { navController.popBackStack() },
+                    onSetScenario = vm::setScenario,
+                )
+            }
+            composable("plan") {
+                ch.privat.budget.ui.screens.PlanScreen(
+                    state = state,
+                    plan = plan,
                     onSetSalary = vm::setSalary,
                     onSetSalaryAverage = vm::setSalaryAverage,
                     onSetVariable = vm::setVariableOverride,
                     onSaveFixed = vm::saveFixedCost,
                     onDeleteFixed = vm::deleteFixedCost,
-                    onBack = { navController.popBackStack() },
-                    onSetScenario = vm::setScenario,
                     onSetBonus = vm::setBonus,
                     onSetBtcWeekly = vm::setBtcWeekly,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("year") {
-                ch.privat.budget.ui.screens.YearScreen(state, plan, onOpenProjection = { navController.navigate("projection") }) { navController.popBackStack() }
+                ch.privat.budget.ui.screens.YearScreen(
+                    state, plan,
+                    onOpenPlan = { navController.navigate("plan") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m") },
+                ) { navController.popBackStack() }
+            }
+            composable(
+                "month?m={m}&cat={cat}",
+                arguments = listOf(
+                    navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("cat") { type = NavType.LongType; defaultValue = -1L },
+                ),
+            ) { entry ->
+                ch.privat.budget.ui.screens.FilteredBookingsScreen(
+                    state = state,
+                    month = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
+                    categoryId = entry.arguments?.getLong("cat")?.takeIf { it > 0 },
+                    onOpen = { openEntry(it) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                "category/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { entry ->
+                ch.privat.budget.ui.screens.CategoryYearScreen(
+                    state = state,
+                    categoryId = entry.arguments?.getLong("id") ?: -1L,
+                    onOpenMonth = { m, cat -> navController.navigate("month?m=$m&cat=$cat") },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
             composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }

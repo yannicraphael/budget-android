@@ -82,7 +82,12 @@ fun OverviewScreen(
     free: ch.privat.budget.util.FreeToSpend.Result? = null,
     review: ch.privat.budget.util.MonthReview.Result? = null,
     onDismissReview: (YearMonth) -> Unit = {},
+    yearReview: ch.privat.budget.util.YearReview.Result? = null,
+    onDismissYearReview: (Int) -> Unit = {},
+    onSaveGoalDue: (ch.privat.budget.ui.DueItem, Long) -> Unit = { _, _ -> },
+    fixedWithoutDate: Int = 0,
 ) {
+    var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
     var showFreeDetails by remember { mutableStateOf(false) }
     var editBalance by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
@@ -177,9 +182,14 @@ fun OverviewScreen(
                     AppCard {
                         due.forEachIndexed { i, d ->
                             if (i > 0) RowDivider()
-                            DueRow(d, onBookDue, onEditDue, onSkipDue)
+                            DueRow(d, onBookDue, { if (it.kind == ch.privat.budget.ui.DueKind.GOAL) goalDue = it else onEditDue(it) }, onSkipDue)
                         }
                     }
+                }
+
+                yearReview?.let { r ->
+                    SectionLabel("Rückblick " + r.year)
+                    YearReviewCard(r) { onDismissYearReview(r.year) }
                 }
 
                 review?.let { r ->
@@ -202,7 +212,7 @@ fun OverviewScreen(
                     // Frei verfügbar bis zum Lohn (B25)
                     if (free != null) {
                         RowDivider()
-                        FreeRow(free, showFreeDetails) { showFreeDetails = !showFreeDetails }
+                        FreeRow(free, showFreeDetails, fixedWithoutDate) { showFreeDetails = !showFreeDetails }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -240,6 +250,7 @@ fun OverviewScreen(
         }
     }
 
+    goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }) { a -> onSaveGoalDue(d, a) } }
     if (editBalance) {
         OpeningBalanceDialog(
             current = account?.openingBalance ?: 0,
@@ -410,6 +421,10 @@ private fun DueRow(
 ) {
     val btc = d.type == ch.privat.budget.ui.EntryType.BTC
     val income = d.type == ch.privat.budget.data.BookingKind.INCOME
+    if (d.kind == ch.privat.budget.ui.DueKind.GOAL) {
+        GoalDueRow(d, onBook, onEdit, onSkip)
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -439,11 +454,112 @@ private fun DueRow(
     }
 }
 
+/** B33: Nach dem Lohn für ein Sparziel zurücklegen. Betrag frei wählbar, nichts wird gebucht, das Geld wird nur reserviert. */
+@Composable
+private fun GoalDueRow(
+    d: ch.privat.budget.ui.DueItem,
+    onBook: (ch.privat.budget.ui.DueItem) -> Unit,
+    onEdit: (ch.privat.budget.ui.DueItem) -> Unit,
+    onSkip: (ch.privat.budget.ui.DueItem) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(d.title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (d.amount > 0) "Nach dem Lohn · so erreichst du dein Ziel rechtzeitig" else "Nach dem Lohn · Betrag selbst wählen",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (d.amount > 0) Text(fmt(d.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, color = Gold)
+        }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (d.amount > 0) TextButton(onClick = { onBook(d) }) { Text("Zurücklegen", fontWeight = FontWeight.SemiBold) }
+            TextButton(onClick = { onEdit(d) }) {
+                Text(if (d.amount > 0) "Anderer Betrag" else "Betrag wählen", fontWeight = if (d.amount > 0) FontWeight.Normal else FontWeight.SemiBold)
+            }
+            TextButton(onClick = { onSkip(d) }) { Text("Diesmal nicht", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+    var text by remember { mutableStateOf(if (d.amount > 0) ch.privat.budget.util.Money.format(d.amount, withCurrency = false) else "") }
+    val amount = ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(d.title) },
+        text = {
+            Column {
+                Text(
+                    "Wie viel willst du diesmal zurücklegen? Der Betrag bleibt auf dem Lohnkonto, zählt aber bei «Frei bis zum Lohn» nicht mehr mit.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = text, onValueChange = { text = it }, label = { Text("Betrag in CHF") }, singleLine = true,
+                    isError = text.isNotBlank() && amount == null, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                )
+            }
+        },
+        confirmButton = { TextButton(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text("Zurücklegen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/** Jahresrückblick (B35), im Januar */
+@Composable
+private fun YearReviewCard(r: ch.privat.budget.util.YearReview.Result, onDismiss: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    AppCard {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (r.saved >= 0) "Gespart in ${r.year}" else "Mehr ausgegeben in ${r.year}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(
+                    fmt(kotlin.math.abs(r.saved), withCurrency = false),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (r.saved >= 0) Positive else MaterialTheme.colorScheme.error,
+                )
+            }
+            val parts = listOfNotNull(
+                r.rate?.let { "Sparquote $it %" },
+                r.prevSaved?.let { p -> "${r.year - 1}: " + fmt(p) + (r.prevRate?.let { " ($it %)" } ?: "") },
+                if (r.months < 12) "erfasst ab " + Dates.month(java.time.YearMonth.of(r.year, 13 - r.months)).substringBefore(" ") else null,
+            )
+            if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = muted)
+            Spacer(Modifier.height(10.dp))
+            YearLine("Einnahmen", "+" + fmt(r.income, withCurrency = false))
+            YearLine("Ausgaben", "-" + fmt(r.expenses, withCurrency = false))
+            if (r.btc > 0) YearLine("Davon in Bitcoin angelegt", fmt(r.btc, withCurrency = false))
+            if (r.top.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("Grösste Ausgaben", style = MaterialTheme.typography.bodySmall, color = muted)
+                r.top.forEach { (n, a) -> YearLine(n, fmt(a, withCurrency = false)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Erledigt") }
+        }
+    }
+}
+
+@Composable
+private fun YearLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 private val paydayFmt = DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.forLanguageTag("de-CH"))
 
 /** «Frei bis zum Lohn» mit aufklappbarer Herleitung (B25) */
 @Composable
-private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boolean, onToggle: () -> Unit) {
+private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boolean, missingDates: Int = 0, onToggle: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -475,8 +591,10 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Fixkosten zählen hier nur mit Zahltag (Sparen → In 5 Jahren → Fixkosten).",
-                style = MaterialTheme.typography.bodySmall, color = muted,
+                if (missingDates > 0) (if (missingDates == 1) "1 Fixkost hat" else "$missingDates Fixkosten haben") +
+                    " keinen Termin und fehlt hier. Trag ihn unter Sparen → Mein Plan ein."
+                else "Fixkosten zählen hier mit ihrem Termin (Sparen → Mein Plan).",
+                style = MaterialTheme.typography.bodySmall, color = if (missingDates > 0) MaterialTheme.colorScheme.error else muted,
             )
         } else {
             Text("Tippe für die Rechnung", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

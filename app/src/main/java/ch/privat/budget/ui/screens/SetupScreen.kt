@@ -174,7 +174,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text(if (auto.folder == null) "Ordner wählen" else "Anderen Ordner wählen")
                         }
-                        Body("Fixkosten wie Miete oder Krankenkasse erfasst du danach unter Sparen → In 5 Jahren.")
+                        Body("Fixkosten wie Miete oder Krankenkasse erfasst du danach unter Sparen → Mein Plan.")
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

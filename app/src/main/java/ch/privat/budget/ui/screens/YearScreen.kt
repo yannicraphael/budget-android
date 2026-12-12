@@ -64,7 +64,7 @@ private fun fr(rappen: Long): String {
 
 /** Jahresansicht: Januar bis Dezember, vergangen gebucht, kommend geplant. */
 @Composable
-fun YearScreen(state: UiState, plan: PlanState, onOpenProjection: () -> Unit, onBack: () -> Unit) {
+fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMonth: (YearMonth) -> Unit = {}, onBack: () -> Unit) {
     val today = LocalDate.now()
     var year by rememberSaveable { mutableIntStateOf(today.year) }
     var open by rememberSaveable { mutableStateOf<String?>(today.let { YearMonth.from(it).toString() }) }
@@ -115,11 +115,27 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenProjection: () -> Unit, on
                 }
             }
             if (hasFuture && p == null) {
-                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenProjection) {
+                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Kommende Monate planen", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Trag unter Sparprojektion deinen Monatslohn und deine Fixkosten ein. Dann zeigt die Jahresübersicht auch die kommenden Monate.",
+                            "Trag unter «Mein Plan» deinen Monatslohn und deine Fixkosten ein. Dann zeigt die Jahresübersicht auch die kommenden Monate.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            val missing = plan.fixedCosts.count { it.missingDate() }
+            if (p != null && missing > 0) {
+                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            if (missing == 1) "1 Fixkost ohne Termin" else "$missing Fixkosten ohne Termin",
+                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                        )
+                        Text(
+                            "Sie sind gleichmässig auf alle Monate verteilt. Tippe hier und trag die nächste Zahlung ein, dann stehen sie im richtigen Monat.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -138,14 +154,14 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenProjection: () -> Unit, on
             AppCard {
                 months.forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
-                    MonthLine(m, p != null, open == m.month.toString()) {
+                    MonthLine(m, p != null, open == m.month.toString(), onOpenMonth = { onOpenMonth(m.month) }) {
                         open = if (open == m.month.toString()) null else m.month.toString()
                     }
                 }
             }
             Text(
                 "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt. " +
-                    "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details.",
+                    "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
@@ -155,7 +171,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenProjection: () -> Unit, on
 }
 
 @Composable
-private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, onClick: () -> Unit) {
+private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, onOpenMonth: () -> Unit, onClick: () -> Unit) {
     val current = m.kind == YearPlan.Kind.CURRENT
     val future = m.kind == YearPlan.Kind.FUTURE
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -191,13 +207,13 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, on
                 }
             }
             if (current) Text(if (planned) "heute · geplant" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = Gold)
-            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned)
+            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, onOpenMonth)
         }
     }
 }
 
 @Composable
-private fun MonthDetails(m: YearPlan.Month, planned: Boolean) {
+private fun MonthDetails(m: YearPlan.Month, planned: Boolean, onOpenMonth: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = 48.dp, top = 8.dp)) {
         if (m.kind != YearPlan.Kind.FUTURE) {
@@ -205,6 +221,11 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean) {
             DetailLine("Einnahmen", m.income, "+")
             DetailLine("Ausgaben", m.expenses, "-")
             if (m.btc != 0L) DetailLine(if (m.btc > 0) "In Bitcoin angelegt, Teil vom Gesparten" else "Aus Bitcoin verkauft", kotlin.math.abs(m.btc))
+            // B39: direkt zu den Buchungen dieses Monats
+            Text(
+                "Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onOpenMonth).padding(vertical = 8.dp),
+            )
         }
         if (m.kind != YearPlan.Kind.PAST && planned) {
             if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))

@@ -164,7 +164,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Sparprojektion ein.",
+                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Mein Plan ein.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

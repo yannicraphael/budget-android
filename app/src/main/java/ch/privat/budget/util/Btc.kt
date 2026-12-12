@@ -13,6 +13,12 @@ object Btc {
         return if (withUnit) "$s BTC" else s
     }
 
+    /** Gerundet für Schätzungen: ab 0.01 BTC 4 Nachkommastellen, darunter 6, z. B. "0.3125" (ohne Einheit). */
+    fun formatShort(sats: Long): String {
+        val digits = if (abs(sats) >= 1_000_000) 4 else 6
+        return java.math.BigDecimal.valueOf(sats).movePointLeft(8).setScale(digits, java.math.RoundingMode.HALF_UP).toPlainString()
+    }
+
     /** Liest "0.0012", "0,0012" oder ".5" in sats. Null bei ungültiger Eingabe. */
     fun parse(input: String): Long? {
         val t = input.trim().removeSuffix("BTC").trim().replace(',', '.').replace("'", "")
