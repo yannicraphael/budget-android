@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -77,16 +78,14 @@ fun SavingsScreen(
     val spentByCategory = inMonth.filter { it.type == EntryType.EXPENSE }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val expenseCats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
     // Kategorien mit Fixkosten ohne eigenes Budget: der geplante Betrag aus «Mein Plan» gilt als Budget (B50)
-    val fixedBudget: Map<Long, Long> = plan.fixedCosts.filter { it.categoryId != null }
-        .groupBy { it.categoryId!! }
-        .mapValues { (_, l) -> l.sumOf { ch.privat.budget.util.FixedSchedule.amountIn(it, month) } }
-        .filterValues { it > 0 }
-    fun budgetOf(c: ch.privat.budget.data.Category): Long =
-        c.monthlyBudget?.takeIf { it > 0 } ?: fixedBudget[c.id] ?: 0
-    fun fromPlan(c: ch.privat.budget.data.Category): Boolean = (c.monthlyBudget ?: 0) <= 0 && budgetOf(c) > 0
+    // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
+    // sie stehen als Abhakliste in einer eigenen Karte, ihre Kategorien fehlen darum unter «Ausgaben ohne Budget».
+    val fixedItems = ch.privat.budget.util.FixedMonth.items(plan.fixedCosts, month)
+    val fixedCats = plan.fixedCosts.mapNotNull { it.categoryId }.toSet()
+    fun budgetOf(c: ch.privat.budget.data.Category): Long = c.monthlyBudget?.takeIf { it > 0 } ?: 0
     val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
     val unbudgeted = spentByCategory
-        .filter { (id, _) -> budgeted.none { it.id == id } }
+        .filter { (id, _) -> budgeted.none { it.id == id } && (fixedItems.isEmpty() || id !in fixedCats) }
         .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum) }
         .sortedByDescending { it.third }
 
@@ -206,11 +205,13 @@ fun SavingsScreen(
                     BudgetRow("Alle Budgets", totalSpent, totalBudget, bold = true)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     budgeted.forEach { c ->
-                        BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c), fromPlan = fromPlan(c)) { onOpenCategory(c.id) }
+                        BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c)) { onOpenCategory(c.id) }
                     }
                 }
             }
         }
+
+        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan)
 
         if (unbudgeted.isNotEmpty()) {
             SectionLabel("Ausgaben ohne Budget")
@@ -394,5 +395,75 @@ private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
         Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
         Text("$pct %", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
             modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
+/** Fixkosten des Monats als Abhakliste: was ist bezahlt, was kommt noch? */
+@Composable
+private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.FixedMonth.Item>, onOpenPlan: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val total = items.sumOf { it.amount }
+    val done = items.filter { it.done }.sumOf { it.amount }
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.GERMAN)
+    SectionLabel("Fixkosten im " + Dates.month(month).substringBefore(" "))
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Bezahlt", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(
+                        ch.privat.budget.ui.money(done, withCurrency = false) + " / " + ch.privat.budget.ui.money(total, withCurrency = false),
+                        style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { if (total > 0) done.toFloat() / total else 0f },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
+                )
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            items.forEach { it ->
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onOpenPlan).padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (it.done) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .then(if (it.done) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (it.done) androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Check, contentDescription = "bezahlt", tint = Color.White, modifier = Modifier.size(14.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(
+                            when {
+                                it.done -> "Bezahlt"
+                                it.date == null -> "Termin fehlt"
+                                else -> "Fällig am " + it.date.format(fmt)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
+                        )
+                    }
+                    Text(
+                        "-" + ch.privat.budget.ui.money(it.amount, withCurrency = false),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
     }
 }
