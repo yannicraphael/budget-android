@@ -52,4 +52,10 @@ class ProjectionTest {
     @Test fun weeklyToMonthly() {
         assertEquals(43_333L, Projection.weeklyToMonthly(10_000))
     }
+
+    @Test fun extrapolateOnlyFromDaySeven() {
+        assertNull(Projection.extrapolateMonth(50_000, 6, 30))
+        assertNull(Projection.extrapolateMonth(0, 20, 30))
+        assertEquals(150_000L, Projection.extrapolateMonth(50_000, 10, 30))
+    }
 }

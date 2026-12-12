@@ -159,11 +159,16 @@ fun EditBookingScreen(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                label = { Text(if (isBtc) "Bezahlt in CHF" else "Betrag in CHF") },
+                label = { Text(if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF") },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.headlineMedium,
                 isError = triedSave && amount == null,
-                supportingText = { if (triedSave && amount == null) Text("Bitte einen Betrag grösser als 0 eingeben") },
+                supportingText = {
+                    when {
+                        triedSave && amount == null -> Text("Bitte einen Betrag grösser als 0 eingeben")
+                        isBtc -> Text("So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr")
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
             )

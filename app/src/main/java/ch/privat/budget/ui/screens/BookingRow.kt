@@ -16,6 +16,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
+import ch.privat.budget.ui.LocalHideAmounts
+import ch.privat.budget.ui.amountText
 import ch.privat.budget.ui.theme.Positive
 import ch.privat.budget.util.Btc
 import ch.privat.budget.util.Money
@@ -25,6 +27,7 @@ import ch.privat.budget.util.Money
 fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
     val income = e.type == EntryType.INCOME
     val btc = e.type == EntryType.BTC
+    val hide = LocalHideAmounts.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -33,7 +36,7 @@ fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
             Text(e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
                 subtitle,
-                if (btc) Btc.format(e.sats) else null,
+                if (btc) (if (hide) "•••• BTC" else Btc.format(e.sats)) else null,
                 e.note.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
             if (sub.isNotEmpty()) {
@@ -42,7 +45,7 @@ fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            (if (income) "+" else "-") + Money.format(e.amount, withCurrency = false),
+            (if (income) "+" else "-") + amountText(hide, e.amount, withCurrency = false),
             style = MaterialTheme.typography.bodyLarge,
             color = if (income) Positive else MaterialTheme.colorScheme.onSurface,
         )

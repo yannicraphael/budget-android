@@ -33,6 +33,8 @@ object AppIcons {
     val Bitcoin = line("Bitcoin", "M8,4v16M12,4v2M12,18v2M8,7h6a3,3 0,0 1,0 6H8m0,0h7a3,3 0,0 1,0 6H8")
     val Download = line("Download", "M12,3v12M7,10l5,5 5,-5M4,21h16")
     val Refresh = line("Refresh", "M20,12a8,8 0,1 1,-2.34 -5.66M20,4v5h-5")
+    val Eye = line("Eye", "M2,12Q12,2 22,12Q12,22 2,12z", "M12,9a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z")
+    val EyeOff = line("EyeOff", "M2,12Q12,2 22,12Q12,22 2,12z", "M12,9a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z", "M4,20L20,4")
     val Chevron = line("Chevron", "M9,6l6,6 -6,6")
     val Settings = line(
         "Settings",

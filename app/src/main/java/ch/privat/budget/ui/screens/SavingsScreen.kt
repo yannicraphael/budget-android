@@ -86,7 +86,7 @@ fun SavingsScreen(
             Column(Modifier.padding(24.dp)) {
                 Text("Gespart im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
-                Text(Money.format(saved), style = MaterialTheme.typography.displaySmall)
+                FitText(Money.format(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",

@@ -1,0 +1,53 @@
+package ch.privat.budget.ui
+
+import android.content.Context
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.compositionLocalOf
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import ch.privat.budget.util.Money
+
+/** true = Beträge werden als "••••" angezeigt (Knopf mit dem Auge auf der Übersicht). */
+val LocalHideAmounts = compositionLocalOf { false }
+
+/** Betrag anzeigen oder verbergen, je nach Einstellung. */
+fun amountText(hide: Boolean, rappen: Long, withCurrency: Boolean = true): String =
+    if (hide) (if (withCurrency) "CHF ••••" else "••••") else Money.format(rappen, withCurrency)
+
+/**
+ * App-Sperre mit Fingerabdruck/Gesicht oder der normalen Displaysperre (PIN, Muster, Passwort).
+ * Es wird nichts gespeichert ausser "Sperre an/aus"; die Prüfung macht Android selbst.
+ */
+object AppLock {
+    private const val AUTH = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+    /** Nach so langer Zeit im Hintergrund wird wieder gesperrt. */
+    const val GRACE_MS = 2 * 60_000L
+
+    private fun prefs(c: Context) = c.getSharedPreferences("security", Context.MODE_PRIVATE)
+    fun isEnabled(c: Context) = prefs(c).getBoolean("lock", false)
+    fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("lock", on).apply()
+
+    /** Ist auf dem Handy eine Displaysperre oder ein Fingerabdruck eingerichtet? */
+    fun available(c: Context): Boolean =
+        BiometricManager.from(c).canAuthenticate(AUTH) == BiometricManager.BIOMETRIC_SUCCESS
+
+    fun authenticate(activity: FragmentActivity, title: String, onSuccess: () -> Unit, onFail: (String) -> Unit = {}) {
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onFail(errString.toString())
+            },
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle("Mit Fingerabdruck oder Displaysperre")
+            .setAllowedAuthenticators(AUTH)
+            .build()
+        prompt.authenticate(info)
+    }
+}

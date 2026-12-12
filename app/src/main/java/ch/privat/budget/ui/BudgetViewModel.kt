@@ -94,12 +94,17 @@ data class PlanState(
     val variableOverride: Long? = null,
     /** Durchschnitt der letzten abgeschlossenen Monate ohne Fixkosten-Kategorien (null = noch kein Monat abgeschlossen) */
     val variableAverage: Long? = null,
+    /** Ersatz, solange es keinen Durchschnitt gibt: Summe der Budgets oder Hochrechnung des laufenden Monats */
+    val variableEstimate: Long? = null,
+    val variableEstimateFromBudgets: Boolean = false,
     val btcPerMonth: Long = 0,
     val btcWeekly: Long? = null,
     val points: List<Projection.Point> = emptyList(),
     val savedPerMonth: Long = 0,
 ) {
-    val variable: Long get() = variableOverride ?: variableAverage ?: 0
+    val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
+    /** Mindestens eine Fixkost ohne Kategorie: Gefahr der Doppelzählung */
+    val fixedWithoutCategory: Boolean get() = fixedCosts.any { it.categoryId == null }
     val ready: Boolean get() = salary != null && salary > 0
 }
 
@@ -169,12 +174,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             .mapValues { (_, l) -> l.sumOf { it.amount } }
         val first = st.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
         val avg = Projection.averageVariable(expenses, first, now)
+        // Noch kein ganzer Monat erfasst: Budgets (ohne Fixkosten-Kategorien), sonst laufenden Monat hochrechnen
+        val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE && it.id !in fixedCats }.sumOf { it.monthlyBudget ?: 0 }
+        val today = LocalDate.now()
+        val estimate = if (avg != null) null else budgets.takeIf { it > 0 }
+            ?: Projection.extrapolateMonth(expenses[now] ?: 0, today.dayOfMonth, today.lengthOfMonth())
         val weekly = st.lastBtcAmount
         val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
         val fixedPerMonth = fixed.sumOf { it.perMonth }
         val base = PlanState(
             salary = salary, salary13 = salary13, fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
-            variableOverride = override, variableAverage = avg, btcPerMonth = btcPerMonth, btcWeekly = weekly,
+            variableOverride = override, variableAverage = avg,
+            variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly,
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
@@ -208,6 +219,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteFixedCost(f: FixedCost) {
         viewModelScope.launch { db.fixedCosts().delete(f) }
+    }
+
+    // ---------- Beträge verbergen ----------
+
+    private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+    private val _hideAmounts = MutableStateFlow(uiPrefs.getBoolean("hideAmounts", false))
+    val hideAmounts: StateFlow<Boolean> = _hideAmounts.asStateFlow()
+    fun toggleHideAmounts() {
+        val v = !_hideAmounts.value
+        uiPrefs.edit().putBoolean("hideAmounts", v).apply()
+        _hideAmounts.value = v
     }
 
     // ---------- Datensicherung ----------

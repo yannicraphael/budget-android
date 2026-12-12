@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,22 @@ fun BudgetApp() {
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
+    val hideAmounts by vm.hideAmounts.collectAsStateWithLifecycle()
+
+    // App-Sperre: beim Start und nach mehr als 2 Minuten im Hintergrund
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = context as androidx.fragment.app.FragmentActivity
+    var locked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(AppLock.isEnabled(context)) }
+    var lockMessage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var stoppedAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    fun unlock() = AppLock.authenticate(activity, "SpendSense entsperren",
+        onSuccess = { locked = false; lockMessage = null },
+        onFail = { lockMessage = it })
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stoppedAt = System.currentTimeMillis() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (AppLock.isEnabled(context) && stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > AppLock.GRACE_MS) locked = true
+    }
+    androidx.compose.runtime.LaunchedEffect(locked) { if (locked) unlock() }
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
@@ -75,7 +92,7 @@ fun BudgetApp() {
         SideEffect {
             val window = (view.context as Activity).window
             val c = WindowCompat.getInsetsController(window, view)
-            c.isAppearanceLightStatusBars = !onOverview
+            c.isAppearanceLightStatusBars = !onOverview && !locked
             c.isAppearanceLightNavigationBars = true
         }
     }
@@ -83,6 +100,8 @@ fun BudgetApp() {
     // Bitcoin-Kurs nur holen, wenn die App sichtbar wird (nie im Hintergrund)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.refreshPrice() }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
+    androidx.compose.foundation.layout.Box {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
@@ -137,6 +156,7 @@ fun BudgetApp() {
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     onSaveBtcOpening = vm::saveBtcOpening,
                     onOpenSettings = { navController.navigate("settings") },
+                    onToggleHide = vm::toggleHideAmounts,
                     lastBackup = lastBackup,
                     onShowAll = { goTab(Tab.Bookings) },
                 )
@@ -179,5 +199,8 @@ fun BudgetApp() {
                 )
             }
         }
+    }
+    if (locked) ch.privat.budget.ui.screens.LockScreen(lockMessage) { unlock() }
+    }
     }
 }

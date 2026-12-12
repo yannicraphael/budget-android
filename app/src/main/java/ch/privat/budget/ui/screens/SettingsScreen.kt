@@ -49,6 +49,10 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val result by vm.backupResult.collectAsStateWithLifecycle()
     var confirmImport by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = context as androidx.fragment.app.FragmentActivity
+    var lockOn by remember { mutableStateOf(ch.privat.budget.ui.AppLock.isEnabled(context)) }
+    var lockInfo by remember { mutableStateOf<String?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportTo(uri)
@@ -89,6 +93,41 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         onClick = { confirmImport = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Sicherung wiederherstellen") }
+                }
+            }
+
+            SectionLabel("Sicherheit")
+            AppCard {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App-Sperre", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = lockOn,
+                        onCheckedChange = { want ->
+                            if (want && !ch.privat.budget.ui.AppLock.available(context)) {
+                                lockInfo = "Richte zuerst in den Handy-Einstellungen eine Displaysperre (PIN, Muster oder Fingerabdruck) ein."
+                            } else {
+                                ch.privat.budget.ui.AppLock.authenticate(
+                                    activity,
+                                    if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
+                                    onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want },
+                                )
+                            }
+                        },
+                    )
+                }
+                lockInfo?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                 }
             }
 

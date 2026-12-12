@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.LocalHideAmounts
+import ch.privat.budget.ui.amountText
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Navy
 import ch.privat.budget.ui.theme.NavyLine
@@ -67,6 +69,7 @@ fun OverviewScreen(
     onRefreshPrice: () -> Unit,
     onSaveBtcOpening: (Long, Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onToggleHide: () -> Unit,
     lastBackup: Long?,
 ) {
     var editBalance by remember { mutableStateOf(false) }
@@ -88,6 +91,14 @@ fun OverviewScreen(
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                 )
+                val hidden = LocalHideAmounts.current
+                IconButton(onClick = onToggleHide) {
+                    Icon(
+                        if (hidden) AppIcons.EyeOff else AppIcons.Eye,
+                        contentDescription = if (hidden) "Beträge anzeigen" else "Beträge verbergen",
+                        tint = Color.White,
+                    )
+                }
                 IconButton(onClick = onOpenSettings) {
                     Icon(AppIcons.Settings, contentDescription = "Einstellungen", tint = Color.White)
                 }
@@ -95,15 +106,15 @@ fun OverviewScreen(
             Spacer(Modifier.height(16.dp))
             Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
             Spacer(Modifier.height(6.dp))
-            Text(Money.format(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+            FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
             Spacer(Modifier.height(8.dp))
             val saved = state.thisMonth.saved
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(if (saved >= 0) Gold else OnNavyMuted, CircleShape))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (saved >= 0) Money.format(saved) + " gespart im " + monthName
-                    else Money.format(-saved) + " mehr ausgegeben als eingenommen",
+                    if (saved >= 0) fmt(saved) + " gespart im " + monthName
+                    else fmt(-saved) + " mehr ausgegeben als eingenommen",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (saved >= 0) Gold else OnNavyMuted,
                 )
@@ -150,7 +161,7 @@ fun OverviewScreen(
                             Text(account?.name ?: "Lohnkonto", style = MaterialTheme.typography.titleMedium)
                             Text("Verfügbar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(Money.format(state.balance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(fmt(state.balance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -159,12 +170,12 @@ fun OverviewScreen(
                 SectionLabel(Dates.month(YearMonth.now()))
                 AppCard {
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-                        MonthStat("Einnahmen", Money.format(state.thisMonth.income, withCurrency = false), Modifier.weight(1f))
-                        MonthStat("Ausgaben", Money.format(state.thisMonth.expenses, withCurrency = false), Modifier.weight(1f))
+                        MonthStat("Einnahmen", fmt(state.thisMonth.income, withCurrency = false), Modifier.weight(1f))
+                        MonthStat("Ausgaben", fmt(state.thisMonth.expenses, withCurrency = false), Modifier.weight(1f))
                         val income = state.thisMonth.income
                         MonthStat(
                             "Sparquote",
-                            if (income > 0) "${(state.thisMonth.saved * 100 / income)} %" else "–",
+                            if (LocalHideAmounts.current) "••" else if (income > 0) "${(state.thisMonth.saved * 100 / income)} %" else "–",
                             Modifier.weight(1f),
                             color = if (income > 0 && state.thisMonth.saved >= 0) Positive else MaterialTheme.colorScheme.onSurface,
                         )
@@ -253,11 +264,11 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
-                Text(Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    state.btcValue?.let { Money.format(it, withCurrency = false) } ?: "–",
+                    state.btcValue?.let { fmt(it, withCurrency = false) } ?: "–",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -282,7 +293,7 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
             )
         } else {
             Text(
-                "Investiert " + Money.format(state.btcInvested),
+                "Investiert " + fmt(state.btcInvested),
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
@@ -323,3 +334,6 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
         )
     }
 }
+
+@Composable
+private fun fmt(rappen: Long, withCurrency: Boolean = true) = amountText(LocalHideAmounts.current, rappen, withCurrency)

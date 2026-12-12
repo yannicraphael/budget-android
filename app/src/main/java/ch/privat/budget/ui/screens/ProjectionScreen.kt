@@ -115,7 +115,7 @@ fun ProjectionScreen(
                     val end = plan.points.last()
                     Text("Vermögen " + Dates.month(end.month), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(6.dp))
-                    Text(Money.format(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    FitText(Money.format(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(6.dp).background(Gold, CircleShape))
@@ -178,7 +178,9 @@ fun ProjectionScreen(
                     when {
                         plan.variableOverride != null -> "eigener Wert"
                         plan.variableAverage != null -> "Durchschnitt der letzten Monate"
-                        else -> "noch kein ganzer Monat erfasst, tippe für eigenen Wert"
+                        plan.variableEstimate != null && plan.variableEstimateFromBudgets -> "Schätzung aus deinen Budgets, tippe für eigenen Wert"
+                        plan.variableEstimate != null -> "Schätzung aus diesem Monat, tippe für eigenen Wert"
+                        else -> "noch zu wenig erfasst, bitte eigenen Wert eintragen"
                     },
                     "-" + Money.format(plan.variable, withCurrency = false),
                 ) { editVariable = true }
@@ -196,6 +198,13 @@ fun ProjectionScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 SectionLabel("Fixkosten", Modifier.weight(1f))
                 TextButton(onClick = { newFixed = true }, modifier = Modifier.padding(end = 12.dp)) { Text("Hinzufügen") }
+            }
+            if (plan.fixedWithoutCategory) {
+                Text(
+                    "Fixkosten ohne Kategorie zählen doppelt, wenn du sie auch als Buchung erfasst. Ordne ihnen am besten eine Kategorie zu.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                )
             }
             AppCard {
                 if (plan.fixedCosts.isEmpty()) {
@@ -414,7 +423,7 @@ private fun FixedCostDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Kategorie (optional): Buchungen in dieser Kategorie zählen dann nicht doppelt.",
+                    "Kategorie: Buchungen in dieser Kategorie zählen dann nicht doppelt. Nur \"Keine\" wählen, wenn du diese Kosten nie als Buchung erfasst.",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

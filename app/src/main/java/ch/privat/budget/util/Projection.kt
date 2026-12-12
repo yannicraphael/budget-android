@@ -52,6 +52,13 @@ object Projection {
     fun savedPerMonth(i: Input): Long =
         i.salary + (if (i.salary13) i.salary / 12 else 0) - i.fixedPerMonth - i.variablePerMonth
 
+    /**
+     * Hochrechnung des laufenden Monats auf einen ganzen Monat (z. B. am 10. von 31 Tagen: Betrag × 31 / 10).
+     * Erst ab dem 7. Tag, vorher ist die Zahl zu zufällig. null, wenn noch nichts gebucht ist.
+     */
+    fun extrapolateMonth(spentSoFar: Long, dayOfMonth: Int, daysInMonth: Int): Long? =
+        if (dayOfMonth < 7 || spentSoFar <= 0) null else spentSoFar * daysInMonth / dayOfMonth
+
     /** Bitcoin-Käufe pro Monat aus einem wöchentlichen Betrag (52 Wochen / 12 Monate). */
     fun weeklyToMonthly(weekly: Long): Long = weekly * 52 / 12
 

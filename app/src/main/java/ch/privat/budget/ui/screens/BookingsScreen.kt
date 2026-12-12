@@ -49,7 +49,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            (if (sum > 0) "+" else "") + Money.format(sum),
+                            (if (sum > 0) "+" else "") + ch.privat.budget.ui.amountText(ch.privat.budget.ui.LocalHideAmounts.current, sum),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
