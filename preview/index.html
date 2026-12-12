@@ -117,7 +117,7 @@ footer{max-width:420px;margin:0 auto 24px;padding:0 16px;color:var(--muted);font
 </style>
 </head>
 <body>
-<header><h1>SpendSense Testversion</h1><p>Neu: Suche in Buchungen (Lupe), Ø Kaufkurs bei Bitcoin, Durchschnittslohn in der Sparprojektion. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
+<header><h1>SpendSense Testversion</h1><p>Neu: Sicherung mit Passwort (Zahnrad → Datensicherung). Davor: Suche in Buchungen, Ø Kaufkurs, Durchschnittslohn. Beispieldaten und fester Beispielkurs, nur in diesem Browser gespeichert.</p></header>
 <div class="phone">
   <div class="status"><span id="clock">00:00</span><span>5G ▮▮▮</span></div>
   <main id="view"></main>
@@ -352,6 +352,8 @@ function suSave(){const v=$,r=x=>x.trim()?parse(x):0;
  if(su.step===2&&(su.sal.trim()||su.day.trim())){const x=r(su.sal),d=su.day.trim()?+su.day:null;if(x===null){su.err="Bitte einen gültigen Betrag eingeben, z. B. 5200.00";return drawSetup()}if(d!==null&&!(d>=1&&d<=31)){su.err="Bitte einen Tag zwischen 1 und 31 eingeben";return drawSetup()}db.salary=x;db.s13=su.s13;db.salDay=d;if(d){const n=new Date();db.salDone=salDate(n.getFullYear(),n.getMonth(),d)<=today()?today().slice(0,7):iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7)}}
  if(su.step===3){if(su.btc.trim()){const q=bparse(su.btc),c=su.inv.trim()?parse(su.inv):0;if(!(q>0)||c===null){su.err="Bitte die Menge so eingeben: 0.05";return drawSetup()}db.btcOpen={sats:q,chf:c}}if(su.wd){db.btcDay=su.wd;db.btcDone=lastWd(su.wd)}}
  store();suNext()}
+let PW=null;
+function pwDlg(){dialog(`<h3>Sicherung mit Passwort</h3><p>Ab jetzt sind alle Sicherungen verschlüsselt, auch die automatischen. Ohne das Passwort kann sie niemand lesen.</p><p style="color:#B4533A">Wichtig: Vergisst du das Passwort, ist die Sicherung unbrauchbar. Notiere es dir an einem sicheren Ort.</p><input id="pw1" type="password" placeholder="Passwort (mindestens 6 Zeichen)"><input id="pw2" type="password" placeholder="Passwort wiederholen"><div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="pwset">Festlegen</button></div>`)}
 function openSettings(){
   const lb=db.lastBackup?new Date(db.lastBackup).toLocaleString("de-CH",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):"noch nie";
   edit.innerHTML=`<div class="ebar"><button data-a="cancel">Zurück</button><h3>Einstellungen</h3></div><div style="overflow-y:auto;flex:1">
@@ -359,7 +361,7 @@ function openSettings(){
   <span style="color:var(--muted);font-size:14px">Speichere alle deine Daten regelmässig als Datei, z. B. in Downloads oder Google Drive. Bei einem Handywechsel oder Problem kannst du sie damit wiederherstellen.</span>
   <span style="font-size:14px">Letzte Sicherung von Hand: ${db.lastManual?new Date(db.lastManual).toLocaleString("de-CH",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):"noch nie"}</span>
   <button class="save" style="margin:0" data-a="exp">Daten sichern</button>
-  <button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="imp">Sicherung wiederherstellen</button></div>
+  <button class="save" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--muted)" data-a="imp">Sicherung wiederherstellen</button><div style="border-top:1px solid var(--line);padding-top:8px"><button class="sw" role="switch" aria-checked="${!!db.pwOn}" data-a="pwsw"><span>Mit Passwort schützen<small style="display:block;font-size:12px;color:var(--muted)">${db.pwOn?"Alle Sicherungen werden verschlüsselt. Beim Wiederherstellen fragt die App nach dem Passwort.":"Sonst kann jeder mit Zugriff auf die Datei deine Zahlen lesen, z. B. in Google Drive."}</small></span><i></i></button>${db.pwOn?`<button class="link" style="padding:8px 0" data-a="pwchg">Passwort ändern</button>`:""}</div></div>
   <div class="sec">Automatisch sichern</div><div class="card" style="padding:20px;display:grid;gap:10px">${db.autoFolder?`<span style="font-size:14px">Ordner: ${esc(db.autoFolder)}</span><span style="font-size:14px;color:var(--muted)">Letzte automatische Sicherung: ${db.lastAuto?new Date(db.lastAuto).toLocaleString("de-CH",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):"noch keine"}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="link" data-a="autonow">Jetzt sichern</button><button class="link" data-a="autopick">Anderer Ordner</button><button class="link" style="color:var(--muted)" data-a="autooff">Ausschalten</button></div>`:`<span style="color:var(--muted);font-size:14px">Wähle einmal einen Ordner. Danach sichert die App beim Öffnen selbst, höchstens einmal pro Woche, und behält die letzten 8 Sicherungen. Es läuft nichts im Hintergrund.</span><button class="save" style="margin:0" data-a="autopick">Ordner wählen</button>`}<span style="color:var(--muted);font-size:12px">Tipp: Ein Ordner nur auf dem Handy schützt vor Fehlern in der App, aber nicht vor Verlust des Handys. Sichere darum ab und zu zusätzlich von Hand, z. B. in Google Drive.</span></div>
   <div class="sec">Erinnerungen</div><div class="card" style="padding:16px"><b>Bitcoin-Kauf</b><p style="color:var(--muted);font-size:13px;margin:4px 0 8px">An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Sparprojektion ein.</p><div class="chips">${[null,1,2,3,4,5,6,7].map(d=>`<button data-bwd="${d??""}" aria-pressed="${(db.btcDay||null)===d}">${d?["Mo","Di","Mi","Do","Fr","Sa","So"][d-1]:"Aus"}</button>`).join("")}</div></div>
   <div class="sec">Sicherheit</div><div class="card"><button class="sw" role="switch" aria-checked="${!!db.lock}" data-a="lock" style="padding:16px"><span>App-Sperre<small style="display:block;color:var(--muted);font-size:13px">Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren. Im App-Wechsler sind deine Beträge dann verborgen, Bildschirmfotos der App sind nicht möglich.</small></span><i></i></button></div>
@@ -438,6 +440,8 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
   else if(b.dataset.cat)catDlg(+b.dataset.cat);
   else if(b.dataset.a==="newcat")catDlg(null);
   else if(b.dataset.a==="exp")dialog(`<h3>Speicherort wählen</h3><p>In der echten App öffnet sich hier die Dateiauswahl deines Handys (z. B. Downloads oder Google Drive). Die Datei heisst SpendSense-Sicherung-${today()}.json.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="expok">Speichern</button></div>`);
+  else if(b.dataset.a==="pwsw"){if(db.pwOn)dialog(`<h3>Passwort-Schutz ausschalten?</h3><p>Neue Sicherungen sind dann wieder ohne Passwort lesbar. Bisherige Sicherungen mit Passwort brauchen beim Wiederherstellen weiterhin das alte Passwort.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="pwoff">Ausschalten</button></div>`);else pwDlg()}
+  else if(b.dataset.a==="pwchg")pwDlg();
   else if(b.dataset.a==="imp")dialog(`<h3>Sicherung wiederherstellen?</h3><p>Alle Daten, die jetzt in der App sind, werden durch den Inhalt der Sicherung ersetzt. Das kann nicht rückgängig gemacht werden. Tipp: Sichere vorher die aktuellen Daten.</p><div class="btns"><button data-a="close">Abbrechen</button><button class="red" data-a="impok">Datei auswählen</button></div>`);
   else if(b.dataset.a==="autopick"){db.autoFolder="Documents/SpendSense";db.lastAuto=db.lastBackup=Date.now();store();openSettings();toast("In der App öffnet sich hier die Ordnerauswahl. Erste Sicherung gespeichert.")}
   else if(b.dataset.a==="autonow"){db.lastAuto=db.lastBackup=Date.now();store();openSettings();toast("Gesichert")}
@@ -456,7 +460,7 @@ edit.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
     if(f.due){if(f.due.k==="sal"&&f.cat)db.salCat=f.cat;dueDone(f.due,false)}store();closeEdit();toast("Gespeichert")}
 });
 dlg.addEventListener("input",e=>{if(e.target.id==="fdt")fd.t=e.target.value;if(e.target.id==="fdn")fd.n=e.target.value;if(e.target.id==="fdd")fd.day=e.target.value;if(e.target.id==="fdnx")fd.next=e.target.value});
-dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let a=b.dataset.a;
   if(a==="s13"){fd.s13=!fd.s13;b.setAttribute("aria-checked",fd.s13)}
   if(a==="savg"){fd.avg=!fd.avg;b.setAttribute("aria-checked",fd.avg)}
   if(b.dataset.fiv){fd.iv=+b.dataset.fiv;drawFix()}
@@ -473,6 +477,10 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
   if(a==="opsave"){const q=bparse($("os").value),ct=$("oc").value.trim(),c=ct?parse(ct):Math.floor((q||0)*PRICE/1e8);if(!(q>0)||c===null||c<0){$("operr").textContent="Bitte Menge (z. B. 0.05) und gültigen Betrag eingeben";return}db.btcOpen={sats:q,chf:c};store();close();render()}
   if(a==="opdel"){db.btcOpen=null;store();close();render()}
   if(a==="expok"){db.lastBackup=db.lastManual=Date.now();store();close();openSettings();dialog(`<h3>Gesichert</h3><p>Deine Daten wurden als Datei gespeichert.</p><div class="btns"><button data-a="close">OK</button></div>`)}
+  if(a==="impok"&&db.pwOn){close();dialog(`<h3>Passwort eingeben</h3><p>Diese Sicherung ist mit einem Passwort geschützt.</p><input id="pwi" type="password" placeholder="Passwort"><div class="err" id="fderr"></div><div class="btns"><button data-a="close">Abbrechen</button><button data-a="pwimp">Wiederherstellen</button></div>`);return}
+  if(a==="pwimp"){if(!$("pwi").value)return;if(PW&&$("pwi").value!==PW){$("fderr").textContent="Das Passwort stimmt nicht. Bitte nochmals versuchen.";return}a="impok"}
+  if(a==="pwset"){const x=$("pw1").value,y=$("pw2").value;if(x.length<6){$("fderr").textContent="Mindestens 6 Zeichen";return}if(x!==y){$("fderr").textContent="Die beiden Passwörter sind nicht gleich";return}PW=x;db.pwOn=true;store();close();openSettings();toast("Passwort festgelegt");return}
+  if(a==="pwoff"){db.pwOn=false;store();close();openSettings();return}
   if(a==="impok"){close();dialog(`<h3>Wiederhergestellt</h3><p>${db.bookings.length} Buchungen und ${db.btc.length+(db.btcOpen?1:0)} Bitcoin-Einträge wurden eingelesen. (In der Testversion bleibt alles unverändert.)</p><div class="btns"><button data-a="close">OK</button></div>`)}
   if(a==="catsave"){const n=$("cn").value.trim(),bt=$("cb")?$("cb").value.trim():"",bv=bt?parse(bt):null;if(!n||(bt&&(bv===null||bv<0))){$("cerr").textContent="Bitte Namen und gültigen Betrag eingeben";return}
     const c=f.catId?db.cats.find(x=>x.id===f.catId):null;if(c){if(c.name!==n)db.bookings.forEach(b=>{if(b.cat===c.name&&b.kind===c.kind)b.cat=n});c.name=n;c.budget=bv||null}else db.cats.push({id:Math.max(...db.cats.map(x=>x.id))+1,name:n,kind:ck,hidden:false,budget:bv||null});store();close();openCats()}
