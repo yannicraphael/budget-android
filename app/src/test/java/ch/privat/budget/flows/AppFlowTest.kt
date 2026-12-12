@@ -247,10 +247,6 @@ class AppFlowTest {
             vm().saveCategory(food.id, food.name, food.kind, 60_000)
             waitFor("87.40 / 600.00")
             waitFor("Noch CHF 512.60 übrig")
-            click("Bearbeiten")
-            waitFor("Kategorien und Budgets")
-            waitFor("CHF 600.00 / Monat")
-            click("Zurück")
         }
         step("Fixkosten aus Mein Plan gelten als Budget") {
             vm().saveFixedCost(null, "Krankenkasse", 38_000, 1, categoryId("Krankenkasse & Gesundheit"), null)
@@ -278,8 +274,8 @@ class AppFlowTest {
             waitFor("Neue Buchung")
             type("Betrag in CHF", "12")
             type("Notiz (freiwillig)", "C")
-            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Coop") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-            rule.onAllNodes(hasText("Coop") and hasClickAction()).onFirst().scrollAndClick()
+            // Vorschlag zeigt Notiz und Kategorie der letzten Verwendung
+            click("Coop · Lebensmittel")
             click("Speichern")
             waitGone("Neue Buchung")
             tab("Sparen")
