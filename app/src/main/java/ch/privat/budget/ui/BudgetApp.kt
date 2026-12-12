@@ -114,12 +114,12 @@ fun BudgetApp() {
         if (AppLock.isEnabled(context) && stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > AppLock.GRACE_MS) locked = true
     }
     // Sanftes Öffnen: Inhalt blendet erst nach dem Entsperren ein (sonst blitzt er kurz vor dem Fingerabdruck auf).
-    // Der Sperrbildschirm steht zuerst ruhig da, die Abfrage kommt einen Moment später.
+    // Der Startbildschirm (das «S» zeichnet sich) steht zuerst ruhig da, die Abfrage kommt danach.
     val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false) }
     androidx.compose.runtime.LaunchedEffect(locked) {
         if (locked) {
             // Beim erneuten Sperren bleibt der Inhalt bestehen (der Sperrbildschirm liegt darüber), damit nichts neu lädt
-            kotlinx.coroutines.delay(350)
+            kotlinx.coroutines.delay(ch.privat.budget.ui.screens.LOCK_PROMPT_DELAY_MS)
             unlock()
         } else appear.targetState = true
     }
