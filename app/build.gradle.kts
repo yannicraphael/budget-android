@@ -66,7 +66,7 @@ ksp {
 
 // Robolectric (Migrationstest) lädt sein Android-Paket sonst erst während des Tests aus dem Internet,
 // ohne Wiederholung und ohne Cache. Darum lädt Gradle es vorher (mit Cache) und der Test läuft offline.
-// Version muss zu Robolectric passen (DefaultSdkProvider: SDK 35 = 15-robolectric-12650502, gleich wie targetSdk, PREINSTRUMENTED_VERSION 7).
+// Version muss zu Robolectric passen (DefaultSdkProvider: SDK 35 = 15-robolectric-14663667-2, gleich wie targetSdk, PREINSTRUMENTED_VERSION 7).
 val robolectricSdk: Configuration = configurations.create("robolectricSdk")
 val robolectricDir = layout.buildDirectory.dir("robolectric-jars").get().asFile
 val prepareRobolectric = tasks.register<Copy>("prepareRobolectric") {
@@ -85,7 +85,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
-    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -106,4 +106,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.room.testing)
+    // Ganze Abläufe in der echten App testen (F21), läuft mit Robolectric ohne Handy
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }

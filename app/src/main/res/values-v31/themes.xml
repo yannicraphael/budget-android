@@ -1,0 +1,10 @@
+<resources>
+    <!-- Android 12+: eigener Start-Bildschirm des Systems ohne Symbol, nur Nachtblau.
+         Das goldene S zeichnet sich danach auf dem Sperrbildschirm (Yannic: kein doppeltes S). -->
+    <style name="Theme.Budget" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+    </style>
+</resources>

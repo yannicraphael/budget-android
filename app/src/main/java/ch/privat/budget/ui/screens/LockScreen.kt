@@ -1,6 +1,7 @@
 package ch.privat.budget.ui.screens
 
 import androidx.compose.foundation.Canvas
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,12 +38,28 @@ import ch.privat.budget.ui.theme.OnNavyMuted
  */
 @Composable
 fun LockScreen(message: String?, onUnlock: () -> Unit) {
+    // Ablauf (ruhig, ohne Spielerei): kurz nur Nachtblau, das S zeichnet sich, der Name steigt leicht auf,
+    // eine feine goldene Linie wächst darunter, zuletzt der Hinweis. Danach kommt die Fingerabdruck-Abfrage.
     val draw = remember { androidx.compose.animation.core.Animatable(0f) }
-    val textAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
+    val name = remember { androidx.compose.animation.core.Animatable(0f) }
+    val line = remember { androidx.compose.animation.core.Animatable(0f) }
+    val hint = remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        draw.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        textAlpha.animateTo(1f, androidx.compose.animation.core.tween(350))
+        kotlinx.coroutines.delay(150)
+        draw.animateTo(1f, androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        kotlinx.coroutines.coroutineScope {
+            launch { name.animateTo(1f, androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+            launch {
+                kotlinx.coroutines.delay(120)
+                line.animateTo(1f, androidx.compose.animation.core.tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+            launch {
+                kotlinx.coroutines.delay(350)
+                hint.animateTo(1f, androidx.compose.animation.core.tween(300))
+            }
+        }
     }
+    val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
     Column(
         Modifier.fillMaxSize().background(Navy)
             // fängt alle Berührungen ab, damit nichts dahinter bedient werden kann
@@ -53,12 +70,21 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
         Spacer(Modifier.weight(0.6f))
         BrandMark(Modifier.size(152.dp), progress = draw.value)
         Spacer(Modifier.height(20.dp))
+        Text(
+            "SpendSense",
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            modifier = Modifier.graphicsLayer { alpha = name.value; translationY = (1f - name.value) * rise },
+        )
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(width = 56.dp * line.value, height = 1.5.dp).background(Gold.copy(alpha = 0.8f), RoundedCornerShape(1.dp)),
+        )
+        Spacer(Modifier.height(10.dp))
         Column(
-            Modifier.graphicsLayer { alpha = textAlpha.value },
+            Modifier.graphicsLayer { alpha = hint.value },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("SpendSense", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Spacer(Modifier.height(6.dp))
             Text(
                 message ?: "Gesperrt",
                 style = MaterialTheme.typography.bodySmall,
@@ -67,14 +93,14 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
             )
             // Knopf nur, wenn die Abfrage abgebrochen wurde oder fehlschlug (sonst kommt sie von selbst)
             if (message != null) {
-            Spacer(Modifier.height(32.dp))
-            Text(
-                "Entsperren",
-                style = MaterialTheme.typography.labelLarge,
-                color = Navy,
-                modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable(onClick = onUnlock)
-                    .padding(horizontal = 28.dp, vertical = 12.dp),
-            )
+                Spacer(Modifier.height(32.dp))
+                Text(
+                    "Entsperren",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Navy,
+                    modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable(onClick = onUnlock)
+                        .padding(horizontal = 28.dp, vertical = 12.dp),
+                )
             }
         }
         Spacer(Modifier.weight(1.4f))
@@ -82,7 +108,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
 }
 
 /** So lange steht der Startbildschirm, bevor die Fingerabdruck-Abfrage erscheint (Zeichnen + Einblenden + kurze Pause). */
-const val LOCK_PROMPT_DELAY_MS = 1500L
+const val LOCK_PROMPT_DELAY_MS = 1900L
 
 /** Das goldene "S" aus dem App-Symbol. [progress] < 1 zeichnet nur einen Teil (Animation beim Start). */
 @Composable

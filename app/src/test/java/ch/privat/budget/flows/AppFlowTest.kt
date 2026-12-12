@@ -1,0 +1,314 @@
+package ch.privat.budget.flows
+
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.printToString
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import ch.privat.budget.MainActivity
+import ch.privat.budget.data.PriceService
+import ch.privat.budget.util.Dates
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.YearMonth
+
+/**
+ * Abnahmetests (F21): bedienen die echte App wie ein Mensch, ohne Handy.
+ * Jeder Test startet mit einer leeren App und geht durch die Ersteinrichtung.
+ * Kein Internet: der Bitcoin-Kurs bleibt leer.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
+class AppFlowTest {
+    companion object {
+        init { PriceService.offline = true }
+    }
+
+    @get:Rule
+    val rule = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    /** Leere App starten: Datenbank und Einstellungen von früheren Tests weg */
+    private fun launch() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        ctx.deleteDatabase("spendsense.db")
+        listOf("ui", "btc_price", "backup", "lock").forEach { ctx.getSharedPreferences(it, 0).edit().clear().commit() }
+        ctx.filesDir.parentFile?.resolve("shared_prefs")?.listFiles()?.forEach { it.delete() }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @org.junit.After
+    fun close() { scenario?.close() }
+
+    /** Kurzfassung: alle Texte und Eingabefelder auf dem Bildschirm */
+    private fun texts(): String = runCatching {
+        rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("alle") { true }, useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
+            val c = n.config
+            val t = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString()
+            val e = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text
+            val err = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Error)
+            listOfNotNull(t, e?.let { "[Feld: $it]" }, err?.let { "[Fehler: $it]" }).joinToString(" ").takeIf { it.isNotBlank() }
+        }.joinToString(" | ")
+    }.getOrElse { "(keine Texte: ${it.message})" }
+
+    private fun tree(): String = "TEXTE: " + texts() + "\n" + runCatching {
+        rule.onAllNodes(isRoot()).fetchSemanticsNodes().indices.joinToString("\n---\n") { i ->
+            rule.onAllNodes(isRoot())[i].printToString()
+        }
+    }.getOrElse { "(kein Baum: ${it.message})" }
+
+    private val monthName = Dates.month(YearMonth.now()).substringBefore(" ")
+
+    // ---------- Hilfen ----------
+
+    private fun exists(text: String, substring: Boolean = false) =
+        rule.onAllNodes(hasText(text, substring = substring), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(text: String, substring: Boolean = false) {
+        try {
+            rule.waitUntil(10_000) { exists(text, substring) }
+        } catch (e: Throwable) {
+            throw AssertionError("Nicht gefunden: \"$text\"\n" + tree(), e)
+        }
+    }
+
+    private fun waitGone(text: String, substring: Boolean = false) {
+        try {
+            rule.waitUntil(10_000) { !exists(text, substring) }
+        } catch (e: Throwable) {
+            throw AssertionError("Sollte weg sein: \"$text\"\n" + tree(), e)
+        }
+    }
+
+    private fun SemanticsNodeInteraction.scrollAndClick() {
+        runCatching { performScrollTo() }
+        performClick()
+        rule.waitForIdle()
+    }
+
+    private fun click(text: String, substring: Boolean = false) {
+        waitFor(text, substring)
+        rule.onAllNodes(hasText(text, substring = substring) and hasClickAction()).onFirst().scrollAndClick()
+    }
+
+    private fun clickIcon(description: String) {
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasContentDescription(description) and hasClickAction()).onFirst().scrollAndClick()
+    }
+
+    private fun type(label: String, value: String) {
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText(label, substring = true) and hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        val field = rule.onAllNodes(hasText(label, substring = true) and hasSetTextAction()).onFirst()
+        runCatching { field.performScrollTo() }
+        field.performTextClearance()
+        field.performTextInput(value)
+        rule.waitForIdle()
+    }
+
+    /** Ersteinrichtung mit Kontostand, Rest überspringen */
+    private fun setup(balance: String = "2500") {
+        launch()
+        click("Neu beginnen")
+        type("Aktueller Kontostand in CHF", balance)
+        click("Weiter")
+        click("Überspringen") // Lohn
+        click("Überspringen") // Bitcoin
+        click("Fertig")
+        waitFor("Gesamtvermögen")
+    }
+
+    private fun tab(name: String) = click(name)
+
+    /** Neue Buchung über «Erfassen» auf der Übersicht */
+    private fun booking(amount: String, category: String, note: String = "", income: Boolean = false) {
+        tab("Übersicht")
+        click("Erfassen")
+        waitFor("Neue Buchung")
+        if (income) click("Einnahme")
+        type("Betrag in CHF", amount)
+        click(category)
+        if (note.isNotEmpty()) type("Notiz (freiwillig)", note)
+        click("Speichern")
+        waitGone("Neue Buchung")
+    }
+
+    // ---------- Abläufe ----------
+    // Ein durchgehender Ablauf wie im Alltag: Robolectric startet die App pro Testklasse nur einmal sauber,
+    // darum sind alle Schritte in einem Test. Jeder Schritt nennt bei einem Fehler seinen Namen.
+
+    private val failures = mutableListOf<String>()
+
+    /**
+     * Eingabe-Dialoge (Budget, Fixkosten, Sparziel) bleiben im Testsystem Robolectric hängen
+     * («Compose did not get idle»). Für diese Schritte trägt der Test die Werte über dieselbe
+     * Speicher-Funktion ein, die der Dialog aufruft, und prüft dann die echten Bildschirme.
+     * Die Dialoge selbst stehen auf der Abnahme-Liste fürs Handy (F22).
+     */
+    private fun vm(): ch.privat.budget.ui.BudgetViewModel {
+        var v: ch.privat.budget.ui.BudgetViewModel? = null
+        scenario!!.onActivity { v = androidx.lifecycle.ViewModelProvider(it)[ch.privat.budget.ui.BudgetViewModel::class.java] }
+        return v!!
+    }
+
+    private fun categoryId(name: String): Long {
+        rule.waitUntil(10_000) { vm().state.value.allCategories.any { it.name == name } }
+        return vm().state.value.allCategories.first { it.name == name }.id
+    }
+
+    /** Ein fehlgeschlagener Schritt wird gemerkt, die weiteren laufen trotzdem (so zeigt ein Bau alle Fehler). */
+    private fun step(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            failures += "Schritt «$name»: " + (e.message ?: e.toString()).take(4000)
+            // Offene Dialoge schliessen, damit der nächste Schritt eine Chance hat
+            runCatching { scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+            runCatching { scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+        }
+    }
+
+    @Test
+    fun abnahme_ganzerAlltag() {
+        step("Ersteinrichtung") {
+            setup("2500")
+            waitFor("CHF 2'500.00")
+            waitFor("2'500.00")
+            waitFor("Lohnkonto")
+        }
+        step("Beträge verbergen und anzeigen") {
+            clickIcon("Beträge verbergen")
+            waitGone("CHF 2'500.00")
+            clickIcon("Beträge anzeigen")
+            waitFor("CHF 2'500.00")
+        }
+        step("Schnellaktionen und goldene Zeile") {
+            click("Mein Plan")
+            waitFor("Monatslohn netto")
+            click("Zurück")
+            click("Jahr")
+            waitFor("Jahresübersicht")
+            click("Zurück")
+            click("gespart im", substring = true)
+            waitFor("Planen")
+            waitFor("Gespart im $monthName")
+        }
+        step("Ausgabe senkt Kontostand") {
+            booking("87.40", "Lebensmittel", "Coop")
+            waitFor("2'412.60")
+            waitFor("Letzte Bewegungen")
+            tab("Buchungen")
+            waitFor("-87.40")
+            waitFor("gespart CHF -87.40")
+        }
+        step("Einnahme zeigt Gespartes im Kopf") {
+            booking("5200", "Lohn", income = true)
+            waitFor("CHF 5'112.60 gespart im $monthName")
+            waitFor("7'612.60")
+        }
+        step("Bitcoin-Kauf zählt als gespart, nicht als Ausgabe") {
+            click("Bitcoin")
+            waitFor("Neue Buchung")
+            type("Bezahlt in CHF", "100")
+            type("Erhaltene Menge in BTC", "0.001")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            waitFor("7'512.60")
+            waitFor("CHF 5'112.60 gespart im $monthName")
+            tab("Buchungen")
+            waitFor("Bitcoin-Kauf")
+            waitFor("gespart +CHF 5'112.60")
+        }
+        step("Buchung ändern") {
+            booking("20", "Diverses", "Testnotiz")
+            tab("Buchungen")
+            click("Testnotiz", substring = true)
+            waitFor("Buchung bearbeiten")
+            type("Betrag in CHF", "25")
+            click("Speichern")
+            waitGone("Buchung bearbeiten")
+            waitFor("-25.00")
+            waitGone("-20.00")
+        }
+        step("Löschen und Rückgängig") {
+            click("Testnotiz", substring = true)
+            click("Buchung löschen")
+            waitGone("Testnotiz", substring = true)
+            click("Rückgängig")
+            waitFor("Testnotiz", substring = true)
+        }
+        step("Budget zeigt Verbrauch und Rest") {
+            tab("Sparen")
+            waitFor("Budgets festlegen")
+            val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
+            vm().saveCategory(food.id, food.name, food.kind, 60_000)
+            waitFor("87.40 / 600.00")
+            waitFor("Noch CHF 512.60 übrig")
+        }
+        step("Fixkosten aus Mein Plan gelten als Budget") {
+            vm().saveFixedCost(null, "Krankenkasse", 38_000, 1, categoryId("Krankenkasse & Gesundheit"), null)
+            tab("Übersicht")
+            click("Mein Plan")
+            waitFor("Krankenkasse")
+            waitFor("-380.00")
+            click("Zurück")
+            tab("Sparen")
+            waitFor("0.00 / 380.00")
+            waitFor("Fixkosten aus Mein Plan", substring = true)
+        }
+        step("Suche findet Notiz") {
+            tab("Buchungen")
+            clickIcon("Suchen und filtern")
+            type("Suchen", "Testnotiz")
+            waitFor("1 Treffer", substring = true)
+            clickIcon("Suche schliessen")
+        }
+        step("Notiz-Vorschlag ab drei Nutzungen übernimmt Kategorie") {
+            booking("10", "Lebensmittel", "Coop")
+            booking("11", "Lebensmittel", "Coop")
+            tab("Übersicht")
+            click("Erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "12")
+            type("Notiz (freiwillig)", "C")
+            // Vorschlag zeigt Notiz und Kategorie der letzten Verwendung
+            click("Coop · Lebensmittel")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            tab("Sparen")
+            waitFor("120.40 / 600.00") // 87.40 + 10 + 11 + 12, Kategorie wurde übernommen
+        }
+        step("Sparziel anlegen") {
+            vm().saveGoal(null, "Velo", 120_000, 0, null)
+            tab("Sparen")
+            waitFor("Velo")
+            waitFor("1'200.00", substring = true)
+        }
+        step("Bitcoin-Erinnerung wählen und ausschalten") {
+            tab("Übersicht")
+            clickIcon("Einstellungen")
+            waitFor("Erinnerungen")
+            click("Fr")
+            waitFor("Nochmals auf den Tag tippen", substring = true)
+            click("Fr")
+            waitFor("Aus. Tippe auf einen Tag", substring = true)
+            assertTrue(exists("Mo"))
+        }
+        if (failures.isNotEmpty()) throw AssertionError("${failures.size} Schritte fehlgeschlagen:\n" + failures.joinToString("\n"))
+    }
+}
