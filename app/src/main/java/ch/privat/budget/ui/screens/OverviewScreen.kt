@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -374,12 +375,23 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
                 color = muted,
                 modifier = Modifier.weight(1f),
             )
-            if (price.loading) {
-                CircularProgressIndicator(Modifier.padding(14.dp).size(18.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(onClick = onRefresh) {
-                    Icon(AppIcons.Refresh, contentDescription = "Kurs aktualisieren", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                }
+            // Pfeil dreht sich beim Aktualisieren ruhig einmal (Yannics Wunsch), solange geladen wird weiter
+            val spin = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+            var turns by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val loading by androidx.compose.runtime.rememberUpdatedState(price.loading)
+            androidx.compose.runtime.LaunchedEffect(price.loading) { if (price.loading) turns++ }
+            androidx.compose.runtime.LaunchedEffect(turns) {
+                if (turns == 0 || spin.isRunning) return@LaunchedEffect
+                do {
+                    spin.animateTo(spin.value + 360f, androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                } while (loading)
+                spin.snapTo(0f)
+            }
+            IconButton(onClick = { turns++; onRefresh() }, enabled = !price.loading) {
+                Icon(
+                    AppIcons.Refresh, contentDescription = "Kurs aktualisieren", tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = spin.value },
+                )
             }
         }
     }
@@ -561,7 +573,8 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
             if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
             if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
             if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
-            if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L) {
+            if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
+            if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
                 Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
             }
             if (f.perDay > 0) {

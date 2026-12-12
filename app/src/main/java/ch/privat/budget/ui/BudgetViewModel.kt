@@ -74,7 +74,10 @@ data class PriceState(
 data class UiState(
     val loaded: Boolean = false,
     val account: Account? = null,
+    /** Kontostand per heute (ohne vorerfasste Buchungen mit späterem Datum) */
     val balance: Long = 0,
+    /** Summe der vorerfassten Buchungen mit Datum nach heute */
+    val upcoming: Long = 0,
     val thisMonth: MonthSummary = MonthSummary(),
     val entries: List<Entry> = emptyList(),
     /** Nur sichtbare Kategorien (zum Erfassen) */
@@ -216,12 +219,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
             ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
         val month = YearMonth.now()
+        val todayEpoch = LocalDate.now().toEpochDay()
         val pos = Btc.position(btc.map { Btc.Move(it.date, it.id, it.sats, it.chfAmount, it.isSale) })
         val inMonth = entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
         UiState(
             loaded = true,
             account = account,
-            balance = (account?.openingBalance ?: 0) + entries.sumOf { it.signed },
+            // Kontostand per heute: in die Zukunft erfasste Buchungen (z. B. Steuerzahlung per Monatsende) zählen erst an ihrem Datum
+            balance = (account?.openingBalance ?: 0) + entries.filter { it.date <= todayEpoch }.sumOf { it.signed },
+            upcoming = entries.filter { it.date > todayEpoch }.sumOf { it.signed },
             thisMonth = MonthSummary(
                 income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount },
                 expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount },
@@ -307,7 +313,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
-            start = now, cash = st.balance, btcValue = st.btcValue ?: st.btcInvested,
+            start = now, cash = st.balance + st.upcoming, btcValue = st.btcValue ?: st.btcInvested,
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
@@ -926,6 +932,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 btcDone = set[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
                 btcAmount = set[SettingKeys.BTC_WEEKLY]?.toLongOrNull() ?: st.lastBtcAmount,
                 reserved = goals.sumOf { it.saved },
+                planned = st.entries.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

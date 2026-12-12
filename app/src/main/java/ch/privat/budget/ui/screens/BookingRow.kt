@@ -35,6 +35,8 @@ fun EntryRow(e: Entry, subtitle: String? = null, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
+                // Mit späterem Datum erfasst: zählt erst dann im Kontostand
+                if (e.date > java.time.LocalDate.now().toEpochDay()) "Vorerfasst" else null,
                 subtitle,
                 if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
                 e.note.takeIf { it.isNotBlank() },

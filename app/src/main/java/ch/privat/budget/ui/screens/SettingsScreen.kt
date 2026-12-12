@@ -85,6 +85,96 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            SectionLabel("Sicherheit")
+            AppCard {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App-Sperre", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren. Im App-Wechsler sind deine Beträge dann verborgen, Bildschirmfotos der App sind nicht möglich.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = lockOn,
+                        onCheckedChange = { want ->
+                            if (want && !ch.privat.budget.ui.AppLock.available(context)) {
+                                lockInfo = "Richte zuerst in den Handy-Einstellungen eine Displaysperre (PIN, Muster oder Fingerabdruck) ein."
+                            } else {
+                                ch.privat.budget.ui.AppLock.authenticate(
+                                    activity,
+                                    if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
+                                    onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want; ch.privat.budget.ui.AppLock.applySecureWindow(activity) },
+                                )
+                            }
+                        },
+                    )
+                }
+                lockInfo?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                }
+            }
+
+            SectionLabel("Startwerte")
+            AppCard {
+                StartRow("Kontostand abgleichen", "Wenn SpendSense nicht mehr mit deiner Bank übereinstimmt") { adjustBalance = true }
+                RowDivider()
+                StartRow(
+                    "Startsaldo Lohnkonto",
+                    "Vor SpendSense: " + ch.privat.budget.util.Money.format(state.account?.openingBalance ?: 0),
+                ) { editOpening = true }
+                RowDivider()
+                StartRow(
+                    "Bitcoin von vor SpendSense",
+                    state.btcOpening?.let { ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
+                ) { editBtcOpening = true }
+            }
+
+            SectionLabel("Erinnerungen")
+            AppCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Mein Plan ein.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val current = settings[ch.privat.budget.data.SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
+                    // 7 runde Tage in einer Zeile; nochmals tippen schaltet aus
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    ) {
+                        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { i, label ->
+                            val d = i + 1
+                            val on = current == d
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(40.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                    .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
+                                    .clickable { vm.setBtcReminder(if (on) null else d) },
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+                    Text(
+                        if (current == null) "Aus. Tippe auf einen Tag, um die Erinnerung einzuschalten."
+                        else "Nochmals auf den Tag tippen schaltet die Erinnerung aus.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+
             SectionLabel("Datensicherung")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -168,96 +258,6 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
             }
 
             // Startwerte (Yannics Wunsch): nicht mehr auf der Übersicht, selten gebraucht
-            SectionLabel("Startwerte")
-            AppCard {
-                StartRow("Kontostand abgleichen", "Wenn SpendSense nicht mehr mit deiner Bank übereinstimmt") { adjustBalance = true }
-                RowDivider()
-                StartRow(
-                    "Startsaldo Lohnkonto",
-                    "Vor SpendSense: " + ch.privat.budget.util.Money.format(state.account?.openingBalance ?: 0),
-                ) { editOpening = true }
-                RowDivider()
-                StartRow(
-                    "Bitcoin von vor SpendSense",
-                    state.btcOpening?.let { ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
-                ) { editBtcOpening = true }
-            }
-
-            SectionLabel("Erinnerungen")
-            AppCard {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Sparen → Mein Plan ein.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val current = settings[ch.privat.budget.data.SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
-                    // 7 runde Tage in einer Zeile; nochmals tippen schaltet aus
-                    androidx.compose.foundation.layout.Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    ) {
-                        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { i, label ->
-                            val d = i + 1
-                            val on = current == d
-                            androidx.compose.foundation.layout.Box(
-                                Modifier.size(40.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
-                                    .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
-                                    .clickable { vm.setBtcReminder(if (on) null else d) },
-                                contentAlignment = androidx.compose.ui.Alignment.Center,
-                            ) {
-                                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                    }
-                    Text(
-                        if (current == null) "Aus. Tippe auf einen Tag, um die Erinnerung einzuschalten."
-                        else "Nochmals auf den Tag tippen schaltet die Erinnerung aus.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-
-            SectionLabel("Sicherheit")
-            AppCard {
-                androidx.compose.foundation.layout.Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("App-Sperre", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren. Im App-Wechsler sind deine Beträge dann verborgen, Bildschirmfotos der App sind nicht möglich.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    androidx.compose.material3.Switch(
-                        checked = lockOn,
-                        onCheckedChange = { want ->
-                            if (want && !ch.privat.budget.ui.AppLock.available(context)) {
-                                lockInfo = "Richte zuerst in den Handy-Einstellungen eine Displaysperre (PIN, Muster oder Fingerabdruck) ein."
-                            } else {
-                                ch.privat.budget.ui.AppLock.authenticate(
-                                    activity,
-                                    if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
-                                    onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want; ch.privat.budget.ui.AppLock.applySecureWindow(activity) },
-                                )
-                            }
-                        },
-                    )
-                }
-                lockInfo?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
-                }
-            }
-
             SectionLabel("Über die App")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

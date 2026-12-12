@@ -5,6 +5,7 @@ package ch.privat.budget.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -149,10 +150,16 @@ fun ProjectionScreen(
                 SectionLabel("Pro Jahr")
                 AppCard {
                     val start = plan.points.first()
+                    // Jahr antippen zeigt die einzelnen Monate (Yannics Wunsch)
+                    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
                     (12..plan.points.lastIndex step 12).forEachIndexed { i, idx ->
                         val p = plan.points[idx]
+                        val expanded = open == idx
                         if (i > 0) RowDivider()
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { open = if (expanded) -1 else idx }.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Column(Modifier.weight(1f)) {
                                 Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
                                 Text(
@@ -161,9 +168,41 @@ fun ProjectionScreen(
                                 )
                             }
                             Text(ch.privat.budget.ui.money(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 270f else 90f, label = "pfeil")
+                            Icon(
+                                AppIcons.Chevron, contentDescription = if (expanded) "Monate ausblenden" else "Monate anzeigen",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 8.dp).size(16.dp).graphicsLayer { rotationZ = turn },
+                            )
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = expanded,
+                            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+                        ) {
+                            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
+                                for (k in (idx - 11)..idx) {
+                                    val m = plan.points[k]
+                                    val diff = m.total - plan.points[k - 1].total
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(Dates.month(m.month), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                        Text(
+                                            (if (diff >= 0) "+" else "") + ch.privat.budget.ui.money(diff, withCurrency = false),
+                                            style = MaterialTheme.typography.bodySmall, color = muted,
+                                            modifier = Modifier.padding(end = 12.dp),
+                                        )
+                                        Text(ch.privat.budget.ui.money(m.total, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
+                Text(
+                    "Tippe auf ein Jahr, um die einzelnen Monate zu sehen. Die kleine Zahl ist die Veränderung zum Vormonat.",
+                    style = MaterialTheme.typography.bodySmall, color = muted,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
             }
 
             SectionLabel("Gerechnet wird mit")

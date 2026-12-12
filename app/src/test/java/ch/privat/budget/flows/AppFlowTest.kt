@@ -2,6 +2,7 @@ package ch.privat.budget.flows
 
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -308,6 +309,37 @@ class AppFlowTest {
             click("Fr")
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
+        }
+        step("Ordner für die Auto-Sicherung wählen stürzt nicht ab") {
+            // Mit dem alten Fragment-Baustein brach hier jede Datei- und Ordnerauswahl ab
+            click("Ordner wählen")
+            rule.waitForIdle()
+            waitFor("Einstellungen")
+        }
+        step("Vorerfasste Ausgabe ändert das Vermögen von heute nicht") {
+            // Zurück aus den Einstellungen zur Übersicht
+            scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            rule.waitForIdle()
+            val before = vm().state.value.balance
+            val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
+            vm().saveBooking(null, "EXPENSE", 99_000, java.time.LocalDate.now().plusDays(20), food.id, "Steuern Test")
+            tab("Buchungen")
+            waitFor("Steuern Test", substring = true)
+            waitFor("Vorerfasst · ", substring = true)
+            assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
+            assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
+        }
+        step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
+            tab("Sparen")
+            waitFor("‹ Zurück")
+            // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
+            rule.onAllNodes(hasText("‹ Zurück") and hasClickAction()).onFirst().assertIsNotEnabled()
+            vm().setSalary(600_000, false, 22)
+            click("In 5 Jahren")
+            waitFor("Pro Jahr")
+            clickIcon("Monate anzeigen")
+            waitFor(Dates.month(YearMonth.now().plusMonths(1)))
+            assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
         if (failures.isNotEmpty()) throw AssertionError("${failures.size} Schritte fehlgeschlagen:\n" + failures.joinToString("\n"))
     }

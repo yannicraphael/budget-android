@@ -19,6 +19,9 @@ object FreeToSpend {
         val btc: Long,
         val btcCount: Int,
         val reserved: Long,
+        /** Schon erfasste Ausgaben mit Datum nach heute und vor dem Lohn (z. B. Steuerzahlung per Monatsende) */
+        val planned: Long = 0,
+        val plannedCount: Int = 0,
         val free: Long,
         /** Tage bis zum Lohn, mindestens 1 */
         val days: Long,
@@ -42,6 +45,8 @@ object FreeToSpend {
         btcDone: LocalDate?,
         btcAmount: Long?,
         reserved: Long,
+        /** Vorerfasste Abgänge: Datum und Betrag (positiv). Sie zählen noch nicht im Saldo von heute. */
+        planned: List<Pair<LocalDate, Long>> = emptyList(),
     ): Result {
         val payday = nextPayday(today, salaryDay)
         var fixedSum = 0L
@@ -66,10 +71,13 @@ object FreeToSpend {
             }
         }
         val btcSum = btcCount * (btcAmount ?: 0)
+        val plannedIn = planned.filter { (d, _) -> d.isAfter(today) && d.isBefore(payday) }
+        val plannedSum = plannedIn.sumOf { it.second }
         val days = ChronoUnit.DAYS.between(today, payday).coerceAtLeast(1)
         return Result(
             payday = payday, fixed = fixedSum, fixedCount = fixedCount, btc = btcSum, btcCount = btcCount,
-            reserved = reserved, free = balance - fixedSum - btcSum - reserved, days = days,
+            reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size,
+            free = balance - fixedSum - btcSum - reserved - plannedSum, days = days,
         )
     }
 
