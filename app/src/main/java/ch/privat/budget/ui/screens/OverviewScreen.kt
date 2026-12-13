@@ -240,8 +240,8 @@ fun OverviewScreen(
                         RowDivider()
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Guthaben Kauf-App", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                                Text("CHF für Bitcoin, noch nicht gekauft", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text("Bitpanda", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                Text("Guthaben in CHF, noch nicht in Bitcoin", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             Text(fmt(state.btcAppRest, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
                         }

@@ -393,7 +393,7 @@ private fun WealthSplit(state: UiState) {
             Box(Modifier.weight(btc.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Gold))
         }
         Spacer(Modifier.height(10.dp))
-        SplitRow(ch.privat.budget.ui.theme.Navy, if (state.btcAppRest > 0) "Lohnkonto + Kauf-App" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
+        SplitRow(ch.privat.budget.ui.theme.Navy, if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
         SplitRow(Gold, "Bitcoin", btc, btcPct)
     }
 }

@@ -68,7 +68,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
             Column {
                 Text(
                     (if (btcAppRest > 0) "SpendSense zeigt " + Money.format(balance) + ". Davon liegen " + Money.format(btcAppRest) +
-                        " schon in der Kauf-App (Bitcoin-Dauerauftrag, noch nicht gekauft). Auf der Bank sollten also " + Money.format(bank) + " sein. "
+                        " schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also " + Money.format(bank) + " sein. "
                     else "SpendSense zeigt " + Money.format(balance) + ". ") +
                         "Was zeigt deine Bank-App heute? Die App passt dann den Startwert an, deine Buchungen bleiben, wie sie sind.",
                     style = MaterialTheme.typography.bodyMedium,

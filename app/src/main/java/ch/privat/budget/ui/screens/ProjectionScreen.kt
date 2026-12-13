@@ -316,7 +316,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
                     AmountField(text, { text = it }, "Betrag pro Woche in CHF")
                 } else {
                     Text(
-                        "Am Lohntag geht der Betrag vom Lohnkonto an deine Kauf-App und steht auf der Übersicht als «Guthaben Kauf-App». " +
+                        "Am Lohntag geht der Betrag vom Lohnkonto an Bitpanda und steht auf der Übersicht als eigene Zeile «Bitpanda». " +
                             "Erfasse jeden Kauf wie bisher über «Bitcoin», er geht vom Guthaben weg.",
                         style = MaterialTheme.typography.bodyMedium, color = muted,
                     )
