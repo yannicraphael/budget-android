@@ -376,6 +376,8 @@ class AppFlowTest {
             assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
         step("Layout aller Seiten prüfen") {
+            // Der vorige Schritt endet in der Sparprojektion (Unterseite ohne Tabs)
+            if (!exists("Übersicht")) click("Zurück")
             tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout("Übersicht")
             tab("Buchungen"); rule.waitForIdle(); scanLayout("Buchungen")
             tab("Sparen"); waitFor("Planen"); scanLayout("Sparen")
