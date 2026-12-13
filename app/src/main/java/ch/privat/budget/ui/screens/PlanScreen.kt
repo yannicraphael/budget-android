@@ -119,7 +119,7 @@ fun PlanScreen(
                     "Monatslohn netto",
                     listOfNotNull(
                         if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
-                        if (plan.salary13) "mit 13. Monatslohn" else "ohne 13. Monatslohn",
+                        if (plan.salary13) "mit 13. Lohn" else "ohne 13. Lohn",
                         plan.salaryDay?.let { "Lohntag $it." } ?: "kein Lohntag",
                     ).joinToString(" · "),
                     plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.money(it, withCurrency = false) } ?: "eintragen",
@@ -198,11 +198,11 @@ fun PlanScreen(
             SectionLabel("Ausgaben und Sparen")
             AppCard {
                 AssumptionRow(
-                    "Übrige Ausgaben pro Monat",
+                    "Übrige Ausgaben",
                     when {
-                        plan.variableOverride != null -> "deine Reserve"
-                        plan.variableEstimate != null -> "Summe deiner Budgets, tippe für eigene Reserve"
-                        else -> "lege Budgets fest oder tippe für eine Reserve"
+                        plan.variableOverride != null -> "pro Monat · deine Reserve"
+                        plan.variableEstimate != null -> "pro Monat · Summe deiner Budgets, tippe für eigene Reserve"
+                        else -> "pro Monat · lege Budgets fest oder tippe für eine Reserve"
                     },
                     "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false),
                     { editVariable = true },

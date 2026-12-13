@@ -242,7 +242,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         auto.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { vm.autoBackupIfDue(force = true) }) { Text("Jetzt sichern") }
                             TextButton(onClick = { folderLauncher.launch(null) }) { Text("Anderer Ordner") }
                             TextButton(onClick = { vm.setAutoFolder(null) }) { Text("Ausschalten", color = MaterialTheme.colorScheme.onSurfaceVariant) }

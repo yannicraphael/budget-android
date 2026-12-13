@@ -163,7 +163,7 @@ fun ProjectionScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.money(p.total - start.total) + " gegenüber heute",
+                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.money(p.total - start.total, withCurrency = false) + " seit heute",
                                     style = MaterialTheme.typography.bodySmall, color = muted,
                                 )
                             }
@@ -419,11 +419,11 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
         }
         RowDivider()
         AssumptionRow(
-            "Bitcoin-Kurs " + (endMonth?.let { Dates.month(it) } ?: "in 5 Jahren"),
-            when {
+            "Bitcoin-Kurs",
+            (endMonth?.let { "Im " + Dates.month(it) + ". " } ?: "In 5 Jahren. ") + when {
                 plan.btcPriceNow == null -> "Erst möglich, wenn ein Kurs geladen ist"
-                plan.scenarioBtcPrice == null -> "Wie heute. Tippe, um deinen Kurs einzutragen"
-                else -> "Deine Annahme. Heute " + Money.format(plan.btcPriceNow)
+                plan.scenarioBtcPrice == null -> "Tippe, um deinen Kurs einzutragen"
+                else -> "Heute " + Money.format(plan.btcPriceNow)
             },
             plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",
             if (plan.btcPriceNow != null) ({ editBtc = true }) else null,
@@ -501,15 +501,11 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             Text("Heute", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
             Text(points.last().month.year.toString(), style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).background(navy, CircleShape))
-            Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = muted)
-            Box(Modifier.size(10.dp).background(Gold, CircleShape))
-            Text("davon Bitcoin", style = MaterialTheme.typography.bodySmall, color = muted)
-            if (baseline.isNotEmpty()) {
-                Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted))
-                Text("wie heute", style = MaterialTheme.typography.bodySmall, color = muted)
-            }
+        // Legende: jeder Eintrag bleibt zusammen und rutscht bei wenig Platz als Ganzes auf die nächste Zeile (kein Umbruch im Wort)
+        FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LegendItem({ Box(Modifier.size(10.dp).background(navy, CircleShape)) }, "Gesamtvermögen", muted)
+            LegendItem({ Box(Modifier.size(10.dp).background(Gold, CircleShape)) }, "davon Bitcoin", muted)
+            if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, "wie heute", muted)
         }
     }
 }
@@ -670,7 +666,7 @@ internal fun FixedCostDialog(
                         "Am Zahltag fragt sie unter «Fällig», ob du die Zahlung buchen willst. Buchst du sie selbst, hakt sie das ab.",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(verticalArrangement = Arrangement.Center) {
                     TextButton(onClick = { pickDate = true }) {
                         Text(nextDue?.let { "Nächste Zahlung: " + it.format(shortDate) } ?: "Nächste Zahlung wählen")
                     }
@@ -698,7 +694,7 @@ internal fun FixedCostDialog(
                     "Befristet (optional), z. B. ein Kredit: Nach dem letzten Monat zählt die Projektion diese Kosten nicht mehr.",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(verticalArrangement = Arrangement.Center) {
                     TextButton(onClick = { pickEnd = true }) {
                         Text(endMonth?.let { "Letzte Zahlung: " + Dates.month(it) } ?: "Letzte Zahlung wählen")
                     }
@@ -761,5 +757,14 @@ internal fun FixedCostDialog(
                 title = { Text("Monat der letzten Zahlung (Tag egal)", modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
             )
         }
+    }
+}
+
+@Composable
+private fun LegendItem(mark: @Composable () -> Unit, text: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        mark()
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, softWrap = false)
     }
 }
