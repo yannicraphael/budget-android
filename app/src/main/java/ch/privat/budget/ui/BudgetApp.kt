@@ -302,7 +302,7 @@ fun BudgetApp() {
                 ch.privat.budget.ui.screens.YearScreen(
                     state, plan,
                     onOpenPlan = { navController.navigate("plan") },
-                    onOpenMonth = { m -> navController.navigate("month?m=$m") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                 ) { navController.popBackStack() }
             }
             composable(
