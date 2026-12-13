@@ -158,7 +158,8 @@ fun SavingsScreen(
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MiniStat("Einnahmen", income, Modifier.weight(1f))
-                    MiniStat("Ausgaben", expenses, Modifier.weight(1f))
+                    // Yannic: Ausgaben inkl. Bitcoin-Käufe, daneben «davon Bitcoin»; «gespart» oben zählt Bitcoin weiter als gespart
+                    MiniStat("Ausgaben", expenses + btc, Modifier.weight(1f))
                     if (btc > 0) MiniStat("davon Bitcoin", btc, Modifier.weight(1f))
                 }
                 // B39: direkt zu den Buchungen dieses Monats
