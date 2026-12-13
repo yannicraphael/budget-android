@@ -37,14 +37,17 @@ object FixedMonth {
                 val amount = FixedSchedule.amountIn(f, m)
                 if (amount > 0) listOf(Triple(f, amount, null as LocalDate?)) else emptyList()
             } else months.mapNotNull { cm ->
-                val amount = FixedSchedule.amountIn(f, cm)
+                val amount = FixedSchedule.amountIn(f, cm, backward = true)
                 if (amount <= 0) return@mapNotNull null
                 val nominal = if (YearMonth.from(next) == cm) next else cm.atDay((f.dueDay ?: next.dayOfMonth).coerceIn(1, cm.lengthOfMonth()))
                 val date = f.payDate(nominal)
                 if (date.isBefore(from) || date.isAfter(to)) null else Triple(f, amount, date as LocalDate?)
             }
         }
-        return due.map { (f, amount, date) ->
+        return due.mapNotNull { (f, amount, date) ->
+            // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
+            // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
+            val beforeNext = date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
             val match = inRange.firstOrNull { b ->
                 kotlin.math.abs(b.amount - amount) * 10 <= amount &&
                     (if (f.categoryId != null) b.categoryId == f.categoryId else b.note.trim().equals(f.name.trim(), ignoreCase = true))
@@ -52,7 +55,7 @@ object FixedMonth {
             if (match != null) {
                 inRange.remove(match)
                 Item(f, amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID)
-            } else Item(f, amount, date, Status.OPEN)
+            } else if (beforeNext) null else Item(f, amount, date, Status.OPEN)
         }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
 }
