@@ -210,7 +210,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         db.categories().observeAllIncludingHidden(),
         db.btc().observeAll(),
         priceState,
-    ) { accounts, bookings, categories, btc, price ->
+    ) { accounts, bookings, rawCategories, btc, price ->
+        // Kategorien immer alphabetisch (Yannics Wunsch), Umlaute richtig einsortiert
+        val collator = java.text.Collator.getInstance(java.util.Locale.GERMAN)
+        val categories = rawCategories.sortedWith(
+            compareBy<ch.privat.budget.data.Category>({ it.kind }, { it.archived }).thenComparator { a, b -> collator.compare(a.name, b.name) }
+        )
         val account = accounts.firstOrNull()
         val own = bookings.filter { it.accountId == account?.id }
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
