@@ -372,19 +372,24 @@ private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> U
             }
         }
         RowDivider()
+        // Yannic: oben die Kurse (CHF und USD) auf einer Zeile, darunter Zeit, Quelle und der Pfeil zum Aktualisieren
+        val p = price.price
+        if (p != null) Text(
+            "Kurs " + Money.format(p.rappenPerBtc) + (p.usdCents?.let { " · USD " + usdWhole(it) } ?: ""),
+            style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        )
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val p = price.price
             Text(
                 when {
                     p == null && price.loading -> "Kurs wird geladen …"
                     p == null -> "Kein Kurs (keine Verbindung)"
-                    else -> "Kurs " + Money.format(p.rappenPerBtc) + " · " +
-                        Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
+                    else -> Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
                         (if (p.source.isNotEmpty()) " · " + p.source else "") +
                         if (price.failed) " (offline)" else ""
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = muted,
+                color = muted, maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
             // Pfeil dreht sich beim Aktualisieren ruhig einmal (Yannics Wunsch), solange geladen wird weiter
@@ -698,3 +703,7 @@ private fun DetailRow(label: String, value: String, valueColor: Color = Material
         Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
     }
 }
+
+/** USD-Kurs ganz, mit Tausender-Apostroph (z. B. 51'990) */
+internal fun usdWhole(cents: Long): String =
+    Math.round(cents / 100.0).toString().reversed().chunked(3).joinToString("'").reversed()
