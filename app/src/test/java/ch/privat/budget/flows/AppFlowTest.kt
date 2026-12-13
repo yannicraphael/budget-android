@@ -391,12 +391,19 @@ class AppFlowTest {
             assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
+        // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit
+        step("Layout auf dem S25 Ultra prüfen") {
+            org.robolectric.RuntimeEnvironment.setQualifiers("w384dp-h832dp-xxhdpi")
+            scenario?.recreate()
+            rule.waitForIdle()
+            scanAllScreens("S25: ")
+        }
         step("Layout mit grosser Schrift (130 %) prüfen") {
-            // Wie ein Handy mit grösserer Schrift oder schmalerem Bildschirm
+            // Reserve: grössere Schrift in den Handy-Einstellungen
             org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
             scenario?.recreate()
             rule.waitForIdle()
-            scanAllScreens("Gross: ")
+            scanAllScreens("S25 gross: ")
         }
         // Bericht für den Bau-Log (kein Fehler, nur Hinweise)
         java.io.File("build/layout-report.txt").writeText(layoutFindings.joinToString("\n").ifEmpty { "keine Auffälligkeiten" })

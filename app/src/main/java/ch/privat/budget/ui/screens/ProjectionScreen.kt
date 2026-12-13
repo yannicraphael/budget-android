@@ -163,7 +163,7 @@ fun ProjectionScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.money(p.total - start.total) + " gegenüber heute",
+                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.money(p.total - start.total, withCurrency = false) + " seit heute",
                                     style = MaterialTheme.typography.bodySmall, color = muted,
                                 )
                             }
@@ -419,11 +419,11 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
         }
         RowDivider()
         AssumptionRow(
-            "Bitcoin-Kurs " + (endMonth?.let { Dates.month(it) } ?: "in 5 Jahren"),
-            when {
+            "Bitcoin-Kurs",
+            (endMonth?.let { "Im " + Dates.month(it) + ". " } ?: "In 5 Jahren. ") + when {
                 plan.btcPriceNow == null -> "Erst möglich, wenn ein Kurs geladen ist"
-                plan.scenarioBtcPrice == null -> "Wie heute. Tippe, um deinen Kurs einzutragen"
-                else -> "Deine Annahme. Heute " + Money.format(plan.btcPriceNow)
+                plan.scenarioBtcPrice == null -> "Tippe, um deinen Kurs einzutragen"
+                else -> "Heute " + Money.format(plan.btcPriceNow)
             },
             plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",
             if (plan.btcPriceNow != null) ({ editBtc = true }) else null,
