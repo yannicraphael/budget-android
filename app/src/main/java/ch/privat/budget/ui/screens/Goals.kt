@@ -76,20 +76,21 @@ fun GoalsSection(
                 )
             }
         }
-        return
-    }
-    AppCard {
-        goals.forEachIndexed { i, g ->
-            if (i > 0) RowDivider()
-            GoalRow(g, onEdit = { editing = g }, onIn = { moving = g to true }, onOut = { moving = g to false })
+        // Kein «return» hier: sonst öffnet sich das Fenster für das erste Ziel nie (Fehler, von Yannic gefunden)
+    } else {
+        AppCard {
+            goals.forEachIndexed { i, g ->
+                if (i > 0) RowDivider()
+                GoalRow(g, onEdit = { editing = g }, onIn = { moving = g to true }, onOut = { moving = g to false })
+            }
         }
+        Text(
+            "Das Geld bleibt auf deinem Konto. Es wird für das Ziel reserviert und bei «Frei bis zum Lohn» abgezogen.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
+        )
     }
-    Text(
-        "Das Geld bleibt auf deinem Konto. Es wird für das Ziel reserviert und bei «Frei bis zum Lohn» abgezogen.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
-    )
 
     if (creating || editing != null) {
         GoalDialog(
