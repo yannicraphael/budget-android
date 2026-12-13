@@ -193,7 +193,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 }
             }
             Text(
-                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
+                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, dazu schon vorerfasste Buchungen. " +
                     "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

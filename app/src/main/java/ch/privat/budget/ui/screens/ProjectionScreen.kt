@@ -596,13 +596,13 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
         text = {
             Column {
                 Text(
-                    "Alles ausser Fixkosten: Einkauf, Ausgang, Kleider usw. " +
-                        (plan.variableAverage?.let { "Dein Durchschnitt der letzten Monate: " + ch.privat.budget.ui.money(it) + ". " } ?: "") +
-                        "Lass das Feld leer, um den Durchschnitt zu verwenden.",
+                    "Alles ausser Fixkosten: Einkauf, Ausgang, Kleider usw. Trag eine Reserve pro Monat ein. " +
+                        "Lass das Feld leer, um die Summe deiner Budgets zu verwenden" +
+                        (plan.variableEstimate?.let { " (" + ch.privat.budget.ui.money(it) + ")" } ?: "") + ".",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                AmountField(text, { text = it }, "Eigener Wert pro Monat in CHF")
+                AmountField(text, { text = it }, "Reserve pro Monat in CHF")
             }
         },
         confirmButton = {

@@ -329,34 +329,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val fixedCats = fixed.mapNotNull { it.categoryId }.toSet()
         val now = YearMonth.now()
         val today = LocalDate.now()
-        // Übrige Ausgaben (Yannic): nach Lohnmonat wie unter Sparen, nur ganze Lohnmonate, nur bis heute (Vorerfasstes zählt separat).
-        // Ein angefangener erster Monat (Start mitten im Monat) zählt nicht, sonst wirkt der Durchschnitt zu tief.
-        val pay = st.pay
-        val todayE = today.toEpochDay()
-        val nowP = pay.of(today)
-        val first = st.entries.minOfOrNull { it.date }?.let { d ->
-            val p = pay.of(d)
-            if (d <= pay.start(p).toEpochDay() + 3) p else p.plusMonths(1)
-        }
-        // Ohne Fixkosten (Yannic: «warum so hohe übrige Ausgaben?»): Buchungen, die zu einer Fixkost passen, zählen nicht,
-        // auch wenn die Fixkost keine Kategorie hat. Sonst würden Miete und Kredit mit hochgerechnet.
+        // Übrige Ausgaben (Yannic): kein Durchschnitt und keine Hochrechnung, das verfälscht (z. B. Weihnachten).
+        // Es zählt der eigene Betrag (Reserve), sonst die Summe der Budgets.
         val yBookings = st.entries.map {
             YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
                 id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
         }
-        val expenses = if (first == null) emptyMap() else generateSequence(minOf(first, nowP)) { it.plusMonths(1) }.takeWhile { it <= nowP }
-            .associateWith { p -> YearPlan.variableSpent(fixed, p, pay.start(p), pay.end(p), today, yBookings) }
-        val avg = Projection.averageVariable(expenses, first, nowP)
-        // Noch kein ganzer Lohnmonat erfasst: laufenden Lohnmonat hochrechnen (ab dem 7. Tag), sonst die Budgets
+        val avg: Long? = null
         val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE && it.id !in fixedCats }.sumOf { it.monthlyBudget ?: 0 }
         val budgetMap = budgetMap(st.categories)
-        val periodStart = pay.start(nowP)
-        val extrapolated = Projection.extrapolateMonth(
-            expenses[nowP] ?: 0,
-            (todayE - periodStart.toEpochDay() + 1).toInt(),
-            (pay.end(nowP).toEpochDay() - periodStart.toEpochDay() + 1).toInt(),
-        )
-        val estimate = if (avg != null) null else extrapolated ?: budgets.takeIf { it > 0 }
+        val estimate = budgets.takeIf { it > 0 }
         // Eigener Sparplan-Betrag (F11), sonst der letzte Kauf. Ohne beides: kein Sparplan.
         val weeklyOverride = map[SettingKeys.BTC_WEEKLY]?.toLongOrNull()
         val weekly = weeklyOverride ?: st.lastBtcAmount
@@ -388,7 +370,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val base = PlanState(
             salary = salary, salaryCategoryId = lohnCat, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
-            variableEstimate = estimate, variableEstimateFromBudgets = avg == null && extrapolated == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
+            variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             btcMonthly = btcMonthly, btcMonthlyFrom = map[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
