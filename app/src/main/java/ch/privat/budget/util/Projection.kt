@@ -47,6 +47,10 @@ object Projection {
         val fixedCosts: List<ch.privat.budget.data.FixedCost>? = null,
         /** Heutiger Bitcoin-Bestand in Satoshi (B37: Menge am Ende anzeigen) */
         val btcSats: Long = 0,
+        /** Rest des laufenden Monats aufs Lohnkonto (offener Lohn minus offene Fixkosten, übrige Ausgaben, Bitcoin), zählt im ersten Schritt */
+        val restCash: Long = 0,
+        /** Rest des Bitcoin-Sparplans im laufenden Monat */
+        val restBtc: Long = 0,
     )
 
     /** sats = Bitcoin-Menge (Satoshi); null, wenn kein Kurs bekannt ist und die Menge der Käufe darum offen bleibt. */
@@ -72,13 +76,16 @@ object Projection {
             val fixed = i.fixedCosts?.let { FixedSchedule.totalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
+            // Rest des laufenden Monats kommt mit dem ersten Schritt dazu
+            val restBtc = if (k == 1) i.restBtc else 0
+            if (k == 1) cash += i.restCash
             if (target != null) {
                 val price = now!! + (target - now).toDouble() * k / i.months
-                sats += i.btcPerMonth * Btc.SATS_PER_BTC / price
+                sats += (i.btcPerMonth + restBtc) * Btc.SATS_PER_BTC / price
                 btc = Math.round(sats * price / Btc.SATS_PER_BTC)
             } else {
-                if (now != null) sats += i.btcPerMonth * Btc.SATS_PER_BTC / now.toDouble()
-                btc += i.btcPerMonth
+                if (now != null) sats += (i.btcPerMonth + restBtc) * Btc.SATS_PER_BTC / now.toDouble()
+                btc += i.btcPerMonth + restBtc
             }
             out += Point(m, cash, btc, satsOrNull())
         }
