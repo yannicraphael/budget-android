@@ -336,7 +336,7 @@ class AppFlowTest {
             // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
             rule.onAllNodes(hasText("‹ Zurück") and hasClickAction()).onFirst().assertIsNotEnabled()
             vm().setSalary(600_000, false, 22)
-            click("In 5 Jahren")
+            click("Sparprojektion")
             waitFor("Pro Jahr")
             clickIcon("Monate anzeigen")
             waitFor(Dates.month(YearMonth.now().plusMonths(1)))
