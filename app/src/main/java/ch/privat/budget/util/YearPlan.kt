@@ -10,7 +10,10 @@ import java.time.YearMonth
  * (Lohn, 13. Monatslohn, Bonus, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben, Bitcoin-Sparplan).
  */
 object YearPlan {
-    data class Booking(val date: Long, val income: Boolean, val amount: Long, val btc: Boolean = false, val sale: Boolean = false)
+    data class Booking(
+        val date: Long, val income: Boolean, val amount: Long, val btc: Boolean = false, val sale: Boolean = false,
+        val id: Long = 0, val categoryId: Long? = null, val label: String = "", val note: String = "",
+    )
 
     data class Plan(
         val salary: Long,
@@ -20,6 +23,8 @@ object YearPlan {
         val fixed: List<FixedCost>,
         val variable: Long,
         val btcPerMonth: Long,
+        /** Lohn-Kategorie: ein vorerfasster Lohn ersetzt den geplanten */
+        val salaryCategoryId: Long? = null,
     )
 
     enum class Kind { PAST, CURRENT, FUTURE }
@@ -40,13 +45,17 @@ object YearPlan {
         val fixedItems: List<Triple<String, Long, Boolean>>,
         /** Geplante Einnahmen einzeln (Lohn, 13. Monatslohn, Bonus) */
         val incomeItems: List<Pair<String, Long>> = emptyList(),
+        /** Kommende Monate: schon vorerfasste Buchungen (Bezeichnung, Betrag mit Vorzeichen). Ersetzen passende Fixkosten bzw. den Lohn im Plan. */
+        val preItems: List<Pair<String, Long>> = emptyList(),
     ) {
         val saved: Long get() = income - expenses
-        val planExpenses: Long get() = planFixed + planVariable
-        val planSaved: Long get() = planIncome - planExpenses
+        val preIncome: Long get() = preItems.filter { it.second > 0 }.sumOf { it.second }
+        val preExpenses: Long get() = -preItems.filter { it.second < 0 }.sumOf { it.second }
+        val planExpenses: Long get() = planFixed + planVariable + preExpenses
+        val planSaved: Long get() = planIncome + preIncome - planExpenses
         /** Zahl fürs Jahrestotal: vergangen = gebucht, sonst Plan */
         val savedForYear: Long get() = if (kind == Kind.PAST) saved else planSaved
-        val incomeForYear: Long get() = if (kind == Kind.PAST) income else planIncome
+        val incomeForYear: Long get() = if (kind == Kind.PAST) income else planIncome + preIncome
         val expensesForYear: Long get() = if (kind == Kind.PAST) expenses else planExpenses
     }
 
@@ -61,12 +70,23 @@ object YearPlan {
                 else -> Kind.FUTURE
             }
             val l = byMonth[m].orEmpty()
+            // Kommende Monate: vorerfasste Buchungen (Yannic: «Zahlungen nach dem nächsten Lohntag schon erfasst») zählen mit.
+            // Passt eine zu einer Fixkost, ersetzt sie diese; ein vorerfasster Lohn ersetzt den geplanten Lohn.
+            val pre = if (plan == null || kind != Kind.FUTURE) emptyList() else l.filter { !it.btc }
+            val matched = if (pre.isEmpty()) emptySet() else FixedMonth.items(
+                plan!!.fixed, m,
+                pre.filter { !it.income }.map { FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+                today,
+            ).filter { it.status != FixedMonth.Status.OPEN }.map { it.cost.id }.toSet()
+            val salaryPre = plan?.salaryCategoryId != null && pre.any { it.income && it.categoryId == plan.salaryCategoryId }
+            val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.amount else -it.amount) }
             val items = if (plan == null || kind == Kind.PAST) emptyList() else plan.fixed
+                .filter { it.id !in matched }
                 .map { Triple(it.name, FixedSchedule.amountIn(it, m), FixedSchedule.scheduled(it)) }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
             val incomeItems = if (plan == null || kind == Kind.PAST) emptyList() else listOfNotNull(
-                ("Lohn" to plan.salary).takeIf { it.second > 0 },
+                ("Lohn" to plan.salary).takeIf { it.second > 0 && !salaryPre },
                 ("13. Monatslohn" to plan.salary).takeIf { plan.salary13 && mv == 12 && it.second > 0 },
                 ("Bonus" to plan.bonus).takeIf { mv == plan.bonusMonth && it.second > 0 },
             )
@@ -82,6 +102,7 @@ object YearPlan {
                 planBtc = if (plan == null || kind == Kind.PAST) 0 else plan.btcPerMonth,
                 fixedItems = items,
                 incomeItems = incomeItems,
+                preItems = preItems,
             )
         }
     }

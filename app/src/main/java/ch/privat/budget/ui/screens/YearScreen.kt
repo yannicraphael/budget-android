@@ -70,12 +70,16 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
     var open by rememberSaveable { mutableStateOf<String?>(today.let { YearMonth.from(it).toString() }) }
     val bookings = remember(state.entries) {
         state.entries.map {
-            YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale)
+            YearPlan.Booking(
+                it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+                id = it.id, categoryId = it.categoryId, label = it.title, note = it.note,
+            )
         }
     }
     val p = if (plan.ready) YearPlan.Plan(
         salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
         fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
+        salaryCategoryId = plan.salaryCategoryId,
     ) else null
     val months = remember(year, bookings, p) { YearPlan.compute(year, today, bookings, p) }
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus der Projektion «wie heute».
@@ -178,7 +182,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 }
             }
             Text(
-                "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt. " +
+                "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
                     "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -197,7 +201,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
     // Kommende Monate etwas heller, der laufende mit goldenem Strich markiert
     val color = if (future) muted else MaterialTheme.colorScheme.onSurface
     val showPlan = m.kind != YearPlan.Kind.PAST && planned
-    val inc = if (showPlan) m.planIncome else m.income
+    val inc = if (showPlan) m.planIncome + m.preIncome else m.income
     val exp = if (showPlan) m.planExpenses else m.expenses
     val saved = inc - exp
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick)) {
@@ -263,6 +267,11 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: Pair<Stri
             m.fixedItems.forEach { (n, a, sched) -> DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
             DetailLine("Übrige Ausgaben", m.planVariable, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc)
+            if (m.preItems.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = muted)
+                m.preItems.forEach { (n, a) -> DetailLine(n, kotlin.math.abs(a), if (a > 0) "+" else "-") }
+            }
         }
     }
 }
@@ -271,7 +280,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: Pair<Stri
 private fun DetailLine(label: String, amount: Long, sign: String = "") {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
         Text(sign + money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
     }

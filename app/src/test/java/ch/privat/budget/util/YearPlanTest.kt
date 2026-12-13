@@ -50,4 +50,23 @@ class YearPlanTest {
         assertEquals(-36_000L, pts[2].cash)  // März
         assertEquals(-36_000L, pts[3].cash)  // April
     }
+
+    @Test fun vorerfassteBuchungenZaehlen() {
+        val today = LocalDate.of(2027, 2, 10)
+        val bookings = listOf(
+            // Miete im März schon vorerfasst: ersetzt die geplante Miete
+            YearPlan.Booking(LocalDate.of(2027, 3, 1).toEpochDay(), false, 150_000, id = 1, note = "Miete"),
+            // Zahnarzt im März: kommt zu den übrigen Ausgaben dazu
+            YearPlan.Booking(LocalDate.of(2027, 3, 15).toEpochDay(), false, 40_000, id = 2, label = "Gesundheit", note = "Zahnarzt"),
+            // Lohn im März schon erfasst: ersetzt den geplanten Lohn
+            YearPlan.Booking(LocalDate.of(2027, 3, 22).toEpochDay(), true, 510_000, id = 3, categoryId = 9, label = "Lohn"),
+        )
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4,
+            fixed = listOf(yearly, rent), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
+        val mar = YearPlan.compute(2027, today, bookings, plan)[2]
+        assertEquals(listOf("Hausrat"), mar.fixedItems.map { it.first })
+        assertEquals(36_000L + 100_000 + 150_000 + 40_000, mar.planExpenses)
+        assertEquals(510_000L, mar.planIncome + mar.preIncome)
+        assertEquals(3, mar.preItems.size)
+    }
 }

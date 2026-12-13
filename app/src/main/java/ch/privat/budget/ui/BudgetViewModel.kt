@@ -136,6 +136,8 @@ data class DueItem(
 /** Alles, was die Sparprojektion braucht (Eingaben + Ergebnis). */
 data class PlanState(
     val salary: Long? = null,
+    /** Kategorie, in der der Lohn gebucht wird */
+    val salaryCategoryId: Long? = null,
     val salary13: Boolean = false,
     /** Lohntag für die Erinnerung (null = keine) */
     val salaryDay: Int? = null,
@@ -185,6 +187,29 @@ data class PlanState(
     /** Mindestens eine Fixkost ohne Kategorie: Gefahr der Doppelzählung */
     val fixedWithoutCategory: Boolean get() = fixedCosts.any { it.categoryId == null }
     val ready: Boolean get() = (effectiveSalary ?: 0) > 0
+}
+
+/**
+ * Vorerfasste Buchungen für die Projektion. In kommenden Monaten rechnet die Projektion Lohn und Fixkosten selbst:
+ * ein dort schon vorerfasster Lohn oder eine passende Fixkost (z. B. Steuern im Januar) darf nicht doppelt zählen.
+ */
+internal fun upcomingNotPlanned(st: UiState, fixed: List<ch.privat.budget.data.FixedCost>, lohnCat: Long?, now: YearMonth): Long {
+    val today = LocalDate.now()
+    val future = st.entries.filter { it.date > today.toEpochDay() && it.type != EntryType.BTC }
+    val skip = mutableSetOf<Long>()
+    future.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.filterKeys { it > now }.forEach { (m, l) ->
+        l.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }.forEach { skip += it.id }
+        val exp = l.filter { it.type == EntryType.EXPENSE }
+        ch.privat.budget.util.FixedMonth.items(
+            fixed, m, exp.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) }, today,
+        ).filter { it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }.forEach { item ->
+            // Die Buchung, die FixedMonth der Fixkost zugeordnet hat (gleiches Datum, Betrag ±10 %)
+            exp.firstOrNull { it.id !in skip && LocalDate.ofEpochDay(it.date) == item.date &&
+                kotlin.math.abs(it.amount - item.amount) * 10 <= item.amount }?.let { skip += it.id }
+        }
+    }
+    val btc = st.entries.filter { it.date > today.toEpochDay() && it.type == EntryType.BTC }.sumOf { it.signed }
+    return future.filter { it.id !in skip }.sumOf { it.signed } + btc
 }
 
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
@@ -315,7 +340,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         val base = PlanState(
-            salary = salary, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
+            salary = salary, salaryCategoryId = lohnCat, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
@@ -330,7 +355,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         )
         if (!base.ready) return@combine base
         val input = Projection.Input(
-            start = now, cash = st.balance + st.upcoming, btcValue = st.btcValue ?: st.btcInvested,
+            start = now, cash = st.balance + upcomingNotPlanned(st, fixed, lohnCat, now), btcValue = st.btcValue ?: st.btcInvested,
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
