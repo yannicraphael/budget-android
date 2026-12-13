@@ -65,6 +65,7 @@ fun SavingsScreen(
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
     onDeleteGoal: (Long) -> Unit = {},
+    onAdoptFixedAmount: (ch.privat.budget.data.FixedCost, Long) -> Unit = { _, _ -> },
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
@@ -90,9 +91,11 @@ fun SavingsScreen(
     fun budgetOf(c: ch.privat.budget.data.Category): Long = c.monthlyBudget?.takeIf { it > 0 } ?: 0
     val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
     // Jahresbudgets (Yannics Wunsch): Ausgaben im Kalenderjahr des gewählten Monats, bis zum Ende dieses Lohnmonats
-    val yearEnd = pay.end(month).toEpochDay()
+    // F28: im laufenden Lohnmonat gilt das Kalenderjahr von heute (ab 1. Januar das neue Jahr, auch vor dem Januar-Lohn)
+    val budgetYear = if (month == state.currentPeriod) LocalDate.now().year else month.year
+    val yearEnd = if (month == state.currentPeriod) LocalDate.now().toEpochDay() else pay.end(month).toEpochDay()
     val spentInYear = state.entries.filter {
-        it.type == EntryType.EXPENSE && it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == month.year
+        it.type == EntryType.EXPENSE && it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == budgetYear
     }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val (yearBudgets, monthBudgets) = budgeted.partition { it.budgetYearly }
     // Was über die Fixkosten der Kategorie hinausgeht, bleibt unter «Ausgaben ohne Budget» sichtbar
@@ -236,7 +239,7 @@ fun SavingsScreen(
                     if (yearBudgets.isNotEmpty()) {
                         if (monthBudgets.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
-                            "Jahresbudgets ${month.year}", style = MaterialTheme.typography.labelMedium,
+                            "Jahresbudgets $budgetYear", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                         )
@@ -248,7 +251,7 @@ fun SavingsScreen(
             }
         }
 
-        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan)
+        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onAdoptFixedAmount)
 
         if (unbudgeted.isNotEmpty()) {
             SectionLabel("Ausgaben ohne Budget")
@@ -437,7 +440,7 @@ private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
 
 /** Fixkosten des Monats als Abhakliste: was ist bezahlt, was kommt noch? */
 @Composable
-private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.FixedMonth.Item>, onOpenPlan: () -> Unit) {
+private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.FixedMonth.Item>, onOpenPlan: () -> Unit, onAdopt: (ch.privat.budget.data.FixedCost, Long) -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val total = items.sumOf { it.amount }
     val done = items.filter { it.done }.sumOf { it.amount }
@@ -486,13 +489,20 @@ private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.F
                         Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             when {
+                                it.changed -> (if (it.done) "Bezahlt " else "Vorerfasst ") + ch.privat.budget.ui.money(it.amount, withCurrency = false) +
+                                    " statt " + ch.privat.budget.ui.money(it.planned, withCurrency = false)
                                 it.done -> "Bezahlt am " + it.date!!.format(fmt)
                                 it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> "Vorerfasst für " + it.date!!.format(fmt)
                                 it.date == null -> "Termin fehlt"
                                 else -> "Fällig am " + it.date.format(fmt)
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1,
                             color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
+                        )
+                        // F29: neuen Betrag mit einem Tipp in «Mein Plan» übernehmen
+                        if (it.changed) Text(
+                            "Betrag übernehmen", style = MaterialTheme.typography.labelLarge, color = ch.privat.budget.ui.theme.GoldInk,
+                            modifier = Modifier.clickable { onAdopt(it.cost, it.amount) }.padding(top = 4.dp, bottom = 2.dp),
                         )
                     }
                     Text(

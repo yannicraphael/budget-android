@@ -85,7 +85,8 @@ internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
 @Composable
 fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMonth: (YearMonth) -> Unit = {}, onBack: () -> Unit) {
     val today = LocalDate.now()
-    var year by rememberSaveable { mutableIntStateOf(today.year) }
+    // F28: Jahr des laufenden Lohnmonats (vom 1. bis 21. Januar läuft noch der Dezember)
+    var year by rememberSaveable { mutableIntStateOf(state.currentPeriod.year) }
     // Monate von Lohn zu Lohn, wie unter Sparen (Yannics Wunsch)
     val pay = state.pay
     var open by rememberSaveable { mutableStateOf<String?>(state.currentPeriod.toString()) }

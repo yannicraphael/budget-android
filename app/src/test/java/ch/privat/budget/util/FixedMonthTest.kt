@@ -66,4 +66,21 @@ class FixedMonthTest {
             listOf(FixedMonth.Booking(1, LocalDate.of(2026, 11, 25), 87_500, 2, "")), today)
         assertTrue(l.isEmpty())
     }
+
+    @Test
+    fun neuerBetragWirdTrotzdemAbgehakt() {
+        // F29: Krankenkasse ab Januar teurer (412 statt 389): bezahlt, mit dem gebuchten Betrag
+        val kk = FixedCost(name = "Krankenkasse", amount = 38_900, intervalMonths = 1, categoryId = 5, dueDay = 5, nextDue = LocalDate.of(2027, 2, 5).toEpochDay())
+        val jan = YearMonth.of(2027, 1)
+        val l = FixedMonth.items(listOf(kk), jan, listOf(FixedMonth.Booking(1, LocalDate.of(2027, 1, 5), 41_200, 5, "")), LocalDate.of(2027, 1, 10))
+        val item = l.single()
+        assertEquals(FixedMonth.Status.PAID, item.status)
+        assertEquals(41_200L, item.amount)
+        assertEquals(38_900L, item.planned)
+        assertTrue(item.changed)
+        // Ganz anderer Betrag in derselben Kategorie (z. B. Arztrechnung 80) hakt sie nicht ab
+        val other = FixedMonth.items(listOf(kk.copy(nextDue = LocalDate.of(2027, 1, 5).toEpochDay())), jan,
+            listOf(FixedMonth.Booking(2, LocalDate.of(2027, 1, 8), 8_000, 5, "")), LocalDate.of(2027, 1, 10))
+        assertEquals(FixedMonth.Status.OPEN, other.single().status)
+    }
 }

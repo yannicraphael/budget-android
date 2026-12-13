@@ -569,6 +569,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** F29: neuen Betrag aus der Buchung übernehmen (z. B. Krankenkasse ab Januar teurer) */
+    fun setFixedAmount(f: FixedCost, amount: Long) {
+        if (amount <= 0) return
+        viewModelScope.launch { db.fixedCosts().update(f.copy(amount = amount)) }
+    }
+
     fun deleteFixedCost(f: FixedCost) {
         viewModelScope.launch { db.fixedCosts().delete(f) }
     }
