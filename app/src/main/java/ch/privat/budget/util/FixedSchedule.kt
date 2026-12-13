@@ -13,12 +13,16 @@ object FixedSchedule {
     /** Hat die Fixkost einen Termin? */
     fun scheduled(f: FixedCost): Boolean = f.nextDue != null
 
-    fun amountIn(f: FixedCost, m: YearMonth): Long {
+    /**
+     * Betrag im Kalendermonat [m]. Vor der nächsten Zahlung ist nichts mehr fällig (Yannic: Steuern ab Januar
+     * erschienen schon im November). Nur die Abhakliste schaut mit [backward] zurück, um bereits Bezahltes zu zeigen.
+     */
+    fun amountIn(f: FixedCost, m: YearMonth, backward: Boolean = false): Long {
         if (!f.activeIn(m)) return 0
         val due = f.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) } ?: return f.perMonth
         val iv = f.intervalMonths.coerceAtLeast(1).toLong()
         val diff = java.time.temporal.ChronoUnit.MONTHS.between(due, m)
-        // Monate vor der nächsten Zahlung: vorwärts gesehen nichts; zurück im gleichen Rhythmus (für Jahresansicht)
+        if (diff < 0 && !backward) return 0
         return if (Math.floorMod(diff, iv) == 0L) f.amount else 0
     }
 

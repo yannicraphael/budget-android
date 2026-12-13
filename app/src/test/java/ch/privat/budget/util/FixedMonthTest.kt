@@ -14,8 +14,8 @@ class FixedMonthTest {
     @Test
     fun bezahltNurMitBuchung() {
         val rent = FixedCost(name = "Miete", amount = 100_000, intervalMonths = 1, categoryId = 1, dueDay = 1, nextDue = LocalDate.of(2027, 1, 1).toEpochDay())
-        // Termin schon im Januar, aber keine Buchung: bleibt offen (nicht «bezahlt»)
-        val tax = FixedCost(name = "Steuern", amount = 100_000, intervalMonths = 1, categoryId = 2, dueDay = 22, nextDue = LocalDate.of(2027, 1, 22).toEpochDay())
+        // Termin am 22. Dezember, aber keine Buchung: bleibt offen (nicht «bezahlt»)
+        val tax = FixedCost(name = "Steuern", amount = 100_000, intervalMonths = 1, categoryId = 2, dueDay = 22, nextDue = LocalDate.of(2026, 12, 22).toEpochDay())
         val bookings = listOf(FixedMonth.Booking(1, LocalDate.of(2026, 12, 1), 100_000, 1, ""))
         val l = FixedMonth.items(listOf(rent, tax), dec, bookings, today)
         val byName = l.associateBy { it.cost.name }
@@ -41,11 +41,29 @@ class FixedMonthTest {
 
     @Test
     fun lohnmonatMieteAmErsten() {
-        val rent = FixedCost(name = "Miete", amount = 100_000, intervalMonths = 1, categoryId = 1, dueDay = 1, nextDue = LocalDate.of(2027, 1, 1).toEpochDay())
+        val rent = FixedCost(name = "Miete", amount = 100_000, intervalMonths = 1, categoryId = 1, dueDay = 1, nextDue = LocalDate.of(2026, 12, 1).toEpochDay())
         val nov = YearMonth.of(2026, 11)
         // Lohnmonat November: 20. Nov. bis 21. Dez. -> genau eine Miete (1. Dez.)
         val l = FixedMonth.items(listOf(rent), nov, LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 21), emptyList(), today)
         assertEquals(1, l.size)
         assertEquals(LocalDate.of(2026, 12, 1), l[0].date)
+        // Schon bezahlt, Termin auf Januar weitergerückt: bleibt als bezahlt sichtbar
+        val paid = FixedMonth.items(listOf(rent.copy(nextDue = LocalDate.of(2027, 1, 1).toEpochDay())), nov,
+            LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 21), listOf(FixedMonth.Booking(1, LocalDate.of(2026, 12, 1), 100_000, 1, "")), today)
+        assertEquals(FixedMonth.Status.PAID, paid.single().status)
+    }
+
+    @Test
+    fun beginntErstMitNaechsterZahlung() {
+        // Yannic: Steuern ab Januar monatlich, im November/Dezember noch nichts fällig
+        val tax = FixedCost(name = "Steuern", amount = 100_000, intervalMonths = 1, categoryId = 2, dueDay = 20, nextDue = LocalDate.of(2027, 1, 20).toEpochDay())
+        val nov = YearMonth.of(2026, 11)
+        assertTrue(FixedMonth.items(listOf(tax), nov, LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 21), emptyList(), today).isEmpty())
+        assertEquals(0L, FixedSchedule.amountIn(tax, dec))
+        assertEquals(100_000L, FixedSchedule.amountIn(tax, YearMonth.of(2027, 1)))
+        // Andere Steuerzahlungen (875 im November) passen nicht zum Betrag und bleiben normale Ausgaben
+        val l = FixedMonth.items(listOf(tax), nov, LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 21),
+            listOf(FixedMonth.Booking(1, LocalDate.of(2026, 11, 25), 87_500, 2, "")), today)
+        assertTrue(l.isEmpty())
     }
 }
