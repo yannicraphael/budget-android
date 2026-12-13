@@ -69,4 +69,38 @@ class YearPlanTest {
         assertEquals(510_000L, mar.planIncome + mar.preIncome)
         assertEquals(3, mar.preItems.size)
     }
+
+    /** Yannic: Lohn am 22. Dez. (mit 13. Monatslohn) fehlte, der Dezember-Stand war darum im Minus. */
+    @Test fun laufenderMonatNurRestUndStandOhneMinus() {
+        val today = LocalDate.of(2027, 2, 10)
+        val bookings = listOf(
+            YearPlan.Booking(LocalDate.of(2027, 1, 22).toEpochDay(), true, 500_000, id = 1, categoryId = 9),
+            YearPlan.Booking(LocalDate.of(2027, 2, 1).toEpochDay(), false, 150_000, id = 2, note = "Miete"),
+            YearPlan.Booking(LocalDate.of(2027, 2, 5).toEpochDay(), false, 60_000, id = 3, label = "Lebensmittel"),
+            // Steuern im März schon vorerfasst
+            YearPlan.Booking(LocalDate.of(2027, 3, 15).toEpochDay(), false, 800_000, id = 4, note = "Steuern"),
+        )
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4,
+            fixed = listOf(rent), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
+        val pay = PayPeriods(listOf(LocalDate.of(2027, 1, 22)), 22)
+        val months = YearPlan.compute(2027, today, bookings, plan, pay)
+        val jan = months[0]
+        assertEquals(YearPlan.Kind.CURRENT, jan.kind)
+        assertEquals(0L, jan.planIncome)            // Lohn schon gebucht
+        assertEquals(0L, jan.planFixed)             // Miete schon bezahlt
+        assertEquals(40_000L, jan.planVariable)     // 1'000 Durchschnitt, 600 schon ausgegeben
+        assertEquals(500_000L - 210_000 - 40_000, jan.savedForYear)
+        val b = YearPlan.balances(today, bookings, plan, pay, cashToday = 290_000, btcToday = 0, untilYear = 2027)
+        assertEquals(250_000L, b[YearMonth.of(2027, 1)]!!.cash)
+        // Februar-Lohnmonat (22. Feb. – 21. März): + Lohn − Miete 1. März − übrige − Steuern
+        assertEquals(250_000L + 500_000 - 150_000 - 100_000 - 800_000, b[YearMonth.of(2027, 2)]!!.cash)
+    }
+
+    @Test fun projektionMitRestDesMonats() {
+        val i = Projection.Input(start = YearMonth.of(2027, 12), cash = 0, btcValue = 0, salary = 0, salary13 = false,
+            fixedPerMonth = 0, variablePerMonth = 0, btcPerMonth = 0, months = 2, restCash = 1_000_000)
+        val pts = Projection.run(i)
+        assertEquals(0L, pts[0].cash)
+        assertEquals(1_000_000L, pts[1].cash)
+    }
 }
