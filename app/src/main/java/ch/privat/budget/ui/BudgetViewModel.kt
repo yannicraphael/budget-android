@@ -79,6 +79,9 @@ data class UiState(
     /** Summe der vorerfassten Buchungen mit Datum nach heute */
     val upcoming: Long = 0,
     val thisMonth: MonthSummary = MonthSummary(),
+    /** Laufender Lohnmonat (Sparen rechnet von Lohn zu Lohn) */
+    val currentPeriod: YearMonth = YearMonth.now(),
+    val pay: ch.privat.budget.util.PayPeriods = ch.privat.budget.util.PayPeriods.CALENDAR,
     val entries: List<Entry> = emptyList(),
     /** Nur sichtbare Kategorien (zum Erfassen) */
     val categories: List<Category> = emptyList(),
@@ -209,8 +212,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         db.bookings().observeAll(),
         db.categories().observeAllIncludingHidden(),
         db.btc().observeAll(),
-        priceState,
-    ) { accounts, bookings, rawCategories, btc, price ->
+        combine(priceState, db.settings().observeAll()) { p, s -> p to s.associate { it.key to it.value } },
+    ) { accounts, bookings, rawCategories, btc, priceAndSettings ->
+        val (price, settingsMap) = priceAndSettings
         // Kategorien immer alphabetisch (Yannics Wunsch), Umlaute richtig einsortiert
         val collator = java.text.Collator.getInstance(java.util.Locale.GERMAN)
         val categories = rawCategories.sortedWith(
@@ -223,10 +227,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note, categoryId = it.categoryId) } +
                 ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
             ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
-        val month = YearMonth.now()
         val todayEpoch = LocalDate.now().toEpochDay()
         val pos = Btc.position(btc.map { Btc.Move(it.date, it.id, it.sats, it.chfAmount, it.isSale) })
-        val inMonth = entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+        // Lohnmonat: vom gebuchten Lohn bis zum Tag vor dem nächsten Lohn
+        val lohnCat = salaryCategoryId(settingsMap, categories)
+        val pay = ch.privat.budget.util.PayPeriods(
+            entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }.map { LocalDate.ofEpochDay(it.date) },
+            settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 },
+        )
+        val month = pay.of(LocalDate.now())
+        val inMonth = entries.filter { pay.of(it.date) == month }
         UiState(
             loaded = true,
             account = account,
@@ -239,6 +249,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount },
             ),
             entries = entries,
+            currentPeriod = month,
+            pay = pay,
             categories = categories.filter { !it.archived },
             allCategories = categories,
             btcSats = pos.sats,
@@ -791,10 +803,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val st = state.value
         val cat = st.allCategories.firstOrNull { it.id == categoryId } ?: return
         val budget = cat.monthlyBudget?.takeIf { it > 0 } ?: return
-        val m = YearMonth.from(date)
+        val m = st.pay.of(date)
         val spent = st.entries.filter {
             it.type == EntryType.EXPENSE && it.categoryId == cat.id && it.id != replacingId &&
-                YearMonth.from(LocalDate.ofEpochDay(it.date)) == m
+                st.pay.of(it.date) == m
         }.sumOf { it.amount } + amount
         val left = budget - spent
         val pct = spent * 100 / budget
@@ -964,13 +976,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val review: StateFlow<ch.privat.budget.util.MonthReview.Result?> = combine(state, today, _reviewDismissed, yearReview) { st, now, dismissed, yr ->
-        val prev = YearMonth.from(now).minusMonths(1)
-        // Im Januar zuerst der Jahresrückblick: immer nur eine Rückblick-Karte auf einmal
-        if (now.dayOfMonth > 10 || dismissed == prev.toString() || yr != null) return@combine null
+        val cur = st.pay.of(now)
+        val prev = cur.minusMonths(1)
+        // Rückblick in den ersten 10 Tagen nach dem Lohn. Im Januar zuerst der Jahresrückblick: immer nur eine Rückblick-Karte auf einmal
+        if (now.isAfter(st.pay.start(cur).plusDays(9)) || dismissed == prev.toString() || yr != null) return@combine null
         val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map {
             ch.privat.budget.util.MonthReview.Item(it.date, it.type == EntryType.INCOME, it.amount, it.title)
         }
-        ch.privat.budget.util.MonthReview.compute(items, prev)
+        ch.privat.budget.util.MonthReview.compute(items, prev) { st.pay.of(it) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun dismissReview(month: YearMonth) {

@@ -1,0 +1,49 @@
+package ch.privat.budget.util
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Sparen von Lohn zu Lohn (Yannics Wunsch): Der «November» läuft vom November-Lohn bis zum Tag vor dem Dezember-Lohn.
+ * Beginn = Datum des gebuchten Lohns im Monat (der dem Lohntag am nächsten liegt), sonst der Lohntag
+ * (am Wochenende der Freitag davor), sonst der übliche Tag der bisherigen Lohnbuchungen.
+ * Ohne Lohntag und ohne Lohnbuchung: Kalendermonat.
+ */
+class PayPeriods(salaryDates: List<LocalDate>, private val salaryDay: Int?) {
+    private val booked: Map<YearMonth, List<LocalDate>> = salaryDates.groupBy { YearMonth.from(it) }
+    private val typicalDay: Int? = salaryDay ?: salaryDates.map { it.dayOfMonth }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+
+    /** true, wenn nach Lohn gerechnet wird (sonst Kalendermonat) */
+    val active: Boolean get() = typicalDay != null
+
+    fun start(m: YearMonth): LocalDate {
+        val day = typicalDay ?: return m.atDay(1)
+        val nominal = Recurring.salaryDate(m, day)
+        val b = booked[m].orEmpty()
+        return b.minByOrNull { kotlin.math.abs(it.toEpochDay() - nominal.toEpochDay()) }
+            ?.takeIf { kotlin.math.abs(it.toEpochDay() - nominal.toEpochDay()) <= 12 }
+            ?: nominal
+    }
+
+    fun end(m: YearMonth): LocalDate = start(m.plusMonths(1)).minusDays(1)
+
+    fun contains(m: YearMonth, d: LocalDate): Boolean = !d.isBefore(start(m)) && !d.isAfter(end(m))
+
+    /** Zu welchem Lohnmonat gehört dieser Tag? */
+    fun of(d: LocalDate): YearMonth {
+        val m = YearMonth.from(d)
+        return if (d.isBefore(start(m))) m.minusMonths(1) else m
+    }
+
+    fun of(epochDay: Long): YearMonth = of(LocalDate.ofEpochDay(epochDay))
+
+    /** z. B. "20. Nov. – 21. Dez." */
+    fun label(m: YearMonth): String = start(m).format(fmt) + " – " + end(m).format(fmt)
+
+    companion object {
+        private val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale("de", "CH"))
+        val CALENDAR = PayPeriods(emptyList(), null)
+    }
+}

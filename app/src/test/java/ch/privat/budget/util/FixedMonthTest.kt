@@ -38,4 +38,14 @@ class FixedMonthTest {
         assertTrue(FixedMonth.items(listOf(ins), dec, emptyList(), today).isEmpty())
         assertEquals(1, FixedMonth.items(listOf(ins), YearMonth.of(2027, 3), emptyList(), today).size)
     }
+
+    @Test
+    fun lohnmonatMieteAmErsten() {
+        val rent = FixedCost(name = "Miete", amount = 100_000, intervalMonths = 1, categoryId = 1, dueDay = 1, nextDue = LocalDate.of(2027, 1, 1).toEpochDay())
+        val nov = YearMonth.of(2026, 11)
+        // Lohnmonat November: 20. Nov. bis 21. Dez. -> genau eine Miete (1. Dez.)
+        val l = FixedMonth.items(listOf(rent), nov, LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 21), emptyList(), today)
+        assertEquals(1, l.size)
+        assertEquals(LocalDate.of(2026, 12, 1), l[0].date)
+    }
 }

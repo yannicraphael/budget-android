@@ -27,8 +27,8 @@ object MonthReview {
     data class Item(val date: Long, val income: Boolean, val amount: Long, val category: String)
 
     /** null, wenn im Monat nichts gebucht ist */
-    fun compute(items: List<Item>, month: YearMonth): Result? {
-        fun of(m: YearMonth) = items.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == m }
+    fun compute(items: List<Item>, month: YearMonth, periodOf: (Long) -> YearMonth = { YearMonth.from(LocalDate.ofEpochDay(it)) }): Result? {
+        fun of(m: YearMonth) = items.filter { periodOf(it.date) == m }
         val now = of(month)
         if (now.isEmpty()) return null
         val prev = of(month.minusMonths(1))
