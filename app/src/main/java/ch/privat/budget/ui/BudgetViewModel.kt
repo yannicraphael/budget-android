@@ -222,9 +222,9 @@ internal fun upcomingNotPlanned(st: UiState, fixed: List<ch.privat.budget.data.F
     return future.filter { it.id !in skip }.sumOf { it.signed } + btc
 }
 
-/** Monatsbudgets der Ausgaben-Kategorien (Kategorie -> Rappen) */
+/** Budgets der Ausgaben-Kategorien pro Monat (Kategorie -> Rappen); Jahresbudgets mit einem Zwölftel */
 internal fun budgetMap(categories: List<Category>): Map<Long, Long> =
-    categories.filter { it.kind == BookingKind.EXPENSE && (it.monthlyBudget ?: 0) > 0 }.associate { it.id to it.monthlyBudget!! }
+    categories.filter { it.kind == BookingKind.EXPENSE && it.budgetPerMonth > 0 }.associate { it.id to it.budgetPerMonth }
 
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
 internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
@@ -336,7 +336,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
         }
         val avg: Long? = null
-        val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE && it.id !in fixedCats }.sumOf { it.monthlyBudget ?: 0 }
+        val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE && it.id !in fixedCats }.sumOf { it.budgetPerMonth }
         val budgetMap = budgetMap(st.categories)
         val estimate = budgets.takeIf { it > 0 }
         // Eigener Sparplan-Betrag (F11), sonst der letzte Kauf. Ohne beides: kein Sparplan.
@@ -875,13 +875,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val cat = st.allCategories.firstOrNull { it.id == categoryId } ?: return
         val budget = cat.monthlyBudget?.takeIf { it > 0 } ?: return
         val m = st.pay.of(date)
+        // Jahresbudget: alles im Kalenderjahr der Buchung
         val spent = st.entries.filter {
             it.type == EntryType.EXPENSE && it.categoryId == cat.id && it.id != replacingId &&
-                st.pay.of(it.date) == m
+                (if (cat.budgetYearly) LocalDate.ofEpochDay(it.date).year == date.year else st.pay.of(it.date) == m)
         }.sumOf { it.amount } + amount
         val left = budget - spent
         val pct = spent * 100 / budget
-        val monthName = m.format(monthTitleFmt)
+        val monthName = if (cat.budgetYearly) "Jahr ${date.year}" else m.format(monthTitleFmt)
         _snack.value = Snack(
             if (_hideAmounts.value) "${cat.name}: $pct % vom Budget im $monthName gebraucht"
             else if (left >= 0) "${cat.name}: noch ${ch.privat.budget.util.Money.format(left)} übrig im $monthName"
@@ -918,16 +919,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Kategorien und Budgets ----------
 
-    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?) {
+    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty()) return@launch
             val b = if (kind == BookingKind.EXPENSE) budget?.takeIf { it > 0 } else null
+            val y = b != null && yearly
             if (id == null) {
-                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b))
+                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y))
             } else {
                 val old = db.categories().get(id) ?: return@launch
-                db.categories().update(old.copy(name = n, monthlyBudget = b))
+                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y))
             }
         }
     }

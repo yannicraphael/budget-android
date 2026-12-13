@@ -123,7 +123,8 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
     val months = categoryByMonth(state.entries, categoryId, now) { state.pay.of(it) }
     val firstData = state.entries.minOfOrNull { state.pay.of(it.date) }
     val avg = completedAverage(months, firstData, now)
-    val budget = cat?.monthlyBudget?.takeIf { it > 0 }
+    // Jahresbudget: als Zwölftel pro Monat gezeigt (Linie), damit die Monate vergleichbar bleiben
+    val budget = cat?.takeIf { (it.monthlyBudget ?: 0) > 0 }?.budgetPerMonth
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val navy = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -147,7 +148,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     }
                 }
                 if (budget != null) Text(
-                    "Budget " + money(budget) + " pro Monat (gestrichelte Linie)",
+                    (if (cat?.budgetYearly == true) "Jahresbudget " + money(cat?.monthlyBudget ?: 0) + ", pro Monat " + money(budget) else "Budget " + money(budget) + " pro Monat") + " (gestrichelte Linie)",
                     style = MaterialTheme.typography.bodySmall, color = muted,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                 )

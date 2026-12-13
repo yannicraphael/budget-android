@@ -35,9 +35,14 @@ data class Category(
     val sortOrder: Int = 0,
     /** Ausgeblendet: wird beim Erfassen nicht mehr angeboten, alte Buchungen behalten sie */
     val archived: Boolean = false,
-    /** Monatsbudget in Rappen (nur Ausgaben), null = kein Budget */
+    /** Budget in Rappen (nur Ausgaben), null = kein Budget. Pro Monat oder, mit [budgetYearly], pro Kalenderjahr. */
     val monthlyBudget: Long? = null,
-)
+    /** Jahresbudget (DB-Version 11, Yannics Wunsch): gilt vom 1.1. bis 31.12., in der Planung ein Zwölftel pro Monat */
+    @androidx.room.ColumnInfo(defaultValue = "0") val budgetYearly: Boolean = false,
+) {
+    /** Budget-Anteil pro Monat für Planung und Prognosen */
+    val budgetPerMonth: Long get() = (monthlyBudget ?: 0).let { if (budgetYearly) it / 12 else it }
+}
 
 @Entity(
     tableName = "bookings",
