@@ -56,6 +56,11 @@ jobs:
           ./gradlew --no-daemon test assembleRelease \
             -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
 
+      # Hinweise der Layout-Prüfung (Ablauf-Test) im Log zeigen
+      - name: Layout-Bericht
+        if: always()
+        run: cat app/build/layout-report.txt 2>/dev/null || echo "kein Bericht"
+
       # Auf anderen Branches wird nur geprüft, ob alles baut; veröffentlicht wird nur von main.
       - name: APK umbenennen
         if: env.SIGNED == 'true' && github.ref == 'refs/heads/main'

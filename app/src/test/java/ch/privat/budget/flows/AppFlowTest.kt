@@ -149,6 +149,40 @@ class AppFlowTest {
         waitGone("Neue Buchung")
     }
 
+
+    // ---------- Layout-Prüfung (Yannic: keine unschönen Umbrüche) ----------
+    private val layoutFindings = linkedSetOf<String>()
+
+    /**
+     * Prüft alle Texte des Bildschirms: kurze Beschriftungen auf zwei Zeilen, Worttrennung mitten im Wort,
+     * einzeilige Texte, die fast die ganze Breite brauchen (brechen auf kleinerem Handy oder mit grösserer Schrift um).
+     */
+    private fun scanLayout(screen: String) {
+        rule.waitForIdle()
+        val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+        nodes.forEach { n ->
+            val action = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action ?: return@forEach
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            if (action(out) != true || out.isEmpty()) return@forEach
+            val r = out[0]
+            val text = r.layoutInput.text.text
+            if (text.isBlank()) return@forEach
+            val maxW = r.layoutInput.constraints.maxWidth
+            val words = text.trim().split(Regex("\\s+")).size
+            val midWord = (0 until r.lineCount - 1).any { i ->
+                val end = r.getLineEnd(i)
+                end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()
+            }
+            when {
+                midWord -> layoutFindings += "$screen | Trennung im Wort | ${r.lineCount} Zeilen | $text"
+                r.lineCount > 1 && (text.length <= 32 || words <= 3) -> layoutFindings += "$screen | Kurzer Text umgebrochen | ${r.lineCount} Zeilen | $text"
+                r.lineCount == 1 && maxW in 1 until 100_000 && r.size.width > maxW * 0.9 && text.length <= 60 && !r.hasVisualOverflow ->
+                    layoutFindings += "$screen | Knapp (${r.size.width * 100 / maxW} % der Breite) | $text"
+                r.hasVisualOverflow -> layoutFindings += "$screen | Abgeschnitten | $text"
+            }
+        }
+    }
+
     // ---------- Abläufe ----------
     // Ein durchgehender Ablauf wie im Alltag: Robolectric startet die App pro Testklasse nur einmal sauber,
     // darum sind alle Schritte in einem Test. Jeder Schritt nennt bei einem Fehler seinen Namen.
@@ -341,6 +375,22 @@ class AppFlowTest {
             waitFor(Dates.month(YearMonth.now().plusMonths(1)))
             assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
+        step("Layout aller Seiten prüfen") {
+            tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout("Übersicht")
+            tab("Buchungen"); rule.waitForIdle(); scanLayout("Buchungen")
+            tab("Sparen"); waitFor("Planen"); scanLayout("Sparen")
+            click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout("Mein Plan"); click("Zurück")
+            click("Jahresübersicht"); rule.waitForIdle(); scanLayout("Jahresübersicht")
+            runCatching { click(monthName) ; scanLayout("Jahresübersicht Monat offen") }
+            click("Zurück")
+            click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout("Sparprojektion"); click("Zurück")
+            runCatching { click("Budgets festlegen"); rule.waitForIdle(); scanLayout("Kategorien"); click("Zurück") }
+            tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout("Einstellungen")
+            scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            rule.waitForIdle()
+        }
+        // Bericht für den Bau-Log (kein Fehler, nur Hinweise)
+        java.io.File("build/layout-report.txt").writeText(layoutFindings.joinToString("\n").ifEmpty { "keine Auffälligkeiten" })
         if (failures.isNotEmpty()) throw AssertionError("${failures.size} Schritte fehlgeschlagen:\n" + failures.joinToString("\n"))
     }
 }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package ch.privat.budget.ui.screens
 
 import androidx.compose.foundation.Canvas
@@ -109,7 +111,7 @@ fun MonthBars(bars: List<MonthBar>) {
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         val sel = bars[selected.coerceIn(0, bars.lastIndex)]
         Text(Dates.month(sel.month), style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Legend(incomeColor, "Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false))
             Legend(expenseColor, "Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false))
         }
@@ -204,6 +206,6 @@ private fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(color, CircleShape))
         Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
 }
