@@ -218,7 +218,7 @@ fun OverviewScreen(
 
                 review?.let { r ->
                     SectionLabel("Rückblick " + Dates.month(r.month).substringBefore(" "))
-                    ReviewCard(r, savingsTarget, state.balance - state.btcAppRest, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
+                    ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
                 }
 
                 SectionLabel("Konten")
@@ -232,8 +232,19 @@ fun OverviewScreen(
                             Text(account?.name ?: "Lohnkonto", style = MaterialTheme.typography.titleMedium)
                             Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(fmt(state.balance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(fmt(state.bankBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                    }
+                    // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
+                    if (state.btcAppRest > 0) {
+                        RowDivider()
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Guthaben Kauf-App", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                Text("CHF für Bitcoin, noch nicht gekauft", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            Text(fmt(state.btcAppRest, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
+                        }
                     }
                     // Frei verfügbar bis zum Lohn (B25)
                     if (free != null) {

@@ -84,6 +84,8 @@ data class UiState(
     val pay: ch.privat.budget.util.PayPeriods = ch.privat.budget.util.PayPeriods.CALENDAR,
     /** Bitcoin per Dauerauftrag: schon an die Kauf-App überwiesen, aber noch nicht gekauft (fehlt auf der Bank, nicht in der App) */
     val btcAppRest: Long = 0,
+    /** Dauerauftrag an die Kauf-App läuft (erste Überweisung ist erfolgt): Käufe kommen aus dem Guthaben dort, nicht vom Lohnkonto */
+    val btcStandingActive: Boolean = false,
     val entries: List<Entry> = emptyList(),
     /** Nur sichtbare Kategorien (zum Erfassen) */
     val categories: List<Category> = emptyList(),
@@ -105,6 +107,8 @@ data class UiState(
     /** Wert des Bitcoin-Bestands in Rappen, null wenn noch nie ein Kurs geladen wurde */
     val btcValue: Long? get() = price.price?.let { Btc.valueRappen(btcSats, it.rappenPerBtc) }
     val netWorth: Long get() = balance + (btcValue ?: btcInvested)
+    /** Lohnkonto wie auf der Bank: ohne das Geld, das schon in der Kauf-App liegt (zählt aber zum Vermögen) */
+    val bankBalance: Long get() = balance - btcAppRest
 }
 
 enum class DueKind { SALARY, SALARY13, FIXED, BTC, GOAL }
@@ -266,6 +270,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 },
         )
         val month = pay.of(LocalDate.now())
+        // Bitcoin per Dauerauftrag: Rest in der Kauf-App
+        val btcMonthly = settingsMap[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
+        val btcFrom = settingsMap[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
+        val btcDay = settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 } ?: btcFrom?.dayOfMonth ?: 22
+        val btcActive = btcMonthly != null && btcFrom != null && ch.privat.budget.util.BtcStanding.transfers(btcFrom, btcDay, LocalDate.now()).isNotEmpty()
+        val btcRest = if (!btcActive) 0L else ch.privat.budget.util.BtcStanding.rest(
+            btcMonthly!!, btcFrom!!, btcDay, LocalDate.now(),
+            entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount) },
+        )
         val inMonth = entries.filter { pay.of(it.date) == month }
         UiState(
             loaded = true,
@@ -281,14 +294,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             entries = entries,
             currentPeriod = month,
             pay = pay,
-            btcAppRest = run {
-                val monthly = settingsMap[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
-                val from = settingsMap[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
-                if (monthly == null || from == null) 0L else ch.privat.budget.util.BtcStanding.rest(
-                    monthly, from, settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 } ?: from.dayOfMonth, LocalDate.now(),
-                    entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount) },
-                )
-            },
+            btcAppRest = btcRest,
+            btcStandingActive = btcActive,
             categories = categories.filter { !it.archived },
             allCategories = categories,
             btcSats = pos.sats,
@@ -994,8 +1001,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val day = set[SettingKeys.SALARY_DAY]?.toIntOrNull() ?: return@combine null
             if (!st.loaded) return@combine null
             ch.privat.budget.util.FreeToSpend.compute(
-                today = now, balance = st.balance, salaryDay = day, fixed = fixed,
-                btcWeekday = set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull(),
+                today = now, balance = st.bankBalance, salaryDay = day, fixed = fixed,
+                // Mit Dauerauftrag kommen die Wochenkäufe aus dem Guthaben der Kauf-App, nicht mehr vom Lohnkonto
+                btcWeekday = if (st.btcStandingActive) null else set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull(),
                 btcDone = set[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
                 btcAmount = set[SettingKeys.BTC_WEEKLY]?.toLongOrNull() ?: st.lastBtcAmount,
                 reserved = goals.sumOf { it.saved },
