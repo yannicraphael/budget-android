@@ -25,6 +25,11 @@ object YearPlan {
         val btcPerMonth: Long,
         /** Lohn-Kategorie: ein vorerfasster Lohn ersetzt den geplanten */
         val salaryCategoryId: Long? = null,
+        /**
+         * Monatsbudgets pro Kategorie (Yannics Wahl): im laufenden Monat zählt als übrige Ausgaben nur noch,
+         * was in den Budgets übrig ist. Leer = Rest vom Durchschnitt.
+         */
+        val budgets: Map<Long, Long> = emptyMap(),
     )
 
     enum class Kind { PAST, CURRENT, FUTURE }
@@ -114,7 +119,8 @@ object YearPlan {
         return Rest(
             incomeItems = income,
             fixedItems = fixedOpen,
-            variable = (plan.variable - spent).coerceAtLeast(0),
+            variable = if (plan.budgets.isNotEmpty()) budgetRest(plan.budgets, from, to, today, bookings)
+                else (plan.variable - spent).coerceAtLeast(0),
             btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
         )
     }
@@ -131,6 +137,14 @@ object YearPlan {
             exp.map { FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) }, today,
         ).filter { it.status == FixedMonth.Status.PAID }.sumOf { it.amount }
         return (exp.sumOf { it.amount } - paid).coerceAtLeast(0)
+    }
+
+    /** Was in den Budgets bis heute noch übrig ist, pro Kategorie mindestens 0 (überzogenes Budget zählt 0). */
+    fun budgetRest(budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>): Long {
+        val t = today.toEpochDay()
+        val spent = bookings.filter { !it.income && !it.btc && it.date <= t && it.date in from.toEpochDay()..to.toEpochDay() }
+            .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        return budgets.entries.sumOf { (cat, b) -> (b - (spent[cat] ?: 0)).coerceAtLeast(0) }
     }
 
     data class Balance(val cash: Long, val total: Long)

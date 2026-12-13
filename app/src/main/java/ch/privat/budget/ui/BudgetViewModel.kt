@@ -222,6 +222,10 @@ internal fun upcomingNotPlanned(st: UiState, fixed: List<ch.privat.budget.data.F
     return future.filter { it.id !in skip }.sumOf { it.signed } + btc
 }
 
+/** Monatsbudgets der Ausgaben-Kategorien (Kategorie -> Rappen) */
+internal fun budgetMap(categories: List<Category>): Map<Long, Long> =
+    categories.filter { it.kind == BookingKind.EXPENSE && (it.monthlyBudget ?: 0) > 0 }.associate { it.id to it.monthlyBudget!! }
+
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
 internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
     val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
@@ -345,6 +349,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val avg = Projection.averageVariable(expenses, first, nowP)
         // Noch kein ganzer Lohnmonat erfasst: laufenden Lohnmonat hochrechnen (ab dem 7. Tag), sonst die Budgets
         val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE && it.id !in fixedCats }.sumOf { it.monthlyBudget ?: 0 }
+        val budgetMap = budgetMap(st.categories)
         val periodStart = pay.start(nowP)
         val extrapolated = Projection.extrapolateMonth(
             expenses[nowP] ?: 0,
@@ -400,6 +405,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val yPlan = YearPlan.Plan(
             salary = base.effectiveSalary ?: 0, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = base.variable, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
+            budgets = budgetMap,
         )
         val monthRest = YearPlan.rest(yPlan, now, now.atDay(1), now.atEndOfMonth(), today, yBookings)
         val input = Projection.Input(

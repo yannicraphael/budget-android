@@ -82,6 +82,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
         salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
         fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
         salaryCategoryId = plan.salaryCategoryId,
+        budgets = ch.privat.budget.ui.budgetMap(state.categories),
     ) else null
     val months = remember(year, bookings, p, pay) { YearPlan.compute(year, today, bookings, p, pay) }
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus denselben Zahlen wie die Tabelle
@@ -192,7 +193,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 }
             }
             Text(
-                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
+                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
                     "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -281,8 +282,8 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             Text(if (current) "Noch offen" else "Geplant", style = MaterialTheme.typography.labelMedium, color = muted)
             m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+") }
             m.fixedItems.forEach { (n, a, sched) -> DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
-            // Laufender Monat: nur der Rest der übrigen Ausgaben (Durchschnitt minus schon ausgegeben)
-            if (!current || m.planVariable > 0) DetailLine(if (current) "Übrige Ausgaben, Rest" else "Übrige Ausgaben", m.planVariable, "-")
+            // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
+            if (!current || m.planVariable > 0) DetailLine(if (current) "Rest in den Budgets" else "Übrige Ausgaben", m.planVariable, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc)
             if (current && m.planIncome == 0L && m.planFixed == 0L && m.planVariable == 0L && m.planBtc == 0L)
                 Text("Alles erledigt", style = MaterialTheme.typography.bodySmall, color = muted)
