@@ -103,4 +103,28 @@ class YearPlanTest {
         assertEquals(0L, pts[0].cash)
         assertEquals(1_000_000L, pts[1].cash)
     }
+
+    /** Yannic: übrige Ausgaben waren zu hoch, weil Miete ohne Fixkosten-Kategorie mitgezählt wurde. */
+    @Test fun uebrigeAusgabenOhneFixkosten() {
+        val from = LocalDate.of(2027, 1, 22)
+        val to = LocalDate.of(2027, 2, 21)
+        val bookings = listOf(
+            YearPlan.Booking(LocalDate.of(2027, 2, 1).toEpochDay(), false, 150_000, id = 1, categoryId = 5, note = "Miete"),
+            YearPlan.Booking(LocalDate.of(2027, 2, 3).toEpochDay(), false, 30_000, id = 2, categoryId = 6),
+            YearPlan.Booking(LocalDate.of(2027, 2, 20).toEpochDay(), false, 99_000, id = 3, categoryId = 6), // vorerfasst
+        )
+        assertEquals(30_000L, YearPlan.variableSpent(listOf(rent), YearMonth.of(2027, 1), from, to, LocalDate.of(2027, 2, 10), bookings))
+    }
+
+    /** Yannics Wahl: bis zum Lohn zählt nur, was in den Budgets noch übrig ist. */
+    @Test fun restAusBudgets() {
+        val today = LocalDate.of(2027, 2, 10)
+        val bookings = listOf(
+            YearPlan.Booking(LocalDate.of(2027, 2, 3).toEpochDay(), false, 30_000, id = 1, categoryId = 6),
+            YearPlan.Booking(LocalDate.of(2027, 2, 4).toEpochDay(), false, 90_000, id = 2, categoryId = 7), // überzogen
+            YearPlan.Booking(LocalDate.of(2027, 2, 5).toEpochDay(), false, 50_000, id = 3, categoryId = 8), // ohne Budget
+        )
+        val rest = YearPlan.budgetRest(mapOf(6L to 50_000L, 7L to 80_000L), LocalDate.of(2027, 1, 22), LocalDate.of(2027, 2, 21), today, bookings)
+        assertEquals(20_000L, rest)
+    }
 }

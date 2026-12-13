@@ -200,11 +200,9 @@ fun PlanScreen(
                 AssumptionRow(
                     "Übrige Ausgaben pro Monat",
                     when {
-                        plan.variableOverride != null -> "eigener Wert"
-                        plan.variableAverage != null -> "Durchschnitt der letzten Lohnmonate, ohne Fixkosten"
-                        plan.variableEstimate != null && plan.variableEstimateFromBudgets -> "Schätzung aus deinen Budgets, tippe für eigenen Wert"
-                        plan.variableEstimate != null -> "Hochrechnung aus diesem Lohnmonat, tippe für eigenen Wert"
-                        else -> "noch zu wenig erfasst, bitte eigenen Wert eintragen"
+                        plan.variableOverride != null -> "deine Reserve"
+                        plan.variableEstimate != null -> "Summe deiner Budgets, tippe für eigene Reserve"
+                        else -> "lege Budgets fest oder tippe für eine Reserve"
                     },
                     "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false),
                     { editVariable = true },
