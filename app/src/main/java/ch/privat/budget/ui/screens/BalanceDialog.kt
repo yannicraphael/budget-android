@@ -55,18 +55,22 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
  * Die App rechnet daraus den Startsaldo zurück (heutiger Stand minus alle Buchungen).
  */
 @Composable
-fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit) {
+fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit, btcAppRest: Long = 0) {
     var text by remember { mutableStateOf("") }
     val parsed = Money.parse(text)
-    val diff = parsed?.let { it - balance }
+    // Bitcoin per Dauerauftrag: der noch nicht gekaufte Rest liegt schon in der Kauf-App, fehlt also auf der Bank
+    val bank = balance - btcAppRest
+    val diff = parsed?.let { it - bank }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Kontostand abgleichen") },
         text = {
             Column {
                 Text(
-                    "SpendSense zeigt " + Money.format(balance) + ". Was zeigt deine Bank-App heute? " +
-                        "Die App passt dann den Startwert an, deine Buchungen bleiben, wie sie sind.",
+                    (if (btcAppRest > 0) "SpendSense zeigt " + Money.format(balance) + ". Davon liegen " + Money.format(btcAppRest) +
+                        " schon in der Kauf-App (Bitcoin-Dauerauftrag, noch nicht gekauft). Auf der Bank sollten also " + Money.format(bank) + " sein. "
+                    else "SpendSense zeigt " + Money.format(balance) + ". ") +
+                        "Was zeigt deine Bank-App heute? Die App passt dann den Startwert an, deine Buchungen bleiben, wie sie sind.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -56,7 +56,7 @@ fun PlanScreen(
     onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, YearMonth?, Boolean) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
-    onSetBtcWeekly: (Long?) -> Unit,
+    onSetBtcPlan: (Long?, Long?, java.time.LocalDate?) -> Unit,
     onSetSavingsTarget: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -212,7 +212,8 @@ fun PlanScreen(
                 RowDivider()
                 AssumptionRow(
                     "Bitcoin-Sparplan",
-                    if (plan.btcPerMonth > 0) "wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
+                    if (plan.btcMonthly != null) "Dauerauftrag am Lohntag" + (plan.btcMonthlyFrom?.let { ", ab " + ch.privat.budget.util.Dates.long(it) } ?: "")
+                    else if (plan.btcPerMonth > 0) "wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
                         (if (plan.btcWeeklyOwn) ", eigener Wert" else ", wie dein letzter Kauf")
                     else "kein Sparplan, tippe und trag deinen wöchentlichen Betrag ein",
                     if (plan.btcPerMonth > 0) ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false) + " / Mt." else "–",
@@ -253,7 +254,7 @@ fun PlanScreen(
     }
 
     if (editSalary) SalaryDialog(plan, onDismiss = { editSalary = false }, onSave = onSetSalary, onSetAverage = onSetSalaryAverage)
-    if (editBtc) BtcPlanDialog(plan, onDismiss = { editBtc = false }, onSave = onSetBtcWeekly)
+    if (editBtc) BtcPlanDialog(plan, onDismiss = { editBtc = false }, onSave = onSetBtcPlan)
     if (editBonus) BonusDialog(plan, onDismiss = { editBonus = false }, onSave = onSetBonus)
     if (editTarget) SavingsTargetDialog(plan.savingsTarget, onDismiss = { editTarget = false }, onSave = onSetSavingsTarget)
     if (editVariable) VariableDialog(plan, onDismiss = { editVariable = false }, onSave = onSetVariable)

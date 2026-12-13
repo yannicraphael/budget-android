@@ -82,6 +82,8 @@ data class UiState(
     /** Laufender Lohnmonat (Sparen rechnet von Lohn zu Lohn) */
     val currentPeriod: YearMonth = YearMonth.now(),
     val pay: ch.privat.budget.util.PayPeriods = ch.privat.budget.util.PayPeriods.CALENDAR,
+    /** Bitcoin per Dauerauftrag: schon an die Kauf-App überwiesen, aber noch nicht gekauft (fehlt auf der Bank, nicht in der App) */
+    val btcAppRest: Long = 0,
     val entries: List<Entry> = emptyList(),
     /** Nur sichtbare Kategorien (zum Erfassen) */
     val categories: List<Category> = emptyList(),
@@ -154,6 +156,9 @@ data class PlanState(
     val btcWeekly: Long? = null,
     /** true = wöchentlicher Betrag selbst eingetragen, false = vom letzten Kauf */
     val btcWeeklyOwn: Boolean = false,
+    /** Bitcoin per Dauerauftrag: Betrag pro Monat und erste Überweisung (null = wöchentlicher Sparplan) */
+    val btcMonthly: Long? = null,
+    val btcMonthlyFrom: LocalDate? = null,
     val points: List<Projection.Point> = emptyList(),
     val savedPerMonth: Long = 0,
     /** Durchschnitt der letzten bis 3 Monate mit Lohnbuchungen (null = noch keine) */
@@ -276,6 +281,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             entries = entries,
             currentPeriod = month,
             pay = pay,
+            btcAppRest = run {
+                val monthly = settingsMap[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
+                val from = settingsMap[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
+                if (monthly == null || from == null) 0L else ch.privat.budget.util.BtcStanding.rest(
+                    monthly, from, settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 } ?: from.dayOfMonth, LocalDate.now(),
+                    entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount) },
+                )
+            },
             categories = categories.filter { !it.archived },
             allCategories = categories,
             btcSats = pos.sats,
@@ -316,7 +329,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // Eigener Sparplan-Betrag (F11), sonst der letzte Kauf. Ohne beides: kein Sparplan.
         val weeklyOverride = map[SettingKeys.BTC_WEEKLY]?.toLongOrNull()
         val weekly = weeklyOverride ?: st.lastBtcAmount
-        val btcPerMonth = weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
+        // Dauerauftrag an die Kauf-App: der Monatsbetrag gilt, sonst der Wochenbetrag hochgerechnet
+        val btcMonthly = map[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
+        val btcPerMonth = btcMonthly ?: weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
         // Abgelaufene befristete Fixkosten zählen nicht mehr
         val activeFixed = fixed.filter { it.activeIn(now) }
         val fixedPerMonth = activeFixed.sumOf { it.perMonth }
@@ -343,6 +358,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salary = salary, salaryCategoryId = lohnCat, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = avg == null && budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
+            btcMonthly = btcMonthly, btcMonthlyFrom = map[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
             scenarioBtcPrice = map[SettingKeys.SC_BTC_PRICE]?.toLongOrNull()?.takeIf { it > 0 && st.price.price != null },
@@ -406,6 +422,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     /** Wöchentlicher Bitcoin-Betrag für die Projektion, null = letzter Kauf */
     fun setBtcWeekly(rappen: Long?) {
         viewModelScope.launch { db.settings().put(Setting(SettingKeys.BTC_WEEKLY, rappen?.toString() ?: "")) }
+    }
+
+    /** Bitcoin-Sparplan: wöchentlich (monthly = null) oder per Dauerauftrag pro Monat ab [from] */
+    fun setBtcPlan(weekly: Long?, monthly: Long?, from: LocalDate?) {
+        viewModelScope.launch {
+            db.settings().put(Setting(SettingKeys.BTC_WEEKLY, weekly?.toString() ?: ""))
+            db.settings().put(Setting(SettingKeys.BTC_MONTHLY, monthly?.toString() ?: ""))
+            db.settings().put(Setting(SettingKeys.BTC_MONTHLY_FROM, if (monthly != null && from != null) from.toEpochDay().toString() else ""))
+        }
     }
 
     /** Bonus (B24): amount = eigener Betrag pro Jahr, null = Durchschnitt der gebuchten Boni */

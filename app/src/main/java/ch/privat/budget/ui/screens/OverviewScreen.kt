@@ -218,7 +218,7 @@ fun OverviewScreen(
 
                 review?.let { r ->
                     SectionLabel("Rückblick " + Dates.month(r.month).substringBefore(" "))
-                    ReviewCard(r, savingsTarget, state.balance, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
+                    ReviewCard(r, savingsTarget, state.balance - state.btcAppRest, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
                 }
 
                 SectionLabel("Konten")
@@ -261,7 +261,7 @@ fun OverviewScreen(
         }
     }
 
-    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance)
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest)
     goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }) { a -> onSaveGoalDue(d, a) } }
 
 }
@@ -656,7 +656,7 @@ private fun ReviewCard(
         Spacer(Modifier.height(12.dp))
         RowDivider()
         Text(
-            "Stimmt dein Lohnkonto noch mit der Bank überein? In SpendSense: " + fmt(balance),
+            "Stimmt dein Lohnkonto noch mit der Bank überein? Laut SpendSense auf der Bank: " + fmt(balance),
             style = MaterialTheme.typography.bodySmall, color = muted,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
