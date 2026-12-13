@@ -75,7 +75,7 @@ internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
     val p = yearPlanOf(state, plan) ?: return null
     val m = state.currentPeriod
     val bookings = state.entries.map {
-        YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+        YearPlan.Booking(it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
             id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
     }
     return YearPlan.rest(p, m, state.pay.start(m), state.pay.end(m), LocalDate.now(), bookings)
@@ -93,7 +93,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
     val bookings = remember(state.entries) {
         state.entries.map {
             YearPlan.Booking(
-                it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+                it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
                 id = it.id, categoryId = it.categoryId, label = it.title, note = it.note,
             )
         }

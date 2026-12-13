@@ -60,6 +60,12 @@ data class Entry(
     /** Bitcoin-Menge mit Vorzeichen (Kauf +, Verkauf -) */
     val signedSats: Long get() = if (sale) -sats else sats
     val isBtcBuy: Boolean get() = type == EntryType.BTC && !sale
+    /** B52: Rückerstattung (Einnahme in einer Kategorie «Rückerstattung…») mindert die Ausgaben statt die Einnahmen zu erhöhen */
+    val isRefund: Boolean get() = type == EntryType.INCOME && title.contains("rückerstatt", ignoreCase = true)
+    /** Einnahme fürs Sparen (ohne Rückerstattungen) */
+    val savingsIncome: Long get() = if (type == EntryType.INCOME && !isRefund) amount else 0
+    /** Ausgabe fürs Sparen (Rückerstattungen negativ) */
+    val savingsExpense: Long get() = when { type == EntryType.EXPENSE -> amount; isRefund -> -amount; else -> 0 }
 }
 
 data class MonthSummary(val income: Long = 0, val expenses: Long = 0, val btc: Long = 0) {
@@ -292,8 +298,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             balance = (account?.openingBalance ?: 0) + entries.filter { it.date <= todayEpoch }.sumOf { it.signed },
             upcoming = entries.filter { it.date > todayEpoch }.sumOf { it.signed },
             thisMonth = MonthSummary(
-                income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount },
-                expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount },
+                income = inMonth.sumOf { it.savingsIncome },
+                expenses = inMonth.sumOf { it.savingsExpense },
                 btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount },
             ),
             entries = entries,
@@ -332,7 +338,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // Übrige Ausgaben (Yannic): kein Durchschnitt und keine Hochrechnung, das verfälscht (z. B. Weihnachten).
         // Es zählt der eigene Betrag (Reserve), sonst die Summe der Budgets.
         val yBookings = st.entries.map {
-            YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+            YearPlan.Booking(it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
                 id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
         }
         val avg: Long? = null
@@ -1045,7 +1051,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val year = now.year - 1
         if (now.monthValue != 1 || dismissed == year) return@combine null
         val items = st.entries.map {
-            ch.privat.budget.util.YearReview.Item(it.date, if (it.type == EntryType.BTC) "BTC" else it.type, if (it.type == EntryType.BTC) -it.signed else it.amount, it.title)
+            ch.privat.budget.util.YearReview.Item(it.date, if (it.type == EntryType.BTC) "BTC" else if (it.isRefund) EntryType.EXPENSE else it.type, if (it.type == EntryType.BTC) -it.signed else if (it.isRefund) -it.amount else it.amount, it.title)
         }
         ch.privat.budget.util.YearReview.compute(items, year)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -1061,7 +1067,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // Rückblick in den ersten 10 Tagen nach dem Lohn. Im Januar zuerst der Jahresrückblick: immer nur eine Rückblick-Karte auf einmal
         if (now.isAfter(st.pay.start(cur).plusDays(9)) || dismissed == prev.toString() || yr != null) return@combine null
         val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map {
-            ch.privat.budget.util.MonthReview.Item(it.date, it.type == EntryType.INCOME, it.amount, it.title)
+            ch.privat.budget.util.MonthReview.Item(it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, it.title)
         }
         ch.privat.budget.util.MonthReview.compute(items, prev) { st.pay.of(it) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

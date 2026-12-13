@@ -40,7 +40,7 @@ object YearReview {
             prevIncome = if (prev.isEmpty()) null else prev.filter { it.kind == "INCOME" }.sumOf { it.amount },
             prevExpenses = if (prev.isEmpty()) null else prev.filter { it.kind == "EXPENSE" }.sumOf { it.amount },
             top = now.filter { it.kind == "EXPENSE" }.groupBy { it.category }
-                .map { (n, l) -> n to l.sumOf { it.amount } }.sortedByDescending { it.second }.take(3),
+                .map { (n, l) -> n to l.sumOf { it.amount } }.filter { it.second > 0 }.sortedByDescending { it.second }.take(3),
             months = now.map { LocalDate.ofEpochDay(it.date).monthValue }.distinct().size,
         )
     }

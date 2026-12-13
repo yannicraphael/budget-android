@@ -32,8 +32,8 @@ object MonthReview {
         val now = of(month)
         if (now.isEmpty()) return null
         val prev = of(month.minusMonths(1))
-        val nowCat = now.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }
-        val prevCat = prev.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        val nowCat = now.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
+        val prevCat = prev.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
         // Vergleich nur, wenn es den Vormonat gibt; kleine Schwankungen unter CHF 20 interessieren nicht
         val changes = if (prev.isEmpty()) emptyList() else (nowCat.keys + prevCat.keys)
             .map { Change(it, prevCat[it] ?: 0, nowCat[it] ?: 0) }

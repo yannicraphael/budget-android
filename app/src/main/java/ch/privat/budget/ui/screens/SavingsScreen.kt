@@ -73,8 +73,9 @@ fun SavingsScreen(
     var monthText by rememberSaveable { mutableStateOf<String?>(null) }
     val month = monthText?.let { YearMonth.parse(it) } ?: state.currentPeriod
     val inMonth = state.entries.filter { pay.of(it.date) == month }
-    val income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount }
-    val expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount }
+    // B52: Rückerstattungen mindern die Ausgaben (gespart bleibt gleich, die Sparquote wird ehrlicher)
+    val income = inMonth.sumOf { it.savingsIncome }
+    val expenses = inMonth.sumOf { it.savingsExpense }
     val btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount }
     val saved = income - expenses
     val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null
@@ -339,7 +340,7 @@ private fun lastMonths(state: UiState, n: Int): List<MonthBar> {
     val grouped = state.entries.groupBy { state.pay.of(it.date) }
     return months.map { m ->
         val l = grouped[m].orEmpty()
-        MonthBar(m, l.filter { it.type == EntryType.INCOME }.sumOf { it.amount }, l.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount })
+        MonthBar(m, l.sumOf { it.savingsIncome }, l.sumOf { it.savingsExpense })
     }
 }
 
