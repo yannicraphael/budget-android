@@ -303,6 +303,9 @@ const perMonth=x=>Math.trunc(x.amount/Math.max(1,x.iv));
 // Fixkost im Monat m: mit Termin nur in den Zahlungsmonaten, ohne Termin gleichmässig verteilt
 const fixAmt=(x,m)=>{if(x.end&&m>x.end)return 0;if(!x.next)return perMonth(x);const d=(+m.slice(0,4)-+x.next.slice(0,4))*12+(+m.slice(5,7)-+x.next.slice(5,7));return((d%x.iv)+x.iv)%x.iv===0?x.amount:0};
 let yr=null,yOpen=null;
+function varSpent(m,from,to,fa){const t=today(),ex=entries().filter(b=>b.type==="EXPENSE"&&b.date>=from&&b.date<=to&&b.date<=t),u=new Set();let paid=0;
+ db.fixed.forEach(x=>{const a=fa(x,m);if(!(a>0))return;const b=ex.find(b=>!u.has(b.id)&&Math.abs(b.amount-a)*10<=a&&(x.cat?b.cat===x.cat:(b.note||"").trim().toLowerCase()===x.name.trim().toLowerCase()));if(b){u.add(b.id);paid+=a}});
+ return Math.max(0,ex.reduce((a,b)=>a+b.amount,0)-paid)}
 // Rest eines laufenden Monats (wie YearPlan.rest): offener Lohn, offene Fixkosten, Rest der übrigen Ausgaben und des Bitcoin-Sparplans
 function yRest(p,m,from,to,fa){const t=today(),l=entries().filter(b=>b.date>=from&&b.date<=to);let bk=l.filter(b=>b.type==="INCOME").reduce((a,b)=>a+b.amount,0);
  const inc=[["Lohn",p.sal],["13. Monatslohn",db.s13&&m.endsWith("-12")?p.sal:0],["Bonus",+m.slice(5,7)===p.bonM?p.bonus:0]].filter(x=>x[1]>0).map(([n,a])=>{const o=Math.max(0,a-bk);bk=Math.max(0,bk-a);return[n,o]}).filter(x=>x[1]>0);
@@ -345,8 +348,10 @@ function tgtCheck(inc,sv){const t=db.tgt;if(!t)return null;const target=t.p?(inc
 function plan(){
   const fc=new Set(db.fixed.map(x=>x.cat).filter(Boolean)),now=monthKey(today());
   // Übrige Ausgaben nach Lohnmonat, nur ganze Lohnmonate und nur bis heute (wie in der App)
-  const t0=today(),nowP=perOf(t0),ex={};entries().filter(e=>e.type==="EXPENSE"&&!fc.has(e.cat)&&e.date<=t0).forEach(e=>{const k=perOf(e.date);ex[k]=(ex[k]||0)+e.amount});
+  const t0=today(),nowP=perOf(t0),ex={};
   const d0=entries().map(e=>e.date).sort()[0];let first=null;if(d0){const p0=perOf(d0),st=pdl(pStart(p0));st.setDate(st.getDate()+3);first=d0<=iso(st)?p0:addM(p0,1)}
+  // Ohne Buchungen, die zu einer Fixkost passen (wie YearPlan.variableSpent)
+  if(first)for(let k=first<nowP?first:nowP;k<=nowP;k=addM(k,1))ex[k]=varSpent(k,pStart(k),pEnd(k),fixP);
   let avg=null;if(first){const ms=[1,2,3].map(i=>addM(nowP,-i)).filter(k=>k>=first);if(ms.length)avg=Math.trunc(ms.reduce((s,k)=>s+(ex[k]||0),0)/ms.length)}
   const bud=db.cats.filter(c=>c.kind==="EXPENSE"&&!c.hidden&&!fc.has(c.name)).reduce((s,c)=>s+(c.budget||0),0),ps0=pdl(pStart(nowP)),pe0=pdl(pEnd(nowP)),el=Math.round((pdl(t0)-ps0)/864e5)+1,len=Math.round((pe0-ps0)/864e5)+1;
   const xt=el>=7&&(ex[nowP]||0)>0?Math.trunc((ex[nowP]||0)*len/el):null,est=avg!=null?null:xt??(bud>0?bud:null),estB=avg==null&&xt==null&&bud>0;

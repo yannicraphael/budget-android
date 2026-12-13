@@ -103,4 +103,16 @@ class YearPlanTest {
         assertEquals(0L, pts[0].cash)
         assertEquals(1_000_000L, pts[1].cash)
     }
+
+    /** Yannic: übrige Ausgaben waren zu hoch, weil Miete ohne Fixkosten-Kategorie mitgezählt wurde. */
+    @Test fun uebrigeAusgabenOhneFixkosten() {
+        val from = LocalDate.of(2027, 1, 22)
+        val to = LocalDate.of(2027, 2, 21)
+        val bookings = listOf(
+            YearPlan.Booking(LocalDate.of(2027, 2, 1).toEpochDay(), false, 150_000, id = 1, categoryId = 5, note = "Miete"),
+            YearPlan.Booking(LocalDate.of(2027, 2, 3).toEpochDay(), false, 30_000, id = 2, categoryId = 6),
+            YearPlan.Booking(LocalDate.of(2027, 2, 20).toEpochDay(), false, 99_000, id = 3, categoryId = 6), // vorerfasst
+        )
+        assertEquals(30_000L, YearPlan.variableSpent(listOf(rent), YearMonth.of(2027, 1), from, to, LocalDate.of(2027, 2, 10), bookings))
+    }
 }

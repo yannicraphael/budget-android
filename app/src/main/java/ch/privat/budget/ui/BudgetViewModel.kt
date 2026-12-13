@@ -330,13 +330,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val pay = st.pay
         val todayE = today.toEpochDay()
         val nowP = pay.of(today)
-        val expenses = st.entries.filter { it.type == EntryType.EXPENSE && it.categoryId !in fixedCats && it.date <= todayE }
-            .groupBy { pay.of(it.date) }
-            .mapValues { (_, l) -> l.sumOf { it.amount } }
         val first = st.entries.minOfOrNull { it.date }?.let { d ->
             val p = pay.of(d)
             if (d <= pay.start(p).toEpochDay() + 3) p else p.plusMonths(1)
         }
+        // Ohne Fixkosten (Yannic: «warum so hohe übrige Ausgaben?»): Buchungen, die zu einer Fixkost passen, zählen nicht,
+        // auch wenn die Fixkost keine Kategorie hat. Sonst würden Miete und Kredit mit hochgerechnet.
+        val yBookings = st.entries.map {
+            YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+                id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
+        }
+        val expenses = if (first == null) emptyMap() else generateSequence(minOf(first, nowP)) { it.plusMonths(1) }.takeWhile { it <= nowP }
+            .associateWith { p -> YearPlan.variableSpent(fixed, p, pay.start(p), pay.end(p), today, yBookings) }
         val avg = Projection.averageVariable(expenses, first, nowP)
         // Noch kein ganzer Lohnmonat erfasst: laufenden Lohnmonat hochrechnen (ab dem 7. Tag), sonst die Budgets
         val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE && it.id !in fixedCats }.sumOf { it.monthlyBudget ?: 0 }
@@ -392,10 +397,6 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         )
         if (!base.ready) return@combine base
         // Rest des laufenden Kalendermonats (z. B. Lohn und 13. Monatslohn am 22. Dez.), damit er in der Projektion nicht fehlt
-        val yBookings = st.entries.map {
-            YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
-                id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
-        }
         val yPlan = YearPlan.Plan(
             salary = base.effectiveSalary ?: 0, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = base.variable, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
