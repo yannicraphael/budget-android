@@ -182,7 +182,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 }
             }
             Text(
-                "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt. " +
+                "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
                     "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
