@@ -47,8 +47,14 @@ object FixedMonth {
                 if (date.isBefore(from) || date.isAfter(to)) null else Triple(f, amount, date as LocalDate?)
             }
         }
-        // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±50 %),
+        // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
+        // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
+        val beforeNext = due.map { (f, _, date) ->
+            date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
+        }
+        // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±25 %),
         // z. B. neue Krankenkassenprämie. Sonst bliebe die Fixkost offen und die Buchung zählte doppelt.
+        // Vor der nächsten Zahlung nur passende Beträge (andere Steuerzahlungen vor dem Start bleiben normale Ausgaben).
         val strict = due.map { (f, amount, _) ->
             inRange.firstOrNull { b ->
                 kotlin.math.abs(b.amount - amount) * 10 <= amount &&
@@ -56,19 +62,16 @@ object FixedMonth {
             }?.also { inRange.remove(it) }
         }
         val loose = due.mapIndexed { i, (f, amount, _) ->
-            if (strict[i] != null || f.categoryId == null) null
-            else inRange.firstOrNull { b -> b.categoryId == f.categoryId && kotlin.math.abs(b.amount - amount) * 2 <= amount }
+            if (strict[i] != null || f.categoryId == null || beforeNext[i]) null
+            else inRange.firstOrNull { b -> b.categoryId == f.categoryId && kotlin.math.abs(b.amount - amount) * 4 <= amount }
                 ?.also { inRange.remove(it) }
         }
         return due.mapIndexedNotNull { i, (f, amount, date) ->
-            // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
-            // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
-            val beforeNext = date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
             val match = strict[i] ?: loose[i]
             if (match != null) {
-                val paid = if (strict[i] != null) amount else match.amount
-                Item(f, paid, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount)
-            } else if (beforeNext) null else Item(f, amount, date, Status.OPEN)
+                // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
+                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount)
+            } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN)
         }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
 }
