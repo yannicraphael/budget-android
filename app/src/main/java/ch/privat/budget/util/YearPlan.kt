@@ -59,9 +59,10 @@ object YearPlan {
         val expensesForYear: Long get() = if (kind == Kind.PAST) expenses else planExpenses
     }
 
-    fun compute(year: Int, today: LocalDate, bookings: List<Booking>, plan: Plan?): List<Month> {
-        val now = YearMonth.from(today)
-        val byMonth = bookings.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+    /** [pay]: Monate von Lohn zu Lohn (Yannics Wunsch, wie unter Sparen); ohne Lohn Kalendermonate */
+    fun compute(year: Int, today: LocalDate, bookings: List<Booking>, plan: Plan?, pay: PayPeriods = PayPeriods.CALENDAR): List<Month> {
+        val now = pay.of(today)
+        val byMonth = bookings.groupBy { pay.of(it.date) }
         return (1..12).map { mv ->
             val m = YearMonth.of(year, mv)
             val kind = when {
@@ -74,7 +75,7 @@ object YearPlan {
             // Passt eine zu einer Fixkost, ersetzt sie diese; ein vorerfasster Lohn ersetzt den geplanten Lohn.
             val pre = if (plan == null || kind != Kind.FUTURE) emptyList() else l.filter { !it.btc }
             val matched = if (pre.isEmpty()) emptySet() else FixedMonth.items(
-                plan!!.fixed, m,
+                plan!!.fixed, m, pay.start(m), pay.end(m),
                 pre.filter { !it.income }.map { FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
                 today,
             ).filter { it.status != FixedMonth.Status.OPEN }.map { it.cost.id }.toSet()
@@ -82,7 +83,7 @@ object YearPlan {
             val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.amount else -it.amount) }
             val items = if (plan == null || kind == Kind.PAST) emptyList() else plan.fixed
                 .filter { it.id !in matched }
-                .map { Triple(it.name, FixedSchedule.amountIn(it, m), FixedSchedule.scheduled(it)) }
+                .map { Triple(it.name, FixedSchedule.amountInPeriod(it, m, pay), FixedSchedule.scheduled(it)) }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
             val incomeItems = if (plan == null || kind == Kind.PAST) emptyList() else listOfNotNull(

@@ -22,5 +22,20 @@ object FixedSchedule {
         return if (Math.floorMod(diff, iv) == 0L) f.amount else 0
     }
 
+    /**
+     * Betrag im Lohnmonat [m] (vom Lohn bis zum Tag vor dem nächsten Lohn): eine Fixkost mit Termin zählt dort,
+     * wo ihr Zahltag liegt (Miete am 1. Dez. gehört zum November-Lohn). Ohne Termin wie im Kalendermonat.
+     */
+    fun amountInPeriod(f: FixedCost, m: YearMonth, pay: PayPeriods): Long {
+        val next = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return amountIn(f, m)
+        return listOf(m.minusMonths(1), m, m.plusMonths(1)).sumOf { cm ->
+            val a = amountIn(f, cm)
+            if (a <= 0) 0L else {
+                val nominal = if (YearMonth.from(next) == cm) next else cm.atDay((f.dueDay ?: next.dayOfMonth).coerceIn(1, cm.lengthOfMonth()))
+                if (pay.of(f.payDate(nominal)) == m) a else 0L
+            }
+        }
+    }
+
     fun totalIn(list: List<FixedCost>, m: YearMonth): Long = list.sumOf { amountIn(it, m) }
 }

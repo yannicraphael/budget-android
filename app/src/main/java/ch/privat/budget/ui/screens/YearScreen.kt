@@ -67,7 +67,9 @@ private fun fr(rappen: Long): String {
 fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMonth: (YearMonth) -> Unit = {}, onBack: () -> Unit) {
     val today = LocalDate.now()
     var year by rememberSaveable { mutableIntStateOf(today.year) }
-    var open by rememberSaveable { mutableStateOf<String?>(today.let { YearMonth.from(it).toString() }) }
+    // Monate von Lohn zu Lohn, wie unter Sparen (Yannics Wunsch)
+    val pay = state.pay
+    var open by rememberSaveable { mutableStateOf<String?>(state.currentPeriod.toString()) }
     val bookings = remember(state.entries) {
         state.entries.map {
             YearPlan.Booking(
@@ -81,7 +83,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
         fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
         salaryCategoryId = plan.salaryCategoryId,
     ) else null
-    val months = remember(year, bookings, p) { YearPlan.compute(year, today, bookings, p) }
+    val months = remember(year, bookings, p, pay) { YearPlan.compute(year, today, bookings, p, pay) }
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus der Projektion «wie heute».
     // Eine Lohnerhöhung ändert nur kommende Monate, Vergangenes bleibt bei den echten Buchungen.
     val opening = state.account?.openingBalance ?: 0L
@@ -90,9 +92,10 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
         val name = m.month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.GERMAN)
         return when (m.kind) {
             YearPlan.Kind.PAST -> {
-                val end = m.month.atEndOfMonth().toEpochDay()
+                val endDay = pay.end(m.month)
+                val end = endDay.toEpochDay()
                 if (state.entries.none { it.date <= end }) null
-                else "Stand Ende $name" to listOf("Lohnkonto" to opening + state.entries.filter { it.date <= end }.sumOf { it.signed })
+                else "Stand am " + endDay.format(java.time.format.DateTimeFormatter.ofPattern("d. MMM", Locale("de", "CH"))) to listOf("Lohnkonto" to opening + state.entries.filter { it.date <= end }.sumOf { it.signed })
             }
             YearPlan.Kind.CURRENT -> "Stand heute" to listOfNotNull("Lohnkonto" to state.bankBalance, ("Bitpanda" to state.btcAppRest).takeIf { it.second > 0 })
             YearPlan.Kind.FUTURE -> projected.firstOrNull { it.month == m.month }?.let {
@@ -176,13 +179,13 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
             AppCard {
                 months.forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
-                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), onOpenMonth = { onOpenMonth(m.month) }) {
+                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, onOpenMonth = { onOpenMonth(m.month) }) {
                         open = if (open == m.month.toString()) null else m.month.toString()
                     }
                 }
             }
             Text(
-                "Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
+                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben im Durchschnitt, dazu schon vorerfasste Buchungen. " +
                     "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -193,7 +196,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
 }
 
 @Composable
-private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: Pair<String, List<Pair<String, Long>>>?, onOpenMonth: () -> Unit, onClick: () -> Unit) {
+private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: Pair<String, List<Pair<String, Long>>>?, period: String?, onOpenMonth: () -> Unit, onClick: () -> Unit) {
     val current = m.kind == YearPlan.Kind.CURRENT
     val future = m.kind == YearPlan.Kind.FUTURE
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -229,15 +232,19 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                 }
             }
             if (current) Text(if (planned) "heute · geplant" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = ch.privat.budget.ui.theme.GoldInk)
-            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, onOpenMonth)
+            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, onOpenMonth)
         }
     }
 }
 
 @Composable
-private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: Pair<String, List<Pair<String, Long>>>?, onOpenMonth: () -> Unit) {
+private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: Pair<String, List<Pair<String, Long>>>?, period: String?, onOpenMonth: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = 48.dp, top = 8.dp)) {
+        if (period != null) {
+            Text(period, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
+            Spacer(Modifier.height(6.dp))
+        }
         balance?.let { (title, lines) ->
             Text(title, style = MaterialTheme.typography.labelMedium, color = muted)
             lines.forEach { (label, amount) ->
