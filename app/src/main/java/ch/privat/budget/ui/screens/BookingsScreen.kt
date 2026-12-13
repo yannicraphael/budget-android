@@ -203,8 +203,15 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
         LazyColumn(Modifier.fillMaxSize()) {
             byMonth.forEach { (month, list) ->
                 item(key = "m$month") {
-                    // Wie überall in der App: gespart = Einnahmen minus Ausgaben, Bitcoin-Käufe zählen nicht als Ausgabe
-                    val sum = list.filter { it.type != ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
+                    // F23: nur Einnahmen und Ausgaben des Kalendermonats. «Gespart» gibt es nur unter Sparen (von Lohn zu Lohn),
+                    // sonst stünden für denselben Monat zwei verschiedene Zahlen. Bitcoin-Käufe sind keine Ausgabe.
+                    val hide = ch.privat.budget.ui.LocalHideAmounts.current
+                    val inc = list.filter { it.type != ch.privat.budget.ui.EntryType.BTC && it.signed > 0 }.sumOf { it.signed }
+                    val exp = -list.filter { it.type != ch.privat.budget.ui.EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
+                    val sumText = listOfNotNull(
+                        if (inc > 0) "+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) else null,
+                        if (exp > 0) "-" + ch.privat.budget.ui.amountText(hide, exp, withCurrency = false) else null,
+                    ).joinToString(" · ")
                     Row(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -215,10 +222,11 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            "gespart " + (if (sum > 0) "+" else "") + ch.privat.budget.ui.amountText(ch.privat.budget.ui.LocalHideAmounts.current, sum),
+                        if (sumText.isNotEmpty()) Text(
+                            sumText,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                 }
