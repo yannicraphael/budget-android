@@ -101,7 +101,7 @@ fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
             category = editing,
             kind = editing?.kind ?: kind,
             onDismiss = { creating = false; editing = null },
-            onSave = { name, budget -> vm.saveCategory(editing?.id, name, editing?.kind ?: kind, budget) },
+            onSave = { name, budget, yearly -> vm.saveCategory(editing?.id, name, editing?.kind ?: kind, budget, yearly) },
             onToggleHidden = editing?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
         )
     }
@@ -124,7 +124,7 @@ private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category
                     Text(c.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (kind == BookingKind.EXPENSE) {
                         Text(
-                            c.monthlyBudget?.let { Money.format(it) + " / Monat" } ?: "kein Budget",
+                            c.monthlyBudget?.let { Money.format(it) + if (c.budgetYearly) " / Jahr" else " / Monat" } ?: "kein Budget",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -140,13 +140,14 @@ private fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, Long?) -> Unit,
+    onSave: (String, Long?, Boolean) -> Unit,
     onToggleHidden: (() -> Unit)?,
 ) {
     var name by remember { mutableStateOf(category?.name ?: "") }
     var budgetText by remember { mutableStateOf(category?.monthlyBudget?.let { Money.format(it, withCurrency = false) } ?: "") }
     val budget = if (budgetText.isBlank()) null else Money.parse(budgetText)?.takeIf { it >= 0 }
     val budgetInvalid = budgetText.isNotBlank() && budget == null
+    var yearly by remember { mutableStateOf(category?.budgetYearly ?: false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
@@ -160,13 +161,23 @@ private fun CategoryDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 if (kind == BookingKind.EXPENSE) {
+                    // Monats- oder Jahresbudget (Yannics Wunsch): Jahr für Unregelmässiges wie Ferien oder Kleider
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf(false to "Pro Monat", true to "Pro Jahr").forEachIndexed { i, (y, label) ->
+                            SegmentedButton(
+                                selected = yearly == y,
+                                onClick = { yearly = y },
+                                shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
+                            ) { Text(label, maxLines = 1) }
+                        }
+                    }
                     OutlinedTextField(
                         value = budgetText,
                         onValueChange = { budgetText = it },
-                        label = { Text("Monatsbudget in CHF (freiwillig)") },
+                        label = { Text(if (yearly) "Jahresbudget in CHF (freiwillig)" else "Monatsbudget in CHF (freiwillig)") },
                         singleLine = true,
                         isError = budgetInvalid,
-                        supportingText = { Text(if (budgetInvalid) "Bitte einen gültigen Betrag eingeben" else "Leer lassen für kein Budget") },
+                        supportingText = { Text(if (budgetInvalid) "Bitte einen gültigen Betrag eingeben" else if (yearly) "Gilt vom 1. Januar bis 31. Dezember" else "Leer lassen für kein Budget") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
@@ -180,7 +191,7 @@ private fun CategoryDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && !budgetInvalid,
-                onClick = { onSave(name, budget); onDismiss() },
+                onClick = { onSave(name, budget, yearly); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },

@@ -89,6 +89,12 @@ fun SavingsScreen(
     )
     fun budgetOf(c: ch.privat.budget.data.Category): Long = c.monthlyBudget?.takeIf { it > 0 } ?: 0
     val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
+    // Jahresbudgets (Yannics Wunsch): Ausgaben im Kalenderjahr des gewählten Monats, bis zum Ende dieses Lohnmonats
+    val yearEnd = pay.end(month).toEpochDay()
+    val spentInYear = state.entries.filter {
+        it.type == EntryType.EXPENSE && it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == month.year
+    }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+    val (yearBudgets, monthBudgets) = budgeted.partition { it.budgetYearly }
     // Was über die Fixkosten der Kategorie hinausgeht, bleibt unter «Ausgaben ohne Budget» sichtbar
     val fixedByCat = fixedItems.filter { it.cost.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }.groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val unbudgeted = spentByCategory
@@ -218,12 +224,25 @@ fun SavingsScreen(
                 }
             } else {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    val totalBudget = budgeted.sumOf { budgetOf(it) }
-                    val totalSpent = budgeted.sumOf { spentByCategory[it.id] ?: 0 }
-                    BudgetRow("Alle Budgets", totalSpent, totalBudget, bold = true)
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    budgeted.forEach { c ->
+                    if (monthBudgets.size > 1) {
+                        val totalBudget = monthBudgets.sumOf { budgetOf(it) }
+                        val totalSpent = monthBudgets.sumOf { spentByCategory[it.id] ?: 0 }
+                        BudgetRow("Alle Monatsbudgets", totalSpent, totalBudget, bold = true)
+                        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    monthBudgets.forEach { c ->
                         BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c)) { onOpenCategory(c.id) }
+                    }
+                    if (yearBudgets.isNotEmpty()) {
+                        if (monthBudgets.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            "Jahresbudgets ${month.year}", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                        )
+                        yearBudgets.forEach { c ->
+                            BudgetRow(c.name, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true) { onOpenCategory(c.id) }
+                        }
                     }
                 }
             }
@@ -343,7 +362,7 @@ private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, onClick: (() -> Unit)? = null) {
     val ratio = if (budget > 0) spent.toFloat() / budget else 0f
     val color = when {
         ratio > 1f -> MaterialTheme.colorScheme.error
@@ -377,7 +396,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            (if (left >= 0) "Noch " + ch.privat.budget.ui.money(left) + " übrig" else ch.privat.budget.ui.money(-left) + " überschritten") +
+            (if (left >= 0) "Noch " + ch.privat.budget.ui.money(left) + (if (yearly) " übrig bis Ende Jahr" else " übrig") else ch.privat.budget.ui.money(-left) + " überschritten") +
                 (if (fromPlan) " · Fixkosten aus Mein Plan" else ""),
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
