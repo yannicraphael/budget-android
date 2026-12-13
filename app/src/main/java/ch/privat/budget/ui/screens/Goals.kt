@@ -56,6 +56,8 @@ fun GoalsSection(
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
     onAdd: (Long, Long) -> Unit,
     onDelete: (Long) -> Unit,
+    // Laufender Lohnmonat: vom 1. bis zum Lohn zählt noch der Vormonat, sonst wäre der Monatsbetrag zu hoch
+    period: YearMonth = YearMonth.now(),
 ) {
     var editing by remember { mutableStateOf<SavingsGoal?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -81,7 +83,7 @@ fun GoalsSection(
         AppCard {
             goals.forEachIndexed { i, g ->
                 if (i > 0) RowDivider()
-                GoalRow(g, onEdit = { editing = g }, onIn = { moving = g to true }, onOut = { moving = g to false })
+                GoalRow(g, period, onEdit = { editing = g }, onIn = { moving = g to true }, onOut = { moving = g to false })
             }
         }
         Text(
@@ -101,12 +103,12 @@ fun GoalsSection(
         )
     }
     moving?.let { (g, isIn) ->
-        GoalMoveDialog(g, isIn, onDismiss = { moving = null }) { onAdd(g.id, if (isIn) it else -it) }
+        GoalMoveDialog(g, isIn, period, onDismiss = { moving = null }) { onAdd(g.id, if (isIn) it else -it) }
     }
 }
 
 @Composable
-private fun GoalRow(g: SavingsGoal, onEdit: () -> Unit, onIn: () -> Unit, onOut: () -> Unit) {
+private fun GoalRow(g: SavingsGoal, period: YearMonth, onEdit: () -> Unit, onIn: () -> Unit, onOut: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val ratio = if (g.target > 0) (g.saved.toFloat() / g.target).coerceIn(0f, 1f) else 0f
     val reached = g.saved >= g.target
@@ -131,12 +133,12 @@ private fun GoalRow(g: SavingsGoal, onEdit: () -> Unit, onIn: () -> Unit, onOut:
             drawStopIndicator = {},
         )
         Spacer(Modifier.height(4.dp))
-        val per = goalPerMonth(g)
+        val per = goalPerMonth(g, period)
         val m = g.month
         Text(
             when {
                 reached -> "Ziel erreicht"
-                m != null && m < YearMonth.now() -> "Termin " + Dates.month(m) + " ist vorbei, noch " + money(g.target - g.saved) + " offen"
+                m != null && m < period -> "Termin " + Dates.month(m) + " ist vorbei, noch " + money(g.target - g.saved) + " offen"
                 m != null && per != null -> "Bis " + Dates.month(m) + ": " + money(per) + " pro Monat"
                 else -> "Noch " + money(g.target - g.saved) + " offen, ohne Termin"
             },
@@ -217,7 +219,7 @@ private fun GoalDialog(
 }
 
 @Composable
-private fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+private fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf("") }
     val amount = Money.parse(text)?.takeIf { it > 0 && (isIn || it <= g.saved) }
     AlertDialog(
@@ -234,7 +236,7 @@ private fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, onDismiss: () -> Unit,
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                if (isIn) goalPerMonth(g)?.takeIf { it > 0 }?.let { per ->
+                if (isIn) goalPerMonth(g, period)?.takeIf { it > 0 }?.let { per ->
                     TextButton(onClick = { text = Money.format(per, withCurrency = false) }) {
                         Text("Monatsbetrag übernehmen (" + Money.format(per) + ")")
                     }
