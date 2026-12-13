@@ -261,7 +261,7 @@ class AppFlowTest {
             waitFor("87.40 / 600.00")
             waitFor("Noch CHF 512.60 übrig")
         }
-        step("Fixkosten aus Mein Plan gelten als Budget") {
+        step("Fixkosten erscheinen unter Sparen als Abhakliste") {
             vm().saveFixedCost(null, "Krankenkasse", 38_000, 1, categoryId("Krankenkasse & Gesundheit"), null)
             tab("Übersicht")
             click("Mein Plan")
@@ -269,8 +269,9 @@ class AppFlowTest {
             waitFor("-380.00")
             click("Zurück")
             tab("Sparen")
-            waitFor("0.00 / 380.00")
-            waitFor("Fixkosten aus Mein Plan", substring = true)
+            waitFor("Fixkosten im ", substring = true)
+            waitFor("0.00 / 380.00") // bezahlt / total
+            waitFor("Termin fehlt")
         }
         step("Suche findet Notiz") {
             tab("Buchungen")
