@@ -109,8 +109,11 @@ fun SavingsScreen(
                 Text(Dates.month(month), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 // Zeitraum von Lohn zu Lohn, damit klar ist, was zählt
                 if (pay.active) Text(pay.label(month), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (month > state.currentPeriod) Text("nur vorerfasste Buchungen", style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.GoldInk, maxLines = 1)
             }
-            TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < state.currentPeriod) { Text("Weiter ›") }
+            // Weiter bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Steuern im Dezember ansehen)
+            val lastMonth = maxOf(state.currentPeriod, state.entries.maxOfOrNull { pay.of(it.date) } ?: state.currentPeriod)
+            TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < lastMonth) { Text("Weiter ›") }
         }
 
         // Gespart im Monat
@@ -120,18 +123,18 @@ fun SavingsScreen(
             colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
         ) {
             Column(Modifier.padding(24.dp)) {
-                Text("Gespart im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
+                Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
                 FitText(ch.privat.budget.ui.money(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(4.dp))
-                Text(
+                if (month <= state.currentPeriod) Text(
                     if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.8f),
                 )
                 // Sparziel pro Monat (B46). Laufender Monat (Yannic: «es fehlen noch» hilft nicht, wenn es nicht mehr erreichbar ist):
                 // zeigt, wo du am Ende des Monats voraussichtlich landest (Gebuchtes + offener Lohn − offene Fixkosten − Rest in den Budgets).
-                plan.savingsTarget?.let { t ->
+                plan.savingsTarget?.takeIf { month <= state.currentPeriod }?.let { t ->
                     val label = if (t.percent) "${t.value} %" else ch.privat.budget.ui.money(t.value, withCurrency = false)
                     val current = month == state.currentPeriod
                     val rest = if (current) currentRest(state, plan) else null

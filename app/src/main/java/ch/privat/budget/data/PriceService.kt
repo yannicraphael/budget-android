@@ -21,11 +21,12 @@ class PriceService(context: Context) {
         @Volatile var offline = false
     }
 
-    data class Price(val rappenPerBtc: Long, val fetchedAt: Long, val source: String = "")
+    /** usdCents = Kurs in US-Dollar-Cents (Yannic ist sich den USD-Kurs gewohnt), null wenn die Quelle keinen liefert */
+    data class Price(val rappenPerBtc: Long, val fetchedAt: Long, val source: String = "", val usdCents: Long? = null)
 
     fun cached(): Price? {
         val p = prefs.getLong("rappen", 0)
-        return if (p > 0) Price(p, prefs.getLong("at", 0), prefs.getString("source", "") ?: "") else null
+        return if (p > 0) Price(p, prefs.getLong("at", 0), prefs.getString("source", "") ?: "", prefs.getLong("usd", 0).takeIf { it > 0 }) else null
     }
 
     /** Liefert den neuen Kurs oder null, wenn keine Verbindung möglich war. */
@@ -33,30 +34,38 @@ class PriceService(context: Context) {
         if (offline) return@withContext null
         // Reihenfolge: Bitpanda (Yannics Wunsch), sonst CoinGecko, sonst Kraken.
         // Weitere Quellen werden nur gefragt, wenn die erste fehlt oder unplausibel ist (F17).
-        val sources = sequenceOf<Pair<String, () -> Double?>>(
+        val usd = HashMap<String, Long>()
+        val sources = sequenceOf<Pair<String, () -> Pair<Double, Double?>?>>(
             "Bitpanda" to ::fromBitpanda, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
-        ).map { (name, f) -> f()?.let { PriceCheck.Quote(name, (it * 100).roundToLong()) } }
+        ).map { (name, f) ->
+            f()?.let { (chf, u) ->
+                if (u != null && u > 0) usd[name] = (u * 100).roundToLong()
+                PriceCheck.Quote(name, (chf * 100).roundToLong())
+            }
+        }
         val chosen = PriceCheck.choose(cached()?.rappenPerBtc, sources) ?: return@withContext null
         val source = chosen.source
-        val price = Price(chosen.rappen, System.currentTimeMillis(), source)
-        prefs.edit().putLong("rappen", price.rappenPerBtc).putLong("at", price.fetchedAt).putString("source", source).apply()
+        val price = Price(chosen.rappen, System.currentTimeMillis(), source, usd[source])
+        prefs.edit().putLong("rappen", price.rappenPerBtc).putLong("at", price.fetchedAt).putString("source", source)
+            .putLong("usd", price.usdCents ?: 0).apply()
         price
     }
 
-    /** Öffentlicher Kurs-Ticker von Bitpanda, liefert u. a. {"BTC":{"CHF":"…"}}. */
-    private fun fromBitpanda(): Double? = runCatching {
-        JSONObject(get("https://api.bitpanda.com/v1/ticker")).getJSONObject("BTC").getString("CHF").toDouble()
-    }.getOrNull()?.takeIf { it > 0 }
+    /** Öffentlicher Kurs-Ticker von Bitpanda, liefert u. a. {"BTC":{"CHF":"…","USD":"…"}}. Ergebnis: (CHF, USD) */
+    private fun fromBitpanda(): Pair<Double, Double?>? = runCatching {
+        val btc = JSONObject(get("https://api.bitpanda.com/v1/ticker")).getJSONObject("BTC")
+        btc.getString("CHF").toDouble() to btc.optString("USD").toDoubleOrNull()
+    }.getOrNull()?.takeIf { it.first > 0 }
 
-    private fun fromCoinGecko(): Double? = runCatching {
-        JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf"))
-            .getJSONObject("bitcoin").getDouble("chf")
-    }.getOrNull()?.takeIf { it > 0 }
+    private fun fromCoinGecko(): Pair<Double, Double?>? = runCatching {
+        val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,usd")).getJSONObject("bitcoin")
+        b.getDouble("chf") to b.optDouble("usd").takeIf { !it.isNaN() }
+    }.getOrNull()?.takeIf { it.first > 0 }
 
-    private fun fromKraken(): Double? = runCatching {
+    private fun fromKraken(): Pair<Double, Double?>? = runCatching {
         val result = JSONObject(get("https://api.kraken.com/0/public/Ticker?pair=XBTCHF")).getJSONObject("result")
-        result.getJSONObject(result.keys().next()).getJSONArray("c").getString(0).toDouble()
-    }.getOrNull()?.takeIf { it > 0 }
+        result.getJSONObject(result.keys().next()).getJSONArray("c").getString(0).toDouble() to null
+    }.getOrNull()?.takeIf { it.first > 0 }
 
     private fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
