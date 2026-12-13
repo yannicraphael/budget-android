@@ -62,6 +62,25 @@ private fun fr(rappen: Long): String {
     return (if (f < 0) "-" else "") + g
 }
 
+/** Plan für Jahresübersicht und Sparziel-Prognose; null ohne Lohn */
+internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (plan.ready) YearPlan.Plan(
+    salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
+    fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
+    salaryCategoryId = plan.salaryCategoryId,
+    budgets = ch.privat.budget.ui.budgetMap(state.categories),
+) else null
+
+/** Was im laufenden Lohnmonat noch kommt (offener Lohn, offene Fixkosten, Rest in den Budgets); null ohne Plan */
+internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
+    val p = yearPlanOf(state, plan) ?: return null
+    val m = state.currentPeriod
+    val bookings = state.entries.map {
+        YearPlan.Booking(it.date, it.type == EntryType.INCOME, it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+            id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
+    }
+    return YearPlan.rest(p, m, state.pay.start(m), state.pay.end(m), LocalDate.now(), bookings)
+}
+
 /** Jahresansicht: Januar bis Dezember, vergangen gebucht, kommend geplant. */
 @Composable
 fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMonth: (YearMonth) -> Unit = {}, onBack: () -> Unit) {
@@ -78,12 +97,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
             )
         }
     }
-    val p = if (plan.ready) YearPlan.Plan(
-        salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
-        fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
-        salaryCategoryId = plan.salaryCategoryId,
-        budgets = ch.privat.budget.ui.budgetMap(state.categories),
-    ) else null
+    val p = yearPlanOf(state, plan)
     val months = remember(year, bookings, p, pay) { YearPlan.compute(year, today, bookings, p, pay) }
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus denselben Zahlen wie die Tabelle
     // (laufender Monat nur noch mit dem, was offen ist). Eine Lohnerhöhung im Szenario ändert hier nichts.
