@@ -83,7 +83,7 @@ object DueList {
             val period = YearMonth.from(salaryDate)
             goalList.filter { it.saved < it.target }.forEach { g ->
                 if (settings[SettingKeys.GOAL_DONE_PREFIX + g.id] == period.toString()) return@forEach
-                val per = ch.privat.budget.ui.screens.goalPerMonth(g, YearMonth.from(now)) ?: 0
+                val per = ch.privat.budget.ui.screens.goalPerMonth(g, period) ?: 0
                 goalItems += DueItem(
                     DueKind.GOAL, "Für «" + g.name + "» zurücklegen", per, salaryDate, DUE_GOAL_TYPE, null,
                     goalId = g.id, goalPeriod = period,

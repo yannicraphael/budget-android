@@ -203,7 +203,7 @@ fun SavingsScreen(
             )
         }
 
-        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal)
+        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod)
 
         // Budgets
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
