@@ -45,9 +45,12 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /** Summe einer Kategorie pro Monat für die letzten n Monate (inkl. laufendem), älteste zuerst. */
-internal fun categoryByMonth(entries: List<Entry>, categoryId: Long, now: YearMonth, n: Int = 12): List<Pair<YearMonth, Long>> {
+internal fun categoryByMonth(
+    entries: List<Entry>, categoryId: Long, now: YearMonth, n: Int = 12,
+    periodOf: (Long) -> YearMonth = { YearMonth.from(LocalDate.ofEpochDay(it)) },
+): List<Pair<YearMonth, Long>> {
     val sums = entries.filter { it.categoryId == categoryId }
-        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+        .groupBy { periodOf(it.date) }
         .mapValues { (_, l) -> l.sumOf { it.amount } }
     return (n - 1 downTo 0).map { k -> now.minusMonths(k.toLong()).let { it to (sums[it] ?: 0L) } }
 }
@@ -64,10 +67,12 @@ internal fun completedAverage(months: List<Pair<YearMonth, Long>>, firstData: Ye
  * Eigene Seite statt Filter im Buchungen-Tab: «Zurück» führt dorthin, wo man herkam.
  */
 @Composable
-fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?, onOpen: (Entry) -> Unit, onBack: () -> Unit) {
+fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?, onOpen: (Entry) -> Unit, onBack: () -> Unit, payPeriod: Boolean = false) {
     val cat = state.allCategories.firstOrNull { it.id == categoryId }
+    // Aus Sparen: Lohnmonat (vom Lohn bis zum Tag vor dem nächsten Lohn), sonst Kalendermonat
+    val byPay = payPeriod && state.pay.active
     val shown = state.entries.filter { e ->
-        (month == null || YearMonth.from(LocalDate.ofEpochDay(e.date)) == month) && (categoryId == null || e.categoryId == categoryId)
+        (month == null || (if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))) == month) && (categoryId == null || e.categoryId == categoryId)
     }
     Column(Modifier.fillMaxSize()) {
         CenterAlignedTopAppBar(
@@ -89,6 +94,7 @@ fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?,
                 val income = shown.filter { it.signed > 0 }.sumOf { it.signed }
                 val out = -shown.filter { it.signed < 0 }.sumOf { it.signed }
                 Text(
+                    (if (byPay && month != null) state.pay.label(month) + " · " else "") +
                     (if (shown.size == 1) "1 Buchung" else "${shown.size} Buchungen") +
                         (if (income > 0) " · Ein " + money(income) else "") + (if (out > 0) " · Aus " + money(out) else ""),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -112,9 +118,10 @@ fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?,
 @Composable
 fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth, Long) -> Unit, onBack: () -> Unit) {
     val cat = state.allCategories.firstOrNull { it.id == categoryId }
-    val now = YearMonth.now()
-    val months = categoryByMonth(state.entries, categoryId, now)
-    val firstData = state.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+    // Wie unter Sparen: von Lohn zu Lohn
+    val now = state.currentPeriod
+    val months = categoryByMonth(state.entries, categoryId, now) { state.pay.of(it) }
+    val firstData = state.entries.minOfOrNull { state.pay.of(it.date) }
     val avg = completedAverage(months, firstData, now)
     val budget = cat?.monthlyBudget?.takeIf { it > 0 }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant

@@ -95,7 +95,8 @@ fun OverviewScreen(
     var showFreeDetails by remember { mutableStateOf(false) }
     var showAllDue by remember { mutableStateOf(false) }
     val account = state.account
-    val monthName = Dates.month(YearMonth.now()).substringBefore(" ")
+    // Lohnmonat: «gespart im November» gilt bis zum Dezember-Lohn
+    val monthName = Dates.month(state.currentPeriod).substringBefore(" ")
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // Kopfbereich in Nachtblau

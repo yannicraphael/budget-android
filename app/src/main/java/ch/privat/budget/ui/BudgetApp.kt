@@ -264,7 +264,7 @@ fun BudgetApp() {
                     onOpenProjection = { navController.navigate("projection") },
                     onOpenYear = { navController.navigate("year") },
                     onOpenPlan = { navController.navigate("plan") },
-                    onOpenMonth = { m -> navController.navigate("month?m=$m") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                     onOpenCategory = { id -> navController.navigate("category/$id") },
                     goals = goals,
                     onSaveGoal = vm::saveGoal,
@@ -306,8 +306,9 @@ fun BudgetApp() {
                 ) { navController.popBackStack() }
             }
             composable(
-                "month?m={m}&cat={cat}",
+                "month?m={m}&cat={cat}&p={p}",
                 arguments = listOf(
+                    navArgument("p") { type = NavType.IntType; defaultValue = 0 },
                     navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("cat") { type = NavType.LongType; defaultValue = -1L },
                 ),
@@ -318,6 +319,7 @@ fun BudgetApp() {
                     categoryId = entry.arguments?.getLong("cat")?.takeIf { it > 0 },
                     onOpen = { openEntry(it) },
                     onBack = { navController.popBackStack() },
+                    payPeriod = entry.arguments?.getInt("p") == 1,
                 )
             }
             composable(
@@ -327,7 +329,7 @@ fun BudgetApp() {
                 ch.privat.budget.ui.screens.CategoryYearScreen(
                     state = state,
                     categoryId = entry.arguments?.getLong("id") ?: -1L,
-                    onOpenMonth = { m, cat -> navController.navigate("month?m=$m&cat=$cat") },
+                    onOpenMonth = { m, cat -> navController.navigate("month?m=$m&cat=$cat&p=1") },
                     onBack = { navController.popBackStack() },
                 )
             }

@@ -67,9 +67,11 @@ fun SavingsScreen(
     onDeleteGoal: (Long) -> Unit = {},
     onEditCategories: () -> Unit,
 ) {
-    var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
-    val month = YearMonth.parse(monthText)
-    val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+    // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
+    val pay = state.pay
+    var monthText by rememberSaveable { mutableStateOf<String?>(null) }
+    val month = monthText?.let { YearMonth.parse(it) } ?: state.currentPeriod
+    val inMonth = state.entries.filter { pay.of(it.date) == month }
     val income = inMonth.filter { it.type == EntryType.INCOME }.sumOf { it.amount }
     val expenses = inMonth.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount }
     val btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount }
@@ -81,7 +83,7 @@ fun SavingsScreen(
     // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
     // sie stehen als Abhakliste in einer eigenen Karte, ihre Kategorien fehlen darum unter «Ausgaben ohne Budget».
     val fixedItems = ch.privat.budget.util.FixedMonth.items(
-        plan.fixedCosts, month,
+        plan.fixedCosts, month, pay.start(month), pay.end(month),
         state.entries.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
         LocalDate.now(),
     )
@@ -101,10 +103,14 @@ fun SavingsScreen(
         // Monatswahl
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             // Zurück nur bis zum ersten Monat mit Buchungen (bei Yannic November 2026), davor wäre alles leer
-            val firstMonth = state.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) } ?: YearMonth.now()
+            val firstMonth = state.entries.minOfOrNull { pay.of(it.date) } ?: state.currentPeriod
             TextButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth) { Text("‹ Zurück") }
-            Text(Dates.month(month), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < YearMonth.now()) { Text("Weiter ›") }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Dates.month(month), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                // Zeitraum von Lohn zu Lohn, damit klar ist, was zählt
+                if (pay.active) Text(pay.label(month), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < state.currentPeriod) { Text("Weiter ›") }
         }
 
         // Gespart im Monat
@@ -131,7 +137,7 @@ fun SavingsScreen(
                         Text(
                             when {
                                 c.reached -> "Ziel $label erreicht"
-                                month == YearMonth.now() -> "Ziel $label: es fehlen noch " + ch.privat.budget.ui.money(c.missing)
+                                month == state.currentPeriod -> "Ziel $label: es fehlen noch " + ch.privat.budget.ui.money(c.missing)
                                 else -> "Ziel $label um " + ch.privat.budget.ui.money(c.missing) + " verfehlt"
                             },
                             style = MaterialTheme.typography.bodyMedium,
@@ -252,7 +258,7 @@ fun SavingsScreen(
             ChartCard { ExpenseDonut(byCategory) }
         }
 
-        val bars = remember(state.entries) { lastMonths(state, 12) }
+        val bars = remember(state.entries, pay) { lastMonths(state, 12) }
         if (bars.any { it.income > 0 || it.expenses > 0 }) {
             SectionLabel("Letzte 12 Monate")
             ChartCard { MonthBars(bars) }
@@ -298,11 +304,11 @@ private fun ChartCard(content: @Composable () -> Unit) {
 
 /** Einnahmen/Ausgaben der letzten n Monate (inkl. aktuellem), ab dem ersten Monat mit Daten */
 private fun lastMonths(state: UiState, n: Int): List<MonthBar> {
-    val now = YearMonth.now()
-    val firstData = state.entries.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) } ?: now
+    val now = state.currentPeriod
+    val firstData = state.entries.minOfOrNull { state.pay.of(it.date) } ?: now
     val start = maxOf(now.minusMonths((n - 1).toLong()), firstData)
     val months = generateSequence(start) { it.plusMonths(1) }.takeWhile { it <= now }.toList()
-    val grouped = state.entries.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+    val grouped = state.entries.groupBy { state.pay.of(it.date) }
     return months.map { m ->
         val l = grouped[m].orEmpty()
         MonthBar(m, l.filter { it.type == EntryType.INCOME }.sumOf { it.amount }, l.filter { it.type == EntryType.EXPENSE }.sumOf { it.amount })
