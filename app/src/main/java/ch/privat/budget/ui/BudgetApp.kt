@@ -270,6 +270,7 @@ fun BudgetApp() {
                     onSaveGoal = vm::saveGoal,
                     onAddToGoal = vm::addToGoal,
                     onDeleteGoal = vm::deleteGoal,
+                    onAdoptFixedAmount = vm::setFixedAmount,
                 ) {
                     navController.navigate("categories")
                 }

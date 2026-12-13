@@ -100,10 +100,11 @@ object DueList {
             DueKind.SALARY -> entries.any { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) }
             DueKind.SALARY13 -> entries.count { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) } >=
                 (if (d.sameCategoryAsSalary) 2 else 1)
+            // F29: in der Kategorie der Fixkost reicht ein Betrag ±25 % (neue Prämie), sonst ±10 % und Notiz = Name
             DueKind.FIXED -> entries.any {
                 it.type == EntryType.EXPENSE && near(it, 5) &&
-                    kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount &&
-                    (if (d.categoryId != null) it.categoryId == d.categoryId else it.note.equals(d.title, ignoreCase = true))
+                    (if (d.categoryId != null) it.categoryId == d.categoryId && kotlin.math.abs(it.amount - d.amount) * 4 <= d.amount
+                    else kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount && it.note.equals(d.title, ignoreCase = true))
             }
             DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
             DueKind.GOAL -> false

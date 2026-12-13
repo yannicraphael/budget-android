@@ -16,8 +16,11 @@ object FixedMonth {
     /** Buchung, wie sie für den Abgleich gebraucht wird */
     data class Booking(val id: Long, val date: LocalDate, val amount: Long, val categoryId: Long?, val note: String)
 
-    data class Item(val cost: FixedCost, val amount: Long, val date: LocalDate?, val status: Status) {
+    /** [planned] = Betrag laut Mein Plan; [amount] = tatsächlich gebucht, wenn bezahlt (F29: Krankenkasse im Januar teurer) */
+    data class Item(val cost: FixedCost, val amount: Long, val date: LocalDate?, val status: Status, val planned: Long = amount) {
         val done: Boolean get() = status == Status.PAID
+        /** Bezahlt, aber mit anderem Betrag als im Plan */
+        val changed: Boolean get() = status != Status.OPEN && amount != planned
     }
 
     fun items(fixed: List<FixedCost>, m: YearMonth, expenses: List<Booking>, today: LocalDate): List<Item> =
@@ -44,18 +47,31 @@ object FixedMonth {
                 if (date.isBefore(from) || date.isAfter(to)) null else Triple(f, amount, date as LocalDate?)
             }
         }
-        return due.mapNotNull { (f, amount, date) ->
-            // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
-            // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
-            val beforeNext = date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
-            val match = inRange.firstOrNull { b ->
+        // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
+        // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
+        val beforeNext = due.map { (f, _, date) ->
+            date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
+        }
+        // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±25 %),
+        // z. B. neue Krankenkassenprämie. Sonst bliebe die Fixkost offen und die Buchung zählte doppelt.
+        // Vor der nächsten Zahlung nur passende Beträge (andere Steuerzahlungen vor dem Start bleiben normale Ausgaben).
+        val strict = due.map { (f, amount, _) ->
+            inRange.firstOrNull { b ->
                 kotlin.math.abs(b.amount - amount) * 10 <= amount &&
                     (if (f.categoryId != null) b.categoryId == f.categoryId else b.note.trim().equals(f.name.trim(), ignoreCase = true))
-            }
+            }?.also { inRange.remove(it) }
+        }
+        val loose = due.mapIndexed { i, (f, amount, _) ->
+            if (strict[i] != null || f.categoryId == null || beforeNext[i]) null
+            else inRange.firstOrNull { b -> b.categoryId == f.categoryId && kotlin.math.abs(b.amount - amount) * 4 <= amount }
+                ?.also { inRange.remove(it) }
+        }
+        return due.mapIndexedNotNull { i, (f, amount, date) ->
+            val match = strict[i] ?: loose[i]
             if (match != null) {
-                inRange.remove(match)
-                Item(f, amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID)
-            } else if (beforeNext) null else Item(f, amount, date, Status.OPEN)
+                // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
+                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount)
+            } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN)
         }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
 }
