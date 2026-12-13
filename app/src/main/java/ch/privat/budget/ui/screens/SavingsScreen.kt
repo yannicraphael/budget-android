@@ -129,19 +129,26 @@ fun SavingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.8f),
                 )
-                // Sparziel pro Monat (B46)
+                // Sparziel pro Monat (B46). Laufender Monat (Yannic: «es fehlen noch» hilft nicht, wenn es nicht mehr erreichbar ist):
+                // zeigt, wo du am Ende des Monats voraussichtlich landest (Gebuchtes + offener Lohn − offene Fixkosten − Rest in den Budgets).
                 plan.savingsTarget?.let { t ->
-                    ch.privat.budget.util.SavingsTarget.check(t, income, saved)?.let { c ->
-                        val label = if (t.percent) "${t.value} %" else ch.privat.budget.ui.money(t.value)
+                    val label = if (t.percent) "${t.value} %" else ch.privat.budget.ui.money(t.value, withCurrency = false)
+                    val current = month == state.currentPeriod
+                    val rest = if (current) currentRest(state, plan) else null
+                    val expIncome = income + (rest?.income ?: 0)
+                    val expSaved = saved + (rest?.let { it.income - it.fixed - it.variable } ?: 0)
+                    ch.privat.budget.util.SavingsTarget.check(t, if (current) expIncome else income, if (current) expSaved else saved)?.let { c ->
+                        val done = ch.privat.budget.util.SavingsTarget.check(t, income, saved)?.reached == true
                         Spacer(Modifier.height(4.dp))
                         Text(
                             when {
-                                c.reached -> "Ziel $label erreicht"
-                                month == state.currentPeriod -> "Ziel $label: es fehlen noch " + ch.privat.budget.ui.money(c.missing)
-                                else -> "Ziel $label um " + ch.privat.budget.ui.money(c.missing) + " verfehlt"
+                                done -> "Ziel $label erreicht"
+                                current && c.reached -> "Ziel $label · voraussichtlich erreicht"
+                                current -> "Ziel $label · erwartet " + ch.privat.budget.ui.money(expSaved, withCurrency = false)
+                                else -> "Ziel $label um " + ch.privat.budget.ui.money(c.missing, withCurrency = false) + " verfehlt"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (c.reached) Gold else Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                            color = if (done) Gold else Color.White.copy(alpha = 0.8f),
                         )
                     }
                 }
@@ -168,20 +175,16 @@ fun SavingsScreen(
             val missing = plan.fixedCosts.count { it.missingDate() }
             PlanLink(
                 "Mein Plan",
-                when {
-                    !plan.ready -> "Lohn und Fixkosten eintragen"
-                    missing > 0 -> null
-                    else -> "Lohn, Fixkosten, Bitcoin-Sparplan"
-                },
+                if (!plan.ready) "Lohn und Fixkosten eintragen" else null,
                 if (plan.ready) ch.privat.budget.ui.money(plan.savedPerMonth, withCurrency = false) + " / Mt." else null,
                 warning = if (plan.ready && missing > 0) (if (missing == 1) "1 Fixkost ohne Termin" else "$missing Fixkosten ohne Termin") else null,
                 onClick = onOpenPlan,
             )
             RowDivider()
-            PlanLink("Jahresübersicht " + YearMonth.now().year, "Januar bis Dezember, gebucht und geplant", null, onClick = onOpenYear)
+            PlanLink("Jahresübersicht", null, null, onClick = onOpenYear)
             RowDivider()
             PlanLink(
-                "In 5 Jahren", "Sparprojektion mit «Was wäre, wenn»",
+                "Sparprojektion", null,
                 if (plan.ready && plan.points.isNotEmpty()) ch.privat.budget.ui.money(plan.points.last().total, withCurrency = false) else null,
                 onClick = onOpenProjection,
             )
