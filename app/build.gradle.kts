@@ -112,3 +112,7 @@ dependencies {
     testImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
 }
+
+// Room schreibt das Schema (app/schemas) aus beiden KSP-Läufen. Parallel liest der eine eine halb geschriebene Datei
+// (so geschehen bei DB-Version 11: «Expected colon, but had EOF»). Darum nacheinander.
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach { mustRunAfter("kspDebugKotlin") }
