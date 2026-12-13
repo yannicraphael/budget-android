@@ -80,11 +80,15 @@ fun SavingsScreen(
     // Kategorien mit Fixkosten ohne eigenes Budget: der geplante Betrag aus «Mein Plan» gilt als Budget (B50)
     // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
     // sie stehen als Abhakliste in einer eigenen Karte, ihre Kategorien fehlen darum unter «Ausgaben ohne Budget».
-    val fixedItems = ch.privat.budget.util.FixedMonth.items(plan.fixedCosts, month)
+    val fixedItems = ch.privat.budget.util.FixedMonth.items(
+        plan.fixedCosts, month,
+        state.entries.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+        LocalDate.now(),
+    )
     fun budgetOf(c: ch.privat.budget.data.Category): Long = c.monthlyBudget?.takeIf { it > 0 } ?: 0
     val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
     // Was über die Fixkosten der Kategorie hinausgeht, bleibt unter «Ausgaben ohne Budget» sichtbar
-    val fixedByCat = fixedItems.filter { it.cost.categoryId != null }.groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
+    val fixedByCat = fixedItems.filter { it.cost.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }.groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val unbudgeted = spentByCategory
         .filter { (id, _) -> budgeted.none { it.id == id } }
         .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum - (fixedByCat[id] ?: 0)) }
@@ -451,7 +455,8 @@ private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.F
                         Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             when {
-                                it.done -> "Bezahlt"
+                                it.done -> "Bezahlt am " + it.date!!.format(fmt)
+                                it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> "Vorerfasst für " + it.date!!.format(fmt)
                                 it.date == null -> "Termin fehlt"
                                 else -> "Fällig am " + it.date.format(fmt)
                             },
