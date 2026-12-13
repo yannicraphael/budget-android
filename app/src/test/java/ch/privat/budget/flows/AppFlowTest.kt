@@ -35,6 +35,8 @@ import java.time.YearMonth
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
+// Echte Schriftmasse (sonst misst Robolectric Texte nur grob), für die Layout-Prüfung
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class AppFlowTest {
     companion object {
         init { PriceService.offline = true }
