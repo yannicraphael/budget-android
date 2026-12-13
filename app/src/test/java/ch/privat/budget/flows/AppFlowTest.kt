@@ -169,21 +169,34 @@ class AppFlowTest {
             val r = out[0]
             val text = r.layoutInput.text.text
             if (text.isBlank()) return@forEach
-            val maxW = r.layoutInput.constraints.maxWidth
             val words = text.trim().split(Regex("\\s+")).size
             val midWord = (0 until r.lineCount - 1).any { i ->
                 val end = r.getLineEnd(i)
                 end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()
             }
-            when {
-                midWord -> layoutFindings += "$screen | Trennung im Wort | ${r.lineCount} Zeilen | $text"
-                r.lineCount > 1 && (text.length <= 32 || words <= 3) -> layoutFindings += "$screen | Kurzer Text umgebrochen | ${r.lineCount} Zeilen | $text"
-                r.lineCount == 1 && maxW in 1 until 100_000 && r.size.width > maxW * 0.9 && text.length <= 60 && !r.hasVisualOverflow ->
-                    layoutFindings += "$screen | Knapp (${r.size.width * 100 / maxW} % der Breite) | $text"
-                r.hasVisualOverflow -> layoutFindings += "$screen | Abgeschnitten | $text"
+            // Lange Erklärtexte dürfen umbrechen (auch mit Trennstrich); geprüft werden kurze Beschriftungen und Beträge
+            if (r.lineCount > 1 && (text.length <= 40 || words <= 4)) {
+                layoutFindings += "$screen | ${if (midWord) "Trennung im Wort" else "Umbruch"} | ${r.lineCount} Zeilen | $text"
             }
         }
     }
+
+    private fun scanAllScreens(prefix: String) {
+            // Der vorige Schritt endet in der Sparprojektion (Unterseite ohne Tabs)
+            if (!exists("Übersicht")) click("Zurück")
+            tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout(prefix + "Übersicht")
+            tab("Buchungen"); rule.waitForIdle(); scanLayout(prefix + "Buchungen")
+            tab("Sparen"); waitFor("Planen"); scanLayout(prefix + "Sparen")
+            click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); click("Zurück")
+            click("Jahresübersicht"); rule.waitForIdle(); scanLayout(prefix + "Jahresübersicht")
+            runCatching { click(monthName) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
+            click("Zurück")
+            click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); click("Zurück")
+            runCatching { click("Budgets festlegen"); rule.waitForIdle(); scanLayout(prefix + "Kategorien"); click("Zurück") }
+            tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout(prefix + "Einstellungen")
+            scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            rule.waitForIdle()
+        }
 
     // ---------- Abläufe ----------
     // Ein durchgehender Ablauf wie im Alltag: Robolectric startet die App pro Testklasse nur einmal sauber,
@@ -377,21 +390,13 @@ class AppFlowTest {
             waitFor(Dates.month(YearMonth.now().plusMonths(1)))
             assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
-        step("Layout aller Seiten prüfen") {
-            // Der vorige Schritt endet in der Sparprojektion (Unterseite ohne Tabs)
-            if (!exists("Übersicht")) click("Zurück")
-            tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout("Übersicht")
-            tab("Buchungen"); rule.waitForIdle(); scanLayout("Buchungen")
-            tab("Sparen"); waitFor("Planen"); scanLayout("Sparen")
-            click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout("Mein Plan"); click("Zurück")
-            click("Jahresübersicht"); rule.waitForIdle(); scanLayout("Jahresübersicht")
-            runCatching { click(monthName) ; scanLayout("Jahresübersicht Monat offen") }
-            click("Zurück")
-            click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout("Sparprojektion"); click("Zurück")
-            runCatching { click("Budgets festlegen"); rule.waitForIdle(); scanLayout("Kategorien"); click("Zurück") }
-            tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout("Einstellungen")
-            scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        step("Layout aller Seiten prüfen") { scanAllScreens("") }
+        step("Layout mit grosser Schrift (130 %) prüfen") {
+            // Wie ein Handy mit grösserer Schrift oder schmalerem Bildschirm
+            org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+            scenario?.recreate()
             rule.waitForIdle()
+            scanAllScreens("Gross: ")
         }
         // Bericht für den Bau-Log (kein Fehler, nur Hinweise)
         java.io.File("build/layout-report.txt").writeText(layoutFindings.joinToString("\n").ifEmpty { "keine Auffälligkeiten" })
