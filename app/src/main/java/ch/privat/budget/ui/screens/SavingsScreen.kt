@@ -126,6 +126,12 @@ fun SavingsScreen(
                 Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
                 FitText(ch.privat.budget.ui.money(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                // F27: Bitcoin-Käufe sind gespart, nicht ausgegeben. Darum unter der grossen Zahl, mit dem Rest fürs Konto.
+                if (btc > 0) Text(
+                    "davon Bitcoin " + ch.privat.budget.ui.money(btc, withCurrency = false) + " · aufs Konto " + ch.privat.budget.ui.money(saved - btc, withCurrency = false),
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                    color = Gold,
+                )
                 Spacer(Modifier.height(4.dp))
                 if (month <= state.currentPeriod) Text(
                     if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
@@ -158,9 +164,7 @@ fun SavingsScreen(
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MiniStat("Einnahmen", income, Modifier.weight(1f))
-                    // Yannic: Ausgaben inkl. Bitcoin-Käufe, daneben «davon Bitcoin»; «gespart» oben zählt Bitcoin weiter als gespart
-                    MiniStat("Ausgaben", expenses + btc, Modifier.weight(1f))
-                    if (btc > 0) MiniStat("davon Bitcoin", btc, Modifier.weight(1f))
+                    MiniStat("Ausgaben", expenses, Modifier.weight(1f))
                 }
                 // B39: direkt zu den Buchungen dieses Monats
                 if (inMonth.isNotEmpty()) {
