@@ -270,28 +270,75 @@ internal fun AssumptionRow(title: String, subtitle: String, value: String, onCli
     }
 }
 
-/** Bitcoin-Sparplan (F11): wöchentlicher Betrag, leer = letzter Kauf. */
+/**
+ * Bitcoin-Sparplan (F11): wöchentlicher Betrag (leer = letzter Kauf) oder Dauerauftrag pro Monat an die Kauf-App.
+ * Beim Dauerauftrag erfasst Yannic weiter jeden Kauf einzeln; die App kennt so den noch nicht gekauften Rest.
+ */
 @Composable
-internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?) -> Unit) {
+internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Long?, java.time.LocalDate?) -> Unit) {
+    var monthlyMode by remember { mutableStateOf(plan.btcMonthly != null) }
     var text by remember { mutableStateOf(if (plan.btcWeeklyOwn) plan.btcWeekly?.let { Money.format(it, withCurrency = false) } ?: "" else "") }
+    var monthText by remember { mutableStateOf(plan.btcMonthly?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val today = java.time.LocalDate.now()
+    val day = plan.salaryDay ?: 22
+    // Erste Überweisung: gespeicherter Monat, sonst der nächste Lohntag (heute zählt mit)
+    var firstMonth by remember {
+        mutableStateOf(
+            plan.btcMonthlyFrom?.let { java.time.YearMonth.from(it) }
+                ?: java.time.YearMonth.from(today).let { if (ch.privat.budget.util.Recurring.salaryDate(it, day).isBefore(today)) it.plusMonths(1) else it },
+        )
+    }
+    val first = ch.privat.budget.util.Recurring.salaryDate(firstMonth, day)
     val parsed = if (text.isBlank()) null else Money.parse(text)
-    val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
+    val parsedMonth = Money.parse(monthText)
+    val invalid = if (monthlyMode) parsedMonth == null || parsedMonth <= 0 else text.isNotBlank() && (parsed == null || parsed <= 0)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bitcoin-Sparplan") },
         text = {
-            Column {
-                Text(
-                    "Wie viel kaufst du pro Woche? Die Projektion rechnet damit bis 2031, zum heutigen Kurs. " +
-                        "Feld leer lassen, um den Betrag deines letzten Kaufs zu verwenden.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth().clickable { monthlyMode = false }, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.RadioButton(selected = !monthlyMode, onClick = { monthlyMode = false })
+                    Text("Pro Woche", style = MaterialTheme.typography.bodyLarge)
+                }
+                Row(Modifier.fillMaxWidth().clickable { monthlyMode = true }, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.RadioButton(selected = monthlyMode, onClick = { monthlyMode = true })
+                    Text("Dauerauftrag pro Monat", style = MaterialTheme.typography.bodyLarge)
+                }
                 Spacer(Modifier.height(8.dp))
-                AmountField(text, { text = it }, "Betrag pro Woche in CHF")
-                if (invalid) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (!monthlyMode) {
+                    Text(
+                        "Wie viel kaufst du pro Woche? Feld leer lassen, um den Betrag deines letzten Kaufs zu verwenden.",
+                        style = MaterialTheme.typography.bodyMedium, color = muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AmountField(text, { text = it }, "Betrag pro Woche in CHF")
+                } else {
+                    Text(
+                        "Am Lohntag geht der Betrag vom Lohnkonto an Bitpanda und steht auf der Übersicht als eigene Zeile «Bitpanda». " +
+                            "Erfasse jeden Kauf wie bisher über «Bitcoin», er geht vom Guthaben weg.",
+                        style = MaterialTheme.typography.bodyMedium, color = muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AmountField(monthText, { monthText = it }, "Betrag pro Monat in CHF")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Erste Überweisung", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { firstMonth = firstMonth.minusMonths(1) }) { Text("‹") }
+                        Text(ch.privat.budget.util.Dates.long(first), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                        TextButton(onClick = { firstMonth = firstMonth.plusMonths(1) }) { Text("›") }
+                    }
+                }
+                if (invalid && (monthlyMode && monthText.isNotBlank() || !monthlyMode)) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(enabled = !invalid, onClick = { onSave(parsed); onDismiss() }) { Text("Speichern") } },
+        confirmButton = {
+            TextButton(enabled = !invalid, onClick = {
+                if (monthlyMode) onSave(plan.btcWeekly.takeIf { plan.btcWeeklyOwn }, parsedMonth, first) else onSave(parsed, null, null)
+                onDismiss()
+            }) { Text("Speichern") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }

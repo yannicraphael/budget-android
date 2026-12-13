@@ -208,6 +208,8 @@ object SettingKeys {
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)
     const val BTC_DONE = "btcDone"       // letzter erledigter Kauftag (epochDay)
     const val BTC_WEEKLY = "btcWeekly"   // eigener wöchentlicher Bitcoin-Betrag für die Projektion in Rappen ("" = letzter Kauf)
+    const val BTC_MONTHLY = "btcMonthly" // Bitcoin per Dauerauftrag: Betrag pro Monat in Rappen ("" = wöchentlicher Sparplan)
+    const val BTC_MONTHLY_FROM = "btcMonthlyFrom" // erste Überweisung an die Kauf-App (epochDay)
     const val BONUS_ON = "bonusOn"       // "1" = jährlichen Bonus in der Projektion einrechnen
     const val BONUS = "bonus"            // eigener Bonus-Betrag pro Jahr in Rappen ("" = Durchschnitt der gebuchten Boni)
     const val BONUS_MONTH = "bonusMonth" // Monat des Bonus 1–12 (Standard 4 = April)

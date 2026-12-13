@@ -293,7 +293,7 @@ fun BudgetApp() {
                     onSaveFixed = vm::saveFixedCost,
                     onDeleteFixed = vm::deleteFixedCost,
                     onSetBonus = vm::setBonus,
-                    onSetBtcWeekly = vm::setBtcWeekly,
+                    onSetBtcPlan = vm::setBtcPlan,
                     onSetSavingsTarget = vm::setSavingsTarget,
                     onBack = { navController.popBackStack() },
                 )

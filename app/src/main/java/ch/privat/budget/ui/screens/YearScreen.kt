@@ -94,7 +94,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 if (state.entries.none { it.date <= end }) null
                 else "Stand Ende $name" to listOf("Lohnkonto" to opening + state.entries.filter { it.date <= end }.sumOf { it.signed })
             }
-            YearPlan.Kind.CURRENT -> "Stand heute" to listOf("Lohnkonto" to state.balance)
+            YearPlan.Kind.CURRENT -> "Stand heute" to listOfNotNull("Lohnkonto" to state.bankBalance, ("Bitpanda" to state.btcAppRest).takeIf { it.second > 0 })
             YearPlan.Kind.FUTURE -> projected.firstOrNull { it.month == m.month }?.let {
                 "Voraussichtlich Ende $name" to listOf("Lohnkonto" to it.cash, "Vermögen mit Bitcoin" to it.total)
             }

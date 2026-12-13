@@ -281,7 +281,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
         }
     }
 
-    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = vm::setOpeningBalance)
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = vm::setOpeningBalance, btcAppRest = state.btcAppRest)
     if (editOpening) OpeningBalanceDialog(state.account?.openingBalance ?: 0, onDismiss = { editOpening = false }, onSave = vm::setOpeningBalance)
     if (editBtcOpening) BtcOpeningDialog(
         current = state.btcOpening,
