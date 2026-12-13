@@ -39,6 +39,6 @@ object FixedMonth {
                 f.payDate(nominal)
             }
             Item(f, amount, date, Status.OPEN)
-        }.sortedWith(compareBy<Item> { it.status == Status.PAID }.thenBy { it.date ?: LocalDate.MAX })
+        }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
 }
