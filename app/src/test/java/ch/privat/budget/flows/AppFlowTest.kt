@@ -215,7 +215,6 @@ class AppFlowTest {
             waitFor("Letzte Bewegungen")
             tab("Buchungen")
             waitFor("-87.40")
-            waitFor("gespart CHF -87.40")
         }
         step("Einnahme zeigt Gespartes im Kopf") {
             booking("5200", "Lohn", income = true)
@@ -233,7 +232,7 @@ class AppFlowTest {
             waitFor("CHF 5'112.60 gespart im $monthName")
             tab("Buchungen")
             waitFor("Bitcoin-Kauf")
-            waitFor("gespart +CHF 5'112.60")
+            waitFor("+5'200.00 · -87.40")
         }
         step("Buchung ändern") {
             booking("20", "Diverses", "Testnotiz")
