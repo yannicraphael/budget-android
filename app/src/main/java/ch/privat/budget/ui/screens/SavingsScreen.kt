@@ -159,7 +159,7 @@ fun SavingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MiniStat("Einnahmen", income, Modifier.weight(1f))
                     MiniStat("Ausgaben", expenses, Modifier.weight(1f))
-                    if (btc > 0) MiniStat("davon Bitcoin", btc, Modifier.weight(1f))
+                    if (btc > 0) MiniStat("Bitcoin gekauft", btc, Modifier.weight(1f))
                 }
                 // B39: direkt zu den Buchungen dieses Monats
                 if (inMonth.isNotEmpty()) {
