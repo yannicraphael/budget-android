@@ -705,5 +705,5 @@ private fun DetailRow(label: String, value: String, valueColor: Color = Material
 }
 
 /** USD-Kurs ganz, mit Tausender-Apostroph (z. B. 51'990) */
-internal fun usdWhole(cents: Long): String =
-    Math.round(cents / 100.0).toString().reversed().chunked(3).joinToString("'").reversed()
+/** USD-Kurs mit Cents, im gleichen Format wie CHF (Yannics Wunsch) */
+internal fun usdWhole(cents: Long): String = Money.format(cents, withCurrency = false)
