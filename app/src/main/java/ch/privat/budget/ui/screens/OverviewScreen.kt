@@ -150,7 +150,7 @@ fun OverviewScreen(
             // Gleich breite Spalten: passt auch bei grosser Schrift in den Handy-Einstellungen
             Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
                 QuickAction(AppIcons.Plus, "Erfassen", onAdd, Modifier.weight(1f))
-                QuickAction(AppIcons.Bitcoin, "Bitcoin", onAddBtc, Modifier.weight(1f))
+                QuickAction(AppIcons.BitcoinLogo, "Bitcoin", onAddBtc, Modifier.weight(1f), colored = true)
                 // Mein Plan und Jahr statt Budget/Sichern, die schon über Tab und Zahnrad erreichbar sind (B48)
                 QuickAction(AppIcons.Plan, "Mein Plan", onOpenPlan, Modifier.weight(1f))
                 QuickAction(AppIcons.Calendar, "Jahr", onOpenYear, Modifier.weight(1f))
@@ -278,13 +278,14 @@ fun OverviewScreen(
 }
 
 @Composable
-private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, colored: Boolean = false) {
     Column(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(48.dp).border(BorderStroke(1.dp, NavyLine), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+            if (colored) Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            else Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(8.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = Color.White,
@@ -704,5 +705,5 @@ private fun DetailRow(label: String, value: String, valueColor: Color = Material
 }
 
 /** USD-Kurs ganz, mit Tausender-Apostroph (z. B. 51'990) */
-internal fun usdWhole(cents: Long): String =
-    Math.round(cents / 100.0).toString().reversed().chunked(3).joinToString("'").reversed()
+/** USD-Kurs mit Cents, im gleichen Format wie CHF (Yannics Wunsch) */
+internal fun usdWhole(cents: Long): String = Money.format(cents, withCurrency = false)

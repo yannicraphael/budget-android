@@ -24,7 +24,21 @@ private fun line(name: String, vararg paths: String, width: Float = 1.6f): Image
     return b.build()
 }
 
+/** Bitcoin-Logo in der Form des Originals (Scheibe mit ausgespartem ₿, gemeinfrei), einfarbig über «tint» (Yannic: nicht orange). */
+private fun bitcoinLogo(): ImageVector {
+    val b = ImageVector.Builder("BitcoinLogo", 24.dp, 24.dp, 64f, 64f)
+    b.addPath(
+        pathData = addPathNodes("M63.04 39.741c-4.274 17.143-21.638 27.575-38.783 23.301C7.12 58.768-3.313 41.404.962 24.262 5.234 7.117 22.597-3.317 39.737.957c17.144 4.274 27.576 21.64 23.302 38.784z" +
+            "M46.11 27.441c.636-4.258-2.606-6.547-7.039-8.074l1.438-5.768-3.512-.875-1.4 5.616c-.922-.23-1.87-.447-2.812-.662l1.41-5.653-3.509-.875-1.439 5.766c-.764-.174-1.514-.346-2.242-.527l.004-.018-4.842-1.209-.934 3.75s2.605.597 2.55.634c1.422.355 1.679 1.296 1.636 2.042l-1.638 6.571c.098.025.225.061.365.117l-.37-.092-2.297 9.205c-.174.432-.615 1.08-1.609.834.035.051-2.552-.637-2.552-.637l-1.743 4.019 4.569 1.139c.85.213 1.683.436 2.503.646l-1.453 5.834 3.507.875 1.439-5.772c.958.26 1.888.5 2.798.726l-1.434 5.745 3.511.875 1.453-5.823c5.987 1.133 10.489.676 12.384-4.739 1.527-4.36-.076-6.875-3.226-8.515 2.294-.529 4.022-2.038 4.483-5.155zM38.087 38.69c-1.085 4.36-8.426 2.003-10.806 1.412l1.928-7.729c2.38.594 10.012 1.77 8.878 6.317zm1.086-11.312c-.99 3.966-7.1 1.951-9.082 1.457l1.748-7.01c1.982.494 8.365 1.416 7.334 5.553z"),
+        fill = SolidColor(Color.Black),
+        pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+    )
+    return b.build()
+}
+
 object AppIcons {
+    /** Bitcoin-Logo wie das Original, einfarbig */
+    val BitcoinLogo = bitcoinLogo()
     val Overview = line("Overview", "M3,11l9,-7 9,7v9h-6v-6H9v6H3z")
     val Bookings = line("Bookings", "M4,6h16M4,12h16M4,18h10")
     val Savings = line("Savings", "M4,19V10M10,19V5M16,19v-7M22,19H2")
@@ -39,7 +53,9 @@ object AppIcons {
     val Search = line("Search", "M11,4a7,7 0,1 1,0 14a7,7 0,1 1,0 -14zM16,16l5,5")
     val Close = line("Close", "M6,6l12,12M18,6L6,18")
     val Chevron = line("Chevron", "M9,6l6,6 -6,6")
-    val Calendar = line("Calendar", "M5,5h14a1,1 0,0 1,1 1v13a1,1 0,0 1,-1 1H5a1,1 0,0 1,-1 -1V6a1,1 0,0 1,1 -1zM4,10h16M8,3v4M16,3v4")
+    // Kalender mit Tagen (Grundlage Lucide «calendar-days», ISC)
+    val Calendar = line("Calendar", "M5,4h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z", "M3,10h18", "M8,2v4", "M16,2v4",
+        "M8,14h.01", "M12,14h.01", "M16,14h.01", "M8,18h.01", "M12,18h.01", "M16,18h.01")
     val Plan = line("Plan", "M4,7h9M17,7h3M4,17h3M11,17h9", "M15,5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM9,15a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z")
     val Settings = line(
         "Settings",

@@ -167,8 +167,8 @@ fun BudgetApp() {
         contentWindowInsets = WindowInsets.navigationBars,
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackHost) },
         floatingActionButton = {
-            // Auf der Übersicht gibt es den Knopf "Erfassen" im Kopfbereich
-            if (onMainTab && !onOverview) FloatingActionButton(
+            // Goldener Knopf nur auf der Buchungsseite (Yannic); Übersicht hat «Erfassen» im Kopf
+            if (current?.route == Tab.Bookings.route) FloatingActionButton(
                 onClick = { openNew() },
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,
