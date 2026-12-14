@@ -53,7 +53,7 @@ fun PlanScreen(
     onSetSalary: (Long?, Boolean, Int?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
-    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, YearMonth?, Boolean) -> Unit,
+    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, YearMonth?, Boolean, Int) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
     onSetBtcPlan: (Long?, Long?, java.time.LocalDate?) -> Unit,
@@ -175,13 +175,14 @@ fun PlanScreen(
                     AssumptionRow(
                         f.name,
                         listOfNotNull(
-                            ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths), cat,
+                            ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths),
+                            f.takeIf { it.shared }?.let { "mein Anteil ${it.sharePct} %" }, cat,
                             f.end?.let { e -> if (f.activeIn(now)) "bis " + Dates.month(e) else "beendet" },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
                                 "nächste " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate) + if (f.standingOrder) " (Dauerauftrag)" else " (Karte)"
                             },
                         ).joinToString(" · "),
-                        "-" + ch.privat.budget.ui.money(f.perMonth, withCurrency = false),
+                        "-" + ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false),
                         { editFixed = f; askDate = f.missingDate(now) },
                         warning = if (f.missingDate(now)) "Termin fehlt" else null,
                     )

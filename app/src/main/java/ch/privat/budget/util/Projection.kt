@@ -73,7 +73,7 @@ object Projection {
             val m = i.start.plusMonths(k.toLong())
             val salary = Math.round(i.salary * Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble()))
             val income = salary + (if (i.salary13 && m.monthValue == 12) salary else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
-            val fixed = i.fixedCosts?.let { FixedSchedule.totalIn(it, m) }
+            val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
             // Rest des laufenden Monats kommt mit dem ersten Schritt dazu

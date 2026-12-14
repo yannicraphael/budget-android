@@ -181,7 +181,16 @@ data class FixedCost(
      * wird am Freitag davor ausgeführt. false = Karte/Lastschrift, immer am gleichen Tag.
      */
     @androidx.room.ColumnInfo(defaultValue = "0") val standingOrder: Boolean = false,
+    /**
+     * B53 (DB-Version 12): Mein Anteil in Prozent. Yannic bezahlt geteilte Kosten ganz, seine Freundin überweist ihren Teil zurück.
+     * Gebucht und abgehakt wird der volle Betrag, geplant (Mein Plan, Jahresübersicht, Projektion) nur der eigene Anteil.
+     */
+    @androidx.room.ColumnInfo(defaultValue = "100") val sharePct: Int = 100,
 ) {
+    /** Eigener Anteil an einem Betrag */
+    fun own(a: Long): Long = if (sharePct in 1..99) a * sharePct / 100 else a
+    val shared: Boolean get() = sharePct in 1..99
+
     /** Tatsächlicher Zahltag zu einem Termin (Daueraufträge am Wochenende am Freitag davor) */
     fun payDate(nominal: java.time.LocalDate): java.time.LocalDate =
         if (standingOrder) ch.privat.budget.util.Recurring.businessDayOnOrBefore(nominal) else nominal
@@ -193,6 +202,8 @@ data class FixedCost(
 
     /** Auf einen Monat umgerechnet (Rappen). */
     val perMonth: Long get() = amount / intervalMonths.coerceAtLeast(1)
+    /** Eigener Anteil pro Monat (für die Planung) */
+    val ownPerMonth: Long get() = own(perMonth)
 }
 
 /** Einfache Einstellungen als Schlüssel/Wert (z. B. Monatslohn für die Projektion). */

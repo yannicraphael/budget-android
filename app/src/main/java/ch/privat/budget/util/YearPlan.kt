@@ -10,6 +10,9 @@ import java.time.YearMonth
  * (Lohn, 13. Monatslohn, Bonus, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben, Bitcoin-Sparplan).
  */
 object YearPlan {
+    /** Noch ausstehende Rückzahlung für geteilte Fixkosten (B53), steht als negativer Betrag bei den Fixkosten */
+    const val REFUND_LABEL = "Rückzahlung erwartet"
+
     data class Booking(
         val date: Long, val income: Boolean, val amount: Long, val btc: Boolean = false, val sale: Boolean = false,
         val id: Long = 0, val categoryId: Long? = null, val label: String = "", val note: String = "",
@@ -112,13 +115,19 @@ object YearPlan {
             plan.fixed, m, from, to,
             exp.map { FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) }, today,
         )
+        // B53: geteilte Fixkosten nur mit dem eigenen Anteil; bei bezahlten fehlt noch die Rückzahlung,
+        // ausser sie ist schon gebucht (Rückerstattungen sind Ausgaben mit negativem Betrag)
         val fixedOpen = items.filter { it.status == FixedMonth.Status.OPEN }
-            .map { Triple(it.cost.name, it.amount, FixedSchedule.scheduled(it.cost)) }
+            .map { Triple(it.cost.name, it.cost.own(it.amount), FixedSchedule.scheduled(it.cost)) }
+        val expected = items.filter { it.status != FixedMonth.Status.OPEN && it.cost.shared }.sumOf { it.amount - it.cost.own(it.amount) }
+        val refunded = -exp.filter { it.amount < 0 }.sumOf { it.amount }
+        val refundOpen = (expected - refunded).coerceAtLeast(0)
+        val fixedRest = if (refundOpen > 0) fixedOpen + Triple(REFUND_LABEL, -refundOpen, true) else fixedOpen
         val spent = variableSpent(plan.fixed, m, from, to, today, bookings)
         val bought = inRange.filter { it.btc && !it.sale }.sumOf { it.amount }
         return Rest(
             incomeItems = income,
-            fixedItems = fixedOpen,
+            fixedItems = fixedRest,
             variable = if (plan.budgets.isNotEmpty()) budgetRest(plan.budgets, from, to, today, bookings)
                 else (plan.variable - spent).coerceAtLeast(0),
             btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
@@ -213,7 +222,7 @@ object YearPlan {
             val openRest = if (plan != null && kind == Kind.CURRENT) rest(plan, m, pay.start(m), pay.end(m), today, l) else null
             val items = if (openRest != null) openRest.fixedItems else if (plan == null || kind == Kind.PAST) emptyList() else plan.fixed
                 .filter { it.id !in matched }
-                .map { Triple(it.name, FixedSchedule.amountInPeriod(it, m, pay), FixedSchedule.scheduled(it)) }
+                .map { Triple(it.name, it.own(FixedSchedule.amountInPeriod(it, m, pay)), FixedSchedule.scheduled(it)) }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()

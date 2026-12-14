@@ -296,7 +296,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             val current = m.kind == YearPlan.Kind.CURRENT
             Text(if (current) "Noch offen" else "Geplant", style = MaterialTheme.typography.labelMedium, color = muted)
             m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+") }
-            m.fixedItems.forEach { (n, a, sched) -> DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
+            m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(n, -a, "+") else DetailLine(n + if (sched) "" else " (ohne Termin, verteilt)", a, "-") }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
             if (!current || m.planVariable > 0) DetailLine(if (current) "Rest in den Budgets" else "Übrige Ausgaben", m.planVariable, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc)

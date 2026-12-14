@@ -127,4 +127,25 @@ class YearPlanTest {
         val rest = YearPlan.budgetRest(mapOf(6L to 50_000L, 7L to 80_000L), LocalDate.of(2027, 1, 22), LocalDate.of(2027, 2, 21), today, bookings)
         assertEquals(20_000L, rest)
     }
+
+    @Test fun geteilteFixkostenNurMitEigenemAnteil() {
+        // B53: Miete 2000, Yannic bezahlt alles, 35 % kommen zurück
+        val shared = rent.copy(amount = 200_000, sharePct = 65, categoryId = 7)
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4,
+            fixed = listOf(shared), variable = 0, btcPerMonth = 0)
+        val today = LocalDate.of(2027, 1, 10)
+        // Kommende Monate: nur der eigene Anteil
+        assertEquals(130_000L, YearPlan.compute(2027, today, emptyList(), plan)[3].planFixed)
+        assertEquals(130_000L, FixedSchedule.ownTotalIn(listOf(shared), YearMonth.of(2027, 4)))
+        // Laufender Monat, voll bezahlt, Rückzahlung fehlt noch: erscheint als erwartete Rückzahlung
+        val paid = YearPlan.Booking(LocalDate.of(2027, 1, 1).toEpochDay(), false, 200_000, categoryId = 7)
+        val r = YearPlan.rest(plan, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), today, listOf(paid))
+        assertEquals(listOf(YearPlan.REFUND_LABEL to -70_000L), r.fixedItems.map { it.first to it.second })
+        // Rückzahlung gebucht (Rückerstattung = negative Ausgabe): nichts mehr offen
+        val back = YearPlan.Booking(LocalDate.of(2027, 1, 3).toEpochDay(), false, -70_000, categoryId = 9)
+        assertEquals(0, YearPlan.rest(plan, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), today, listOf(paid, back)).fixedItems.size)
+        // Noch nicht bezahlt: offen mit dem eigenen Anteil
+        val open = YearPlan.rest(plan, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), LocalDate.of(2026, 12, 30), emptyList())
+        assertEquals(130_000L, open.fixed)
+    }
 }
