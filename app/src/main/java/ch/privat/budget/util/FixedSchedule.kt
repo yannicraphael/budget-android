@@ -42,4 +42,7 @@ object FixedSchedule {
     }
 
     fun totalIn(list: List<FixedCost>, m: YearMonth): Long = list.sumOf { amountIn(it, m) }
+
+    /** Planung (B53): nur der eigene Anteil an geteilten Fixkosten */
+    fun ownTotalIn(list: List<FixedCost>, m: YearMonth): Long = list.sumOf { it.own(amountIn(it, m)) }
 }

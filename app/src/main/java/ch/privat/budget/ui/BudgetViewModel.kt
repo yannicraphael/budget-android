@@ -353,7 +353,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val btcPerMonth = btcMonthly ?: weekly?.let { Projection.weeklyToMonthly(it) } ?: 0
         // Abgelaufene befristete Fixkosten zählen nicht mehr
         val activeFixed = fixed.filter { it.activeIn(now) }
-        val fixedPerMonth = activeFixed.sumOf { it.perMonth }
+        val fixedPerMonth = activeFixed.sumOf { it.ownPerMonth }
         // Durchschnittslohn (B22): letzte bis 3 Monate, in denen ein Lohn gebucht ist
         val lohnCat = salaryCategoryId(map, st.allCategories)
         val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
@@ -401,7 +401,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             restCash = monthRest.cash, restBtc = monthRest.btc,
             salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
-            fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.perMonth to it } },
+            fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.ownPerMonth to it } },
             fixedCosts = fixed,
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             btcSats = st.btcSats, btcPriceNow = base.btcPriceNow,
@@ -562,14 +562,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** nextDue = nächste Zahlung als Dauerauftrag (null = keine Erinnerung) */
-    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null, standingOrder: Boolean = false) {
+    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null, standingOrder: Boolean = false, sharePct: Int = 100) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty() || amount <= 0) return@launch
             val f = FixedCost(
                 id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
                 dueDay = nextDue?.dayOfMonth, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
-                standingOrder = standingOrder,
+                standingOrder = standingOrder, sharePct = sharePct.coerceIn(1, 100),
             )
             if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
         }
