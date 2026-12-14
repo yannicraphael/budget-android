@@ -188,10 +188,17 @@ data class FixedCost(
      * Gebucht und abgehakt wird der volle Betrag, geplant (Mein Plan, Jahresübersicht, Projektion) nur der eigene Anteil.
      */
     @androidx.room.ColumnInfo(defaultValue = "100") val sharePct: Int = 100,
+    /** DB-Version 14 (Yannics Wunsch): Mein Anteil als fester CHF-Betrag pro Zahlung (Rappen), statt Prozent. null = Prozent gilt. */
+    val shareAmount: Long? = null,
 ) {
-    /** Eigener Anteil an einem Betrag */
-    fun own(a: Long): Long = if (sharePct in 1..99) a * sharePct / 100 else a
-    val shared: Boolean get() = sharePct in 1..99
+    private val shareChf: Boolean get() = shareAmount != null && shareAmount > 0 && shareAmount < amount
+    /** Eigener Anteil an einem Betrag (CHF-Anteil wird im Verhältnis zum Betrag pro Zahlung umgerechnet) */
+    fun own(a: Long): Long = when {
+        shareChf -> a * shareAmount!! / amount
+        shareAmount == null && sharePct in 1..99 -> a * sharePct / 100
+        else -> a
+    }
+    val shared: Boolean get() = shareChf || (shareAmount == null && sharePct in 1..99)
 
     /** Tatsächlicher Zahltag zu einem Termin (Daueraufträge am Wochenende am Freitag davor) */
     fun payDate(nominal: java.time.LocalDate): java.time.LocalDate =

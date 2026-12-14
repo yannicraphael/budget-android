@@ -438,9 +438,7 @@ private fun DueRow(
             Column(Modifier.weight(1f)) {
                 Text(d.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    d.date.format(dueDateFmt) +
-                        (if (btc) " · Betrag und Menge aus deiner Kauf-App" else if (d.amount == 0L) " · eingegangenen Betrag eintragen" else "") +
-                        (if (d.more > 0) " · danach noch ${d.more} weitere" else ""),
+                    d.date.format(dueDateFmt) + (if (d.more > 0) "\nDanach noch ${d.more} weitere" else ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -475,7 +473,7 @@ private fun GoalDueRow(
             Column(Modifier.weight(1f)) {
                 Text(d.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    if (d.amount > 0) "Nach dem Lohn · so erreichst du dein Ziel rechtzeitig" else "Nach dem Lohn · Betrag selbst wählen",
+                    "Nach dem Lohn",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -536,7 +534,7 @@ private fun YearReviewCard(r: ch.privat.budget.util.YearReview.Result, onDismiss
                 r.prevSaved?.let { p -> "${r.year - 1}: " + fmt(p) + (r.prevRate?.let { " ($it %)" } ?: "") },
                 if (r.months < 12) "erfasst ab " + Dates.month(java.time.YearMonth.of(r.year, 13 - r.months)).substringBefore(" ") else null,
             )
-            if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = muted)
+            if (parts.isNotEmpty()) Text(parts.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = muted)
             Spacer(Modifier.height(10.dp))
             YearLine("Einnahmen", "+" + fmt(r.income, withCurrency = false))
             YearLine("Ausgaben", "-" + fmt(r.expenses, withCurrency = false))

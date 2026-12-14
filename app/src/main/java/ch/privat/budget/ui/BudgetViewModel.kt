@@ -562,7 +562,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** nextDue = nächste Zahlung als Dauerauftrag (null = keine Erinnerung) */
-    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null, standingOrder: Boolean = false, sharePct: Int = 100) {
+    fun saveFixedCost(id: Long?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth? = null, standingOrder: Boolean = false, sharePct: Int = 100, shareAmount: Long? = null) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty() || amount <= 0) return@launch
@@ -570,6 +570,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
                 dueDay = nextDue?.dayOfMonth, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
                 standingOrder = standingOrder, sharePct = sharePct.coerceIn(1, 100),
+                shareAmount = shareAmount?.takeIf { it in 1 until amount },
             )
             if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
         }
