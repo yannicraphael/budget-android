@@ -190,7 +190,7 @@ return`<button class="bk" data-${bt?"x":"b"}="${b.id}"><span class="t"><b>${esc(
 let freeOpen=false;
 // B25: frei bis zum Lohn, gleiche Regeln wie in der App
 function free(){if(!db.salDay)return null;const t=today(),n=new Date(),y=n.getFullYear(),m=n.getMonth();let pay=salDate(y,m,db.salDay);if(pay<=t)pay=salDate(y,m+1,db.salDay);
- let fix=0,fc=0;db.fixed.forEach(x=>{if(!x.day||!x.next)return;let d=x.next,g=0;while(payD(x,d)<pay&&(!x.end||d.slice(0,7)<=x.end)&&g<24){fix+=x.amount;fc++;g++;d=nextDue(d,x.iv,x.day)}});
+ let fix=0,fc=0;db.fixed.forEach(x=>{if(!x.day||!x.next)return;let d=x.next,g=0;while(payD(x,d)<pay&&(!x.end||d.slice(0,7)<=x.end)&&g<24){fix+=own(x,x.amount);fc++;g++;d=nextDue(d,x.iv,x.day)}});
  let bc=0;const amt=bpTransfers().length?0:db.btcW??(db.btc.filter(b=>!b.sale).sort((a,b)=>b.date.localeCompare(a.date))[0]||{}).chf;if(db.btcDay&&amt){const lo=new Date();lo.setDate(lo.getDate()-28);let d=db.btcDone?pdl(db.btcDone):pdl(t);if(db.btcDone)d.setDate(d.getDate()+1);if(d<lo)d=lo;while(iso(d)<pay){if((d.getDay()||7)===db.btcDay)bc++;d.setDate(d.getDate()+1)}}
  const res=db.goals.reduce((s,g)=>s+g.saved,0),days=Math.max(1,Math.round((pdl(pay)-pdl(t))/864e5));return{pay,fix,fc,btc:bc*(amt||0),bc,res,days,free:balance()-bpRest()-fix-bc*(amt||0)-res}}
 // B26: Rückblick auf den Vormonat (Testversion: immer sichtbar, bis «Erledigt»; in der App in den ersten 10 Tagen)
