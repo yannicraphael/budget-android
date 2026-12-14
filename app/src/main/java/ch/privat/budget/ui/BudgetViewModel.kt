@@ -931,17 +931,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Kategorien und Budgets ----------
 
-    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false) {
+    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false, icon: String? = null) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty()) return@launch
             val b = if (kind == BookingKind.EXPENSE) budget?.takeIf { it > 0 } else null
             val y = b != null && yearly
             if (id == null) {
-                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y))
+                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y, icon = icon))
             } else {
                 val old = db.categories().get(id) ?: return@launch
-                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y))
+                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y, icon = icon ?: old.icon))
             }
         }
     }

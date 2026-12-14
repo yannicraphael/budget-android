@@ -39,6 +39,8 @@ data class Category(
     val monthlyBudget: Long? = null,
     /** Jahresbudget (DB-Version 11, Yannics Wunsch): gilt vom 1.1. bis 31.12., in der Planung ein Zwölftel pro Monat */
     @androidx.room.ColumnInfo(defaultValue = "0") val budgetYearly: Boolean = false,
+    /** Gewähltes Symbol (DB-Version 13, Schlüssel aus ui/CategoryIcons), null = aus dem Namen erraten. Nur auf der Buchungsseite sichtbar. */
+    val icon: String? = null,
 ) {
     /** Budget-Anteil pro Monat für Planung und Prognosen */
     val budgetPerMonth: Long get() = (monthlyBudget ?: 0).let { if (budgetYearly) it / 12 else it }

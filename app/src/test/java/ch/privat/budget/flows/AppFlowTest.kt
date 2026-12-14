@@ -281,7 +281,8 @@ class AppFlowTest {
             waitFor("CHF 5'112.60 gespart im $monthName")
             tab("Buchungen")
             waitFor("Bitcoin-Kauf")
-            waitFor("+5'200.00 · -87.40")
+            waitFor("+5'200.00 Einnahmen")
+            waitFor("100.00 in Bitcoin", substring = true)
         }
         step("Buchung ändern") {
             booking("20", "Diverses", "Testnotiz")
@@ -374,7 +375,7 @@ class AppFlowTest {
             vm().saveBooking(null, "EXPENSE", 99_000, java.time.LocalDate.now().plusDays(20), food.id, "Steuern Test")
             tab("Buchungen")
             waitFor("Steuern Test", substring = true)
-            waitFor("Vorerfasst · ", substring = true)
+            waitFor("Vorerfasst")
             assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
             assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
         }
