@@ -211,7 +211,7 @@ private fun CategoryDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CategoryIconBox(current.vector, selected = false)
-                    Text("Symbol in den Buchungen", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    Text("Symbol", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     Text(if (showIcons) "Fertig" else "Ändern", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
                 if (showIcons) {
