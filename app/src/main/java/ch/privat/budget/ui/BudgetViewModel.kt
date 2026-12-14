@@ -1036,8 +1036,29 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 btcAmount = set[SettingKeys.BTC_WEEKLY]?.toLongOrNull() ?: st.lastBtcAmount,
                 reserved = goals.sumOf { it.saved },
                 planned = st.entries.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
+                refundDue = refundDue(st, fixed, now),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * B53: Für geteilte Fixkosten, die im laufenden Lohnmonat schon voll bezahlt sind, fehlt noch die Rückzahlung.
+     * Eine Überweisung für mehrere Fixkosten zusammen reicht: verglichen wird die Summe aller Rückerstattungen im Lohnmonat.
+     */
+    private fun refundDue(st: UiState, fixed: List<FixedCost>, now: LocalDate): Long {
+        if (fixed.none { it.shared }) return 0
+        val period = st.pay.of(now.toEpochDay())
+        val from = st.pay.start(period)
+        val to = st.pay.end(period)
+        val inPeriod = st.entries.filter { it.date in from.toEpochDay()..now.toEpochDay() }
+        val items = ch.privat.budget.util.FixedMonth.items(
+            fixed, period, from, to,
+            inPeriod.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+            now,
+        )
+        val expected = items.filter { it.status == ch.privat.budget.util.FixedMonth.Status.PAID && it.cost.shared }.sumOf { it.amount - it.cost.own(it.amount) }
+        val refunded = inPeriod.filter { it.isRefund }.sumOf { it.amount }
+        return (expected - refunded).coerceAtLeast(0)
+    }
 
     // ---------- Monatsrückblick (B26) ----------
 

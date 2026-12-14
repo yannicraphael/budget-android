@@ -22,6 +22,8 @@ object FreeToSpend {
         /** Schon erfasste Ausgaben mit Datum nach heute und vor dem Lohn (z. B. Steuerzahlung per Monatsende) */
         val planned: Long = 0,
         val plannedCount: Int = 0,
+        /** B53: Rückzahlung für schon bezahlte geteilte Fixkosten, die noch nicht gebucht ist */
+        val refund: Long = 0,
         val free: Long,
         /** Tage bis zum Lohn, mindestens 1 */
         val days: Long,
@@ -47,6 +49,8 @@ object FreeToSpend {
         reserved: Long,
         /** Vorerfasste Abgänge: Datum und Betrag (positiv). Sie zählen noch nicht im Saldo von heute. */
         planned: List<Pair<LocalDate, Long>> = emptyList(),
+        /** B53: noch ausstehende Rückzahlung für bezahlte geteilte Fixkosten (kommt wenige Tage nach dem Lohn) */
+        refundDue: Long = 0,
     ): Result {
         val payday = nextPayday(today, salaryDay)
         var fixedSum = 0L
@@ -56,7 +60,8 @@ object FreeToSpend {
             var d = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@forEach
             var guard = 0
             while (f.payDate(d).isBefore(payday) && f.activeIn(YearMonth.from(d)) && guard < 24) {
-                fixedSum += f.amount; fixedCount++; guard++
+                // Geteilte Fixkosten nur mit dem eigenen Anteil (Yannic: die Rückzahlung kommt nur wenige Tage später)
+                fixedSum += f.own(f.amount); fixedCount++; guard++
                 d = Recurring.nextDue(d, day, f.intervalMonths)
             }
         }
@@ -76,8 +81,8 @@ object FreeToSpend {
         val days = ChronoUnit.DAYS.between(today, payday).coerceAtLeast(1)
         return Result(
             payday = payday, fixed = fixedSum, fixedCount = fixedCount, btc = btcSum, btcCount = btcCount,
-            reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size,
-            free = balance - fixedSum - btcSum - reserved - plannedSum, days = days,
+            reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refundDue.coerceAtLeast(0),
+            free = balance - fixedSum - btcSum - reserved - plannedSum + refundDue.coerceAtLeast(0), days = days,
         )
     }
 

@@ -591,6 +591,7 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
             if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
             if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
             if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
+            if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
             if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
                 Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
             }
@@ -685,12 +686,12 @@ private fun ReviewCard(
 }
 
 @Composable
-private fun FreeLine(label: String, amount: Long) {
+private fun FreeLine(label: String, amount: Long, sign: String = "-") {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Text("-" + fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(sign + fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }
 

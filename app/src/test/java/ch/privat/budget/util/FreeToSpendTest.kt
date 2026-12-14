@@ -47,4 +47,14 @@ class FreeToSpendTest {
         assertEquals(1, r.plannedCount)
         assertEquals(380_000L, r.free)
     }
+
+    @Test fun geteilteFixkostenMitEigenemAnteil() {
+        // B53: Miete 2000, mein Anteil 65 %; schon bezahlte Miete: Rückzahlung 700 noch offen
+        val rent = FixedCost(id = 1, name = "Miete", amount = 200_000, intervalMonths = 1, categoryId = null,
+            dueDay = 15, nextDue = LocalDate.of(2026, 12, 15).toEpochDay(), sharePct = 65)
+        val r = FreeToSpend.compute(LocalDate.of(2026, 12, 12), 300_000, 22, listOf(rent), null, null, null, 0, refundDue = 70_000)
+        assertEquals(130_000L, r.fixed)
+        assertEquals(70_000L, r.refund)
+        assertEquals(300_000L - 130_000 + 70_000, r.free)
+    }
 }
