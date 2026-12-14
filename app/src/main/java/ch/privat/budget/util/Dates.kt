@@ -20,6 +20,23 @@ object Dates {
         else -> if (date.year == today.year) date.format(dayShort) else date.format(day)
     }
 
+    private val weekdayDay = DateTimeFormatter.ofPattern("EEEE, d. MMM", locale)
+    private val dayMonthFmt = DateTimeFormatter.ofPattern("d. MMM", locale)
+
+    /** Tagesüberschrift in den Buchungen: «Heute, 14. Dez.», «Gestern, 13. Dez.», «Freitag, 11. Dez.» */
+    fun dayHeader(date: LocalDate, today: LocalDate = LocalDate.now()): String {
+        val dm = date.format(dayMonthFmt)
+        return when (date) {
+            today -> "Heute, $dm"
+            today.minusDays(1) -> "Gestern, $dm"
+            else -> date.format(weekdayDay) + if (date.year != today.year) " " + date.year else ""
+        }
+    }
+
+    /** «31. Dez.» (im laufenden Jahr) bzw. «3. Jan. 2027» */
+    fun dayMonth(date: LocalDate, today: LocalDate = LocalDate.now()): String =
+        date.format(dayMonthFmt) + if (date.year != today.year) " " + date.year else ""
+
     fun month(ym: YearMonth): String =
         ym.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.uppercase() } + " " + ym.year
 }

@@ -17,4 +17,6 @@ val Ink = Color(0xFF14213D)
 val InkMuted = Color(0xFF5B6478)
 val Line = Color(0xFFEEF0F3)
 val Positive = Color(0xFF1F7A4D)
+val PositiveOnNavy = Color(0xFF8FD3AE) // Einnahmen auf Nachtblau
+val IconField = Color(0xFFF0F2F6)     // Feld hinter Kategorie-Symbolen
 val Negative = Color(0xFFB4533A)

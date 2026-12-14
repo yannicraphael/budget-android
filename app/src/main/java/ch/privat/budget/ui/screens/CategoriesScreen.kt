@@ -1,8 +1,14 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -101,7 +107,7 @@ fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
             category = editing,
             kind = editing?.kind ?: kind,
             onDismiss = { creating = false; editing = null },
-            onSave = { name, budget, yearly -> vm.saveCategory(editing?.id, name, editing?.kind ?: kind, budget, yearly) },
+            onSave = { name, budget, yearly, icon -> vm.saveCategory(editing?.id, name, editing?.kind ?: kind, budget, yearly, icon) },
             onToggleHidden = editing?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
         )
     }
@@ -147,7 +153,7 @@ private fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, Long?, Boolean) -> Unit,
+    onSave: (String, Long?, Boolean, String?) -> Unit,
     onToggleHidden: (() -> Unit)?,
 ) {
     var name by remember { mutableStateOf(category?.name ?: "") }
@@ -155,11 +161,14 @@ private fun CategoryDialog(
     val budget = if (budgetText.isBlank()) null else Money.parse(budgetText)?.takeIf { it >= 0 }
     val budgetInvalid = budgetText.isNotBlank() && budget == null
     var yearly by remember { mutableStateOf(category?.budgetYearly ?: false) }
+    // Symbol (nur auf der Buchungsseite sichtbar): gewähltes oder aus dem Namen erraten
+    var iconKey by remember { mutableStateOf(category?.icon) }
+    var showIcons by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -196,6 +205,27 @@ private fun CategoryDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
+                val current = ch.privat.budget.ui.CategoryIcons.forCategory(name, iconKey)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { showIcons = !showIcons }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CategoryIconBox(current.vector, selected = false)
+                    Text("Symbol in den Buchungen", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    Text(if (showIcons) "Fertig" else "Ändern", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                if (showIcons) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ch.privat.budget.ui.CategoryIcons.all.forEach { item ->
+                            Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { iconKey = item.key }) {
+                                CategoryIconBox(item.vector, selected = item.key == current.key, label = item.label)
+                            }
+                        }
+                    }
+                }
                 if (onToggleHidden != null && category != null) {
                     TextButton(onClick = { onToggleHidden(); onDismiss() }) {
                         Text(if (category.archived) "Wieder einblenden" else "Ausblenden (alte Buchungen bleiben erhalten)")
@@ -206,9 +236,21 @@ private fun CategoryDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && !budgetInvalid,
-                onClick = { onSave(name, budget, yearly); onDismiss() },
+                onClick = { onSave(name, budget, yearly, iconKey); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+}
+
+/** Symbol im hellgrauen Feld (wie in der Buchungsliste), ausgewählt mit nachtblauem Rand. */
+@Composable
+fun CategoryIconBox(vector: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, label: String? = null) {
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ch.privat.budget.ui.theme.IconField)
+            .then(if (selected) Modifier.border(1.5.dp, ch.privat.budget.ui.theme.Navy, RoundedCornerShape(12.dp)) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(vector, contentDescription = label, tint = ch.privat.budget.ui.theme.Navy, modifier = Modifier.size(20.dp))
+    }
 }
