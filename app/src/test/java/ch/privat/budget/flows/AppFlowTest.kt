@@ -374,8 +374,14 @@ class AppFlowTest {
             rule.waitForIdle()
             val before = vm().state.value.balance
             val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
-            vm().saveBooking(null, "EXPENSE", 99_000, java.time.LocalDate.now().plusDays(20), food.id, "Steuern Test")
+            val due = java.time.LocalDate.now().plusDays(20)
+            vm().saveBooking(null, "EXPENSE", 99_000, due, food.id, "Steuern Test")
             tab("Buchungen")
+            // Vorerfasstes steht im Monat seines Datums
+            if (java.time.YearMonth.from(due) != java.time.YearMonth.now()) {
+                rule.onAllNodes(hasContentDescription("Nächster Monat")).onFirst().performClick()
+                rule.waitForIdle()
+            }
             waitFor("Steuern Test", substring = true)
             waitFor("Vorerfasst")
             assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)

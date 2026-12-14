@@ -95,10 +95,11 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
     val today = LocalDate.now()
     val todayDay = today.toEpochDay()
     val thisMonth = YearMonth.from(today)
-    // Monate von der ersten Buchung bis heute (vorerfasste Buchungen stehen oben im laufenden Monat)
+    // Monate von der ersten Buchung bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Vorerfasstes im Monat seines Datums)
     val firstMonth = state.entries.minOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtMost(thisMonth) ?: thisMonth
+    val lastMonth = state.entries.maxOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtLeast(thisMonth) ?: thisMonth
     var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
-    val month = YearMonth.parse(monthText).coerceIn(firstMonth, thisMonth)
+    val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
 
     Column(Modifier.fillMaxSize().background(Navy)) {
@@ -122,17 +123,18 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                         Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
                     }
                     Text(Dates.month(month), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < thisMonth, modifier = Modifier.offset(x = 12.dp)) {
-                        Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < thisMonth) Color.White else NavyLine)
+                    IconButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < lastMonth, modifier = Modifier.offset(x = 12.dp)) {
+                        Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < lastMonth) Color.White else NavyLine)
                     }
                 }
                 // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
-                val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && it.date <= todayDay }
+                val future = month > thisMonth
+                val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
                 val inc = inMonth.filter { it.type != EntryType.BTC && it.signed > 0 }.sumOf { it.signed }
                 val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.signed }
                 Spacer(Modifier.height(6.dp))
-                Text(if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(4.dp))
                 FitText(ch.privat.budget.ui.amountText(hide, exp), style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(8.dp))
@@ -186,7 +188,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                     return@Column
                 }
             } else {
-                shown = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month || (month == thisMonth && it.date > todayDay) }
+                shown = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
             }
             val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
             val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
