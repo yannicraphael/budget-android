@@ -205,49 +205,58 @@ fun SavingsScreen(
 
         GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod)
 
-        // Budgets
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("Budgets", Modifier.weight(1f))
-            TextButton(onClick = onEditCategories, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Bearbeiten") }
+        // Budgets: Monats- und Jahresbudgets je als eigener Block (Yannic: Jahresbudgets gingen im gemeinsamen Block unter)
+        @Composable
+        fun budgetHeader(title: String, edit: Boolean) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(title, Modifier.weight(1f))
+                if (edit) TextButton(onClick = onEditCategories, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Bearbeiten") }
+            }
         }
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-            if (budgeted.isEmpty()) {
-                Column(Modifier.padding(20.dp)) {
+        @Composable
+        fun budgetCard(content: @Composable () -> Unit) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = CardShape,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) { Column(Modifier.padding(vertical = 8.dp)) { content() } }
+        }
+        if (budgeted.isEmpty()) {
+            budgetHeader("Budgets", true)
+            budgetCard {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text("Noch keine Budgets", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Lege fest, wie viel du pro Monat z. B. für Lebensmittel oder Restaurant ausgeben willst. Hier siehst du dann, wie viel noch übrig ist.",
+                        "Lege fest, wie viel du pro Monat oder pro Jahr z. B. für Lebensmittel oder Restaurant ausgeben willst.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = onEditCategories) { Text("Budgets festlegen") }
                 }
-            } else {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    if (monthBudgets.size > 1) {
-                        val totalBudget = monthBudgets.sumOf { budgetOf(it) }
-                        val totalSpent = monthBudgets.sumOf { spentByCategory[it.id] ?: 0 }
-                        BudgetRow("Alle Monatsbudgets", totalSpent, totalBudget, bold = true)
-                        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                    monthBudgets.forEach { c ->
-                        BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c)) { onOpenCategory(c.id) }
-                    }
-                    if (yearBudgets.isNotEmpty()) {
-                        if (monthBudgets.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            "Jahresbudgets $budgetYear", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                        )
-                        yearBudgets.forEach { c ->
-                            BudgetRow(c.name, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true) { onOpenCategory(c.id) }
-                        }
-                    }
+            }
+        }
+        if (monthBudgets.isNotEmpty()) {
+            budgetHeader("Monatsbudgets", true)
+            budgetCard {
+                if (monthBudgets.size > 1) {
+                    BudgetRow("Alle Monatsbudgets", monthBudgets.sumOf { spentByCategory[it.id] ?: 0 }, monthBudgets.sumOf { budgetOf(it) }, bold = true)
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                monthBudgets.forEach { c ->
+                    BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c)) { onOpenCategory(c.id) }
+                }
+            }
+        }
+        if (yearBudgets.isNotEmpty()) {
+            budgetHeader("Jahresbudgets $budgetYear", monthBudgets.isEmpty())
+            budgetCard {
+                if (yearBudgets.size > 1) {
+                    BudgetRow("Alle Jahresbudgets", yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true)
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                yearBudgets.forEach { c ->
+                    BudgetRow(c.name, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true) { onOpenCategory(c.id) }
                 }
             }
         }
@@ -401,7 +410,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
         Spacer(Modifier.height(4.dp))
         Text(
             (if (left >= 0) "Noch " + ch.privat.budget.ui.money(left) + (if (yearly) " übrig bis Ende Jahr" else " übrig") else ch.privat.budget.ui.money(-left) + " überschritten") +
-                (if (fromPlan) " · Fixkosten aus Mein Plan" else ""),
+                (if (fromPlan) "\nFixkosten aus Mein Plan" else ""),
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )

@@ -118,10 +118,10 @@ fun PlanScreen(
                 AssumptionRow(
                     "Monatslohn netto",
                     listOfNotNull(
+                        plan.salaryDay?.let { "Lohntag $it." } ?: "Kein Lohntag",
+                        if (plan.salary13) "Mit 13. Lohn" else "Ohne 13. Lohn",
                         if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
-                        if (plan.salary13) "mit 13. Lohn" else "ohne 13. Lohn",
-                        plan.salaryDay?.let { "Lohntag $it." } ?: "kein Lohntag",
-                    ).joinToString(" · "),
+                    ).joinToString("\n"),
                     plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.money(it, withCurrency = false) } ?: "eintragen",
                     { editSalary = true },
                     warning = if (plan.salaryDay == null && plan.ready) "Lohntag fehlt: nötig für «Frei bis zum Lohn»" else null,
@@ -130,10 +130,10 @@ fun PlanScreen(
                 AssumptionRow(
                     "Bonus",
                     when {
-                        !plan.bonusOn -> "nicht eingerechnet, tippe zum Einschalten"
-                        plan.bonusOverride != null -> "jährlich im " + monthName(plan.bonusMonth) + ", eigener Wert"
-                        plan.bonusAverage != null -> "jährlich im " + monthName(plan.bonusMonth) + ", Durchschnitt deiner Boni"
-                        else -> "noch kein Bonus gebucht, bitte Betrag eintragen"
+                        !plan.bonusOn -> "Nicht eingerechnet"
+                        plan.bonusOverride != null -> "Jährlich im " + monthName(plan.bonusMonth)
+                        plan.bonusAverage != null -> "Jährlich im " + monthName(plan.bonusMonth) + "\nDurchschnitt deiner Boni"
+                        else -> "Noch kein Bonus gebucht"
                     },
                     if (plan.bonusOn && plan.effectiveBonus > 0) "+" + ch.privat.budget.ui.money(plan.effectiveBonus, withCurrency = false) + " / Jahr" else "–",
                     { editBonus = true },
@@ -146,8 +146,7 @@ fun PlanScreen(
             }
             if (missing > 0) {
                 Text(
-                    (if (missing == 1) "1 Fixkost hat" else "$missing Fixkosten haben") + " keinen Termin. Tippe darauf und wähle die nächste Zahlung. " +
-                        "Sonst verteilt die Jahresübersicht sie gleichmässig, und «Frei bis zum Lohn» zählt sie nicht.",
+                    (if (missing == 1) "1 Fixkost hat" else "$missing Fixkosten haben") + " keinen Termin. Tippe darauf und wähle die nächste Zahlung.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 )
@@ -171,17 +170,17 @@ fun PlanScreen(
                 // Fehlende Termine zuerst, beendete zuletzt
                 plan.fixedCosts.sortedWith(compareBy<FixedCost>({ !it.missingDate(now) }, { !it.activeIn(now) })).forEachIndexed { i, f ->
                     if (i > 0) RowDivider()
-                    val cat = state.allCategories.firstOrNull { it.id == f.categoryId }?.name
+                    // Yannic: Betrag und nächste Zahlung je auf eigener Zeile, ohne Kategorie und Zahlungsart
                     AssumptionRow(
                         f.name,
                         listOfNotNull(
                             ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths),
-                            f.takeIf { it.shared }?.let { "mein Anteil " + (it.shareAmount?.let { a -> ch.privat.budget.ui.money(a) } ?: "${it.sharePct} %") }, cat,
-                            f.end?.let { e -> if (f.activeIn(now)) "bis " + Dates.month(e) else "beendet" },
+                            f.takeIf { it.shared }?.let { "Mein Anteil " + (it.shareAmount?.let { a -> ch.privat.budget.ui.money(a) } ?: "${it.sharePct} %") },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
-                                "nächste " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate) + if (f.standingOrder) " (Dauerauftrag)" else " (Karte)"
+                                "Nächste Zahlung " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate)
                             },
-                        ).joinToString(" · "),
+                            f.end?.let { e -> if (f.activeIn(now)) "Läuft bis " + Dates.month(e) else "Beendet" },
+                        ).joinToString("\n"),
                         "-" + ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false),
                         { editFixed = f; askDate = f.missingDate(now) },
                         warning = if (f.missingDate(now)) "Termin fehlt" else null,
@@ -201,9 +200,9 @@ fun PlanScreen(
                 AssumptionRow(
                     "Übrige Ausgaben",
                     when {
-                        plan.variableOverride != null -> "pro Monat · deine Reserve"
-                        plan.variableEstimate != null -> "pro Monat · Summe deiner Budgets, tippe für eigene Reserve"
-                        else -> "pro Monat · lege Budgets fest oder tippe für eine Reserve"
+                        plan.variableOverride != null -> "Deine Reserve pro Monat"
+                        plan.variableEstimate != null -> "Summe deiner Budgets pro Monat"
+                        else -> "Budgets festlegen oder Reserve eintragen"
                     },
                     "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false),
                     { editVariable = true },
@@ -211,10 +210,10 @@ fun PlanScreen(
                 RowDivider()
                 AssumptionRow(
                     "Bitcoin-Sparplan",
-                    if (plan.btcMonthly != null) "Dauerauftrag am Lohntag" + (plan.btcMonthlyFrom?.let { ", ab " + ch.privat.budget.util.Dates.long(it) } ?: "")
-                    else if (plan.btcPerMonth > 0) "wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
-                        (if (plan.btcWeeklyOwn) ", eigener Wert" else ", wie dein letzter Kauf")
-                    else "kein Sparplan, tippe und trag deinen wöchentlichen Betrag ein",
+                    if (plan.btcMonthly != null) "Dauerauftrag am Lohntag" + (plan.btcMonthlyFrom?.let { "\nAb " + ch.privat.budget.util.Dates.long(it) } ?: "")
+                    else if (plan.btcPerMonth > 0) "Wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
+                        (if (plan.btcWeeklyOwn) "" else "\nWie dein letzter Kauf")
+                    else "Kein Sparplan",
                     if (plan.btcPerMonth > 0) ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false) + " / Mt." else "–",
                     { editBtc = true },
                 )
@@ -227,7 +226,7 @@ fun PlanScreen(
                 AssumptionRow(
                     "Sparziel pro Monat",
                     when {
-                        target == null -> "kein Ziel, tippe für eine Sparquote oder einen Betrag"
+                        target == null -> "Kein Ziel"
                         !plan.ready || planCheck == null -> if (target.percent) "Sparquote, gemessen an deinen Einnahmen" else "fester Betrag pro Monat"
                         planCheck.reached -> "dein Plan erreicht das Ziel"
                         else -> "deinem Plan fehlen " + ch.privat.budget.ui.money(planCheck.missing) + " pro Monat"

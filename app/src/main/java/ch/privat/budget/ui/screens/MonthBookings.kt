@@ -94,9 +94,11 @@ fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?,
                 val income = shown.filter { it.signed > 0 }.sumOf { it.signed }
                 val out = -shown.filter { it.signed < 0 }.sumOf { it.signed }
                 Text(
-                    (if (byPay && month != null) state.pay.label(month) + " · " else "") +
-                    (if (shown.size == 1) "1 Buchung" else "${shown.size} Buchungen") +
-                        (if (income > 0) " · Ein " + money(income) else "") + (if (out > 0) " · Aus " + money(out) else ""),
+                    listOfNotNull(
+                        if (byPay && month != null) state.pay.label(month) else null,
+                        if (shown.size == 1) "1 Buchung" else "${shown.size} Buchungen",
+                        listOfNotNull(if (income > 0) "Ein " + money(income) else null, if (out > 0) "Aus " + money(out) else null).joinToString("   ").ifEmpty { null },
+                    ).joinToString("\n"),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
                 )
