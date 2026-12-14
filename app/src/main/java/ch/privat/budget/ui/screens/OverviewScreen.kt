@@ -284,7 +284,7 @@ private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, m
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(48.dp).border(BorderStroke(1.dp, NavyLine), CircleShape), contentAlignment = Alignment.Center) {
-            if (colored) Icon(icon, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(28.dp))
+            if (colored) Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
             else Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(8.dp))

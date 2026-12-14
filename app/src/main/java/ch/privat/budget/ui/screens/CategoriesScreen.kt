@@ -251,8 +251,8 @@ fun CategoryIconBox(vector: androidx.compose.ui.graphics.vector.ImageVector, sel
             .then(if (selected) Modifier.border(1.5.dp, ch.privat.budget.ui.theme.Navy, RoundedCornerShape(12.dp)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        // Das Bitcoin-Logo bleibt im Original (orange), alle anderen Symbole in Nachtblau
-        if (vector === ch.privat.budget.ui.AppIcons.BitcoinLogo) Icon(vector, contentDescription = label, tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(24.dp))
+        // Das Bitcoin-Logo ist eine gefüllte Scheibe und braucht etwas mehr Platz
+        if (vector === ch.privat.budget.ui.AppIcons.BitcoinLogo) Icon(vector, contentDescription = label, tint = ch.privat.budget.ui.theme.Navy, modifier = Modifier.size(22.dp))
         else Icon(vector, contentDescription = label, tint = ch.privat.budget.ui.theme.Navy, modifier = Modifier.size(20.dp))
     }
 }
