@@ -60,8 +60,8 @@ data class Entry(
     /** Bitcoin-Menge mit Vorzeichen (Kauf +, Verkauf -) */
     val signedSats: Long get() = if (sale) -sats else sats
     val isBtcBuy: Boolean get() = type == EntryType.BTC && !sale
-    /** B52: Rückerstattung (Einnahme in einer Kategorie «Rückerstattung…») mindert die Ausgaben statt die Einnahmen zu erhöhen */
-    val isRefund: Boolean get() = type == EntryType.INCOME && title.contains("rückerstatt", ignoreCase = true)
+    /** B52: Rückerstattung (Einnahme in einer Kategorie «Rückerstattung…» oder «Anteil…») mindert die Ausgaben statt die Einnahmen zu erhöhen */
+    val isRefund: Boolean get() = type == EntryType.INCOME && ch.privat.budget.util.Refund.isRefundCategory(title)
     /** Einnahme fürs Sparen (ohne Rückerstattungen) */
     val savingsIncome: Long get() = if (type == EntryType.INCOME && !isRefund) amount else 0
     /** Ausgabe fürs Sparen (Rückerstattungen negativ) */

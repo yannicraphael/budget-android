@@ -128,6 +128,13 @@ private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    } else if (ch.privat.budget.util.Refund.isRefundCategory(c.name)) {
+                        Text(
+                            "Rückzahlung",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            softWrap = false,
+                        )
                     }
                 }
             }
@@ -159,6 +166,14 @@ private fun CategoryDialog(
                     label = { Text("Name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    supportingText = if (kind != BookingKind.EXPENSE) {
+                        {
+                            Text(
+                                if (ch.privat.budget.util.Refund.isRefundCategory(name)) "Zählt als Rückzahlung: mindert deine Ausgaben"
+                                else "Beginnt der Name mit «Anteil» oder enthält er «Rückerstattung», zählt das Geld als Rückzahlung"
+                            )
+                        }
+                    } else null,
                 )
                 if (kind == BookingKind.EXPENSE) {
                     // Monats- oder Jahresbudget (Yannics Wunsch): Jahr für Unregelmässiges wie Ferien oder Kleider

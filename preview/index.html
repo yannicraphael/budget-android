@@ -172,7 +172,7 @@ const sample=()=>{const x=sample0();x.next=13;return x};
 let db;try{db=JSON.parse(localStorage.getItem(KEY));if(!db){const o=JSON.parse(localStorage.getItem(OLDKEY));db=o?{salary:null,s13:false,varOv:null,nextFix:1,fixed:[],...o}:sample()}}catch(e){db=sample()}db.goals??=[];db.favs??=[];db.nextGoal??=1;db.nextFav??=1;
 const bfmt=s=>Math.floor(s/1e8)+"."+String(s%1e8).padStart(8,"0");
 const bparse=t=>{t=String(t).trim().replace(",",".");if(!/^\d*(\.\d{0,8})?$/.test(t)||!t||t===".")return null;const[w,f=""]=t.split(".");return(+(w||0))*1e8+ +(f.padEnd(8,"0")||0)};
-const isRef=b=>b.type==="INCOME"&&/rückerstatt/i.test(b.cat||""),sIn=b=>b.type==="INCOME"&&!isRef(b)?b.amount:0,sEx=b=>b.type==="EXPENSE"?b.amount:isRef(b)?-b.amount:0;
+const isRef=b=>b.type==="INCOME"&&/rückerstatt|^\s*anteil/i.test(b.cat||""),sIn=b=>b.type==="INCOME"&&!isRef(b)?b.amount:0,sEx=b=>b.type==="EXPENSE"?b.amount:isRef(b)?-b.amount:0;
 const entries=()=>[...db.bookings.map(b=>({...b,type:b.kind})),...db.btc.map(b=>({id:b.id,type:"BTC",amount:b.chf,date:b.date,cat:b.sale?"Bitcoin-Verkauf":"Bitcoin-Kauf",note:b.note,sats:b.sats,sale:!!b.sale}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
 const op=()=>db.btcOpen||{sats:0,chf:0};
 // Bestand mit Durchschnittskosten wie in der App (F12): ein Verkauf verkleinert den investierten Betrag anteilig
