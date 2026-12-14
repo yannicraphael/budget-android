@@ -175,7 +175,9 @@ class AppFlowTest {
                 end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()
             }
             // Lange Erklärtexte dürfen umbrechen (auch mit Trennstrich); geprüft werden kurze Beschriftungen und Beträge
-            if (r.lineCount > 1 && (text.length <= 40 || words <= 4)) {
+            // Gewollte Zeilenwechsel (\n) zählen nicht: geprüft wird, ob eine einzelne Zeile umbricht
+            val wanted = text.count { it == '\n' } + 1
+            if (r.lineCount > wanted && (text.lines().maxOf { it.length } <= 40 || words <= 4)) {
                 layoutFindings += "$screen | ${if (midWord) "Trennung im Wort" else "Umbruch"} | ${r.lineCount} Zeilen | $text"
             }
         }
