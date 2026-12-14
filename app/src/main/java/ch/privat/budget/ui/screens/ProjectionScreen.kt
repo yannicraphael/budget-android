@@ -616,7 +616,7 @@ internal fun FixedCostDialog(
     current: FixedCost?,
     categories: List<Category>,
     onDismiss: () -> Unit,
-    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?, Boolean, Int) -> Unit,
+    onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?, Boolean, Int, Long?) -> Unit,
     onDelete: (FixedCost) -> Unit,
     /** F13: Termin fehlt -> Datumsauswahl gleich öffnen */
     askDate: Boolean = false,
@@ -630,10 +630,19 @@ internal fun FixedCostDialog(
     var interval by remember { mutableStateOf(current?.intervalMonths ?: 1) }
     var categoryId by remember { mutableStateOf(current?.categoryId) }
     var standingOrder by remember { mutableStateOf(current?.standingOrder ?: false) }
-    var shareText by remember { mutableStateOf(current?.sharePct?.takeIf { it in 1..99 }?.toString() ?: "") }
-    val share = shareText.trim().removeSuffix("%").trim().toIntOrNull()
-    val shareOk = shareText.isBlank() || (share != null && share in 1..100)
+    // Mein Anteil: Prozent oder fester CHF-Betrag (Yannics Wahl)
+    var shareChf by remember { mutableStateOf(current?.shareAmount != null) }
+    var shareText by remember {
+        mutableStateOf(
+            current?.shareAmount?.let { Money.format(it, withCurrency = false) }
+                ?: current?.sharePct?.takeIf { it in 1..99 }?.toString() ?: ""
+        )
+    }
     val amount = Money.parse(text)?.takeIf { it > 0 }
+    val share = shareText.trim().toIntOrNull()
+    val shareRappen = Money.parse(shareText)
+    val shareOk = shareText.isBlank() ||
+        (if (shareChf) shareRappen != null && shareRappen > 0 && (amount == null || shareRappen <= amount) else share != null && share in 1..100)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Fixkosten hinzufügen" else "Fixkosten bearbeiten") },
@@ -647,20 +656,20 @@ internal fun FixedCostDialog(
                 Spacer(Modifier.height(8.dp))
                 AmountField(text, { text = it }, "Betrag pro Zahlung in CHF")
                 // B53: geteilte Kosten (Yannic bezahlt alles, der Rest kommt zurück)
-                OutlinedTextField(
-                    value = shareText, onValueChange = { shareText = it.filter { c -> c.isDigit() }.take(3) },
-                    label = { Text("Mein Anteil in % (freiwillig)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                    isError = !shareOk,
-                    supportingText = {
-                        Text(
-                            if (!shareOk) "Bitte eine Zahl zwischen 1 und 100"
-                            else if (share != null && share < 100 && amount != null) "Du bezahlst " + Money.format(amount) + ", geplant wird mit deinem Anteil " + Money.format(amount * share / 100) + ". Die Rückzahlung buchst du als Einnahme in «Rückerstattung»."
-                            else "Leer = alles deins. Für geteilte Kosten, die du ganz bezahlst, z. B. 65.",
-                        )
-                    },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = shareText,
+                        onValueChange = { v -> shareText = if (shareChf) v.filter { c -> c.isDigit() || c == '.' || c == ',' || c == '\'' }.take(12) else v.filter { c -> c.isDigit() }.take(3) },
+                        label = { Text("Mein Anteil", softWrap = false) },
+                        suffix = { Text(if (shareChf) "CHF" else "%") },
+                        singleLine = true, modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = if (shareChf) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number),
+                        isError = !shareOk,
+                    )
+                    FilterChip(selected = !shareChf, onClick = { if (shareChf) { shareChf = false; shareText = "" } }, label = { Text("%") })
+                    FilterChip(selected = shareChf, onClick = { if (!shareChf) { shareChf = true; shareText = "" } }, label = { Text("CHF") })
+                }
+                Spacer(Modifier.height(8.dp))
                 Text("Wie oft?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     intervals.forEach { (m, label) ->
@@ -730,7 +739,7 @@ internal fun FixedCostDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && amount != null && shareOk,
-                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth, standingOrder, if (shareText.isBlank()) 100 else (share ?: 100)); onDismiss() },
+                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth, standingOrder, if (shareChf || shareText.isBlank()) 100 else (share ?: 100), if (shareChf && shareText.isNotBlank()) shareRappen else null); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },

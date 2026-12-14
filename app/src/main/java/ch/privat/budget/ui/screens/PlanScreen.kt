@@ -53,7 +53,7 @@ fun PlanScreen(
     onSetSalary: (Long?, Boolean, Int?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
-    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, YearMonth?, Boolean, Int) -> Unit,
+    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, YearMonth?, Boolean, Int, Long?) -> Unit,
     onDeleteFixed: (FixedCost) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
     onSetBtcPlan: (Long?, Long?, java.time.LocalDate?) -> Unit,
@@ -176,7 +176,7 @@ fun PlanScreen(
                         f.name,
                         listOfNotNull(
                             ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths),
-                            f.takeIf { it.shared }?.let { "mein Anteil ${it.sharePct} %" }, cat,
+                            f.takeIf { it.shared }?.let { "mein Anteil " + (it.shareAmount?.let { a -> ch.privat.budget.ui.money(a) } ?: "${it.sharePct} %") }, cat,
                             f.end?.let { e -> if (f.activeIn(now)) "bis " + Dates.month(e) else "beendet" },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
                                 "nächste " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate) + if (f.standingOrder) " (Dauerauftrag)" else " (Karte)"
