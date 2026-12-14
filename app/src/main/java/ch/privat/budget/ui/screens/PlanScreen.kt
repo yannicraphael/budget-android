@@ -175,7 +175,7 @@ fun PlanScreen(
                         f.name,
                         listOfNotNull(
                             ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths),
-                            f.takeIf { it.shared }?.let { "Mein Anteil " + (it.shareAmount?.let { a -> ch.privat.budget.ui.money(a) } ?: "${it.sharePct} %") },
+                            f.takeIf { it.shared }?.let { "Mein Anteil " + ch.privat.budget.ui.money(it.own(it.amount)) },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
                                 "Nächste Zahlung " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate)
                             },
