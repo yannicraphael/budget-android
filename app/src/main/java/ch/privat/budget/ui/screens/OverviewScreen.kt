@@ -171,7 +171,7 @@ fun OverviewScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (saved >= 0) Gold else OnNavyMuted,
                 )
-                Icon(AppIcons.Chevron, contentDescription = "Zu Sparen", tint = if (saved >= 0) Gold else OnNavyMuted,
+                Icon(AppIcons.Chevron, contentDescription = "Zum Monat", tint = if (saved >= 0) Gold else OnNavyMuted,
                     modifier = Modifier.padding(start = 2.dp).size(14.dp))
             }
             Spacer(Modifier.height(28.dp))
@@ -632,8 +632,8 @@ private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boole
             Spacer(Modifier.height(4.dp))
             Text(
                 if (missingDates > 0) (if (missingDates == 1) "1 Fixkost hat" else "$missingDates Fixkosten haben") +
-                    " keinen Termin und fehlt hier. Trag ihn unter Sparen → Mein Plan ein."
-                else "Fixkosten zählen hier mit ihrem Termin (Sparen → Mein Plan).",
+                    " keinen Termin und fehlt hier. Trag ihn unter Vermögen → Mein Plan ein."
+                else "Fixkosten zählen hier mit ihrem Termin (Vermögen → Mein Plan).",
                 style = MaterialTheme.typography.bodySmall, color = if (missingDates > 0) MaterialTheme.colorScheme.error else muted,
             )
         } else {
