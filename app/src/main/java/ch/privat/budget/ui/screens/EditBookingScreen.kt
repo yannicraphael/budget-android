@@ -91,6 +91,7 @@ fun EditBookingScreen(
     var sale by rememberSaveable { mutableStateOf(false) }
     var removeFavorite by remember { mutableStateOf<ch.privat.budget.data.Favorite?>(null) }
     val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var triedSave by remember { mutableStateOf(false) }
     // Schutz gegen Doppeltippen auf «Speichern»
     var saving by remember { mutableStateOf(false) }
@@ -264,7 +265,8 @@ fun EditBookingScreen(
                         isBtc -> Text("So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr")
                     }
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
             )
 

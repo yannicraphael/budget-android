@@ -554,7 +554,7 @@ private fun GoalDueRow(
 private fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf(if (d.amount > 0) ch.privat.budget.util.Money.format(d.amount, withCurrency = false) else "") }
     val amount = ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(d.title) },
         text = {
