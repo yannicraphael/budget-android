@@ -120,6 +120,25 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                 }
             }
 
+            SectionLabel("Darstellung")
+            AppCard {
+                val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+                Column(Modifier.padding(16.dp)) {
+                    Text("Hell oder dunkel", style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf("light" to "Hell", "dark" to "Dunkel", "system" to "System").forEachIndexed { i, (key, label) ->
+                            androidx.compose.material3.SegmentedButton(
+                                selected = themeMode == key,
+                                onClick = { vm.setThemeMode(key) },
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = 3),
+                                colors = androidx.compose.material3.SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                            ) { Text(label) }
+                        }
+                    }
+                }
+            }
+
             SectionLabel("Startwerte")
             AppCard {
                 StartRow("Kontostand abgleichen", "Wenn SpendSense nicht mehr mit deiner Bank übereinstimmt") { adjustBalance = true }

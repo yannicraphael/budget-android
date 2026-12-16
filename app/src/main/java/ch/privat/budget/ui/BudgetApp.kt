@@ -144,14 +144,16 @@ fun BudgetApp() {
     }
 
     // Helle Statusleisten-Symbole über dem nachtblauen Kopf der Übersicht
-    val onOverview = current?.route == Tab.Overview.route
+    // Übersicht und Buchungen haben einen nachtblauen Kopf: dort helle Symbole in der Statusleiste
+    val onOverview = current?.route == Tab.Overview.route || current?.route == Tab.Bookings.route
+    val dark = ch.privat.budget.ui.theme.LocalDarkTheme.current
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             val c = WindowCompat.getInsetsController(window, view)
-            c.isAppearanceLightStatusBars = (!onOverview || setupActive) && !locked
-            c.isAppearanceLightNavigationBars = true
+            c.isAppearanceLightStatusBars = (!onOverview || setupActive) && !locked && !dark
+            c.isAppearanceLightNavigationBars = !dark
         }
     }
 

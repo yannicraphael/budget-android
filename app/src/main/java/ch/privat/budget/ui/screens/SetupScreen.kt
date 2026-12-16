@@ -119,7 +119,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (step) {
                     0 -> {
-                        Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
+                        Box(Modifier.size(64.dp).background(ch.privat.budget.ui.theme.Navy, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
                             BrandMark(Modifier.fillMaxSize())
                         }
                         Title("Willkommen bei SpendSense")

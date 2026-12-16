@@ -598,6 +598,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         _setupDone.value = true
     }
 
+    /** Darstellung: «light» (Voreinstellung), «dark» oder «system» */
+    private val _themeMode = MutableStateFlow(uiPrefs.getString("themeMode", "light") ?: "light")
+    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+    fun setThemeMode(mode: String) {
+        val m = if (mode == "dark" || mode == "system") mode else "light"
+        uiPrefs.edit().putString("themeMode", m).apply()
+        _themeMode.value = m
+    }
+
     fun toggleHideAmounts() {
         val v = !_hideAmounts.value
         uiPrefs.edit().putBoolean("hideAmounts", v).apply()

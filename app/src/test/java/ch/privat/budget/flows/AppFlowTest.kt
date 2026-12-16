@@ -362,6 +362,15 @@ class AppFlowTest {
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
         }
+        step("Darstellung: Dunkel und wieder Hell") {
+            click("Dunkel")
+            rule.waitForIdle()
+            assertTrue("Dunkel muss gemerkt sein", vm().themeMode.value == "dark")
+            waitFor("Hell oder dunkel")
+            click("Hell")
+            rule.waitForIdle()
+            assertTrue("Hell muss gemerkt sein", vm().themeMode.value == "light")
+        }
         step("Ordner für die Auto-Sicherung wählen stürzt nicht ab") {
             // Mit dem alten Fragment-Baustein brach hier jede Datei- und Ordnerauswahl ab
             click("Ordner wählen")
