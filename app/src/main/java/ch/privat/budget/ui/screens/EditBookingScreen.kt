@@ -364,6 +364,9 @@ fun EditBookingScreen(
             if (!isBtc && amount != null) {
                 TextButton(onClick = { vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
             }
+            if (!isNew && !isBtc && bookingId != null) {
+                TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }) { Text("Duplizieren (heute)") }
+            }
             if (!isNew) {
                 // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
                 TextButton(

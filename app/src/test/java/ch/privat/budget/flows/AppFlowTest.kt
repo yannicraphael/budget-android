@@ -304,6 +304,13 @@ class AppFlowTest {
             click("Rückgängig")
             waitFor("Testnotiz", substring = true)
         }
+        step("Buchung duplizieren und Kopie rückgängig machen") {
+            click("Testnotiz", substring = true)
+            click("Duplizieren (heute)")
+            waitFor("Kopie für heute erstellt")
+            click("Rückgängig")
+            waitGone("Kopie für heute erstellt")
+        }
         step("Budget zeigt Verbrauch und Rest") {
             tab("Monat")
             waitFor("Budgets festlegen")
