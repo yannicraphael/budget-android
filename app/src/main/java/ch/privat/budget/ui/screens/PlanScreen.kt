@@ -277,7 +277,7 @@ private fun SavingsTargetDialog(
     }
     val value: Long? = if (percent) text.trim().removeSuffix("%").trim().toLongOrNull()?.takeIf { it in 1..100 }
         else ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sparziel pro Monat") },
         text = {
