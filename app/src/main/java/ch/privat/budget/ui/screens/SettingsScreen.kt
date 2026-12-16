@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -128,7 +129,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                     androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         listOf("light" to "Hell", "dark" to "Dunkel", "system" to "System").forEachIndexed { i, (key, label) ->
-                            androidx.compose.material3.SegmentedButton(
+                            SegmentedButton(
                                 selected = themeMode == key,
                                 onClick = { vm.setThemeMode(key) },
                                 shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = 3),
