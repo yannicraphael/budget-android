@@ -84,10 +84,6 @@ fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?,
             },
             onBack = onBack,
         )
-            },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        )
         if (shown.isEmpty()) {
             EmptyState("Keine Buchungen", "In diesem Zeitraum ist nichts gebucht.")
             return
