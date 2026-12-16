@@ -126,9 +126,36 @@ fun OverviewScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-            Spacer(Modifier.height(6.dp))
-            FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+            if (free != null) {
+                // Hauptzahl: was darf ich bis zum Lohn noch ausgeben? Antippen zeigt die Rechnung.
+                Column(
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { showFreeDetails = !showFreeDetails }.fillMaxWidth(),
+                ) {
+                    Text("Frei bis zum Lohn", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Spacer(Modifier.height(6.dp))
+                    FitText(
+                        fmt(free.free),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = if (free.free >= 0) Color.White else Color(0xFFFF8A80),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "noch " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
+                            (if (free.perDay > 0) " · etwa " + fmt(free.perDay) + " pro Tag" else ""),
+                        style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Spacer(Modifier.width(8.dp))
+                    Text(fmt(state.netWorth), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
+                }
+            } else {
+                Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                Spacer(Modifier.height(6.dp))
+                FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+            }
             Spacer(Modifier.height(8.dp))
             val saved = state.thisMonth.saved
             // Antippen öffnet Sparen; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
@@ -221,6 +248,14 @@ fun OverviewScreen(
                     ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
                 }
 
+                // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen
+                if (free != null && showFreeDetails) {
+                    SectionLabel("Rechnung bis zum Lohn")
+                    AppCard {
+                        FreeRow(free, true, fixedWithoutDate) { showFreeDetails = false }
+                    }
+                }
+
                 SectionLabel("Konten")
                 AppCard {
                     Row(
@@ -245,11 +280,6 @@ fun OverviewScreen(
                             }
                             Text(fmt(state.btcAppRest, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
                         }
-                    }
-                    // Frei verfügbar bis zum Lohn (B25)
-                    if (free != null) {
-                        RowDivider()
-                        FreeRow(free, showFreeDetails, fixedWithoutDate) { showFreeDetails = !showFreeDetails }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
