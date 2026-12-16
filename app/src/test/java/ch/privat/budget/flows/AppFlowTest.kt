@@ -188,7 +188,8 @@ class AppFlowTest {
             if (!exists("Übersicht")) click("Zurück")
             tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout(prefix + "Übersicht")
             tab("Buchungen"); rule.waitForIdle(); scanLayout(prefix + "Buchungen")
-            tab("Sparen"); waitFor("Planen"); scanLayout(prefix + "Sparen")
+            tab("Monat"); waitFor("Gespart im ", substring = true); scanLayout(prefix + "Monat")
+            tab("Vermögen"); waitFor("Planen"); scanLayout(prefix + "Vermögen")
             click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); click("Zurück")
             click("Jahresübersicht"); rule.waitForIdle(); scanLayout(prefix + "Jahresübersicht")
             runCatching { click(monthName) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
@@ -257,7 +258,6 @@ class AppFlowTest {
             waitFor("Jahresübersicht")
             click("Zurück")
             click("gespart im", substring = true)
-            waitFor("Planen")
             waitFor("Gespart im $monthName")
         }
         step("Ausgabe senkt Kontostand") {
@@ -305,7 +305,7 @@ class AppFlowTest {
             waitFor("Testnotiz", substring = true)
         }
         step("Budget zeigt Verbrauch und Rest") {
-            tab("Sparen")
+            tab("Monat")
             waitFor("Budgets festlegen")
             val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
             vm().saveCategory(food.id, food.name, food.kind, 60_000)
@@ -319,7 +319,7 @@ class AppFlowTest {
             waitFor("Krankenkasse")
             waitFor("-380.00")
             click("Zurück")
-            tab("Sparen")
+            tab("Monat")
             waitFor("Fixkosten im ", substring = true)
             waitFor("0.00 / 380.00") // bezahlt / total
             waitFor("Termin fehlt")
@@ -343,12 +343,12 @@ class AppFlowTest {
             click("Coop · Lebensmittel")
             click("Speichern")
             waitGone("Neue Buchung")
-            tab("Sparen")
+            tab("Monat")
             waitFor("120.40 / 600.00") // 87.40 + 10 + 11 + 12, Kategorie wurde übernommen
         }
         step("Sparziel anlegen") {
             vm().saveGoal(null, "Velo", 120_000, 0, null)
-            tab("Sparen")
+            tab("Vermögen")
             waitFor("Velo")
             waitFor("1'200.00", substring = true)
         }
@@ -412,11 +412,12 @@ class AppFlowTest {
             waitGone("Neue Buchung")
         }
         step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
-            tab("Sparen")
+            tab("Monat")
             waitFor("‹ Zurück")
             // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
             rule.onAllNodes(hasText("‹ Zurück") and hasClickAction()).onFirst().assertIsNotEnabled()
             vm().setSalary(600_000, false, 22)
+            tab("Vermögen")
             click("Sparprojektion")
             waitFor("Pro Jahr")
             clickIcon("Monate anzeigen")

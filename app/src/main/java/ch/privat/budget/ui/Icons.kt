@@ -42,6 +42,7 @@ object AppIcons {
     val Overview = line("Overview", "M3,11l9,-7 9,7v9h-6v-6H9v6H3z")
     val Bookings = line("Bookings", "M4,6h16M4,12h16M4,18h10")
     val Savings = line("Savings", "M4,19V10M10,19V5M16,19v-7M22,19H2")
+    val Wealth = line("Wealth", "M3,7h16a2,2 0,0 1 2,2v9a2,2 0,0 1 -2,2H5a2,2 0,0 1 -2,-2zM3,7V6a2,2 0,0 1 2,-2h12v3M16,13h2")
     val Add = line("Add", "M12,5v14M5,12h14", width = 2f)
     val Plus = line("Plus", "M12,5v14M5,12h14")
     val Bitcoin = line("Bitcoin", "M8,4v16M12,4v2M12,18v2M8,7h6a3,3 0,0 1,0 6H8m0,0h7a3,3 0,0 1,0 6H8")

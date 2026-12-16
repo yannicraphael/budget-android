@@ -52,7 +52,8 @@ import ch.privat.budget.ui.screens.missingDate
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", "Übersicht", AppIcons.Overview),
     Bookings("bookings", "Buchungen", AppIcons.Bookings),
-    Savings("savings", "Sparen", AppIcons.Savings),
+    Month("monat", "Monat", AppIcons.Savings),
+    Wealth("vermoegen", "Vermögen", AppIcons.Wealth),
 }
 
 @Composable
@@ -235,7 +236,7 @@ fun BudgetApp() {
                     onOpen = { openEntry(it) },
                     onAdd = { openNew() },
                     onAddBtc = { openNew(btc = true) },
-                    onOpenSavings = { goTab(Tab.Savings) },
+                    onOpenSavings = { goTab(Tab.Month) },
                     onOpenPlan = { navController.navigate("plan") },
                     onOpenYear = { navController.navigate("year") },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
@@ -264,8 +265,27 @@ fun BudgetApp() {
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
-            composable(Tab.Savings.route) {
+            composable(Tab.Month.route) {
                 SavingsScreen(
+                    ch.privat.budget.ui.screens.SavingsSection.MONTH,
+                    state, plan, monthPrices,
+                    onOpenProjection = { navController.navigate("projection") },
+                    onOpenYear = { navController.navigate("year") },
+                    onOpenPlan = { navController.navigate("plan") },
+                    onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
+                    onOpenCategory = { id -> navController.navigate("category/$id") },
+                    goals = goals,
+                    onSaveGoal = vm::saveGoal,
+                    onAddToGoal = vm::addToGoal,
+                    onDeleteGoal = vm::deleteGoal,
+                    onAdoptFixedAmount = vm::setFixedAmount,
+                ) {
+                    navController.navigate("categories")
+                }
+            }
+            composable(Tab.Wealth.route) {
+                SavingsScreen(
+                    ch.privat.budget.ui.screens.SavingsSection.WEALTH,
                     state, plan, monthPrices,
                     onOpenProjection = { navController.navigate("projection") },
                     onOpenYear = { navController.navigate("year") },
