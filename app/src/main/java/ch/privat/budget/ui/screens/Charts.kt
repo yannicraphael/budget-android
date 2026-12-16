@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -63,7 +65,9 @@ fun ExpenseDonut(items: List<Pair<String, Long>>) {
 
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(180.dp)) {
+            Canvas(Modifier.size(180.dp).semantics {
+                contentDescription = "Ausgaben nach Kategorie: " + shown.joinToString(", ") { (n, v) -> n + " " + ch.privat.budget.ui.money(v, withCurrency = false) }
+            }) {
                 val stroke = 28.dp.toPx()
                 val d = size.minDimension - stroke
                 val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
@@ -123,7 +127,10 @@ fun MonthBars(bars: List<MonthBar>) {
         )
         Spacer(Modifier.height(12.dp))
         Canvas(
-            Modifier.fillMaxWidth().height(160.dp).pointerInput(bars.size) {
+            Modifier.fillMaxWidth().height(160.dp).semantics {
+                contentDescription = "Einnahmen und Ausgaben der letzten Monate. " + Dates.month(sel.month) + ": Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false) +
+                    ", Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false)
+            }.pointerInput(bars.size) {
                 detectTapGestures { o -> selected = (o.x / (size.width / bars.size)).toInt().coerceIn(0, bars.lastIndex) }
             }
         ) {
@@ -182,7 +189,9 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
         val minV = points.minOf { it.second }
         val maxV = points.maxOf { it.second }
         val range = (maxV - minV).coerceAtLeast(1)
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(140.dp).semantics {
+            contentDescription = "Verlauf des Gesamtvermögens seit " + Dates.month(points.first().first) + ": von " + ch.privat.budget.ui.money(first, withCurrency = false) + " auf " + ch.privat.budget.ui.money(last, withCurrency = false)
+        }) {
             val stepX = size.width / (points.size - 1)
             fun y(v: Long) = size.height - (size.height * 0.9f * (v - minV) / range) - size.height * 0.05f
             drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())

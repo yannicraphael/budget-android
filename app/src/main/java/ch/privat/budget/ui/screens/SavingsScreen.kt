@@ -70,6 +70,8 @@ fun SavingsScreen(
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
     onDeleteGoal: (Long) -> Unit = {},
     onAdoptFixedAmount: (ch.privat.budget.data.FixedCost, Long) -> Unit = { _, _ -> },
+    onAddBtc: () -> Unit = {},
+    onRefreshPrice: () -> Unit = {},
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
@@ -303,6 +305,8 @@ fun SavingsScreen(
                 FitText(ch.privat.budget.ui.money(state.netWorth), style = MaterialTheme.typography.displaySmall, color = Color.White)
             }
         }
+        Spacer(Modifier.height(4.dp))
+        BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
         SectionLabel("Verlauf")
         val worth = remember(state.entries, state.btcOpening, state.account, monthPrices) { netWorthByMonth(state, monthPrices) }
         ChartCard {
