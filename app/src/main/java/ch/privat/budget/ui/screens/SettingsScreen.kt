@@ -80,11 +80,7 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        CenterAlignedTopAppBar(
-            title = { Text("Einstellungen") },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Zurück") } },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        )
+        AppTopBar(title = { Text("Einstellungen") }, onBack = onClose)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SectionLabel("Sicherheit")
             AppCard {

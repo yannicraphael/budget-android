@@ -185,17 +185,17 @@ class AppFlowTest {
 
     private fun scanAllScreens(prefix: String) {
             // Der vorige Schritt endet in der Sparprojektion (Unterseite ohne Tabs)
-            if (!exists("Übersicht")) click("Zurück")
+            if (!exists("Übersicht")) clickIcon("Zurück")
             tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout(prefix + "Übersicht")
             tab("Buchungen"); rule.waitForIdle(); scanLayout(prefix + "Buchungen")
             tab("Monat"); waitFor("Gespart im ", substring = true); scanLayout(prefix + "Monat")
             tab("Vermögen"); waitFor("Planen"); scanLayout(prefix + "Vermögen")
-            click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); click("Zurück")
+            click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); clickIcon("Zurück")
             click("Jahresübersicht"); rule.waitForIdle(); scanLayout(prefix + "Jahresübersicht")
             runCatching { click(monthName) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
-            click("Zurück")
-            click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); click("Zurück")
-            runCatching { click("Budgets festlegen"); rule.waitForIdle(); scanLayout(prefix + "Kategorien"); click("Zurück") }
+            clickIcon("Zurück")
+            click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); clickIcon("Zurück")
+            runCatching { click("Budgets festlegen"); rule.waitForIdle(); scanLayout(prefix + "Kategorien"); clickIcon("Zurück") }
             tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout(prefix + "Einstellungen")
             scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             rule.waitForIdle()
@@ -253,10 +253,10 @@ class AppFlowTest {
         step("Schnellaktionen und goldene Zeile") {
             click("Mein Plan")
             waitFor("Monatslohn netto")
-            click("Zurück")
+            clickIcon("Zurück")
             click("Jahr")
             waitFor("Jahresübersicht")
-            click("Zurück")
+            clickIcon("Zurück")
             click("gespart im", substring = true)
             waitFor("Gespart im $monthName")
         }
@@ -318,7 +318,7 @@ class AppFlowTest {
             click("Mein Plan")
             waitFor("Krankenkasse")
             waitFor("-380.00")
-            click("Zurück")
+            clickIcon("Zurück")
             tab("Monat")
             waitFor("Fixkosten im ", substring = true)
             waitFor("0.00 / 380.00") // bezahlt / total
@@ -413,9 +413,9 @@ class AppFlowTest {
         }
         step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
             tab("Monat")
-            waitFor("‹ Zurück")
+            rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Vorheriger Monat")).fetchSemanticsNodes().isNotEmpty() }
             // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
-            rule.onAllNodes(hasText("‹ Zurück") and hasClickAction()).onFirst().assertIsNotEnabled()
+            rule.onAllNodes(hasContentDescription("Vorheriger Monat") and hasClickAction()).onFirst().assertIsNotEnabled()
             vm().setSalary(600_000, false, 22)
             tab("Vermögen")
             click("Sparprojektion")

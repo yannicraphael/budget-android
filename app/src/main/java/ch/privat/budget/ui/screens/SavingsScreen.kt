@@ -121,20 +121,18 @@ fun SavingsScreen(
 
         if (section == SavingsSection.MONTH) {
         // Monatswahl
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Zurück nur bis zum ersten Monat mit Buchungen (bei Yannic November 2026), davor wäre alles leer
-            val firstMonth = state.entries.minOfOrNull { pay.of(it.date) } ?: state.currentPeriod
-            TextButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth) { Text("‹ Zurück") }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Dates.month(month), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                // Zeitraum von Lohn zu Lohn, damit klar ist, was zählt
-                if (pay.active) Text(pay.label(month), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (month > state.currentPeriod) Text("nur vorerfasste Buchungen", style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.GoldInk, maxLines = 1)
-            }
-            // Weiter bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Steuern im Dezember ansehen)
-            val lastMonth = maxOf(state.currentPeriod, state.entries.maxOfOrNull { pay.of(it.date) } ?: state.currentPeriod)
-            TextButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < lastMonth) { Text("Weiter ›") }
-        }
+        val firstMonth = state.entries.minOfOrNull { pay.of(it.date) } ?: state.currentPeriod
+        // Weiter bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Steuern im Dezember ansehen)
+        val lastMonth = maxOf(state.currentPeriod, state.entries.maxOfOrNull { pay.of(it.date) } ?: state.currentPeriod)
+        MonthSwitcher(
+            label = Dates.month(month),
+            sub = if (pay.active) pay.label(month) else null,
+            canPrev = month > firstMonth,
+            canNext = month < lastMonth,
+            onPrev = { monthText = month.minusMonths(1).toString() },
+            onNext = { monthText = month.plusMonths(1).toString() },
+            note = if (month > state.currentPeriod) "nur vorerfasste Buchungen" else null,
+        )
 
         // Gespart im Monat
         Card(
