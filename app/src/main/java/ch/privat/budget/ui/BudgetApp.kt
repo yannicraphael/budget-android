@@ -121,7 +121,11 @@ fun BudgetApp() {
             // Beim erneuten Sperren bleibt der Inhalt bestehen (der Sperrbildschirm liegt darüber), damit nichts neu lädt
             kotlinx.coroutines.delay(ch.privat.budget.ui.screens.LOCK_PROMPT_DELAY_MS)
             unlock()
-        } else appear.targetState = true
+        }
+    }
+    // Inhalt erst zeigen, wenn die Daten geladen sind (sonst blitzt kurz «CHF 0.00» auf)
+    androidx.compose.runtime.LaunchedEffect(locked, state.loaded) {
+        if (!locked && state.loaded) appear.targetState = true
     }
     val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     // Meldungen gehören zu den Hauptbereichen: Wer gleich die nächste Buchung öffnet, soll den
@@ -167,8 +171,8 @@ fun BudgetApp() {
         contentWindowInsets = WindowInsets.navigationBars,
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackHost) },
         floatingActionButton = {
-            // Goldener Knopf nur auf der Buchungsseite (Yannic); Übersicht hat «Erfassen» im Kopf
-            if (current?.route == Tab.Bookings.route) FloatingActionButton(
+            // Goldener Knopf auf allen Hauptseiten (Yannic, 16.12.2026): Erfassen ist die häufigste Aktion
+            if (onMainTab) FloatingActionButton(
                 onClick = { openNew() },
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,

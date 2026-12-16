@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -174,10 +175,12 @@ fun SavingsScreen(
                 // B39: direkt zu den Buchungen dieses Monats
                 if (inMonth.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Gold,
-                        modifier = Modifier.clickable { onOpenMonth(month) }.padding(vertical = 4.dp),
-                    )
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.heightIn(min = 48.dp).clickable { onOpenMonth(month) },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text("Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Gold)
+                    }
                 }
             }
         }

@@ -4,6 +4,11 @@ package ch.privat.budget.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import ch.privat.budget.ui.AppIcons
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -87,6 +91,8 @@ fun EditBookingScreen(
     var removeFavorite by remember { mutableStateOf<ch.privat.budget.data.Favorite?>(null) }
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     var triedSave by remember { mutableStateOf(false) }
+    // Schutz gegen Doppeltippen auf «Speichern»
+    var saving by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
     // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
     val fromDue = remember { if (isNew) vm.prefill else null }
@@ -131,6 +137,8 @@ fun EditBookingScreen(
     val amount = Money.parse(amountText)?.takeIf { it > 0 }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
+    // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
+    val categoryOk = !isNew || kind != BookingKind.EXPENSE || categoryId != null
     // Beim Bearbeiten eines Verkaufs ist seine eigene Menge wieder verfügbar
     val ownSaleSats = remember(btcId, state.entries) { state.entries.firstOrNull { it.type == EntryType.BTC && it.id == btcId && it.sale }?.sats ?: 0L }
     val available = state.btcSats + ownSaleSats
@@ -284,20 +292,42 @@ fun EditBookingScreen(
                 }
             }
 
-            OutlinedButton(onClick = { showDate = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Datum: " + Dates.long(LocalDate.ofEpochDay(dateEpoch)))
+            // Kategorie direkt unter dem Betrag: bleibt bei offener Tastatur sichtbar (zuletzt benutzte zuerst)
+            if (!isBtc) {
+                var showAll by rememberSaveable { mutableStateOf(false) }
+                val categoryError = triedSave && !categoryOk
+                Text(
+                    "Kategorie", style = MaterialTheme.typography.titleSmall,
+                    color = if (categoryError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+                if (showAll) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    visibleCategories.forEach { c -> CategoryChip(c, categoryId == c.id) { categoryId = if (categoryId == c.id) null else c.id } }
+                } else Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    visibleCategories.forEach { c -> CategoryChip(c, categoryId == c.id) { categoryId = if (categoryId == c.id) null else c.id } }
+                }
+                if (visibleCategories.size > 4) TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "Weniger anzeigen" else "Alle anzeigen")
+                }
+                if (categoryError) Text("Bitte eine Kategorie wählen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
 
-            if (!isBtc) Text("Kategorie", style = MaterialTheme.typography.titleSmall)
-            if (!isBtc) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                visibleCategories.forEach { c ->
-                    FilterChip(
-                        selected = categoryId == c.id,
-                        onClick = { categoryId = if (categoryId == c.id) null else c.id },
-                        label = { Text(c.name) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    )
-                }
+            // Datum: meist heute, oft gestern, sonst Kalender
+            val todayEpoch = LocalDate.now().toEpochDay()
+            val otherDate = dateEpoch != todayEpoch && dateEpoch != todayEpoch - 1
+            val chipColors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = dateEpoch == todayEpoch, onClick = { dateEpoch = todayEpoch }, label = { Text("Heute") }, colors = chipColors)
+                FilterChip(selected = dateEpoch == todayEpoch - 1, onClick = { dateEpoch = todayEpoch - 1 }, label = { Text("Gestern") }, colors = chipColors)
+                FilterChip(
+                    selected = otherDate,
+                    onClick = { showDate = true },
+                    label = { Text(if (otherDate) Dates.dayMonth(LocalDate.ofEpochDay(dateEpoch)) else "Anderes Datum") },
+                    leadingIcon = { Icon(AppIcons.Calendar, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    colors = chipColors,
+                )
             }
 
             OutlinedTextField(
@@ -345,14 +375,17 @@ fun EditBookingScreen(
         }
         Button(
             onClick = {
+                if (saving) return@Button
                 triedSave = true
                 if (isBtc) {
                     if (amount != null && sats != null && !tooMuch) {
+                        saving = true
                         vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
                         if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                         onClose()
                     }
-                } else if (amount != null) {
+                } else if (amount != null && categoryOk) {
+                    saving = true
                     vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
                     fromDue?.let {
                         if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
@@ -394,4 +427,14 @@ fun EditBookingScreen(
             dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text("Abbrechen") } },
         )
     }
+}
+
+@Composable
+private fun CategoryChip(c: ch.privat.budget.data.Category, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(c.name) },
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+    )
 }
