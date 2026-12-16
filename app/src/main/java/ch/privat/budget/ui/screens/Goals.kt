@@ -152,7 +152,7 @@ private fun GoalRow(g: SavingsGoal, period: YearMonth, onEdit: () -> Unit, onIn:
 }
 
 @Composable
-private fun GoalDialog(
+internal fun GoalDialog(
     current: SavingsGoal?,
     onDismiss: () -> Unit,
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
