@@ -144,7 +144,7 @@ private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category
 }
 
 @Composable
-private fun CategoryDialog(
+internal fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
