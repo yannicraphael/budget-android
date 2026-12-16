@@ -138,10 +138,10 @@ class AppFlowTest {
 
     private fun tab(name: String) = click(name)
 
-    /** Neue Buchung über «Erfassen» auf der Übersicht */
+    /** Neue Buchung über den goldenen «+»-Knopf (auf allen Hauptseiten) */
     private fun booking(amount: String, category: String, note: String = "", income: Boolean = false) {
         tab("Übersicht")
-        click("Erfassen")
+        clickIcon("Buchung erfassen")
         waitFor("Neue Buchung")
         if (income) click("Einnahme")
         type("Betrag in CHF", amount)
@@ -335,7 +335,7 @@ class AppFlowTest {
             booking("10", "Lebensmittel", "Coop")
             booking("11", "Lebensmittel", "Coop")
             tab("Übersicht")
-            click("Erfassen")
+            clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "12")
             type("Notiz (freiwillig)", "C")
@@ -362,6 +362,15 @@ class AppFlowTest {
             waitFor("Aus. Tippe auf einen Tag", substring = true)
             assertTrue(exists("Mo"))
         }
+        step("Darstellung: Dunkel und wieder Hell") {
+            click("Dunkel")
+            rule.waitForIdle()
+            assertTrue("Dunkel muss gemerkt sein", vm().themeMode.value == "dark")
+            waitFor("Hell oder dunkel")
+            click("Hell")
+            rule.waitForIdle()
+            assertTrue("Hell muss gemerkt sein", vm().themeMode.value == "light")
+        }
         step("Ordner für die Auto-Sicherung wählen stürzt nicht ab") {
             // Mit dem alten Fragment-Baustein brach hier jede Datei- und Ordnerauswahl ab
             click("Ordner wählen")
@@ -386,6 +395,21 @@ class AppFlowTest {
             waitFor("Vorerfasst")
             assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
             assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
+        }
+        step("Erfassen: Kategorie ist Pflicht, Datum per Chip") {
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "3")
+            click("Speichern")
+            // Ohne Kategorie wird nicht gespeichert
+            waitFor("Bitte eine Kategorie wählen")
+            waitFor("Neue Buchung")
+            click("Gestern")
+            click("Heute")
+            scanLayout("Erfassen")
+            click("Diverses")
+            click("Speichern")
+            waitGone("Neue Buchung")
         }
         step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
             tab("Sparen")

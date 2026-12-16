@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,6 +118,25 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                 lockInfo?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                }
+            }
+
+            SectionLabel("Darstellung")
+            AppCard {
+                val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+                Column(Modifier.padding(16.dp)) {
+                    Text("Hell oder dunkel", style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf("light" to "Hell", "dark" to "Dunkel", "system" to "System").forEachIndexed { i, (key, label) ->
+                            SegmentedButton(
+                                selected = themeMode == key,
+                                onClick = { vm.setThemeMode(key) },
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = 3),
+                                colors = androidx.compose.material3.SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                            ) { Text(label) }
+                        }
+                    }
                 }
             }
 

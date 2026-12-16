@@ -247,12 +247,12 @@ private fun CategoryDialog(
 @Composable
 fun CategoryIconBox(vector: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, label: String? = null) {
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ch.privat.budget.ui.theme.IconField)
-            .then(if (selected) Modifier.border(1.5.dp, ch.privat.budget.ui.theme.Navy, RoundedCornerShape(12.dp)) else Modifier),
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (selected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         // Das Bitcoin-Logo ist eine gefüllte Scheibe und braucht etwas mehr Platz
-        if (vector === ch.privat.budget.ui.AppIcons.BitcoinLogo) Icon(vector, contentDescription = label, tint = ch.privat.budget.ui.theme.Navy, modifier = Modifier.size(22.dp))
-        else Icon(vector, contentDescription = label, tint = ch.privat.budget.ui.theme.Navy, modifier = Modifier.size(20.dp))
+        if (vector === ch.privat.budget.ui.AppIcons.BitcoinLogo) Icon(vector, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+        else Icon(vector, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
     }
 }

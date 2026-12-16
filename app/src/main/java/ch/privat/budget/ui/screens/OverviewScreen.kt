@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -132,7 +133,7 @@ fun OverviewScreen(
             val saved = state.thisMonth.saved
             // Antippen öffnet Sparen; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
             Row(
-                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).padding(vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(6.dp).background(if (saved >= 0) Gold else OnNavyMuted, CircleShape))
@@ -149,7 +150,6 @@ fun OverviewScreen(
             Spacer(Modifier.height(28.dp))
             // Gleich breite Spalten: passt auch bei grosser Schrift in den Handy-Einstellungen
             Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
-                QuickAction(AppIcons.Plus, "Erfassen", onAdd, Modifier.weight(1f))
                 QuickAction(AppIcons.BitcoinLogo, "Bitcoin", onAddBtc, Modifier.weight(1f), colored = true)
                 // Mein Plan und Jahr statt Budget/Sichern, die schon über Tab und Zahnrad erreichbar sind (B48)
                 QuickAction(AppIcons.Plan, "Mein Plan", onOpenPlan, Modifier.weight(1f))
@@ -267,7 +267,8 @@ fun OverviewScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(32.dp))
+                // Platz für den goldenen Knopf unten rechts
+                Spacer(Modifier.height(96.dp))
             }
         }
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -174,10 +175,12 @@ fun SavingsScreen(
                 // B39: direkt zu den Buchungen dieses Monats
                 if (inMonth.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Gold,
-                        modifier = Modifier.clickable { onOpenMonth(month) }.padding(vertical = 4.dp),
-                    )
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.heightIn(min = 48.dp).clickable { onOpenMonth(month) },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text("Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Gold)
+                    }
                 }
             }
         }
@@ -427,11 +430,11 @@ private fun WealthSplit(state: UiState) {
     val btcPct = ((btc * 100.0 / total) + 0.5).toInt().coerceIn(0, 100)
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-            Box(Modifier.weight((total - btc).toFloat().coerceAtLeast(1f)).fillMaxHeight().background(ch.privat.budget.ui.theme.Navy))
+            Box(Modifier.weight((total - btc).toFloat().coerceAtLeast(1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
             Box(Modifier.weight(btc.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Gold))
         }
         Spacer(Modifier.height(10.dp))
-        SplitRow(ch.privat.budget.ui.theme.Navy, if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
+        SplitRow(MaterialTheme.colorScheme.primary, if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
         SplitRow(Gold, "Bitcoin", btc, btcPct)
     }
 }
@@ -492,7 +495,7 @@ private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.F
                             .then(if (it.done) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (it.done) androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Check, contentDescription = "bezahlt", tint = Color.White, modifier = Modifier.size(14.dp))
+                        if (it.done) androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Check, contentDescription = "bezahlt", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
