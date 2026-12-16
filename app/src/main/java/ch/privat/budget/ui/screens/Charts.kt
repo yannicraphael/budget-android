@@ -65,7 +65,9 @@ fun ExpenseDonut(items: List<Pair<String, Long>>) {
 
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-            val donutText = "Ausgaben nach Kategorie: " + shown.joinToString(", ") { (n, v) -> n + " " + ch.privat.budget.ui.money(v, withCurrency = false) }
+            val donutParts = mutableListOf<String>()
+            for ((n, v) in shown) donutParts.add(n + " " + ch.privat.budget.ui.money(v, withCurrency = false))
+            val donutText = "Ausgaben nach Kategorie: " + donutParts.joinToString(", ")
             Canvas(Modifier.size(180.dp).semantics { contentDescription = donutText }) {
                 val stroke = 28.dp.toPx()
                 val d = size.minDimension - stroke
