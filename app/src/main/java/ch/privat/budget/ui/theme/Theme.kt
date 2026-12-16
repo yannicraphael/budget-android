@@ -43,19 +43,20 @@ private val DarkColors = darkColorScheme(
     secondaryContainer = Color(0xFF4A3F17),
     onSecondaryContainer = GoldSoft,
     tertiary = Color(0xFF7CC8A4),
-    background = NavyDeep,
+    // Blatt, Karte, Hauptkarte und Kopf je eine Stufe auseinander (siehe Tokens.kt)
+    background = Color(0xFF0B1220),
     onBackground = Color(0xFFE6E8EE),
-    surface = Color(0xFF162036),
+    surface = Color(0xFF18233B),
     onSurface = Color(0xFFE6E8EE),
-    surfaceVariant = Color(0xFF1E2A44),
+    surfaceVariant = Color(0xFF243049),
     onSurfaceVariant = Color(0xFFA3ACBF),
-    surfaceContainerLowest = Color(0xFF0D1526),
-    surfaceContainerLow = Color(0xFF162036),
-    surfaceContainer = Color(0xFF162036),
+    surfaceContainerLowest = Color(0xFF0B1220),
+    surfaceContainerLow = Color(0xFF18233B),
+    surfaceContainer = Color(0xFF18233B),
     surfaceContainerHigh = Color(0xFF1E2A44),
     surfaceContainerHighest = Color(0xFF26324D),
-    outline = Color(0xFF2E3A55),
-    outlineVariant = Color(0xFF2E3A55),
+    outline = Color(0xFF34405C),
+    outlineVariant = Color(0xFF2A3650),
     error = Color(0xFFE59A85),
 )
 
@@ -64,7 +65,7 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 
 @Composable
 fun BudgetTheme(dark: Boolean = false, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalDarkTheme provides dark) {
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalBrand provides if (dark) DarkBrand else LightBrand) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             typography = AppTypography,
