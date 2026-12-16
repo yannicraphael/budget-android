@@ -65,11 +65,7 @@ fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
     val hidden = list.filter { it.archived }
 
     Column(Modifier.fillMaxSize()) {
-        CenterAlignedTopAppBar(
-            title = { Text("Kategorien und Budgets") },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Zurück") } },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        )
+        AppTopBar(title = { Text("Kategorien und Budgets") }, onBack = onClose)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 listOf(BookingKind.EXPENSE to "Ausgaben", BookingKind.INCOME to "Einnahmen").forEachIndexed { i, (k, l) ->

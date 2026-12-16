@@ -75,15 +75,14 @@ fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?,
         (month == null || (if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))) == month) && (categoryId == null || e.categoryId == categoryId)
     }
     Column(Modifier.fillMaxSize()) {
-        CenterAlignedTopAppBar(
+        AppTopBar(
             title = {
                 Text(
                     listOfNotNull(cat?.name, month?.let { Dates.month(it) }).joinToString(", "),
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            onBack = onBack,
         )
         if (shown.isEmpty()) {
             EmptyState("Keine Buchungen", "In diesem Zeitraum ist nichts gebucht.")
@@ -132,11 +131,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
     val grid = MaterialTheme.colorScheme.outlineVariant
 
     Column(Modifier.fillMaxSize()) {
-        CenterAlignedTopAppBar(
-            title = { Text(cat?.name ?: "Kategorie", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        )
+        AppTopBar(title = { Text(cat?.name ?: "Kategorie", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             AppCard(Modifier.padding(top = 8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp)) {

@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBarDefaults
+import ch.privat.budget.ui.AppIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,4 +118,42 @@ fun FitText(
             if (r.didOverflowWidth && scale > 0.4f) scale *= 0.9f else ready = true
         },
     )
+}
+
+/** Kopfleiste aller Unterseiten: Pfeil zurück (48 dp), Titel in der Mitte */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun AppTopBar(title: @Composable () -> Unit, onBack: () -> Unit) {
+    CenterAlignedTopAppBar(
+        title = title,
+        navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Zurück") } },
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    )
+}
+
+/** Monatswahl mit Pfeilen (48 dp). Pfeile sind abgeblendet, wenn es in die Richtung nichts mehr gibt. */
+@Composable
+fun MonthSwitcher(
+    label: String,
+    sub: String?,
+    canPrev: Boolean,
+    canNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onPrev, enabled = canPrev) {
+            Icon(AppIcons.Back, contentDescription = "Vorheriger Monat")
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.GoldInk, maxLines = 1)
+        }
+        IconButton(onClick = onNext, enabled = canNext) {
+            Icon(AppIcons.Chevron, contentDescription = "Nächster Monat")
+        }
+    }
 }

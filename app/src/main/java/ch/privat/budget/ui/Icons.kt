@@ -54,6 +54,7 @@ object AppIcons {
     val Search = line("Search", "M11,4a7,7 0,1 1,0 14a7,7 0,1 1,0 -14zM16,16l5,5")
     val Close = line("Close", "M6,6l12,12M18,6L6,18")
     val Chevron = line("Chevron", "M9,6l6,6 -6,6")
+    val Back = line("Back", "M15,5l-7,7 7,7")
     // Kalender mit Tagen (Grundlage Lucide «calendar-days», ISC)
     val Calendar = line("Calendar", "M5,4h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z", "M3,10h18", "M8,2v4", "M16,2v4",
         "M8,14h.01", "M12,14h.01", "M16,14h.01", "M8,18h.01", "M12,18h.01", "M16,18h.01")

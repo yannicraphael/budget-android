@@ -73,11 +73,7 @@ fun PlanScreen(
     val missing = plan.fixedCosts.count { it.missingDate(now) }
 
     Column(Modifier.fillMaxSize()) {
-        CenterAlignedTopAppBar(
-            title = { Text("Mein Plan", style = MaterialTheme.typography.titleMedium) },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        )
+        AppTopBar(title = { Text("Mein Plan", style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Was pro Monat übrig bleibt
             Column(
