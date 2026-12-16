@@ -163,7 +163,7 @@ internal fun CategoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
         text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
