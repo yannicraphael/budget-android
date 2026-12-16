@@ -870,6 +870,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Kopie einer Buchung mit dem heutigen Datum (wiederkehrende Einkäufe), mit «Rückgängig» */
+    fun duplicateBooking(id: Long) {
+        viewModelScope.launch {
+            val old = db.bookings().get(id) ?: return@launch
+            val newId = db.bookings().insert(old.copy(id = 0, date = LocalDate.now().toEpochDay(), createdAt = System.currentTimeMillis()))
+            _snack.value = Snack("Kopie für heute erstellt", undo = { db.bookings().delete(newId) })
+        }
+    }
+
     /** Löschen ohne Rückfrage, dafür kurz «Rückgängig» (B31) */
     fun deleteBooking(id: Long) {
         viewModelScope.launch {

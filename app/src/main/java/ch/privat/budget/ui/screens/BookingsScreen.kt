@@ -101,10 +101,21 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
     var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
     val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
+    // Kopf klappt beim Scrollen zusammen: nur noch Monat und Ausgaben (mit Hysterese, damit er nicht flackert)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var collapsed by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex * 100000 + listState.firstVisibleItemScrollOffset }
+            .collect { pos ->
+                val total = listState.layoutInfo.totalItemsCount
+                if (!collapsed && pos > 300 && total >= 8) collapsed = true
+                else if (collapsed && pos == 0) collapsed = false
+            }
+    }
 
     Column(Modifier.fillMaxSize().background(Navy)) {
         // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl)
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 28.dp)) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = if (collapsed) 12.dp else 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Buchungen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
                 if (state.entries.isNotEmpty()) IconButton(onClick = {
@@ -117,7 +128,22 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                     Icon(if (searchOpen) AppIcons.Close else AppIcons.Search, contentDescription = if (searchOpen) "Suche schliessen" else "Suchen und filtern", tint = Color.White)
                 }
             }
-            if (!filterActive) {
+            if (!filterActive && collapsed) {
+                // Eingeklappt: Pfeile, Monat und Ausgaben in einer Zeile
+                val cm = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (month > thisMonth || it.date <= todayDay) }
+                val cexp = -cm.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
+                Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth, modifier = Modifier.offset(x = (-12).dp)) {
+                        Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
+                    }
+                    Text(Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White, modifier = Modifier.weight(1f).offset(x = (-12).dp))
+                    Text(ch.privat.budget.ui.amountText(hide, cexp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
+                    IconButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < lastMonth, modifier = Modifier.offset(x = 12.dp)) {
+                        Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < lastMonth) Color.White else NavyLine)
+                    }
+                }
+            }
+            if (!filterActive && !collapsed) {
                 Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth, modifier = Modifier.offset(x = (-12).dp)) {
                         Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
@@ -192,7 +218,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
             }
             val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
             val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 if (upcoming.isNotEmpty()) {
                     item(key = "pre") {
                         Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = GoldInk, fontWeight = FontWeight.Medium,
