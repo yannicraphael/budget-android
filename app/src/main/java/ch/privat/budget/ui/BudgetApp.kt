@@ -237,6 +237,7 @@ fun BudgetApp() {
                     onAdd = { openNew() },
                     onAddBtc = { openNew(btc = true) },
                     onOpenSavings = { goTab(Tab.Month) },
+                    onOpenWealth = { goTab(Tab.Wealth) },
                     onOpenPlan = { navController.navigate("plan") },
                     onOpenYear = { navController.navigate("year") },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
@@ -297,6 +298,8 @@ fun BudgetApp() {
                     onAddToGoal = vm::addToGoal,
                     onDeleteGoal = vm::deleteGoal,
                     onAdoptFixedAmount = vm::setFixedAmount,
+                    onAddBtc = { openNew(btc = true) },
+                    onRefreshPrice = { vm.refreshPrice(force = true) },
                 ) {
                     navController.navigate("categories")
                 }

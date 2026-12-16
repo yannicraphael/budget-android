@@ -68,6 +68,7 @@ fun OverviewScreen(
     onShowAll: () -> Unit,
     onAdd: () -> Unit,
     onAddBtc: () -> Unit,
+    onOpenWealth: () -> Unit = {},
     onOpenSavings: () -> Unit,
     onOpenPlan: () -> Unit = {},
     onOpenYear: () -> Unit = {},
@@ -283,7 +284,7 @@ fun OverviewScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
+                BitcoinSummary(state, onOpenWealth)
 
                 if (state.entries.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -343,8 +344,36 @@ private const val DUE_VISIBLE = 3
 
 private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
 
+/** Kurzfassung auf der Übersicht: Menge, Wert und Veränderung. Details und Kurs stehen unter Vermögen. */
 @Composable
-private fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit) {
+private fun BitcoinSummary(state: UiState, onOpen: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    AppCard(onClick = onOpen) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
+                Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(state.btcValue?.let { fmt(it, withCurrency = false) } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
+                if (value != null && state.btcInvested > 0) {
+                    val diff = value - state.btcInvested
+                    val pct = diff * 1000 / state.btcInvested
+                    Text(
+                        (if (diff >= 0) "+" else "-") + "${kotlin.math.abs(pct) / 10}.${kotlin.math.abs(pct) % 10} %",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        }
+    }
+}
+
+@Composable
+internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit) {
     val price = state.price
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(onClick = if (state.btcCount == 0) onAddBtc else null) {
