@@ -81,11 +81,11 @@ class SheetDialogsTest {
                 val shown = rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
                 if (!shown) {
                     // Was stattdessen zu sehen ist, damit ein Fehler im Bau-Log verständlich ist
-                    val texts = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().flatMap { root ->
-                        fun walk(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
-                            (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.map { it.text } ?: emptyList()) + n.children.flatMap { walk(it) }
-                        walk(root)
-                    }.take(12)
+                    val texts = runCatching {
+                        rule.onAllNodes(androidx.compose.ui.test.hasText("", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+                            .mapNotNull { n -> runCatching { n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { t -> t.text } }.getOrNull() }
+                            .take(15).toString()
+                    }.getOrDefault("?")
                     failures += "$title: Fenster nicht sichtbar, sichtbar: $texts"
                 }
             }.onFailure { failures += "$title: ${it::class.simpleName}: ${it.message?.lineSequence()?.firstOrNull()}" }
