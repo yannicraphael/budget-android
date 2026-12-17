@@ -162,7 +162,7 @@ internal fun GoalDialog(
     var month by remember { mutableStateOf(current?.month) }
     val target = Money.parse(targetText)?.takeIf { it > 0 }
     val saved = if (savedText.isBlank()) 0L else Money.parse(savedText)
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Neues Sparziel" else "Sparziel bearbeiten") },
         text = {
@@ -216,10 +216,10 @@ internal fun GoalDialog(
 }
 
 @Composable
-private fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf("") }
     val amount = Money.parse(text)?.takeIf { it > 0 && (isIn || it <= g.saved) }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(if (isIn) "Für «${g.name}» zurücklegen" else "Aus «${g.name}» entnehmen") },
         text = {

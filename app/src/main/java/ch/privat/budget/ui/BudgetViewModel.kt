@@ -502,13 +502,33 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         r.open
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Fällige Buchung als erledigt markieren, mit (book = true) oder ohne Buchung. */
-    fun handleDue(item: DueItem, book: Boolean, amount: Long? = null) {
+    /**
+     * Fällige Buchung als erledigt markieren, mit (book = true) oder ohne Buchung.
+     * undoable = true (Knöpfe «Buchen»/«Überspringen» unter «Fällig») zeigt danach «Rückgängig»;
+     * automatisches Abhaken (F9) und «Ändern» bleiben still.
+     */
+    fun handleDue(item: DueItem, book: Boolean, amount: Long? = null, undoable: Boolean = false) {
         viewModelScope.launch {
+            // Zustand vor der Änderung merken, damit «Rückgängig» ihn genau wiederherstellt
+            val settingKey = when (item.kind) {
+                DueKind.SALARY -> SettingKeys.SALARY_DONE
+                DueKind.SALARY13 -> SettingKeys.SALARY13_DONE
+                DueKind.BTC -> SettingKeys.BTC_DONE
+                else -> null
+            }
+            val oldSetting = settingKey?.let { k -> db.settings().all().firstOrNull { it.key == k }?.value }
+            val oldFixed = if (item.kind == DueKind.FIXED) db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId } else null
+            var bookedId: Long? = null
             when (item.kind) {
                 DueKind.GOAL -> {
                     val id = item.goalId ?: return@launch
+                    val oldDone = db.settings().all().firstOrNull { it.key == SettingKeys.GOAL_DONE_PREFIX + id }?.value
                     db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, item.goalPeriod.toString()))
+                    if (!book && undoable) {
+                        _snack.value = Snack("«" + item.title + "» übersprungen", undo = {
+                            db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
+                        })
+                    }
                     val a = amount ?: item.amount
                     if (book && a > 0) {
                         val old = db.goals().get(id) ?: return@launch
@@ -537,11 +557,22 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (book && item.type != EntryType.BTC) {
                 val accountId = accountId() ?: return@launch
-                db.bookings().insert(
+                bookedId = db.bookings().insert(
                     Booking(
                         accountId = accountId, categoryId = item.categoryId, kind = item.type, amount = item.amount,
                         date = item.date.toEpochDay(), note = if (item.kind == DueKind.FIXED) item.title else "",
                     )
+                )
+            }
+            if (undoable) {
+                val booked = bookedId
+                _snack.value = Snack(
+                    if (booked != null) "«" + item.title + "» gebucht" else "«" + item.title + "» übersprungen",
+                    undo = {
+                        booked?.let { db.bookings().delete(it) }
+                        if (settingKey != null) db.settings().put(Setting(settingKey, oldSetting ?: ""))
+                        oldFixed?.let { f -> db.fixedCosts().all().firstOrNull { it.id == f.id }?.let { cur -> db.fixedCosts().update(cur.copy(nextDue = f.nextDue)) } }
+                    },
                 )
             }
         }

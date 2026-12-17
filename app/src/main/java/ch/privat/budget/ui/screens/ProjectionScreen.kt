@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.InputSheet
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -288,7 +290,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
     val parsedMonth = Money.parse(monthText)
     val invalid = if (monthlyMode) parsedMonth == null || parsedMonth <= 0 else text.isNotBlank() && (parsed == null || parsed <= 0)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Bitcoin-Sparplan") },
         text = {
@@ -350,7 +352,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
     var month by remember { mutableStateOf(plan.bonusMonth) }
     val parsed = if (text.isBlank()) null else Money.parse(text)
     val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Bonus") },
         text = {
@@ -434,7 +436,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
     if (editBtc && plan.btcPriceNow != null) {
         var text by remember { mutableStateOf(plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "") }
         val parsed = if (text.isBlank()) null else Money.parse(text)?.takeIf { it > 0 }
-        AlertDialog(
+        InputSheet(
             onDismissRequest = { editBtc = false },
             title = { Text("Bitcoin-Kurs " + (endMonth?.let { Dates.month(it) } ?: "in 5 Jahren")) },
             text = {
@@ -529,7 +531,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
     val parsed = Money.parse(text)
     val day = dayText.trim().toIntOrNull()?.takeIf { it in 1..31 }
     val dayOk = dayText.isBlank() || day != null
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Monatslohn") },
         text = {
@@ -581,7 +583,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
 internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?) -> Unit) {
     var text by remember { mutableStateOf(plan.variableOverride?.let { Money.format(it, withCurrency = false) } ?: "") }
     val parsed = Money.parse(text)
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Übrige Ausgaben") },
         text = {
@@ -638,7 +640,7 @@ internal fun FixedCostDialog(
     val shareRappen = Money.parse(shareText)
     val shareOk = shareText.isBlank() ||
         (if (shareChf) shareRappen != null && shareRappen > 0 && (amount == null || shareRappen <= amount) else share != null && share in 1..100)
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Fixkosten hinzufügen" else "Fixkosten bearbeiten") },
         text = {

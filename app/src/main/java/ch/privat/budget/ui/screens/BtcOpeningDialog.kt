@@ -35,7 +35,7 @@ fun BtcOpeningDialog(
     val fallback = if (sats != null && priceRappenPerBtc != null) Btc.valueRappen(sats, priceRappenPerBtc) else null
     val canSave = sats != null && !chfInvalid && (chf != null || fallback != null)
 
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Bitcoin-Startbestand") },
         text = {

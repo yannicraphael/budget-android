@@ -28,7 +28,7 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
     var tried by remember { mutableStateOf(false) }
     val tooShort = pw.length < MIN_BACKUP_PASSWORD
     val mismatch = pw != pw2
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onCancel,
         title = { Text("Sicherung mit Passwort") },
         text = {
@@ -59,7 +59,7 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
 @Composable
 fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
     var pw by remember { mutableStateOf("") }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onCancel,
         title = { Text("Passwort eingeben") },
         text = {

@@ -18,7 +18,7 @@ import ch.privat.budget.util.Money
 fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf(if (current == 0L) "" else Money.format(current, withCurrency = false)) }
     val parsed = Money.parse(text)
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Startsaldo Lohnkonto") },
         text = {
@@ -60,7 +60,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
     // Bitcoin per Dauerauftrag: der noch nicht gekaufte Rest liegt schon in der Kauf-App, fehlt also auf der Bank
     val bank = balance - btcAppRest
     val diff = parsed?.let { it - bank }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Kontostand abgleichen") },
         text = {

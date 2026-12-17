@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.InputSheet
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -266,7 +268,7 @@ fun PlanScreen(
 
 /** Sparziel pro Monat (B46): Sparquote in Prozent oder fester CHF-Betrag. */
 @Composable
-private fun SavingsTargetDialog(
+internal fun SavingsTargetDialog(
     current: ch.privat.budget.util.SavingsTarget.Target?,
     onDismiss: () -> Unit,
     onSave: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit,
@@ -277,7 +279,7 @@ private fun SavingsTargetDialog(
     }
     val value: Long? = if (percent) text.trim().removeSuffix("%").trim().toLongOrNull()?.takeIf { it in 1..100 }
         else ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Sparziel pro Monat") },
         text = {

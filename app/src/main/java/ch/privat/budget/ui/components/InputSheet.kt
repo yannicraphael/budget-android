@@ -1,4 +1,4 @@
-package ch.privat.budget.ui.screens
+package ch.privat.budget.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,12 +23,15 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Eingaben als Fenster von unten statt als Dialog in der Mitte (Audit R9): Die Tastatur verdeckt die Felder nicht,
- * der bestätigende Knopf liegt unten in Daumen-Reichweite. Gleiche Schreibweise wie `AlertDialog`,
- * damit bestehende Eingabefenster mit minimaler Änderung umgestellt werden können.
+ * der bestätigende Knopf liegt unten in Daumen-Reichweite. Gleiche Schreibweise wie `AlertDialog`.
+ *
+ * Wichtig: Der Inhalt liegt schon in einer scrollbaren Spalte. Im Inhalt also kein eigenes `verticalScroll`,
+ * keine `LazyColumn` und kein `weight`/`fillMaxHeight` (sonst Absturz beim Öffnen, Audit A1).
+ * `SheetDialogsTest` öffnet jedes Eingabefenster einmal.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlertDialog(
+fun InputSheet(
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -45,17 +48,27 @@ fun AlertDialog(
         Column(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp),
-        ) {
-            if (title != null) ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
-            if (text != null) {
-                Spacer(Modifier.height(12.dp))
-                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (dismissButton != null) dismissButton()
-                confirmButton()
-            }
+        ) { SheetBody(title, text, dismissButton, confirmButton) }
+    }
+}
+
+@Composable
+private fun SheetBody(
+    title: (@Composable () -> Unit)?,
+    text: (@Composable () -> Unit)?,
+    dismissButton: (@Composable () -> Unit)?,
+    confirmButton: @Composable () -> Unit,
+) {
+    Column {
+        if (title != null) ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
+        if (text != null) {
+            Spacer(Modifier.height(12.dp))
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (dismissButton != null) dismissButton()
+            confirmButton()
         }
     }
 }
