@@ -292,7 +292,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
         onDismissRequest = onDismiss,
         title = { Text("Bitcoin-Sparplan") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Row(Modifier.fillMaxWidth().clickable { monthlyMode = false }, verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.RadioButton(selected = !monthlyMode, onClick = { monthlyMode = false })
                     Text("Pro Woche", style = MaterialTheme.typography.bodyLarge)
@@ -354,7 +354,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
         onDismissRequest = onDismiss,
         title = { Text("Bonus") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Text(
                     "Ein Bonus, der jedes Jahr kommt, aber in der Höhe schwankt. Buche ihn in der Kategorie «Bonus & 13. Monatslohn», " +
                         "dann kann die App den Durchschnitt selbst rechnen.",
@@ -642,7 +642,7 @@ internal fun FixedCostDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Fixkosten hinzufügen" else "Fixkosten bearbeiten") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it }, label = { Text("Bezeichnung, z. B. Miete") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),

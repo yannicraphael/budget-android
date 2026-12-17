@@ -144,7 +144,7 @@ private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category
 }
 
 @Composable
-private fun CategoryDialog(
+internal fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
@@ -163,7 +163,7 @@ private fun CategoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
         text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },

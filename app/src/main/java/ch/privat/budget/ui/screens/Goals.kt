@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -152,7 +150,7 @@ private fun GoalRow(g: SavingsGoal, period: YearMonth, onEdit: () -> Unit, onIn:
 }
 
 @Composable
-private fun GoalDialog(
+internal fun GoalDialog(
     current: SavingsGoal?,
     onDismiss: () -> Unit,
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
@@ -168,7 +166,7 @@ private fun GoalDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Neues Sparziel" else "Sparziel bearbeiten") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it }, label = { Text("Wofür, z. B. Ferien") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
