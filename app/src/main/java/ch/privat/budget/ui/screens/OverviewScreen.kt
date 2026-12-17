@@ -69,11 +69,9 @@ fun OverviewScreen(
     onOpen: (Entry) -> Unit,
     onShowAll: () -> Unit,
     onAdd: () -> Unit,
-    onAddBtc: () -> Unit,
     onOpenWealth: () -> Unit = {},
     onOpenSavings: () -> Unit,
     onOpenPlan: () -> Unit = {},
-    onOpenYear: () -> Unit = {},
     onRefreshPrice: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleHide: () -> Unit,
@@ -130,11 +128,15 @@ fun OverviewScreen(
             }
             Spacer(Modifier.height(16.dp))
             if (free != null) {
-                // Hauptzahl: was darf ich bis zum Lohn noch ausgeben? Antippen zeigt die Rechnung.
+                // Hauptzahl: was darf ich bis zum Lohn noch ausgeben? Antippen zeigt die Rechnung im Blatt.
                 Column(
                     Modifier.clip(RoundedCornerShape(8.dp)).clickable { showFreeDetails = !showFreeDetails }.fillMaxWidth(),
                 ) {
-                    Text("Frei bis zum Lohn", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Frei bis zum Lohn", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                        Icon(AppIcons.Chevron, contentDescription = if (showFreeDetails) "Rechnung schliessen" else "Rechnung zeigen",
+                            tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                    }
                     Spacer(Modifier.height(6.dp))
                     FitText(
                         fmt(free.free),
@@ -143,25 +145,30 @@ fun OverviewScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "noch " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
+                        if (free.salaryPending) "bis zum Lohn vom " + free.payday.format(paydayShortFmt)
+                        else "bis " + free.payday.format(paydayShortFmt) + " · " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
                             (if (free.perDay > 0) " · etwa " + fmt(free.perDay) + " pro Tag" else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-                    Spacer(Modifier.width(8.dp))
-                    Text(fmt(state.netWorth), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
+                // Eine Warnzeile: Lohn fehlt vor Fixkosten ohne Termin (Audit B1/B2)
+                val salaryDue = due.firstOrNull { it.kind == ch.privat.budget.ui.DueKind.SALARY }
+                when {
+                    free.salaryPending && salaryDue != null ->
+                        HeaderWarning("Lohn noch nicht gebucht") { onEditDue(salaryDue) }
+                    fixedWithoutDate > 0 ->
+                        HeaderWarning(if (fixedWithoutDate == 1) "1 Fixkost ohne Termin" else "$fixedWithoutDate Fixkosten ohne Termin", onOpenPlan)
                 }
+                Spacer(Modifier.height(8.dp))
+                HeaderLink("Vermögen", fmt(state.netWorth), "Zu Vermögen", onOpenWealth)
             } else {
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
                 FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                if (state.loaded) HeaderWarning("Lohntag in Mein Plan eintragen", onOpenPlan)
             }
-            Spacer(Modifier.height(8.dp))
             val saved = state.thisMonth.saved
-            // Antippen öffnet Sparen; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
+            // Antippen öffnet Monat; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -177,14 +184,6 @@ fun OverviewScreen(
                 Icon(AppIcons.Chevron, contentDescription = "Zum Monat", tint = if (saved >= 0) Gold else OnNavyMuted,
                     modifier = Modifier.padding(start = 2.dp).size(14.dp))
             }
-            Spacer(Modifier.height(28.dp))
-            // Gleich breite Spalten: passt auch bei grosser Schrift in den Handy-Einstellungen
-            Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
-                QuickAction(AppIcons.BitcoinLogo, "Bitcoin", onAddBtc, Modifier.weight(1f), colored = true)
-                // Mein Plan und Jahr statt Budget/Sichern, die schon über Tab und Zahnrad erreichbar sind (B48)
-                QuickAction(AppIcons.Plan, "Mein Plan", onOpenPlan, Modifier.weight(1f))
-                QuickAction(AppIcons.Calendar, "Jahr", onOpenYear, Modifier.weight(1f))
-            }
         }
 
         // Helles Blatt mit runden Ecken oben
@@ -194,6 +193,13 @@ fun OverviewScreen(
                     .background(MaterialTheme.colorScheme.background, ch.privat.budget.ui.theme.SheetTopShape)
                     .padding(top = 4.dp),
             ) {
+                // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen als erste Karte
+                if (free != null && showFreeDetails) {
+                    SectionLabel("Rechnung bis zum Lohn")
+                    AppCard {
+                        FreeDetails(free, fixedWithoutDate) { showFreeDetails = false }
+                    }
+                }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
                 // Mit automatischer Sicherung: monatlich an eine Kopie ausserhalb des Handys erinnern (F10)
@@ -251,14 +257,6 @@ fun OverviewScreen(
                     ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
                 }
 
-                // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen
-                if (free != null && showFreeDetails) {
-                    SectionLabel("Rechnung bis zum Lohn")
-                    AppCard {
-                        FreeRow(free, true, fixedWithoutDate) { showFreeDetails = false }
-                    }
-                }
-
                 SectionLabel("Konten")
                 AppCard {
                     Row(
@@ -311,21 +309,33 @@ fun OverviewScreen(
 
 }
 
+/** Hinweiszeile im Kopf (gold), antippbar */
 @Composable
-private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, colored: Boolean = false) {
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun HeaderWarning(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 32.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).border(BorderStroke(1.dp, NavyLine), CircleShape), contentAlignment = Alignment.Center) {
-            if (colored) Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-            else Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = Color.White,
-            maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text("! $text", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = GoldOnNavy, maxLines = 1, softWrap = false)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(start = 2.dp).size(14.dp))
     }
 }
+
+/** Nebenzahl im Kopf mit Pfeil, z. B. «Vermögen CHF 48'200 ›» */
+@Composable
+private fun HeaderLink(label: String, amount: String, description: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = description, onClick = onClick).heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+        Spacer(Modifier.width(8.dp))
+        Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+    }
+}
+
+private val GoldOnNavy = Color(0xFFE8C96A)
 
 @Composable
 private fun HintCard(title: String, text: String, onClick: () -> Unit) {
@@ -624,51 +634,32 @@ private fun YearLine(label: String, value: String) {
     }
 }
 
-private val paydayFmt = DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.forLanguageTag("de-CH"))
+private val paydayShortFmt = DateTimeFormatter.ofPattern("d. MMM", java.util.Locale.forLanguageTag("de-CH"))
 
 /** «Frei bis zum Lohn» mit aufklappbarer Herleitung (B25) */
 @Composable
-private fun FreeRow(f: ch.privat.budget.util.FreeToSpend.Result, expanded: Boolean, missingDates: Int = 0, onToggle: () -> Unit) {
+private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDates: Int = 0, onClose: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Frei bis zum Lohn", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "bis " + f.payday.format(paydayFmt) + " · noch " + f.days + (if (f.days == 1L) " Tag" else " Tage"),
-                    style = MaterialTheme.typography.bodySmall, color = muted,
-                )
-            }
-            Text(
-                (if (f.free < 0) "-" else "") + fmt(kotlin.math.abs(f.free), withCurrency = false),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (f.free >= 0) Positive else MaterialTheme.colorScheme.error,
-            )
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Rechnung schliessen", onClick = onClose).padding(16.dp)) {
+        FreeLine("Kontostand heute", kotlin.math.abs(f.balance), if (f.balance >= 0) "" else "-")
+        if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
+        if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
+        if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
+        if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
+        if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
+        if (f.salaryPending) {
+            Spacer(Modifier.height(4.dp))
+            Text("Der Lohn von heute ist noch nicht gebucht. Bis er da ist, rechnet die App nur bis zum Lohn.", style = MaterialTheme.typography.bodySmall, color = muted)
+        } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
+            Spacer(Modifier.height(4.dp))
+            Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        if (expanded) {
-            Spacer(Modifier.height(8.dp))
-            if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
-            if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
-            if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
-            if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
-            if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
-            if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
-                Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
-            }
-            if (f.perDay > 0) {
-                Spacer(Modifier.height(4.dp))
-                Text("Das sind etwa " + fmt(f.perDay) + " pro Tag.", style = MaterialTheme.typography.bodySmall, color = muted)
-            }
+        if (missingDates > 0) {
             Spacer(Modifier.height(4.dp))
             Text(
-                if (missingDates > 0) (if (missingDates == 1) "1 Fixkost hat" else "$missingDates Fixkosten haben") +
-                    " keinen Termin und fehlt hier. Trag ihn unter Vermögen → Mein Plan ein."
-                else "Fixkosten zählen hier mit ihrem Termin (Vermögen → Mein Plan).",
-                style = MaterialTheme.typography.bodySmall, color = if (missingDates > 0) MaterialTheme.colorScheme.error else muted,
+                (if (missingDates == 1) "1 Fixkost hat" else "$missingDates Fixkosten haben") + " keinen Termin und fehlt hier.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
             )
-        } else {
-            Text("Tippe für die Rechnung", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

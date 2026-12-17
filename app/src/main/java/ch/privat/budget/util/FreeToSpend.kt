@@ -27,6 +27,10 @@ object FreeToSpend {
         val free: Long,
         /** Tage bis zum Lohn, mindestens 1 */
         val days: Long,
+        /** Lohn ist heute (oder vor kurzem) fällig, aber noch nicht gebucht: gerechnet wird nur bis zu diesem Lohn */
+        val salaryPending: Boolean = false,
+        /** Kontostand, von dem aus gerechnet wurde */
+        val balance: Long = 0,
     ) {
         val perDay: Long get() = if (free > 0) free / days else 0
     }
@@ -51,8 +55,14 @@ object FreeToSpend {
         planned: List<Pair<LocalDate, Long>> = emptyList(),
         /** B53: noch ausstehende Rückzahlung für bezahlte geteilte Fixkosten (kommt wenige Tage nach dem Lohn) */
         refundDue: Long = 0,
+        /**
+         * Audit B1: Lohn mit Datum bis heute, der noch nicht gebucht ist. Dann gilt dieser Lohn als «nächster Lohn»;
+         * sonst würde die App am Lohntag schon bis zum nächsten Monat rechnen, ohne den heutigen Lohn.
+         */
+        salaryOpen: LocalDate? = null,
     ): Result {
-        val payday = nextPayday(today, salaryDay)
+        val open = salaryOpen?.takeIf { !it.isAfter(today) }
+        val payday = open ?: nextPayday(today, salaryDay)
         var fixedSum = 0L
         var fixedCount = 0
         fixed.forEach { f ->
@@ -83,6 +93,7 @@ object FreeToSpend {
             payday = payday, fixed = fixedSum, fixedCount = fixedCount, btc = btcSum, btcCount = btcCount,
             reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refundDue.coerceAtLeast(0),
             free = balance - fixedSum - btcSum - reserved - plannedSum + refundDue.coerceAtLeast(0), days = days,
+            salaryPending = open != null, balance = balance,
         )
     }
 
