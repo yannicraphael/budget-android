@@ -53,8 +53,8 @@ object Reminders {
     }
 
     fun text(r: Reminder): String = when {
-        r.kinds.keys == setOf(ReminderKind.REVIEW) -> "Wie lief der letzte Monat? Der Rückblick wartet auf der Übersicht."
-        r.kinds.keys == setOf(ReminderKind.SALARY) -> "Jetzt erfassen, damit «Frei bis zum Lohn» stimmt."
+        r.kinds.keys == setOf(ReminderKind.REVIEW) -> "Der Monatsrückblick ist bereit."
+        r.kinds.keys == setOf(ReminderKind.SALARY) -> "Lohn erfassen"
         r.kinds.keys == setOf(ReminderKind.BTC) -> "Heute ist dein Kauftag."
         else -> "Zum Erfassen antippen."
     }

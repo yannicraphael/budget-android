@@ -26,7 +26,7 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
         text = {
             Column {
                 Text(
-                    "Wie viel Geld war auf dem Konto, bevor du mit SpendSense begonnen hast? Alle Buchungen werden dazugerechnet.",
+                    "Kontostand vor der ersten Buchung in SpendSense.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -37,7 +37,7 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
                     singleLine = true,
                     isError = text.isNotBlank() && parsed == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { if (text.isNotBlank() && parsed == null) Text("Bitte einen gültigen Betrag eingeben, z. B. 1250.50") },
+                    supportingText = { if (text.isNotBlank() && parsed == null) Text("Ungültiger Betrag") },
                 )
             }
         },
@@ -71,7 +71,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     (if (btcAppRest > 0) "SpendSense zeigt " + Money.format(balance) + ". Davon liegen " + Money.format(btcAppRest) +
                         " schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also " + Money.format(bank) + " sein. "
                     else "SpendSense zeigt " + Money.format(balance) + ". ") +
-                        "Was zeigt deine Bank-App heute? Die App passt dann den Startwert an, deine Buchungen bleiben, wie sie sind.",
+                        "Stand laut Bank-App heute. Deine Buchungen bleiben unverändert.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -84,7 +84,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     supportingText = {
                         when {
-                            text.isNotBlank() && parsed == null -> Text("Bitte einen gültigen Betrag eingeben, z. B. 1250.50")
+                            text.isNotBlank() && parsed == null -> Text("Ungültiger Betrag")
                             diff != null && diff != 0L -> Text("Unterschied: " + (if (diff > 0) "+" else "-") + Money.format(kotlin.math.abs(diff)))
                             diff == 0L -> Text("Stimmt schon überein")
                         }

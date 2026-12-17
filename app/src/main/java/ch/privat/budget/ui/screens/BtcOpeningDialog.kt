@@ -43,7 +43,7 @@ fun BtcOpeningDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Wie viel Bitcoin hattest du schon, bevor du mit SpendSense begonnen hast? Das wird nicht von deinem Lohnkonto abgezogen.",
+                    "Bestand von vor SpendSense. Wird nicht vom Lohnkonto abgezogen.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

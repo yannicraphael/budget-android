@@ -69,9 +69,9 @@ fun GoalsSection(
     if (goals.isEmpty()) {
         AppCard(onClick = { creating = true }) {
             Column(Modifier.padding(16.dp)) {
-                Text("Wofür sparst du?", style = MaterialTheme.typography.titleMedium)
+                Text("Noch kein Sparziel", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Lege ein Ziel an, z. B. Ferien oder ein neues Velo. Die App zeigt, wie viel du pro Monat zurücklegen musst.",
+                    "Ferien, ein Velo: Die App rechnet, wie viel pro Monat nötig ist.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -85,12 +85,6 @@ fun GoalsSection(
                 GoalRow(g, period, onEdit = { editing = g }, onIn = { moving = g to true }, onOut = { moving = g to false })
             }
         }
-        Text(
-            "Das Geld bleibt auf deinem Konto. Es wird für das Ziel reserviert und bei «Frei bis zum Lohn» abgezogen.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
-        )
     }
 
     if (creating || editing != null) {

@@ -190,7 +190,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     }
                 }
             }
-            SectionLabel("Monat antippen für die Buchungen")
+            SectionLabel("Pro Monat")
             AppCard {
                 // Nur Monate, seit du SpendSense nutzt: davor wäre «0» irreführend
                 months.reversed().filter { (m, _) -> firstData == null || m >= firstData }.forEachIndexed { i, (m, v) ->

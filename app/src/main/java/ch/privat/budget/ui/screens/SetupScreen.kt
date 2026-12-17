@@ -80,13 +80,13 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
     fun saveStep(): Boolean {
         when (step) {
             1 -> if (balance.isNotBlank()) {
-                val v = Money.parse(balance) ?: return false.also { error = "Bitte einen gültigen Betrag eingeben, z. B. 2500.00" }
+                val v = Money.parse(balance) ?: return false.also { error = "Ungültiger Betrag" }
                 vm.setOpeningBalance(v)
             }
             2 -> if (salary.isNotBlank() || salaryDay.isNotBlank()) {
-                val v = if (salary.isBlank()) 0L else Money.parse(salary) ?: return false.also { error = "Bitte einen gültigen Betrag eingeben, z. B. 5200.00" }
+                val v = if (salary.isBlank()) 0L else Money.parse(salary) ?: return false.also { error = "Ungültiger Betrag" }
                 val d = salaryDay.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
-                if (salaryDay.isNotBlank() && (d == null || d !in 1..31)) return false.also { error = "Bitte einen Tag zwischen 1 und 31 eingeben" }
+                if (salaryDay.isNotBlank() && (d == null || d !in 1..31)) return false.also { error = "Tag von 1 bis 31" }
                 vm.setSalary(v, thirteenth, d)
             }
             3 -> {
@@ -123,22 +123,22 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                             BrandMark(Modifier.fillMaxSize())
                         }
                         Title("Willkommen bei SpendSense")
-                        Body("In wenigen Schritten richtest du die App ein. Jeden Schritt kannst du überspringen und später ändern. Deine Daten bleiben nur auf diesem Handy.")
-                        Body("Hast du SpendSense schon auf einem anderen Handy benutzt? Dann stelle deine Sicherung wieder her.")
+                        Body("Ein paar Angaben, alle überspringbar. Die Daten bleiben auf diesem Handy.")
+                        Body("Schon eine Sicherung von einem anderen Handy? Hier wiederherstellen.")
                     }
                     1 -> {
                         Title("Dein Lohnkonto")
-                        Body("Wie viel ist jetzt auf deinem Lohnkonto? Schau im E-Banking nach.")
+                        Body("Stand heute laut E-Banking.")
                         MoneyField(balance, "Aktueller Kontostand in CHF") { balance = it }
                     }
                     2 -> {
                         Title("Dein Lohn")
-                        Body("Für die Sparprojektion. Schwankt dein Lohn, trag den ungefähren Durchschnitt ein.")
+                        Body("Netto. Schwankt er, den ungefähren Durchschnitt.")
                         MoneyField(salary, "Monatslohn netto in CHF") { salary = it }
                         OutlinedTextField(
                             value = salaryDay, onValueChange = { salaryDay = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Lohntag im Monat, z. B. 22 (freiwillig)") },
-                            supportingText = { Text("An diesem Tag erinnert dich die App. Fällt er aufs Wochenende, am Freitag davor.") },
+                            label = { Text("Lohntag im Monat (freiwillig)") },
+                            supportingText = { Text("Am Wochenende: Freitag davor.") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
@@ -149,7 +149,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                     }
                     3 -> {
                         Title("Bitcoin")
-                        Body("Hast du schon Bitcoin? Trag deinen heutigen Bestand ein. Er wird nicht vom Lohnkonto abgezogen. Kein Bitcoin? Einfach überspringen.")
+                        Body("Bestand heute. Wird nicht vom Lohnkonto abgezogen.")
                         OutlinedTextField(
                             value = btcAmount, onValueChange = { btcAmount = it },
                             label = { Text("Bestand in BTC, z. B. 0.05") },
@@ -169,12 +169,12 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                     }
                     else -> {
                         Title("Automatisch sichern")
-                        Body("Wähle einen Ordner. Danach sichert die App beim Öffnen selbst, höchstens einmal pro Woche. So geht bei einem Fehler nichts verloren.")
+                        Body("Die App sichert beim Öffnen in diesen Ordner, höchstens einmal pro Woche.")
                         if (auto.folder != null) Text("Ordner: " + (auto.folderName ?: "gewählt"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text(if (auto.folder == null) "Ordner wählen" else "Anderen Ordner wählen")
                         }
-                        Body("Fixkosten wie Miete oder Krankenkasse erfasst du danach unter Vermögen → Mein Plan.")
+                        Body("Fixkosten später unter Vermögen → Mein Plan.")
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

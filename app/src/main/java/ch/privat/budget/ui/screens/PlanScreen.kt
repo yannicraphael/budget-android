@@ -85,13 +85,13 @@ fun PlanScreen(
                     Text("Trag zuerst deinen Monatslohn ein", style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Dann rechnet SpendSense aus, was dir pro Monat zum Sparen bleibt, und zeigt dir das Jahr im Voraus.",
+                        "Daraus rechnet die App, was pro Monat zum Sparen bleibt.",
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 } else {
                     Text("Bleibt pro Monat im Schnitt", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(6.dp))
-                    FitText(ch.privat.budget.ui.money(plan.savedPerMonth), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    FitText(ch.privat.budget.ui.moneyWhole(plan.savedPerMonth), style = MaterialTheme.typography.displaySmall, color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Lohn" + (if (plan.salary13) " mit 13. Monatslohn" else "") + (if (plan.bonusOn && plan.effectiveBonus > 0) " und Bonus" else "") +
@@ -101,7 +101,7 @@ fun PlanScreen(
                     if (plan.btcPerMonth > 0) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Davon gehen " + ch.privat.budget.ui.money(plan.btcPerMonth) + " in den Bitcoin-Sparplan",
+                            "Davon gehen " + ch.privat.budget.ui.moneyWhole(plan.btcPerMonth) + " in den Bitcoin-Sparplan",
                             style = MaterialTheme.typography.bodySmall, color = Gold,
                         )
                     }
@@ -117,7 +117,7 @@ fun PlanScreen(
                         if (plan.salary13) "Mit 13. Lohn" else "Ohne 13. Lohn",
                         if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
                     ).joinToString("\n"),
-                    plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.money(it, withCurrency = false) } ?: "eintragen",
+                    plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "eintragen",
                     { editSalary = true },
                     warning = if (plan.salaryDay == null && plan.ready) "Lohntag fehlt: nötig für «Frei bis zum Lohn»" else null,
                 )
@@ -130,7 +130,7 @@ fun PlanScreen(
                         plan.bonusAverage != null -> "Jährlich im " + monthName(plan.bonusMonth) + "\nDurchschnitt deiner Boni"
                         else -> "Noch kein Bonus gebucht"
                     },
-                    if (plan.bonusOn && plan.effectiveBonus > 0) "+" + ch.privat.budget.ui.money(plan.effectiveBonus, withCurrency = false) + " / Jahr" else "–",
+                    if (plan.bonusOn && plan.effectiveBonus > 0) "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false) + " / Jahr" else "–",
                     { editBonus = true },
                 )
             }
@@ -148,7 +148,7 @@ fun PlanScreen(
             }
             if (plan.fixedWithoutCategory) {
                 Text(
-                    "Fixkosten ohne Kategorie zählen doppelt, wenn du sie auch als Buchung erfasst. Ordne ihnen am besten eine Kategorie zu.",
+                    "Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 )
@@ -156,8 +156,7 @@ fun PlanScreen(
             AppCard {
                 if (plan.fixedCosts.isEmpty()) {
                     Text(
-                        "Erfasse hier, was regelmässig weggeht: Miete, Krankenkasse, Versicherungen, Abos, Steuern. " +
-                            "Die Beträge bleiben nur auf deinem Handy.",
+                        "Miete, Krankenkasse, Versicherungen, Abos, Steuern",
                         style = MaterialTheme.typography.bodySmall, color = muted,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -235,12 +234,10 @@ fun PlanScreen(
                 )
             }
 
-            Text(
-                "Dein Plan steuert «Frei bis zum Lohn», die Erinnerungen unter «Fällig», die Jahresübersicht und die Sparprojektion. " +
-                    "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. " +
-                    "Alle Beträge bleiben nur auf deinem Handy.",
-                style = MaterialTheme.typography.bodySmall, color = muted,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+            HowItWorks(
+                "Der Plan steuert «Frei bis zum Lohn», «Fällig», die Jahresübersicht und die Sparprojektion. " +
+                    "Ausgaben in Kategorien mit Fixkost zählen nicht noch einmal als übrige Ausgaben.",
+                Modifier.padding(top = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
         }
@@ -272,8 +269,7 @@ internal fun SavingsTargetDialog(
         text = {
             Column {
                 Text(
-                    "Wie viel willst du jeden Monat sparen? Als Quote wächst das Ziel mit deinen Einnahmen (z. B. 20 %), " +
-                        "als Betrag bleibt es fix. Gespart zählt wie bei der Sparquote: Einnahmen minus Ausgaben, Bitcoin-Käufe gelten als gespart.",
+                    "Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Bitcoin-Käufe zählen als gespart.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -288,7 +284,7 @@ internal fun SavingsTargetDialog(
                     label = { Text(if (percent) "Sparquote in %" else "Betrag pro Monat in CHF") },
                     singleLine = true,
                     isError = text.isNotBlank() && value == null,
-                    supportingText = { if (text.isNotBlank() && value == null) Text(if (percent) "Bitte eine Zahl von 1 bis 100" else "Bitte einen gültigen Betrag, z. B. 1000") },
+                    supportingText = { if (text.isNotBlank() && value == null) Text(if (percent) "Zahl von 1 bis 100" else "Ungültiger Betrag") },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = if (percent) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Decimal,
                     ),

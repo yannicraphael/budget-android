@@ -97,7 +97,7 @@ fun ProjectionScreen(
                     Text("Trage zuerst deinen Monatslohn ein", style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Dann rechnet SpendSense aus, wie viel du in 5 Jahren angespart hast, wenn alles so bleibt wie heute.",
+                        "Daraus rechnet die App dein Vermögen in 5 Jahren.",
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -114,11 +114,11 @@ fun ProjectionScreen(
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                     Spacer(Modifier.height(6.dp))
-                    FitText(ch.privat.budget.ui.money(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    FitText(ch.privat.budget.ui.moneyWhole(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
                     plan.baselinePoints.lastOrNull()?.let { b ->
                         val d = end.total - b.total
                         Text(
-                            (if (d >= 0) "+" else "-") + ch.privat.budget.ui.money(kotlin.math.abs(d)) + " gegenüber «wie heute»",
+                            (if (d >= 0) "+" else "-") + ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d)) + " gegenüber «wie heute»",
                             style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                         )
                     }
@@ -127,8 +127,8 @@ fun ProjectionScreen(
                         Box(Modifier.size(6.dp).background(Gold, CircleShape))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            (if (plan.savedPerMonth >= 0) "Du sparst " + ch.privat.budget.ui.money(plan.savedPerMonth) + " pro Monat"
-                            else "Du gibst " + ch.privat.budget.ui.money(-plan.savedPerMonth) + " pro Monat mehr aus als du verdienst"),
+                            (if (plan.savedPerMonth >= 0) "Du sparst " + ch.privat.budget.ui.moneyWhole(plan.savedPerMonth) + " pro Monat"
+                            else "Du gibst " + ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth) + " pro Monat mehr aus als du verdienst"),
                             style = MaterialTheme.typography.bodySmall, color = Gold,
                         )
                     }
@@ -163,11 +163,11 @@ fun ProjectionScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.money(p.total - start.total, withCurrency = false) + " seit heute",
+                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.moneyWhole(p.total - start.total, withCurrency = false) + " seit heute",
                                     style = MaterialTheme.typography.bodySmall, color = muted,
                                 )
                             }
-                            Text(ch.privat.budget.ui.money(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(ch.privat.budget.ui.moneyWhole(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 270f else 90f, label = "pfeil")
                             Icon(
                                 AppIcons.Chevron, contentDescription = if (expanded) "Monate ausblenden" else "Monate anzeigen",
@@ -187,11 +187,11 @@ fun ProjectionScreen(
                                     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(Dates.month(m.month), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                         Text(
-                                            (if (diff >= 0) "+" else "") + ch.privat.budget.ui.money(diff, withCurrency = false),
+                                            (if (diff >= 0) "+" else "") + ch.privat.budget.ui.moneyWhole(diff, withCurrency = false),
                                             style = MaterialTheme.typography.bodySmall, color = muted,
                                             modifier = Modifier.padding(end = 12.dp),
                                         )
-                                        Text(ch.privat.budget.ui.money(m.total, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                        Text(ch.privat.budget.ui.moneyWhole(m.total, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     }
                                 }
                             }
@@ -207,11 +207,11 @@ fun ProjectionScreen(
 
             SectionLabel("Gerechnet wird mit")
             AppCard(onClick = onOpenPlan) {
-                PlanSummaryRow("Monatslohn netto", plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.money(it, withCurrency = false) } ?: "fehlt")
-                if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow("Bonus pro Jahr", "+" + ch.privat.budget.ui.money(plan.effectiveBonus, withCurrency = false))
-                PlanSummaryRow("Fixkosten pro Monat", "-" + ch.privat.budget.ui.money(plan.fixedPerMonth, withCurrency = false))
-                PlanSummaryRow("Übrige Ausgaben", "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false))
-                PlanSummaryRow("Bitcoin-Sparplan pro Monat", if (plan.btcPerMonth > 0) ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false) else "–")
+                PlanSummaryRow("Monatslohn netto", plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "fehlt")
+                if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow("Bonus pro Jahr", "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
+                PlanSummaryRow("Fixkosten pro Monat", "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
+                PlanSummaryRow("Übrige Ausgaben", "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
+                PlanSummaryRow("Bitcoin-Sparplan pro Monat", if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) else "–")
                 RowDivider()
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("In «Mein Plan» ändern", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -236,7 +236,7 @@ fun ProjectionScreen(
 private fun HeroStat(label: String, amount: Long, sub: String? = null) {
     Column {
         Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(ch.privat.budget.ui.moneyWhole(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
         // B37: Bitcoin-Menge am Ende, unabhängig vom Kurs
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Gold)
     }
@@ -308,15 +308,14 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
                 Spacer(Modifier.height(8.dp))
                 if (!monthlyMode) {
                     Text(
-                        "Wie viel kaufst du pro Woche? Feld leer lassen, um den Betrag deines letzten Kaufs zu verwenden.",
+                        "Leer lassen: Betrag des letzten Kaufs",
                         style = MaterialTheme.typography.bodyMedium, color = muted,
                     )
                     Spacer(Modifier.height(8.dp))
                     AmountField(text, { text = it }, "Betrag pro Woche in CHF")
                 } else {
                     Text(
-                        "Am Lohntag geht der Betrag vom Lohnkonto an Bitpanda und steht auf der Übersicht als eigene Zeile «Bitpanda». " +
-                            "Erfasse jeden Kauf wie bisher über «Bitcoin», er geht vom Guthaben weg.",
+                        "Geht am Lohntag an Bitpanda (eigene Zeile auf der Übersicht). Käufe weiter einzeln über «Bitcoin» erfassen.",
                         style = MaterialTheme.typography.bodyMedium, color = muted,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -360,8 +359,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
         text = {
             Column {
                 Text(
-                    "Ein Bonus, der jedes Jahr kommt, aber in der Höhe schwankt. Buche ihn in der Kategorie «Bonus & 13. Monatslohn», " +
-                        "dann kann die App den Durchschnitt selbst rechnen.",
+                    "In «Bonus & 13. Monatslohn» gebucht, rechnet die App den Durchschnitt selbst.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -372,8 +370,8 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
                 if (on) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        plan.bonusAverage?.let { "Durchschnitt deiner gebuchten Boni: " + Money.format(it) + " pro Jahr. Feld leer lassen, um ihn zu verwenden." }
-                            ?: "Noch kein Bonus gebucht. Trag einen vorsichtigen Betrag ein.",
+                        plan.bonusAverage?.let { "Durchschnitt deiner gebuchten Boni: " + Money.format(it) + " pro Jahr. Leer lassen, um ihn zu verwenden." }
+                            ?: "Noch kein Bonus gebucht",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     AmountField(text, { text = it }, "Eigener Betrag pro Jahr in CHF (freiwillig)")
@@ -422,14 +420,14 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
             (endMonth?.let { "Im " + Dates.month(it) + ". " } ?: "In 5 Jahren. ") + when {
                 plan.btcPriceNow == null -> "Erst möglich, wenn ein Kurs geladen ist"
                 plan.scenarioBtcPrice == null -> "Eigenen Kurs eintragen"
-                else -> "Heute " + Money.format(plan.btcPriceNow)
+                else -> "Heute " + Money.formatWhole(plan.btcPriceNow)
             },
             plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",
             if (plan.btcPriceNow != null) ({ editBtc = true }) else null,
         )
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             Text(
-                "Annahmen, keine Prognose. Niemand kann Lohn oder Bitcoin-Kurs vorhersagen. Die gestrichelte Linie zeigt «wie heute».",
+                "Annahme, keine Prognose. Gestrichelt: wie heute.",
                 style = MaterialTheme.typography.bodySmall, color = muted,
             )
             if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null) }) { Text("Zurücksetzen auf «wie heute»") }
@@ -444,7 +442,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
             text = {
                 Column {
                     Text(
-                        "Was ist 1 Bitcoin dann in Franken wert? Heute sind es " + Money.format(plan.btcPriceNow) +
+                        "Wert von 1 Bitcoin in 5 Jahren. Heute " + Money.formatWhole(plan.btcPriceNow) +
                             ". Deine Käufe bis dahin rechnet die App mit Kursen zwischen heute und deinem Wert. Feld leer lassen = wie heute.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -519,7 +517,7 @@ internal fun AmountField(text: String, onChange: (String) -> Unit, label: String
         singleLine = true,
         isError = text.isNotBlank() && parsed == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        supportingText = { if (text.isNotBlank() && parsed == null) Text("Bitte einen gültigen Betrag eingeben, z. B. 1250.50") },
+        supportingText = { if (text.isNotBlank() && parsed == null) Text("Ungültiger Betrag") },
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -539,7 +537,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
         text = {
             Column {
                 Text(
-                    "Was kommt jeden Monat auf dein Lohnkonto (netto)? Der Betrag bleibt nur auf deinem Handy.",
+                    "Netto pro Monat aufs Lohnkonto.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -553,7 +551,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                         Text("Mit Durchschnitt rechnen", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             plan.salaryAverage?.let { "Schnitt deiner letzten 3 Lohnmonate: " + Money.format(it) + ". Gut, wenn dein Lohn schwankt." }
-                                ?: "Sobald du Löhne erfasst hast, rechnet die Projektion mit deren Durchschnitt. Bis dahin mit dem Betrag oben.",
+                                ?: "Ohne gebuchte Löhne gilt der Betrag oben.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -568,7 +566,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                     isError = !dayOk,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     supportingText = {
-                        Text(if (!dayOk) "Bitte einen Tag zwischen 1 und 31 eingeben" else "Am Lohntag fragt die App: Lohn eingegangen? Fällt er aufs Wochenende, am Freitag davor.")
+                        Text(if (!dayOk) "Tag von 1 bis 31" else "Am Wochenende: Freitag davor.")
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -591,8 +589,7 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
         text = {
             Column {
                 Text(
-                    "Alles ausser Fixkosten: Einkauf, Ausgang, Kleider usw. Trag eine Reserve pro Monat ein. " +
-                        "Lass das Feld leer, um die Summe deiner Budgets zu verwenden" +
+                    "Alles ausser Fixkosten. Leer lassen: Summe der Budgets" +
                         (plan.variableEstimate?.let { " (" + ch.privat.budget.ui.money(it) + ")" } ?: "") + ".",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -687,7 +684,7 @@ internal fun FixedCostScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Kategorie: Buchungen in dieser Kategorie zählen dann nicht doppelt. Nur \"Keine\" wählen, wenn du diese Kosten nie als Buchung erfasst.",
+                    "Kategorie: verhindert, dass die Kosten doppelt zählen.",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -698,8 +695,7 @@ internal fun FixedCostScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Nächste Zahlung (empfohlen): Damit weiss die App, in welchem Monat die Kosten anfallen (Jahresübersicht, «Frei bis zum Lohn»). " +
-                        "Am Zahltag fragt sie unter «Fällig», ob du die Zahlung buchen willst. Buchst du sie selbst, hakt sie das ab.",
+                    "Nächste Zahlung: legt den Monat fest und erscheint am Zahltag unter «Fällig».",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(verticalArrangement = Arrangement.Center) {
@@ -719,7 +715,7 @@ internal fun FixedCostScreen(
                     }
                     val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
                     Text(
-                        if (!standingOrder) "Immer genau am gewählten Tag, auch am Wochenende (z. B. Abos)."
+                        if (!standingOrder) "Immer genau am Tag, auch am Wochenende."
                         else if (shifted != due) "Fällt der Tag aufs Wochenende, wird am Freitag davor bezahlt. Diesmal: " + shifted.format(shortDate) + "."
                         else "Fällt der Tag aufs Wochenende, wird am Freitag davor bezahlt.",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -727,7 +723,7 @@ internal fun FixedCostScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Befristet (optional), z. B. ein Kredit: Nach dem letzten Monat zählt die Projektion diese Kosten nicht mehr.",
+                    "Befristet, z. B. ein Kredit (freiwillig)",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(verticalArrangement = Arrangement.Center) {

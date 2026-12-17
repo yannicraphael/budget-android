@@ -368,9 +368,9 @@ class AppFlowTest {
             clickIcon("Einstellungen")
             waitFor("Erinnerungen")
             click("Fr")
-            waitFor("Nochmals auf den Tag tippen", substring = true)
+            waitFor("Jeden Freitag")
             click("Fr")
-            waitFor("Aus. Tippe auf einen Tag", substring = true)
+            waitFor("Keine Erinnerung")
             assertTrue(exists("Mo"))
         }
         step("Darstellung: Dunkel und wieder Hell") {

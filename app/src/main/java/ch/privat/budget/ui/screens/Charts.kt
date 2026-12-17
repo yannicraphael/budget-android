@@ -168,9 +168,9 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         if (points.size < 2) {
             Text(
-                if (points.isEmpty()) "Sobald die App einen Bitcoin-Kurs geladen hat, beginnt hier deine Vermögenskurve."
+                if (points.isEmpty()) "Kurve ab dem ersten Bitcoin-Kurs"
                 else "Gesamtvermögen " + Dates.month(points[0].first) + ": " + ch.privat.budget.ui.money(points[0].second) +
-                    ". Ab nächstem Monat siehst du hier die Entwicklung als Kurve.",
+                    ". Kurve ab nächstem Monat.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

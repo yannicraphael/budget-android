@@ -178,8 +178,8 @@ fun SavingsScreen(
                         Text(
                             when {
                                 done -> "Ziel $label erreicht"
-                                current && c.reached -> "Ziel $label · voraussichtlich erreicht"
-                                current -> "Ziel $label · erwartet " + ch.privat.budget.ui.money(expSaved, withCurrency = false)
+                                current && c.reached -> "Ziel $label, voraussichtlich erreicht"
+                                current -> "Ziel $label, erwartet " + ch.privat.budget.ui.money(expSaved, withCurrency = false)
                                 else -> "Ziel $label um " + ch.privat.budget.ui.money(c.missing, withCurrency = false) + " verfehlt"
                             },
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1,
@@ -228,7 +228,7 @@ fun SavingsScreen(
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text("Noch keine Budgets", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Lege fest, wie viel du pro Monat oder pro Jahr z. B. für Lebensmittel oder Restaurant ausgeben willst.",
+                        "Monats- oder Jahresbudget pro Kategorie",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -293,7 +293,7 @@ fun SavingsScreen(
         val byCategory = inMonth.filter { it.type == EntryType.EXPENSE }
             .groupBy { it.title }.map { (name, l) -> name to l.sumOf { it.amount } }
         if (byCategory.isNotEmpty()) {
-            SectionLabel("Wofür ging das Geld weg?")
+            SectionLabel("Ausgaben nach Kategorie")
             ChartCard { ExpenseDonut(byCategory) }
         }
 
@@ -332,7 +332,7 @@ fun SavingsScreen(
             PlanLink(
                 "Mein Plan",
                 if (!plan.ready) "Lohn und Fixkosten eintragen" else null,
-                if (plan.ready) ch.privat.budget.ui.money(plan.savedPerMonth, withCurrency = false) + " / Mt." else null,
+                if (plan.ready) ch.privat.budget.ui.moneyWhole(plan.savedPerMonth, withCurrency = false) + " / Mt." else null,
                 warning = if (plan.ready && missing > 0) (if (missing == 1) "1 Fixkost ohne Termin" else "$missing Fixkosten ohne Termin") else null,
                 onClick = onOpenPlan,
             )

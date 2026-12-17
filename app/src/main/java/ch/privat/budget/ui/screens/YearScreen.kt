@@ -167,7 +167,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                     Column(Modifier.padding(16.dp)) {
                         Text("Kommende Monate planen", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Trag unter «Mein Plan» deinen Monatslohn und deine Fixkosten ein. Dann zeigt die Jahresübersicht auch die kommenden Monate.",
+                            "Für die kommenden Monate fehlen Lohn und Fixkosten in Mein Plan.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -183,7 +183,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                         )
                         Text(
-                            "Sie sind gleichmässig auf alle Monate verteilt. Nächste Zahlung in Mein Plan eintragen ›",
+                            "Gleichmässig verteilt. Termin in Mein Plan eintragen ›",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -254,7 +254,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                     )
                 }
             }
-            if (current) Text(if (planned) "heute · mit Offenem" else "heute · bisher gebucht", style = MaterialTheme.typography.labelSmall, color = ch.privat.budget.ui.theme.GoldInk)
+            if (current) Text(if (planned) "heute, mit Offenem" else "heute, bisher gebucht", style = MaterialTheme.typography.labelSmall, color = ch.privat.budget.ui.theme.GoldInk)
             if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, onOpenMonth)
         }
     }

@@ -171,9 +171,9 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 Spacer(Modifier.height(4.dp))
                 HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false)
-                    if (btc != 0L) Text("· " + ch.privat.budget.ui.amountText(hide, btc, withCurrency = false) + " in Bitcoin", style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false)
+                    if (btc != 0L) Text( ch.privat.budget.ui.amountText(hide, btc, withCurrency = false) + " in Bitcoin", style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false)
                 }
             }
         }
@@ -181,7 +181,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             if (state.loaded && state.entries.isEmpty()) {
                 EmptyState(
                     title = "Noch keine Buchungen",
-                    text = "Tippe auf den goldenen Knopf mit dem Plus, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.",
+                    text = "Erfassen mit «+»",
                 )
                 return@TabScaffold
             }
@@ -207,7 +207,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 val sum = shown.sumOf { it.signed }
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        (if (shown.size == 1) "1 Treffer" else "${shown.size} Treffer") + " · Summe " + (if (sum > 0) "+" else "") + ch.privat.budget.ui.money(sum),
+                        (if (shown.size == 1) "1 Treffer" else "${shown.size} Treffer") + ", Summe " + (if (sum > 0) "+" else "") + ch.privat.budget.ui.money(sum),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { query = ""; typeFilter = TypeFilter.ALL; categoryFilter = null; period = Period.ALL }) { Text("Zurücksetzen") }

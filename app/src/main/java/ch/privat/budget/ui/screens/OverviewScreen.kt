@@ -147,8 +147,8 @@ fun OverviewScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (free.salaryPending) "bis zum Lohn vom " + free.payday.format(paydayShortFmt)
-                        else "bis " + free.payday.format(paydayShortFmt) + " · " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
-                            (if (free.perDay >= 100) " · etwa " + fmt(free.perDay / 100 * 100).removeSuffix(".00") + " pro Tag" else ""),
+                        else "bis " + free.payday.format(paydayShortFmt) + ", noch " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
+                            (if (free.perDay >= 100) "\netwa " + ch.privat.budget.ui.moneyWhole(free.perDay) + " pro Tag" else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
@@ -212,7 +212,7 @@ fun OverviewScreen(
                     HintCard(
                         if (autoBackupOn) "Kopie ausserhalb des Handys" else "Daten sichern",
                         when {
-                            autoBackupOn -> "Lege einmal im Monat eine Kopie ab, z. B. in Google Drive."
+                            autoBackupOn -> "Seit über 30 Tagen keine Kopie."
                             lastBackup == null -> "Noch nie gesichert."
                             else -> "Letzte Sicherung vor über 30 Tagen."
                         },
@@ -419,7 +419,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
         }
         if (state.btcCount == 0) {
             Text(
-                "Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen. Bitcoin von vor SpendSense trägst du unter Zahnrad → Startwerte ein.",
+                "Noch keine Käufe",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -452,7 +452,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
         // Yannic: oben die Kurse (CHF und USD) auf einer Zeile, darunter Zeit, Quelle und der Pfeil zum Aktualisieren
         val p = price.price
         if (p != null) Text(
-            "Kurs " + Money.format(p.rappenPerBtc) + (p.usdCents?.let { " · USD " + usdWhole(it) } ?: ""),
+            "Kurs " + Money.formatWhole(p.rappenPerBtc) + (p.usdCents?.let { " (USD " + usdWhole(it) + ")" } ?: ""),
             style = MaterialTheme.typography.bodyMedium, maxLines = 1,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
@@ -461,8 +461,8 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
                 when {
                     p == null && price.loading -> "Kurs wird geladen …"
                     p == null -> "Kein Kurs (keine Verbindung)"
-                    else -> Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
-                        (if (p.source.isNotEmpty()) " · " + p.source else "") +
+                    else -> (if (p.source.isNotEmpty()) p.source + ", " else "") +
+                        Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
                         if (price.failed) " (offline)" else ""
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -585,7 +585,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
         text = {
             Column {
                 Text(
-                    "Wie viel willst du diesmal zurücklegen? Der Betrag bleibt auf dem Lohnkonto, zählt aber bei «Frei bis zum Lohn» nicht mehr mit.",
+                    "Bleibt auf dem Lohnkonto, zählt aber nicht mehr zu «Frei bis zum Lohn».",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -662,10 +662,10 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
         if (f.salaryPending) {
             Spacer(Modifier.height(4.dp))
-            Text("Der Lohn von heute ist noch nicht gebucht. Bis er da ist, rechnet die App nur bis zum Lohn.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet.", style = MaterialTheme.typography.bodySmall, color = muted)
         } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
             Spacer(Modifier.height(4.dp))
-            Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
         }
         if (missingDates > 0) {
             Spacer(Modifier.height(4.dp))
@@ -738,14 +738,14 @@ private fun ReviewCard(
         Spacer(Modifier.height(12.dp))
         RowDivider()
         Text(
-            "Stimmt dein Lohnkonto noch mit der Bank überein? Laut SpendSense auf der Bank: " + fmt(balance),
+            "Lohnkonto laut SpendSense: " + fmt(balance),
             style = MaterialTheme.typography.bodySmall, color = muted,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onAdjustBalance) { Text("Abgleichen") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss) { Text("Stimmt, erledigt") }
+            TextButton(onClick = onDismiss) { Text("Stimmt") }
         }
     }
 }

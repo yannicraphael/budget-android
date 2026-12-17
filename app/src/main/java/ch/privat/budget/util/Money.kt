@@ -18,6 +18,14 @@ object Money {
         return if (withCurrency) "CHF $signed" else signed
     }
 
+    /** Auf ganze Franken gerundet, für Schätzungen und Pläne (Audit 4): CHF 1'235 */
+    fun formatWhole(rappen: Long, withCurrency: Boolean = true): String {
+        val francs = (kotlin.math.abs(rappen) + 50) / 100
+        val grouped = francs.toString().reversed().chunked(3).joinToString("'").reversed()
+        val signed = if (rappen < 0 && francs > 0) "-$grouped" else grouped
+        return if (withCurrency) "CHF $signed" else signed
+    }
+
     /** Liest Eingaben wie "1234.5", "1'234.50" oder "12,30" in Rappen. Null bei ungültiger Eingabe. */
     fun parse(input: String): Long? {
         val cleaned = input.trim()

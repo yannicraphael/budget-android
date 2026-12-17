@@ -22,6 +22,12 @@ fun amountText(hide: Boolean, rappen: Long, withCurrency: Boolean = true): Strin
 @androidx.compose.runtime.ReadOnlyComposable
 fun money(rappen: Long, withCurrency: Boolean = true): String = amountText(LocalHideAmounts.current, rappen, withCurrency)
 
+/** Wie [money], aber auf ganze Franken gerundet: für Schätzungen, Pläne und Projektion (Audit 4). */
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.ReadOnlyComposable
+fun moneyWhole(rappen: Long, withCurrency: Boolean = true): String =
+    if (LocalHideAmounts.current) (if (withCurrency) "CHF ••••" else "••••") else Money.formatWhole(rappen, withCurrency)
+
 /**
  * App-Sperre mit Fingerabdruck/Gesicht oder der normalen Displaysperre (PIN, Muster, Passwort).
  * Es wird nichts gespeichert ausser "Sperre an/aus"; die Prüfung macht Android selbst.
