@@ -137,6 +137,8 @@ fun BudgetApp() {
     }
 
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
+    fun deleteEntry(e: Entry) = if (e.type == EntryType.BTC) vm.deleteBtc(e.id) else vm.deleteBooking(e.id)
+    fun duplicateEntry(e: Entry) { if (e.type != EntryType.BTC) vm.duplicateBooking(e.id) }
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
 
     fun goTab(tab: Tab) = navController.navigate(tab.route) {
@@ -272,7 +274,7 @@ fun BudgetApp() {
                     onSetOpeningBalance = vm::setOpeningBalance,
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
+            composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry) { openEntry(it) } }
             composable(Tab.Month.route) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
@@ -379,6 +381,8 @@ fun BudgetApp() {
                     onOpen = { openEntry(it) },
                     onBack = { navController.popBackStack() },
                     payPeriod = entry.arguments?.getInt("p") == 1,
+                    onDelete = ::deleteEntry,
+                    onDuplicate = ::duplicateEntry,
                 )
             }
             composable(

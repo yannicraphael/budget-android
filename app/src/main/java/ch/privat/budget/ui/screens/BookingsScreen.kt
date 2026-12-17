@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.components.TabHeader
-import ch.privat.budget.ui.components.BookingRow
 import ch.privat.budget.ui.components.headerSwitcherWidth
 import ch.privat.budget.ui.components.TabScaffold
 import ch.privat.budget.ui.components.rememberCollapsed
@@ -90,7 +89,12 @@ internal fun matchesQuery(e: Entry, query: String): Boolean {
 }
 
 @Composable
-fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
+fun BookingsScreen(
+    state: UiState,
+    onDelete: (Entry) -> Unit = {},
+    onDuplicate: (Entry) -> Unit = {},
+    onOpen: (Entry) -> Unit,
+) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
@@ -225,7 +229,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         ) {
                             upcoming.forEachIndexed { i, e ->
                                 if (i > 0) RowDivider()
-                                BookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                                ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                             }
                         }
                     }
@@ -258,7 +262,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         AppCard {
                             list.forEachIndexed { i, e ->
                                 if (i > 0) RowDivider()
-                                BookingRow(e, state.allCategories) { onOpen(e) }
+                                ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                             }
                         }
                     }
