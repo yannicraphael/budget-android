@@ -248,8 +248,8 @@ fun BudgetApp() {
                     lastManualBackup = lastManualBackup,
                     autoBackupOn = autoBackup.folder != null,
                     due = due,
-                    onBookDue = { vm.handleDue(it, book = true) },
-                    onSkipDue = { vm.handleDue(it, book = false) },
+                    onBookDue = { vm.handleDue(it, book = true, undoable = true) },
+                    onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
                     onEditDue = { d ->
                         vm.prefill = d
                         openNew(btc = d.type == EntryType.BTC)

@@ -51,6 +51,20 @@ class SheetDialogsTest {
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
         d("Monatslohn") { SalaryDialog(plan, {}, { _, _, _ -> }, {}) },
         d("Übrige Ausgaben") { VariableDialog(plan, {}, {}) },
+        // Alle übrigen Eingabefenster (Brief Audit 2, Schritt 2)
+        d("Für «Ferien» zurücklegen") { GoalMoveDialog(goal, true, java.time.YearMonth.of(2026, 12), {}, {}) },
+        d("Ferien zurücklegen") {
+            GoalAmountDialog(
+                ch.privat.budget.ui.DueItem(ch.privat.budget.ui.DueKind.GOAL, "Ferien zurücklegen", 20_000, java.time.LocalDate.of(2026, 12, 22), ch.privat.budget.ui.EntryType.EXPENSE, null),
+                {}, {},
+            )
+        },
+        d("Sparziel pro Monat") { SavingsTargetDialog(null, {}, {}) },
+        d("Bitcoin-Startbestand") { BtcOpeningDialog(null, 8_000_000_00, {}, { _, _ -> }) },
+        d("Startsaldo Lohnkonto") { OpeningBalanceDialog(100_000, {}, {}) },
+        d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}) },
+        d("Sicherung mit Passwort") { SetBackupPasswordDialog({}, {}) },
+        d("Passwort eingeben") { ImportPasswordDialog(false, {}, {}) },
     )
 
     @Test

@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.InputSheet
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -159,7 +161,7 @@ internal fun CategoryDialog(
     // Symbol (nur auf der Buchungsseite sichtbar): gewähltes oder aus dem Namen erraten
     var iconKey by remember { mutableStateOf(category?.icon) }
     var showIcons by remember { mutableStateOf(false) }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
         text = {

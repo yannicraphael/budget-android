@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.InputSheet
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -551,10 +553,10 @@ private fun GoalDueRow(
 }
 
 @Composable
-private fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf(if (d.amount > 0) ch.privat.budget.util.Money.format(d.amount, withCurrency = false) else "") }
     val amount = ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(d.title) },
         text = {

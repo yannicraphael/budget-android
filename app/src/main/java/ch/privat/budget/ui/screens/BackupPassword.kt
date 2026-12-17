@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.InputSheet
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +30,7 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
     var tried by remember { mutableStateOf(false) }
     val tooShort = pw.length < MIN_BACKUP_PASSWORD
     val mismatch = pw != pw2
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onCancel,
         title = { Text("Sicherung mit Passwort") },
         text = {
@@ -59,7 +61,7 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
 @Composable
 fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
     var pw by remember { mutableStateOf("") }
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onCancel,
         title = { Text("Passwort eingeben") },
         text = {

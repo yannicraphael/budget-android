@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.InputSheet
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,7 +37,7 @@ fun BtcOpeningDialog(
     val fallback = if (sats != null && priceRappenPerBtc != null) Btc.valueRappen(sats, priceRappenPerBtc) else null
     val canSave = sats != null && !chfInvalid && (chf != null || fallback != null)
 
-    AlertDialog(
+    InputSheet(
         onDismissRequest = onDismiss,
         title = { Text("Bitcoin-Startbestand") },
         text = {
