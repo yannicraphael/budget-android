@@ -93,9 +93,13 @@ fun BookingsScreen(
     state: UiState,
     onDelete: (Entry) -> Unit = {},
     onDuplicate: (Entry) -> Unit = {},
+    startSearch: Boolean = false,
+    onSearchStarted: () -> Unit = {},
     onOpen: (Entry) -> Unit,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // Aus der App-Verknüpfung «Suchen»
+    androidx.compose.runtime.LaunchedEffect(startSearch) { if (startSearch) { searchOpen = true; onSearchStarted() } }
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
     var categoryFilter by rememberSaveable { mutableStateOf<Long?>(null) }

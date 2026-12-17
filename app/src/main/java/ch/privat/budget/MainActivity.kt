@@ -17,8 +17,18 @@ import ch.privat.budget.ui.theme.BudgetTheme
 
 // FragmentActivity, weil die Fingerabdruck-Abfrage (BiometricPrompt) das braucht
 class MainActivity : FragmentActivity() {
+    /** Ziel aus einer App-Verknüpfung (lange Drücken aufs Symbol): "add", "btc" oder "search" */
+    private val shortcutRoute = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("route")?.let { shortcutRoute.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Nach einer Drehung o. ä. nicht nochmals öffnen
+        if (savedInstanceState == null) shortcutRoute.value = intent?.getStringExtra("route")
         // Darstellung (Einstellungen → Darstellung): Hell ist die Voreinstellung, auch wenn das Handy im dunklen Modus ist.
         // Hier nur der erste Stand der Systemleisten; BudgetApp passt sie danach laufend an.
         val mode = getSharedPreferences("ui", MODE_PRIVATE).getString("themeMode", "light")
@@ -36,7 +46,7 @@ class MainActivity : FragmentActivity() {
                 else -> false
             }
             BudgetTheme(dark = dark) {
-                BudgetApp()
+                BudgetApp(shortcutRoute = shortcutRoute.value, onShortcutHandled = { shortcutRoute.value = null })
             }
         }
     }

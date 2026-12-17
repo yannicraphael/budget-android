@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">SpendSense</string>
+    <string name="shortcut_add_short">Ausgabe</string>
+    <string name="shortcut_add_long">Ausgabe erfassen</string>
+    <string name="shortcut_btc_short">Bitcoin</string>
+    <string name="shortcut_btc_long">Bitcoin-Kauf erfassen</string>
+    <string name="shortcut_search_short">Suchen</string>
+    <string name="shortcut_search_long">Buchungen suchen</string>
 </resources>

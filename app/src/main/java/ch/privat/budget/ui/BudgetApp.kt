@@ -57,7 +57,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 @Composable
-fun BudgetApp() {
+fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
@@ -145,6 +145,19 @@ fun BudgetApp() {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+
+    // App-Verknüpfung (Audit 3, C2): erst nach dem Entsperren und Laden, nie während der Ersteinrichtung
+    var searchRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(shortcutRoute, locked, state.loaded, setupActive) {
+        val r = shortcutRoute ?: return@LaunchedEffect
+        if (locked || !state.loaded) return@LaunchedEffect
+        if (!setupActive) when (r) {
+            "add" -> openNew()
+            "btc" -> openNew(btc = true)
+            "search" -> { goTab(Tab.Bookings); searchRequest = true }
+        }
+        onShortcutHandled()
     }
 
     // Alle vier Bereiche haben einen nachtblauen Kopf (Audit 2): dort helle Symbole in der Statusleiste
@@ -274,7 +287,7 @@ fun BudgetApp() {
                     onSetOpeningBalance = vm::setOpeningBalance,
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry) { openEntry(it) } }
+            composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             composable(Tab.Month.route) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,

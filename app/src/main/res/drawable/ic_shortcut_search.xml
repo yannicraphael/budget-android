@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Symbol für eine App-Verknüpfung: Nachtblau auf hellem Kreis -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M24,2a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z"
+        android:fillColor="#FFF5F6F8" />
+    <group android:translateX="12" android:translateY="12">
+    <path
+        android:pathData="M11,4a7,7 0,1 1,0 14a7,7 0,1 1,0 -14zM16,16l4,4"
+        android:strokeColor="#FF14213D"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    </group>
+</vector>
