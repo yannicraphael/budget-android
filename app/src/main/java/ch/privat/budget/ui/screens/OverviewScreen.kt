@@ -342,14 +342,15 @@ private val GoldOnNavy = Color(0xFFE8C96A)
 @Composable
 private fun HintCard(title: String, text: String, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(Gold, CircleShape))
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 7.dp).size(8.dp).background(Gold, CircleShape))
             Spacer(Modifier.width(12.dp))
+            // Knopf unter dem Text: bleibt auch mit grosser Schrift einzeilig
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) { Text("Jetzt sichern") }
             }
-            androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text("Jetzt sichern") }
         }
     }
 }
