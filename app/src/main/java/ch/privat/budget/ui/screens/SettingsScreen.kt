@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -197,6 +199,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                 }
             }
 
+            ReminderCard()
+
             SectionLabel("Datensicherung")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -380,5 +384,106 @@ private fun StartRow(title: String, subtitle: String, onClick: () -> Unit) {
             ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp),
         )
+    }
+}
+
+
+/**
+ * Mitteilungen bei geschlossener App (Audit 3, Entscheid 2): Lohntag, Bitcoin-Kauftag, Fixkosten am Zahltag,
+ * Monatsrückblick. Ohne Beträge, jede Art einzeln abschaltbar. Gerätebezogen, nicht in der Datensicherung.
+ */
+@Composable
+private fun ReminderCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
+    var prefs by remember { mutableStateOf(ch.privat.budget.notify.ReminderSettings.load(context)) }
+    var denied by remember { mutableStateOf(false) }
+    fun reload() { prefs = ch.privat.budget.notify.ReminderSettings.load(context) }
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        denied = !granted
+        ch.privat.budget.notify.ReminderSettings.setEnabled(context, granted)
+        reload()
+    }
+    fun turnOn() {
+        val needsAsk = android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (needsAsk) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        else { ch.privat.budget.notify.ReminderSettings.setEnabled(context, true); reload() }
+    }
+    AppCard {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            ReminderSwitch("Mitteilungen", prefs.enabled, bold = true) { on ->
+                feedback.toggle(on)
+                if (on) turnOn() else { ch.privat.budget.notify.ReminderSettings.setEnabled(context, false); reload() }
+            }
+            if (denied && !prefs.enabled) {
+                Text(
+                    "In den Android-Einstellungen erlauben",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                TextButton(
+                    onClick = {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                        )
+                    },
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) { Text("Einstellungen öffnen") }
+            }
+            if (prefs.enabled) {
+                listOf(
+                    ch.privat.budget.notify.ReminderKind.SALARY to "Lohn eingegangen?",
+                    ch.privat.budget.notify.ReminderKind.BTC to "Bitcoin-Kauftag",
+                    ch.privat.budget.notify.ReminderKind.FIXED to "Fixkosten am Zahltag",
+                    ch.privat.budget.notify.ReminderKind.REVIEW to "Monatsrückblick",
+                ).forEach { (kind, label) ->
+                    ReminderSwitch(label, kind in prefs.kinds) { on ->
+                        feedback.toggle(on)
+                        ch.privat.budget.notify.ReminderSettings.setKind(context, kind, on)
+                        reload()
+                    }
+                }
+                // Uhrzeit: einfache Wahl in Stundenschritten
+                var hourMenu by remember { mutableStateOf(false) }
+                androidx.compose.foundation.layout.Box {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { hourMenu = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text("Uhrzeit", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text("%02d:00".format(prefs.hour), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = hourMenu, onDismissRequest = { hourMenu = false }) {
+                        listOf(7, 8, 12, 17, 18, 19, 20, 21).forEach { h ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("%02d:00".format(h)) },
+                                onClick = { hourMenu = false; ch.privat.budget.notify.ReminderSettings.setHour(context, h); reload() },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderSwitch(label: String, checked: Boolean, bold: Boolean = false, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
     }
 }

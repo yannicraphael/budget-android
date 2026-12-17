@@ -57,7 +57,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 @Composable
-fun BudgetApp() {
+fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
@@ -78,6 +78,7 @@ fun BudgetApp() {
     val goals by vm.goals.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
     androidx.compose.runtime.LaunchedEffect(snack) {
         val s = snack ?: return@LaunchedEffect
         snackHost.currentSnackbarData?.dismiss()
@@ -86,7 +87,7 @@ fun BudgetApp() {
             actionLabel = if (s.undo != null) "Rückgängig" else null,
             duration = androidx.compose.material3.SnackbarDuration.Short,
         )
-        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undo(s)
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) { feedback.confirm(); vm.undo(s) }
         // Erst danach leeren: sonst bricht der Neustart dieses Effekts die Meldung sofort ab
         vm.snackShown(s)
     }
@@ -136,12 +137,27 @@ fun BudgetApp() {
     }
 
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
+    fun deleteEntry(e: Entry) = if (e.type == EntryType.BTC) vm.deleteBtc(e.id) else vm.deleteBooking(e.id)
+    fun duplicateEntry(e: Entry) { if (e.type != EntryType.BTC) vm.duplicateBooking(e.id) }
     fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
 
     fun goTab(tab: Tab) = navController.navigate(tab.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+
+    // App-Verknüpfung (Audit 3, C2): erst nach dem Entsperren und Laden, nie während der Ersteinrichtung
+    var searchRequest by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(shortcutRoute, locked, state.loaded, setupActive) {
+        val r = shortcutRoute ?: return@LaunchedEffect
+        if (locked || !state.loaded) return@LaunchedEffect
+        if (!setupActive) when (r) {
+            "add" -> openNew()
+            "btc" -> openNew(btc = true)
+            "search" -> { goTab(Tab.Bookings); searchRequest = true }
+        }
+        onShortcutHandled()
     }
 
     // Alle vier Bereiche haben einen nachtblauen Kopf (Audit 2): dort helle Symbole in der Statusleiste
@@ -201,7 +217,7 @@ fun BudgetApp() {
                             selected = selected,
                             onClick = { goTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
+                            label = { Text(tab.label, maxLines = 1, softWrap = false, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -248,12 +264,12 @@ fun BudgetApp() {
                     onOpenPlan = { navController.navigate("plan") },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     onOpenSettings = { navController.navigate("settings") },
-                    onToggleHide = vm::toggleHideAmounts,
+                    onToggleHide = { feedback.toggle(!hideAmounts); vm.toggleHideAmounts() },
                     lastBackup = lastBackup,
                     lastManualBackup = lastManualBackup,
                     autoBackupOn = autoBackup.folder != null,
                     due = due,
-                    onBookDue = { vm.handleDue(it, book = true, undoable = true) },
+                    onBookDue = { feedback.confirm(); vm.handleDue(it, book = true, undoable = true) },
                     onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
                     onEditDue = { d ->
                         vm.prefill = d
@@ -271,7 +287,7 @@ fun BudgetApp() {
                     onSetOpeningBalance = vm::setOpeningBalance,
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state) { openEntry(it) } }
+            composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             composable(Tab.Month.route) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
@@ -288,7 +304,7 @@ fun BudgetApp() {
                     onAdoptFixedAmount = vm::setFixedAmount,
                     onOpenFixed = { id -> navController.navigate("fixed/$id") },
                     dueFixed = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED },
-                    onBookDue = { d -> vm.handleDue(d, book = true, undoable = true) },
+                    onBookDue = { d -> feedback.confirm(); vm.handleDue(d, book = true, undoable = true) },
                 ) {
                     navController.navigate("categories")
                 }
@@ -309,6 +325,7 @@ fun BudgetApp() {
                     onAdoptFixedAmount = vm::setFixedAmount,
                     onAddBtc = { openNew(btc = true) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
+                    refreshing = state.price.loading,
                 ) {
                     navController.navigate("categories")
                 }
@@ -377,6 +394,8 @@ fun BudgetApp() {
                     onOpen = { openEntry(it) },
                     onBack = { navController.popBackStack() },
                     payPeriod = entry.arguments?.getInt("p") == 1,
+                    onDelete = ::deleteEntry,
+                    onDuplicate = ::duplicateEntry,
                 )
             }
             composable(

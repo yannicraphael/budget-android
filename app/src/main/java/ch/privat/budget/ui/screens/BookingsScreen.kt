@@ -89,8 +89,17 @@ internal fun matchesQuery(e: Entry, query: String): Boolean {
 }
 
 @Composable
-fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
+fun BookingsScreen(
+    state: UiState,
+    onDelete: (Entry) -> Unit = {},
+    onDuplicate: (Entry) -> Unit = {},
+    startSearch: Boolean = false,
+    onSearchStarted: () -> Unit = {},
+    onOpen: (Entry) -> Unit,
+) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // Aus der App-Verknüpfung «Suchen»
+    androidx.compose.runtime.LaunchedEffect(startSearch) { if (startSearch) { searchOpen = true; onSearchStarted() } }
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
     var categoryFilter by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -160,7 +169,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 Spacer(Modifier.height(6.dp))
                 Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(4.dp))
-                FitText(ch.privat.budget.ui.amountText(hide, exp), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false)
@@ -224,7 +233,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         ) {
                             upcoming.forEachIndexed { i, e ->
                                 if (i > 0) RowDivider()
-                                BookingRow(state, e, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                                ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                             }
                         }
                     }
@@ -257,7 +266,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         AppCard {
                             list.forEachIndexed { i, e ->
                                 if (i > 0) RowDivider()
-                                BookingRow(state, e) { onOpen(e) }
+                                ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                             }
                         }
                     }
@@ -342,41 +351,4 @@ private fun Modifier.dashedBorder(color: Color, radius: androidx.compose.ui.unit
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
     )
-}
-
-/**
- * Eine Buchung auf der Buchungsseite (Entwurf D): Symbol der Kategorie, Notiz fett als Titel
- * (Yannic erfasst immer eine Notiz), Kategorie darunter. Ohne Notiz steht die Kategorie oben.
- */
-@Composable
-private fun BookingRow(state: UiState, e: Entry, extra: String? = null, onClick: () -> Unit) {
-    val hide = ch.privat.budget.ui.LocalHideAmounts.current
-    val income = e.type == EntryType.INCOME || e.sale
-    val btc = e.type == EntryType.BTC
-    val cat = e.categoryId?.let { id -> state.allCategories.firstOrNull { it.id == id } }
-    val icon = if (btc) ch.privat.budget.ui.CategoryIcons.of("bitcoin")!! else ch.privat.budget.ui.CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
-    val note = e.note.trim()
-    val title = note.ifEmpty { e.title }
-    val sub = listOfNotNull(
-        if (note.isNotEmpty()) e.title else null,
-        if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + ch.privat.budget.util.Btc.format(e.sats)) else null,
-        extra,
-    ).joinToString(" · ")
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CategoryIconBox(icon.vector, selected = false)
-        Column(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
-        Text(
-            (if (income) "+" else "-") + ch.privat.budget.ui.amountText(hide, e.amount, withCurrency = false),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (income) ch.privat.budget.ui.theme.Positive else MaterialTheme.colorScheme.onSurface,
-            softWrap = false,
-        )
-    }
 }

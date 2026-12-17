@@ -69,7 +69,10 @@ internal fun completedAverage(months: List<Pair<YearMonth, Long>>, firstData: Ye
  * Eigene Seite statt Filter im Buchungen-Tab: «Zurück» führt dorthin, wo man herkam.
  */
 @Composable
-fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?, onOpen: (Entry) -> Unit, onBack: () -> Unit, payPeriod: Boolean = false) {
+fun FilteredBookingsScreen(
+    state: UiState, month: YearMonth?, categoryId: Long?, onOpen: (Entry) -> Unit, onBack: () -> Unit, payPeriod: Boolean = false,
+    onDelete: (Entry) -> Unit = {}, onDuplicate: (Entry) -> Unit = {},
+) {
     val cat = state.allCategories.firstOrNull { it.id == categoryId }
     // Aus Sparen: Lohnmonat (vom Lohn bis zum Tag vor dem nächsten Lohn), sonst Kalendermonat
     val byPay = payPeriod && state.pay.active
@@ -108,7 +111,7 @@ fun FilteredBookingsScreen(state: UiState, month: YearMonth?, categoryId: Long?,
                 AppCard {
                     shown.forEachIndexed { i, e ->
                         if (i > 0) RowDivider()
-                        EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                     }
                 }
             }

@@ -7,4 +7,12 @@ import ch.privat.budget.data.PriceService
 class BudgetApplication : Application() {
     val database: AppDatabase by lazy { AppDatabase.create(this) }
     val prices: PriceService by lazy { PriceService(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Erinnerungen (Audit 3): nur wenn eingeschaltet, bestehende Planung behalten
+        if (ch.privat.budget.notify.ReminderSettings.load(this).enabled) {
+            runCatching { ch.privat.budget.notify.ReminderScheduler.schedule(this, keep = true) }
+        }
+    }
 }

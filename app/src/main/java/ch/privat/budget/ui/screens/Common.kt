@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +121,35 @@ fun FitText(
             if (r.didOverflowWidth && scale > 0.4f) scale *= 0.9f else ready = true
         },
     )
+}
+
+/**
+ * Hauptzahl im Kopf der vier Bereiche (Audit 3, B3): neue Werte blenden kurz ein und gleiten
+ * ein Stück nach oben (grösser) bzw. unten (kleiner). Ruhig, ohne Hochzählen.
+ */
+@Composable
+fun HeaderAmount(
+    text: String,
+    value: Long,
+    style: androidx.compose.ui.text.TextStyle,
+    color: androidx.compose.ui.graphics.Color,
+) {
+    val q = ch.privat.budget.ui.theme.Motion.quick
+    androidx.compose.animation.AnimatedContent(
+        targetState = text to value,
+        transitionSpec = {
+            val up = targetState.second >= initialState.second
+            val d = if (up) 1 else -1
+            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(q * 2)) +
+                androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(q * 2)) { h -> d * h / 4 })
+                .togetherWith(
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(q)) +
+                        androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(q)) { h -> -d * h / 4 },
+                )
+                .using(androidx.compose.animation.SizeTransform(clip = true))
+        },
+        label = "Hauptzahl",
+    ) { (t, _) -> FitText(t, style = style, color = color) }
 }
 
 /** Kopfleiste aller Unterseiten: Pfeil zurück (48 dp), Titel in der Mitte */

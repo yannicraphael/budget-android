@@ -92,6 +92,7 @@ fun EditBookingScreen(
     var removeFavorite by remember { mutableStateOf<ch.privat.budget.data.Favorite?>(null) }
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
     var triedSave by remember { mutableStateOf(false) }
     // Schutz gegen Doppeltippen auf «Speichern»
     var saving by remember { mutableStateOf(false) }
@@ -136,7 +137,8 @@ fun EditBookingScreen(
         }
     }
 
-    val amount = Money.parse(amountText)?.takeIf { it > 0 }
+    // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
+    val amount = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
     // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
@@ -172,7 +174,7 @@ fun EditBookingScreen(
                     }
                 )
             },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Abbrechen") } },
+            navigationIcon = { androidx.compose.material3.IconButton(onClick = onClose) { Icon(ch.privat.budget.ui.AppIcons.Close, contentDescription = "Abbrechen") } },
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(
@@ -191,6 +193,7 @@ fun EditBookingScreen(
                         selected = kind == k,
                         onClick = {
                             if (kind != k) {
+                                feedback.tick()
                                 kind = k
                                 categoryId = null
                                 if (k == EntryType.BTC && amountText.isBlank()) {
@@ -225,7 +228,7 @@ fun EditBookingScreen(
                                         categoryId = f.categoryId
                                         note = f.note
                                     },
-                                    onLongClick = { removeFavorite = f },
+                                    onLongClick = { feedback.longPress(); removeFavorite = f },
                                 )
                                 .heightIn(min = 48.dp)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -242,6 +245,7 @@ fun EditBookingScreen(
                         selected = sale == v,
                         onClick = {
                             if (sale != v) {
+                                feedback.tick()
                                 sale = v
                                 // Vorschlag des letzten Kaufbetrags passt nicht zu einem Verkauf
                                 if (v && isNew && amountText == state.lastBtcAmount?.let { Money.format(it, withCurrency = false) }) amountText = ""
@@ -253,23 +257,18 @@ fun EditBookingScreen(
                 }
             }
 
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = { Text(if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF") },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineMedium,
-                isError = triedSave && amount == null,
-                supportingText = {
-                    when {
-                        triedSave && amount == null -> Text("Bitte einen Betrag grösser als 0 eingeben")
-                        isBtc && sale -> Text("So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs.")
-                        isBtc -> Text("So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr")
-                    }
+            ch.privat.budget.ui.components.AmountField(
+                text = amountText,
+                onTextChange = { amountText = it },
+                label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF",
+                error = if (triedSave && amount == null) "Bitte einen Betrag grösser als 0 eingeben" else null,
+                hint = when {
+                    isBtc && sale -> "So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs."
+                    isBtc -> "So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr"
+                    else -> null
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
+                focusRequester = amountFocus,
+                onDone = { focusManager.clearFocus() },
             )
 
             if (isBtc) {
@@ -366,7 +365,7 @@ fun EditBookingScreen(
             }
 
             if (!isBtc && amount != null) {
-                TextButton(onClick = { vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
+                TextButton(onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
             }
             if (!isNew && !isBtc && bookingId != null) {
                 TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }) { Text("Duplizieren (heute)") }
@@ -390,19 +389,21 @@ fun EditBookingScreen(
                 if (isBtc) {
                     if (amount != null && sats != null && !tooMuch) {
                         saving = true
+                        feedback.confirm()
                         vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
                         if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                         onClose()
-                    }
+                    } else feedback.reject()
                 } else if (amount != null && categoryOk) {
                     saving = true
+                    feedback.confirm()
                     vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
                     fromDue?.let {
                         if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
                         vm.handleDue(it, book = false)
                     }
                     onClose()
-                }
+                } else feedback.reject()
             },
             modifier = Modifier.fillMaxWidth().padding(20.dp).height(52.dp),
         ) { Text("Speichern") }
@@ -445,6 +446,14 @@ private fun CategoryChip(c: ch.privat.budget.data.Category, selected: Boolean, o
         selected = selected,
         onClick = onClick,
         label = { Text(c.name) },
+        // Symbol der Kategorie (Audit 3, Entscheid 1): schneller wiederzuerkennen als nur das Wort
+        leadingIcon = {
+            Icon(
+                ch.privat.budget.ui.CategoryIcons.forCategory(c.name, c.icon).vector,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        },
         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
     )
 }

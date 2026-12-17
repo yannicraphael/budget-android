@@ -138,8 +138,9 @@ fun OverviewScreen(
                             tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
                     }
                     Spacer(Modifier.height(6.dp))
-                    FitText(
+                    HeaderAmount(
                         fmt(free.free),
+                        free.free,
                         style = MaterialTheme.typography.displayMedium,
                         color = if (free.free >= 0) Color.White else ch.privat.budget.ui.theme.Brand.colors.onHeaderNegative,
                     )
@@ -147,7 +148,7 @@ fun OverviewScreen(
                     Text(
                         if (free.salaryPending) "bis zum Lohn vom " + free.payday.format(paydayShortFmt)
                         else "bis " + free.payday.format(paydayShortFmt) + " · " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
-                            (if (free.perDay > 0) " · etwa " + fmt(free.perDay) + " pro Tag" else ""),
+                            (if (free.perDay >= 100) " · etwa " + fmt(free.perDay / 100 * 100).removeSuffix(".00") + " pro Tag" else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
@@ -164,7 +165,7 @@ fun OverviewScreen(
             } else {
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
-                FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                HeaderAmount(fmt(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 if (state.loaded) HeaderWarning("Lohntag in Mein Plan eintragen", onOpenPlan)
             }
             val saved = state.thisMonth.saved
@@ -211,9 +212,9 @@ fun OverviewScreen(
                     HintCard(
                         if (autoBackupOn) "Kopie ausserhalb des Handys" else "Daten sichern",
                         when {
-                            autoBackupOn -> "Die automatische Sicherung liegt auf dem Handy. Lege einmal im Monat eine Kopie z. B. in Google Drive ab, falls das Handy verloren geht. Tippe hier und dann auf «Daten sichern»."
-                            lastBackup == null -> "Du hast noch nie gesichert. Tippe hier, damit bei einem Handywechsel nichts verloren geht."
-                            else -> "Deine letzte Sicherung ist über 30 Tage alt. Tippe hier, um jetzt zu sichern."
+                            autoBackupOn -> "Lege einmal im Monat eine Kopie ab, z. B. in Google Drive."
+                            lastBackup == null -> "Noch nie gesichert."
+                            else -> "Letzte Sicherung vor über 30 Tagen."
                         },
                         onOpenSettings,
                     )
@@ -294,7 +295,7 @@ fun OverviewScreen(
                     AppCard {
                         state.entries.take(5).forEachIndexed { i, e ->
                             if (i > 0) RowDivider()
-                            EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                            ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
                         }
                     }
                 }
@@ -316,7 +317,8 @@ private fun HeaderWarning(text: String, onClick: () -> Unit) {
         Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("! $text", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = GoldOnNavy, maxLines = 1, softWrap = false)
+        Icon(AppIcons.Warning, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = GoldOnNavy, maxLines = 1, softWrap = false)
         Icon(AppIcons.Chevron, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(start = 2.dp).size(14.dp))
     }
 }
@@ -343,9 +345,11 @@ private fun HintCard(title: String, text: String, onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.padding(top = 7.dp).size(8.dp).background(Gold, CircleShape))
             Spacer(Modifier.width(12.dp))
-            Column {
+            // Knopf unter dem Text: bleibt auch mit grosser Schrift einzeilig
+            Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) { Text("Jetzt sichern") }
             }
         }
     }
@@ -492,7 +496,10 @@ private fun fmt(rappen: Long, withCurrency: Boolean = true) = amountText(LocalHi
 
 private val dueDateFmt = DateTimeFormatter.ofPattern("d. MMM", java.util.Locale.forLanguageTag("de-CH"))
 
-/** Eine fällige Buchung aus einem Dauerauftrag mit "Buchen", "Ändern", "Überspringen". */
+/**
+ * Eine fällige Buchung (Audit 3, A3): Zeile antippen = Ändern, ein Knopf für die Hauptaktion,
+ * «Überspringen» im Menü. So bleibt die Liste ruhig, auch am Lohntag mit vielen Posten.
+ */
 @Composable
 private fun DueRow(
     d: ch.privat.budget.ui.DueItem,
@@ -502,62 +509,68 @@ private fun DueRow(
 ) {
     val btc = d.type == ch.privat.budget.ui.EntryType.BTC
     val income = d.type == ch.privat.budget.data.BookingKind.INCOME
-    if (d.kind == ch.privat.budget.ui.DueKind.GOAL) {
-        GoalDueRow(d, onBook, onEdit, onSkip)
-        return
-    }
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(d.title, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    d.date.format(dueDateFmt) + (if (d.more > 0) "\nDanach noch ${d.more} weitere" else ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (d.amount > 0) Text(
-                (if (income) "+" else "-") + fmt(d.amount, withCurrency = false),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (income) Positive else MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val fixedAmount = !btc && d.amount > 0
-            if (fixedAmount) TextButton(onClick = { onBook(d) }) { Text("Buchen", fontWeight = FontWeight.SemiBold) }
-            TextButton(onClick = { onEdit(d) }) {
-                Text(if (fixedAmount) "Ändern" else "Erfassen", fontWeight = if (fixedAmount) FontWeight.Normal else FontWeight.SemiBold)
-            }
-            TextButton(onClick = { onSkip(d) }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
+    val goal = d.kind == ch.privat.budget.ui.DueKind.GOAL
+    val direct = d.amount > 0 && (goal || !btc)
+    DueRowLayout(
+        title = d.title,
+        sub = if (goal) "Nach dem Lohn" else d.date.format(dueDateFmt) + (if (d.more > 0) "\nDanach noch ${d.more} weitere" else ""),
+        amount = if (d.amount > 0) (if (goal) "" else if (income) "+" else "-") + fmt(d.amount, withCurrency = false) else null,
+        amountColor = when {
+            goal -> ch.privat.budget.ui.theme.GoldInk
+            income -> Positive
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        primary = when {
+            goal && direct -> "Zurücklegen"
+            goal -> "Betrag wählen"
+            direct -> "Buchen"
+            else -> "Erfassen"
+        },
+        onPrimary = { if (direct) onBook(d) else onEdit(d) },
+        onOpen = { onEdit(d) },
+        menu = listOfNotNull(
+            if (direct) "Ändern" to { onEdit(d) } else null,
+            "Überspringen" to { onSkip(d) },
+        ),
+    )
 }
 
-/** B33: Nach dem Lohn für ein Sparziel zurücklegen. Betrag frei wählbar, nichts wird gebucht, das Geld wird nur reserviert. */
 @Composable
-private fun GoalDueRow(
-    d: ch.privat.budget.ui.DueItem,
-    onBook: (ch.privat.budget.ui.DueItem) -> Unit,
-    onEdit: (ch.privat.budget.ui.DueItem) -> Unit,
-    onSkip: (ch.privat.budget.ui.DueItem) -> Unit,
+private fun DueRowLayout(
+    title: String,
+    sub: String,
+    amount: String?,
+    amountColor: Color,
+    primary: String,
+    onPrimary: () -> Unit,
+    onOpen: () -> Unit,
+    menu: List<Pair<String, () -> Unit>>,
 ) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Ändern", onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp)) {
+        Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(d.title, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Nach dem Lohn",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (d.amount > 0) Text(fmt(d.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, color = ch.privat.budget.ui.theme.GoldInk)
+            if (amount != null) Text(amount, style = MaterialTheme.typography.bodyLarge, color = amountColor, softWrap = false)
         }
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (d.amount > 0) TextButton(onClick = { onBook(d) }) { Text("Zurücklegen", fontWeight = FontWeight.SemiBold) }
-            TextButton(onClick = { onEdit(d) }) {
-                Text(if (d.amount > 0) "Ändern" else "Betrag wählen", fontWeight = if (d.amount > 0) FontWeight.Normal else FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onPrimary,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
+            ) { Text(primary) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(AppIcons.More, contentDescription = "Weitere Aktionen für $title", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    menu.forEach { (label, action) ->
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { menuOpen = false; action() })
+                    }
+                }
             }
-            TextButton(onClick = { onSkip(d) }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

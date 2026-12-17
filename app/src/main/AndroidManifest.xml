@@ -3,10 +3,13 @@
 
     <!-- Nur für die Abfrage des Bitcoin-Kurses. Es werden keine persönlichen Daten gesendet. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Erinnerungen an Lohntag, Bitcoin-Kauf und Fixkosten (nur wenn in den Einstellungen eingeschaltet) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".BudgetApplication"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -21,6 +24,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Lange Drücken auf das App-Symbol: Ausgabe, Bitcoin, Suchen -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
     </application>
 </manifest>
