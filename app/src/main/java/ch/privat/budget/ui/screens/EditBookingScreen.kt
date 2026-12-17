@@ -137,7 +137,8 @@ fun EditBookingScreen(
         }
     }
 
-    val amount = Money.parse(amountText)?.takeIf { it > 0 }
+    // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
+    val amount = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
     // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
@@ -173,7 +174,7 @@ fun EditBookingScreen(
                     }
                 )
             },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Abbrechen") } },
+            navigationIcon = { androidx.compose.material3.IconButton(onClick = onClose) { Icon(ch.privat.budget.ui.AppIcons.Close, contentDescription = "Abbrechen") } },
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(
@@ -256,23 +257,18 @@ fun EditBookingScreen(
                 }
             }
 
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = { Text(if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF") },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineMedium,
-                isError = triedSave && amount == null,
-                supportingText = {
-                    when {
-                        triedSave && amount == null -> Text("Bitte einen Betrag grösser als 0 eingeben")
-                        isBtc && sale -> Text("So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs.")
-                        isBtc -> Text("So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr")
-                    }
+            ch.privat.budget.ui.components.AmountField(
+                text = amountText,
+                onTextChange = { amountText = it },
+                label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF",
+                error = if (triedSave && amount == null) "Bitte einen Betrag grösser als 0 eingeben" else null,
+                hint = when {
+                    isBtc && sale -> "So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs."
+                    isBtc -> "So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr"
+                    else -> null
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
+                focusRequester = amountFocus,
+                onDone = { focusManager.clearFocus() },
             )
 
             if (isBtc) {
@@ -450,6 +446,14 @@ private fun CategoryChip(c: ch.privat.budget.data.Category, selected: Boolean, o
         selected = selected,
         onClick = onClick,
         label = { Text(c.name) },
+        // Symbol der Kategorie (Audit 3, Entscheid 1): schneller wiederzuerkennen als nur das Wort
+        leadingIcon = {
+            Icon(
+                ch.privat.budget.ui.CategoryIcons.forCategory(c.name, c.icon).vector,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        },
         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
     )
 }
