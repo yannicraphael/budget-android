@@ -254,6 +254,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
                 else fadeOut(tween(200, easing = ease)) + slideOutHorizontally(tween(260, easing = ease)) { it / 10 }
             },
+            // Zurück-Wischen (Android-Geste): ohne eigene Angabe verkleinert Navigation die Seite auf 70 % (Zoom).
+            // Stattdessen gleitet die Seite ruhig zur Seite des Wischens und blendet aus, die vorherige blendet ein.
+            predictivePopEnterTransition = { fadeIn(tween(260, easing = ease)) },
+            predictivePopExitTransition = { edge ->
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
+                else fadeOut(tween(260, easing = ease)) +
+                    slideOutHorizontally(tween(260, easing = ease)) { w -> if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -w / 4 else w / 4 }
+            },
         ) {
             composable(Tab.Overview.route) {
                 OverviewScreen(
