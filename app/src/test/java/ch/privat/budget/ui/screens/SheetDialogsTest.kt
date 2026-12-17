@@ -72,7 +72,7 @@ class SheetDialogsTest {
     fun alleEingabefensterOeffnenOhneAbsturz() {
         rule.mainClock.autoAdvance = false
         var index by mutableIntStateOf(0)
-        rule.setContent { BudgetTheme { dialogs[index].second() } }
+        rule.setContent { BudgetTheme { androidx.compose.runtime.key(index) { dialogs[index].second() } } }
         val failures = mutableListOf<String>()
         dialogs.forEachIndexed { i, (title, _) ->
             runCatching {
