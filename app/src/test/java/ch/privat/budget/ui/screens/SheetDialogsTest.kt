@@ -40,11 +40,12 @@ class SheetDialogsTest {
     private val dialogs = listOf(
         d("Bitcoin-Sparplan") { BtcPlanDialog(plan, {}, { _, _, _ -> }) },
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
-        d("Fixkosten bearbeiten") {
-            FixedCostDialog(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
+        // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
+        d("Fixkost") {
+            FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Fixkosten hinzufügen") {
-            FixedCostDialog(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
+        d("Neue Fixkost") {
+            FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
         d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _ -> }, {}) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },

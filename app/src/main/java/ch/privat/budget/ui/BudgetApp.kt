@@ -280,6 +280,9 @@ fun BudgetApp() {
                     onAddToGoal = vm::addToGoal,
                     onDeleteGoal = vm::deleteGoal,
                     onAdoptFixedAmount = vm::setFixedAmount,
+                    onOpenFixed = { id -> navController.navigate("fixed/$id") },
+                    dueFixed = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED },
+                    onBookDue = { d -> vm.handleDue(d, book = true, undoable = true) },
                 ) {
                     navController.navigate("categories")
                 }
@@ -320,12 +323,30 @@ fun BudgetApp() {
                     onSetSalary = vm::setSalary,
                     onSetSalaryAverage = vm::setSalaryAverage,
                     onSetVariable = vm::setVariableOverride,
-                    onSaveFixed = vm::saveFixedCost,
-                    onDeleteFixed = vm::deleteFixedCost,
+                    onOpenFixed = { id, ask -> navController.navigate("fixed/${id ?: -1L}?askDate=$ask") },
                     onSetBonus = vm::setBonus,
                     onSetBtcPlan = vm::setBtcPlan,
                     onSetSavingsTarget = vm::setSavingsTarget,
                     onBack = { navController.popBackStack() },
+                )
+            }
+            // Fixkost als eigene Seite (Audit 2, E3): id -1 = neu, askDate öffnet gleich den Kalender (F13)
+            composable(
+                "fixed/{id}?askDate={askDate}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("askDate") { type = NavType.BoolType; defaultValue = false },
+                ),
+            ) { back ->
+                val id = back.arguments?.getLong("id") ?: -1L
+                val current = plan.fixedCosts.firstOrNull { it.id == id }
+                ch.privat.budget.ui.screens.FixedCostScreen(
+                    current = current,
+                    categories = state.categories.filter { it.kind == ch.privat.budget.data.BookingKind.EXPENSE },
+                    onBack = { navController.popBackStack() },
+                    onSave = vm::saveFixedCost,
+                    onDelete = vm::deleteFixedCost,
+                    askDate = back.arguments?.getBoolean("askDate") ?: false,
                 )
             }
             composable("year") {

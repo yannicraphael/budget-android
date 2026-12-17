@@ -613,8 +613,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.fixedCosts().update(f.copy(amount = amount)) }
     }
 
+    /** Löschen ohne Rückfrage, dafür «Rückgängig» (wie bei Buchungen, B31) */
     fun deleteFixedCost(f: FixedCost) {
-        viewModelScope.launch { db.fixedCosts().delete(f) }
+        viewModelScope.launch {
+            db.fixedCosts().delete(f)
+            _snack.value = Snack("«" + f.name + "» gelöscht", undo = { db.fixedCosts().insert(f) })
+        }
     }
 
     // ---------- Beträge verbergen ----------

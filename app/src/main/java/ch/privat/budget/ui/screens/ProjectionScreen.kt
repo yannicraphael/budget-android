@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.Canvas
@@ -608,11 +610,15 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
     )
 }
 
+/**
+ * Fixkost als eigene Seite statt Eingabefenster (Audit 2, E3): viele Felder, Kalender und Tastatur
+ * hatten im Fenster zu wenig Platz. «Speichern» steht unten fest, Zurück mit Änderungen fragt nach.
+ */
 @Composable
-internal fun FixedCostDialog(
+internal fun FixedCostScreen(
     current: FixedCost?,
     categories: List<Category>,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?, Boolean, Int, Long?) -> Unit,
     onDelete: (FixedCost) -> Unit,
     /** F13: Termin fehlt -> Datumsauswahl gleich öffnen */
@@ -640,11 +646,17 @@ internal fun FixedCostDialog(
     val shareRappen = Money.parse(shareText)
     val shareOk = shareText.isBlank() ||
         (if (shareChf) shareRappen != null && shareRappen > 0 && (amount == null || shareRappen <= amount) else share != null && share in 1..100)
-    InputSheet(
-        onDismissRequest = onDismiss,
-        title = { Text(if (current == null) "Fixkosten hinzufügen" else "Fixkosten bearbeiten") },
-        text = {
-            Column {
+    // Änderungen merken: Zurück ohne Speichern fragt nach, statt still zu verwerfen
+    val snapshot = listOf(name, text, interval, categoryId, nextDue, standingOrder, shareChf, shareText, endMonth)
+    val initial = remember { snapshot }
+    val dirty = snapshot != initial
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val back: () -> Unit = { if (dirty) confirmDiscard = true else onBack() }
+    androidx.activity.compose.BackHandler(enabled = dirty) { confirmDiscard = true }
+    val canSave = name.isNotBlank() && amount != null && shareOk
+    Column(Modifier.fillMaxSize().imePadding()) {
+        AppTopBar(title = { Text(if (current == null) "Neue Fixkost" else "Fixkost", style = MaterialTheme.typography.titleMedium) }, onBack = back)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it }, label = { Text("Bezeichnung, z. B. Miete") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -727,20 +739,30 @@ internal fun FixedCostDialog(
                     }
                 }
                 if (current != null) {
-                    TextButton(onClick = { onDelete(current); onDismiss() }) {
-                        Text("Löschen", color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(8.dp))
+                    // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
+                    TextButton(onClick = { onDelete(current); onBack() }) {
+                        Text("Fixkost löschen", color = MaterialTheme.colorScheme.error)
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && amount != null && shareOk,
-                onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth, standingOrder, if (shareChf || shareText.isBlank()) 100 else (share ?: 100), if (shareChf && shareText.isNotBlank()) shareRappen else null); onDismiss() },
-            ) { Text("Speichern") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
+                Spacer(Modifier.height(24.dp))
+        }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        androidx.compose.material3.Button(
+            enabled = canSave,
+            onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth, standingOrder, if (shareChf || shareText.isBlank()) 100 else (share ?: 100), if (shareChf && shareText.isNotBlank()) shareRappen else null); onBack() },
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
+        ) { Text("Speichern") }
+    }
+    if (confirmDiscard) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Änderungen verwerfen?") },
+            text = { Text("Deine Änderungen an dieser Fixkost gehen verloren.") },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text("Verwerfen") } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Weiter bearbeiten") } },
+        )
+    }
     if (pickDate) {
         val zone = java.time.ZoneOffset.UTC
         val pickerState = androidx.compose.material3.rememberDatePickerState(
