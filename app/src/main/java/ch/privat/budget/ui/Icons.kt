@@ -58,6 +58,8 @@ object AppIcons {
     // Kalender mit Tagen (Grundlage Lucide «calendar-days», ISC)
     val Calendar = line("Calendar", "M5,4h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z", "M3,10h18", "M8,2v4", "M16,2v4",
         "M8,14h.01", "M12,14h.01", "M16,14h.01", "M8,18h.01", "M12,18h.01", "M16,18h.01")
+    // Kalenderblatt ohne Tage für den Bereich «Monat» (Audit 2, G7)
+    val MonthTab = line("MonthTab", "M5,4h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z", "M3,10h18", "M8,2v4", "M16,2v4")
     val Plan = line("Plan", "M4,7h9M17,7h3M4,17h3M11,17h9", "M15,5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM9,15a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z")
     val Settings = line(
         "Settings",

@@ -52,7 +52,7 @@ import ch.privat.budget.ui.screens.missingDate
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", "Übersicht", AppIcons.Overview),
     Bookings("bookings", "Buchungen", AppIcons.Bookings),
-    Month("monat", "Monat", AppIcons.Savings),
+    Month("monat", "Monat", AppIcons.MonthTab),
     Wealth("vermoegen", "Vermögen", AppIcons.Wealth),
 }
 
@@ -171,7 +171,13 @@ fun BudgetApp() {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackHost) },
+        // Auf der Erfassen-Seite erscheinen Meldungen über «Speichern» (Audit 2, E2)
+        snackbarHost = {
+            androidx.compose.material3.SnackbarHost(
+                snackHost,
+                Modifier.padding(bottom = if (current?.route?.startsWith("edit") == true) 88.dp else 0.dp),
+            )
+        },
         floatingActionButton = {
             // Goldener Knopf auf allen Hauptseiten (Yannic, 16.12.2026): Erfassen ist die häufigste Aktion
             // Unter Vermögen erfasst «+» gleich einen Bitcoin-Kauf (Audit 2, Entscheid 1)
@@ -385,7 +391,7 @@ fun BudgetApp() {
                 )
             }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
-            composable("settings") { SettingsScreen(vm) { navController.popBackStack() } }
+            composable("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }) { navController.popBackStack() } }
             composable(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}",
                 arguments = listOf(
