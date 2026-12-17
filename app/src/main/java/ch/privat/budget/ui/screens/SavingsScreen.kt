@@ -40,6 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ch.privat.budget.ui.components.ScrollTabPage
+import ch.privat.budget.ui.components.TabHeader
+import ch.privat.budget.ui.components.headerSwitcherWidth
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.UiState
@@ -116,31 +119,36 @@ fun SavingsScreen(
         .filter { it.third > 0 }
         .sortedByDescending { it.third }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle(if (section == SavingsSection.MONTH) "Monat" else "Vermögen")
-
-        if (section == SavingsSection.MONTH) {
+    if (section == SavingsSection.MONTH) {
         // Monatswahl
         val firstMonth = state.entries.minOfOrNull { pay.of(it.date) } ?: state.currentPeriod
         // Weiter bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Steuern im Dezember ansehen)
         val lastMonth = maxOf(state.currentPeriod, state.entries.maxOfOrNull { pay.of(it.date) } ?: state.currentPeriod)
-        MonthSwitcher(
-            label = Dates.month(month),
-            sub = if (pay.active) pay.label(month) else null,
-            canPrev = month > firstMonth,
-            canNext = month < lastMonth,
-            onPrev = { monthText = month.minusMonths(1).toString() },
-            onNext = { monthText = month.plusMonths(1).toString() },
-            note = if (month > state.currentPeriod) "nur vorerfasste Buchungen" else null,
-        )
-
-        // Gespart im Monat
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = ch.privat.budget.ui.theme.Brand.colors.hero, contentColor = Color.White),
-        ) {
-            Column(Modifier.padding(24.dp)) {
+        val goMonth: (Int) -> Unit = { d ->
+            val next = month.plusMonths(d.toLong())
+            if (next in firstMonth..lastMonth) monthText = next.toString()
+        }
+        // Nachtblauer Kopf wie Übersicht und Buchungen (Audit 2): Monatswahl und «Gespart» stehen im Kopf
+        ScrollTabPage(header = {
+            TabHeader(
+                title = "Monat",
+                collapsed = false,
+                onSwipe = goMonth,
+                switcher = {
+                    MonthSwitcher(
+                        label = Dates.month(month),
+                        sub = if (pay.active) pay.label(month) else null,
+                        canPrev = month > firstMonth,
+                        canNext = month < lastMonth,
+                        onPrev = { goMonth(-1) },
+                        onNext = { goMonth(1) },
+                        note = if (month > state.currentPeriod) "nur vorerfasste Buchungen" else null,
+                        onHeader = true,
+                        modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(),
+                    )
+                },
+            ) {
+                Spacer(Modifier.height(8.dp))
                 Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
                 FitText(ch.privat.budget.ui.money(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
@@ -190,7 +198,7 @@ fun SavingsScreen(
                     }
                 }
             }
-        }
+        }) {
 
         // Budgets: Monats- und Jahresbudgets je als eigener Block (Yannic: Jahresbudgets gingen im gemeinsamen Block unter)
         @Composable
@@ -288,30 +296,25 @@ fun SavingsScreen(
             SectionLabel("Letzte 12 Monate")
             ChartCard { MonthBars(bars) }
         }
-
         }
+    }
 
-        if (section == SavingsSection.WEALTH) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = ch.privat.budget.ui.theme.Brand.colors.hero, contentColor = Color.White),
-        ) {
-            Column(Modifier.padding(24.dp)) {
+    if (section == SavingsSection.WEALTH) {
+        ScrollTabPage(header = {
+            TabHeader(title = "Vermögen", collapsed = false) {
+                Spacer(Modifier.height(12.dp))
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
-                Spacer(Modifier.height(8.dp))
-                FitText(ch.privat.budget.ui.money(state.netWorth), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                FitText(ch.privat.budget.ui.money(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                // Aufteilung des Vermögens (B47): wie stark hängt das Vermögen vom Bitcoin-Kurs ab?
+                WealthSplit(state)
             }
-        }
-        Spacer(Modifier.height(4.dp))
+        }) {
+        Spacer(Modifier.height(12.dp))
         BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
         SectionLabel("Verlauf")
         val worth = remember(state.entries, state.btcOpening, state.account, monthPrices) { netWorthByMonth(state, monthPrices) }
-        ChartCard {
-            // Aufteilung des Vermögens (B47): wie stark hängt das Vermögen vom Bitcoin-Kurs ab?
-            WealthSplit(state)
-            NetWorthLine(worth)
-        }
+        ChartCard { NetWorthLine(worth) }
 
         GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod)
 
@@ -335,10 +338,7 @@ fun SavingsScreen(
                 onClick = onOpenProjection,
             )
         }
-
         }
-
-        Spacer(Modifier.height(96.dp))
     }
 }
 
@@ -459,7 +459,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
     }
 }
 
-/** Aufteilung Konto / Bitcoin (B47), nur wenn beides positiv ist. */
+/** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, nur wenn beides positiv ist. */
 @Composable
 private fun WealthSplit(state: UiState) {
     val cash = state.balance
@@ -467,25 +467,27 @@ private fun WealthSplit(state: UiState) {
     if (cash <= 0 || btc <= 0) return
     val total = cash + btc
     val btcPct = ((btc * 100.0 / total) + 0.5).toInt().coerceIn(0, 100)
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+    val brand = ch.privat.budget.ui.theme.Brand.colors
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-            Box(Modifier.weight((total - btc).toFloat().coerceAtLeast(1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-            Box(Modifier.weight(btc.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(Gold))
+            Box(Modifier.weight((total - btc).toFloat().coerceAtLeast(1f)).fillMaxHeight().background(brand.onHeader))
+            Box(Modifier.weight(btc.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(brand.accent))
         }
         Spacer(Modifier.height(10.dp))
-        SplitRow(MaterialTheme.colorScheme.primary, if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
-        SplitRow(Gold, "Bitcoin", btc, btcPct)
+        SplitRow(brand.onHeader, if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
+        SplitRow(brand.accent, "Bitcoin", btc, btcPct)
     }
 }
 
 @Composable
 private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
+    val brand = ch.privat.budget.ui.theme.Brand.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
-        Text("$pct %", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = brand.onHeaderMuted, modifier = Modifier.weight(1f))
+        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium, color = brand.onHeader)
+        Text("$pct %", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = brand.onHeader,
             modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }

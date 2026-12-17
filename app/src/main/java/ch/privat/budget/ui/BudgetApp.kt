@@ -144,9 +144,8 @@ fun BudgetApp() {
         restoreState = true
     }
 
-    // Helle Statusleisten-Symbole über dem nachtblauen Kopf der Übersicht
-    // Übersicht und Buchungen haben einen nachtblauen Kopf: dort helle Symbole in der Statusleiste
-    val onOverview = current?.route == Tab.Overview.route || current?.route == Tab.Bookings.route
+    // Alle vier Bereiche haben einen nachtblauen Kopf (Audit 2): dort helle Symbole in der Statusleiste
+    val onOverview = onMainTab
     val dark = ch.privat.budget.ui.theme.LocalDarkTheme.current
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -175,13 +174,15 @@ fun BudgetApp() {
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackHost) },
         floatingActionButton = {
             // Goldener Knopf auf allen Hauptseiten (Yannic, 16.12.2026): Erfassen ist die häufigste Aktion
+            // Unter Vermögen erfasst «+» gleich einen Bitcoin-Kauf (Audit 2, Entscheid 1)
+            val onWealth = current?.route == Tab.Wealth.route
             if (onMainTab) FloatingActionButton(
-                onClick = { openNew() },
+                onClick = { openNew(btc = onWealth) },
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,
                 shape = androidx.compose.foundation.shape.CircleShape,
             ) {
-                Icon(AppIcons.Add, contentDescription = "Buchung erfassen")
+                Icon(AppIcons.Add, contentDescription = if (onWealth) "Bitcoin-Kauf erfassen" else "Buchung erfassen")
             }
         },
         bottomBar = {

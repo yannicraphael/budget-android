@@ -55,8 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.layout
 import ch.privat.budget.ui.components.TabHeader
+import ch.privat.budget.ui.components.headerSwitcherWidth
 import ch.privat.budget.ui.components.TabScaffold
 import ch.privat.budget.ui.components.rememberCollapsed
 import ch.privat.budget.ui.AppIcons
@@ -149,12 +149,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                 {
                     MonthSwitcher(
                         Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
-                        // Pfeile wie bisher bündig an den Bildschirmrändern (12 dp): Zeile 16 dp nach links und 20 dp breiter
-                        modifier = Modifier.padding(top = 4.dp).layout { m, c ->
-                            val extra = 20.dp.roundToPx()
-                            val p = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
-                            layout(c.maxWidth, p.height) { p.place(-16.dp.roundToPx(), 0) }
-                        }, onHeader = true,
+modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     )
                 }
             },

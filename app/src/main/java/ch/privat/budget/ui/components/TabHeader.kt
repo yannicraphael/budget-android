@@ -27,6 +27,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.layout
 import ch.privat.budget.ui.theme.Brand
 import ch.privat.budget.ui.theme.SheetTopShape
 
@@ -112,4 +118,34 @@ fun rememberCollapsed(listState: LazyListState, minItems: Int = 8): Boolean {
             }
     }
     return collapsed
+}
+
+/**
+ * Wie [TabScaffold], aber Kopf und Blatt scrollen zusammen (Monat, Vermögen: der Kopf ist hoch,
+ * fest stehend bliebe zu wenig Platz für die Karten). Am Ende Platz für den goldenen Knopf.
+ */
+@Composable
+fun ScrollTabPage(
+    header: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().background(Brand.colors.header)) { header() }
+        Box(Modifier.fillMaxWidth().background(Brand.colors.header)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, SheetTopShape).padding(top = 4.dp)) {
+                content()
+                Spacer(Modifier.height(96.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Monatswahl im Kopf: Pfeile bündig 12 dp vom Bildschirmrand, obwohl der Kopf links 24 dp und rechts 12 dp Rand hat
+ * (Zeile 16 dp nach links und 20 dp breiter).
+ */
+fun Modifier.headerSwitcherWidth(): Modifier = layout { m, c ->
+    val extra = 20.dp.roundToPx()
+    val p = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
+    layout(c.maxWidth, p.height) { p.place(-16.dp.roundToPx(), 0) }
 }
