@@ -28,7 +28,7 @@ import ch.privat.budget.util.Btc
  * Symbol der Kategorie, Notiz als Titel (sonst Kategorie), darunter Kategorie · BTC-Menge · Zusatz, rechts der Betrag.
  */
 @Composable
-fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, onClick: () -> Unit) {
+fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, markUpcoming: Boolean = false, onClick: () -> Unit) {
     val hide = LocalHideAmounts.current
     val income = e.type == EntryType.INCOME || e.sale
     val btc = e.type == EntryType.BTC
@@ -38,6 +38,8 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, onCl
     val title = note.ifEmpty { e.title }
     val sub = listOfNotNull(
         if (note.isNotEmpty()) e.title else null,
+        // Mit späterem Datum erfasst: zählt erst dann im Kontostand
+        if (markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()) "Vorerfasst" else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
         extra,
     ).joinToString(" · ")

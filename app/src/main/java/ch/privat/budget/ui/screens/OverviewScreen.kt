@@ -295,7 +295,7 @@ fun OverviewScreen(
                     AppCard {
                         state.entries.take(5).forEachIndexed { i, e ->
                             if (i > 0) RowDivider()
-                            EntryRow(e, subtitle = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
+                            ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
                         }
                     }
                 }
