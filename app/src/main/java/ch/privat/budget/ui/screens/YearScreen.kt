@@ -231,7 +231,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
     val exp = if (showPlan) m.expensesForYear else m.expenses
     val saved = inc - exp
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick)) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(if (current) Gold else Color.Transparent))
+        Box(Modifier.width(4.dp).fillMaxHeight().background(if (current) MaterialTheme.colorScheme.primary else Color.Transparent))
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -254,7 +254,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                     )
                 }
             }
-            if (current) Text(if (planned) "heute, mit Offenem" else "heute, bisher gebucht", style = MaterialTheme.typography.labelSmall, color = ch.privat.budget.ui.theme.GoldInk)
+            if (current) Text(if (planned) "heute, mit Offenem" else "heute, bisher gebucht", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, onOpenMonth)
         }
     }

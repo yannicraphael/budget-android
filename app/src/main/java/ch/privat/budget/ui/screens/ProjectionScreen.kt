@@ -104,7 +104,7 @@ fun ProjectionScreen(
                     // Echter Knopf mit 48 dp Tippfläche (Audit 2)
                     androidx.compose.material3.Button(
                         onClick = onOpenPlan,
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text("Monatslohn eintragen", style = MaterialTheme.typography.labelLarge) }
                 } else {

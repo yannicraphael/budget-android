@@ -170,7 +170,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     months.forEachIndexed { i, (m, v) ->
                         val h = size.height * v / maxV
                         if (h > 0) drawRoundRect(
-                            if (m == now) Gold else navy,
+                            if (m == now) navy else navy.copy(alpha = 0.45f),
                             topLeft = Offset(i * slot + (slot - w) / 2, size.height - h), size = Size(w, h),
                             cornerRadius = CornerRadius(3.dp.toPx()),
                         )
@@ -184,7 +184,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     months.forEach { (m, _) ->
                         Text(
                             m.month.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.GERMAN),
-                            style = MaterialTheme.typography.labelSmall, color = if (m == now) ch.privat.budget.ui.theme.GoldInk else muted,
+                            style = MaterialTheme.typography.labelSmall, color = if (m == now) MaterialTheme.colorScheme.onSurface else muted,
                             textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                         )
                     }

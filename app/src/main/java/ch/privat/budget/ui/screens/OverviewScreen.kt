@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -107,6 +109,11 @@ fun OverviewScreen(
                 .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 36.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Goldenes «S» wie App-Symbol und Startbildschirm (Audit 4)
+                Box(Modifier.size(width = 16.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                    BrandMark(Modifier.wrapContentSize(unbounded = true).requiredSize(60.dp))
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     "SpendSense",
                     style = MaterialTheme.typography.titleMedium,
@@ -174,8 +181,6 @@ fun OverviewScreen(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(6.dp).background(if (saved >= 0) Gold else OnNavyMuted, CircleShape))
-                Spacer(Modifier.width(8.dp))
                 Text(
                     if (saved >= 0) fmt(saved) + " gespart im " + monthName
                     else fmt(-saved) + " mehr ausgegeben als eingenommen",
@@ -341,16 +346,16 @@ private val GoldOnNavy = Color(0xFFE8C96A)
 
 @Composable
 private fun HintCard(title: String, text: String, onClick: () -> Unit) {
+    // Schmales Band statt Karte (Audit 4): Hinweis links, Knopf rechts
     AppCard(onClick = onClick) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 7.dp).size(8.dp).background(Gold, CircleShape))
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            // Knopf unter dem Text: bleibt auch mit grosser Schrift einzeilig
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) { Text("Jetzt sichern") }
             }
+            TextButton(onClick = onClick) { Text("Sichern") }
         }
     }
 }

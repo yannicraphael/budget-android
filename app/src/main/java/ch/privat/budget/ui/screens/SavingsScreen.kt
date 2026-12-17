@@ -200,7 +200,7 @@ fun SavingsScreen(
                         Modifier.heightIn(min = 48.dp).clickable { onOpenMonth(month) },
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text("Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Gold)
+                        Text("Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = Color.White)
                     }
                 }
             }
@@ -577,7 +577,7 @@ private fun FixedMonthCard(
                         )
                         // F29: neuen Betrag mit einem Tipp in «Mein Plan» übernehmen
                         if (it.changed) Text(
-                            "Betrag übernehmen", style = MaterialTheme.typography.labelLarge, color = ch.privat.budget.ui.theme.GoldInk,
+                            "Betrag übernehmen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.clickable { onAdopt(it.cost, it.amount) }.padding(top = 4.dp, bottom = 2.dp),
                         )
                     }
@@ -590,7 +590,7 @@ private fun FixedMonthCard(
                             color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
                         )
                         if (dueItem != null) Text(
-                            "Buchen", style = MaterialTheme.typography.labelLarge, color = ch.privat.budget.ui.theme.GoldInk,
+                            "Buchen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.clickable { onBookDue(dueItem) }.padding(top = 4.dp, bottom = 2.dp),
                         )
                     }

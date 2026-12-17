@@ -15,7 +15,8 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = Color.White,
     secondary = Gold,
     onSecondary = Navy,
-    secondaryContainer = GoldSoft,
+    // Auswahl und Tonknöpfe in hellem Nachtblau: Gold bleibt für «+», Gespartes und Bitcoin (Audit 4)
+    secondaryContainer = Color(0xFFE3E8F1),
     onSecondaryContainer = Navy,
     tertiary = PositiveLight,
     background = Paper,
@@ -40,8 +41,8 @@ private val DarkColors = darkColorScheme(
     onPrimaryContainer = Color.White,
     secondary = Gold,
     onSecondary = NavyDeep,
-    secondaryContainer = Color(0xFF4A3F17),
-    onSecondaryContainer = GoldSoft,
+    secondaryContainer = Color(0xFF2E4069),
+    onSecondaryContainer = Color(0xFFE6E8EE),
     tertiary = Color(0xFF7CC8A4),
     // Blatt, Karte, Hauptkarte und Kopf je eine Stufe auseinander (siehe Tokens.kt)
     background = Color(0xFF0B1220),

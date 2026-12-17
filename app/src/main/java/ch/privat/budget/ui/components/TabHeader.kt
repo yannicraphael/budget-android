@@ -91,12 +91,14 @@ fun TabHeader(
 @Composable
 fun TabScaffold(
     header: @Composable () -> Unit,
+    /** Farbe des Blatts; Buchungen nutzen die Kartenfarbe, damit die Liste ohne Karten wie ein Kontoauszug wirkt (Audit 4) */
+    sheetColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.background,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Brand.colors.header)) {
         header()
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, SheetTopShape).padding(top = 4.dp),
+            Modifier.fillMaxSize().background(sheetColor, SheetTopShape).padding(top = 4.dp),
             content = content,
         )
     }

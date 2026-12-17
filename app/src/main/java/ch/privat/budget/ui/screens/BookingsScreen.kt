@@ -177,7 +177,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 }
             }
         }
-    }) {
+    }, sheetColor = MaterialTheme.colorScheme.surface) {
             if (state.loaded && state.entries.isEmpty()) {
                 EmptyState(
                     title = "Noch keine Buchungen",
@@ -224,12 +224,12 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 if (upcoming.isNotEmpty()) {
                     item(key = "pre") {
-                        Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = GoldInk, fontWeight = FontWeight.Medium,
+                        Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp))
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CardShape)
                                 .background(MaterialTheme.colorScheme.surface)
-                                .dashedBorder(Gold, 14.dp),
+                                .dashedBorder(MaterialTheme.colorScheme.outline, 14.dp),
                         ) {
                             upcoming.forEachIndexed { i, e ->
                                 if (i > 0) RowDivider()
@@ -263,7 +263,8 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         }
                     }
                     item(key = "l$day") {
-                        AppCard {
+                        // Ohne Karte direkt auf dem Blatt, wie ein Kontoauszug (Audit 4)
+                        Column(Modifier.fillMaxWidth()) {
                             list.forEachIndexed { i, e ->
                                 if (i > 0) RowDivider()
                                 ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
