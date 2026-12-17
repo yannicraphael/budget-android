@@ -80,6 +80,8 @@ fun ProjectionScreen(
     onOpenPlan: () -> Unit,
     onBack: () -> Unit,
     onSetScenario: (Double, Long?) -> Unit = { _, _ -> },
+    onSetGoal: (Long?) -> Unit = {},
+    onSetOneOff: (Long?, java.time.YearMonth?) -> Unit = { _, _ -> },
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -142,10 +144,13 @@ fun ProjectionScreen(
 
             if (plan.ready) {
                 SectionLabel("Verlauf")
-                AppCard { ProjectionChart(plan.points, plan.baselinePoints) }
+                AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal) }
+
+                SectionLabel("Vermögensziel")
+                AppCard { WealthGoalCard(plan, onSetGoal) }
 
                 SectionLabel("Was wäre, wenn")
-                AppCard { ScenarioCard(plan, onSetScenario) }
+                AppCard { ScenarioCard(plan, onSetScenario, onSetOneOff) }
 
                 SectionLabel("Pro Jahr")
                 AppCard {
@@ -223,7 +228,8 @@ fun ProjectionScreen(
                 "Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. " +
                     "Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. " +
                     "Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. " +
-                    "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.",
+                    "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. " +
+                    "Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre.",
                 Modifier.padding(top = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
@@ -397,9 +403,10 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
  * Für das Ergebnis zählt beim Bitcoin nur der Kurs am Ende, darum ein CHF-Betrag statt Prozent pro Jahr (Yannics Wunsch).
  */
 @Composable
-private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
+private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetOneOff: (Long?, java.time.YearMonth?) -> Unit) {
     var raise by remember(plan.scenarioRaise) { mutableStateOf(plan.scenarioRaise.toFloat()) }
     var editBtc by remember { mutableStateOf(false) }
+    var editOneOff by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val endMonth = plan.points.lastOrNull()?.month
     fun pct(v: Float) = (if (v > 0) "+" else "") + (if (v % 1f == 0f) v.toInt().toString() else v.toString()) + " %"
@@ -425,14 +432,23 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
             plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",
             if (plan.btcPriceNow != null) ({ editBtc = true }) else null,
         )
+        RowDivider()
+        // E4: grössere Anschaffung durchspielen, ohne echte Buchung
+        AssumptionRow(
+            "Einmalige Ausgabe",
+            plan.scenarioOneOffMonth?.takeIf { plan.scenarioOneOff != null }?.let { "Im " + Dates.month(it) } ?: "z. B. ein Auto",
+            plan.scenarioOneOff?.let { "-" + Money.formatWhole(it, withCurrency = false) } ?: "keine",
+            { editOneOff = true },
+        )
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             Text(
                 "Annahme, keine Prognose. Gestrichelt: wie heute.",
                 style = MaterialTheme.typography.bodySmall, color = muted,
             )
-            if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null) }) { Text("Zurücksetzen auf «wie heute»") }
+            if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null); onSetOneOff(null, null) }) { Text("Zurücksetzen auf «wie heute»") }
         }
     }
+    if (editOneOff) OneOffSheet(plan, onDismiss = { editOneOff = false }, onSave = onSetOneOff)
     if (editBtc && plan.btcPriceNow != null) {
         var text by remember { mutableStateOf(plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "") }
         val parsed = if (text.isBlank()) null else Money.parse(text)?.takeIf { it > 0 }
@@ -461,9 +477,98 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
     }
 }
 
-/** Linie Gesamtvermögen (Nachtblau) und Bitcoin-Anteil (Gold) über 5 Jahre. */
+/** E4: einmalige Ausgabe mit Betrag und Monat (innerhalb der 5 Jahre der Projektion) */
 @Composable
-private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList()) {
+internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, java.time.YearMonth?) -> Unit) {
+    val first = java.time.YearMonth.now()
+    val last = plan.points.lastOrNull()?.month ?: first.plusMonths(60)
+    var text by remember { mutableStateOf(plan.scenarioOneOff?.let { Money.format(it, withCurrency = false) } ?: "") }
+    var month by remember { mutableStateOf(plan.scenarioOneOffMonth ?: first.plusMonths(6)) }
+    val parsed = Money.parse(text)?.takeIf { it > 0 }
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Einmalige Ausgabe") },
+        text = {
+            Column {
+                AmountField(text, { text = it }, "Betrag in CHF")
+                Spacer(Modifier.height(8.dp))
+                Text("Monat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = month > first, onClick = { month = month.minusMonths(1) }) { Text("‹") }
+                    Text(Dates.month(month), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+                    TextButton(enabled = month < last, onClick = { month = month.plusMonths(1) }) { Text("›") }
+                }
+                if (plan.scenarioOneOff != null) {
+                    TextButton(onClick = { onSave(null, null); onDismiss() }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = parsed != null, onClick = { onSave(parsed, month); onDismiss() }) { Text("Übernehmen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/**
+ * Vermögensziel (E3): «Wann habe ich CHF X?». Die App rechnet dafür über die 5 Jahre hinaus (bis 30 Jahre),
+ * mit denselben Annahmen wie die Projektion.
+ */
+@Composable
+private fun WealthGoalCard(plan: PlanState, onSet: (Long?) -> Unit) {
+    var edit by remember { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val now = java.time.YearMonth.now()
+    fun reachText(m: java.time.YearMonth?) = when {
+        m == null -> "nicht in 30 Jahren"
+        !m.isAfter(now) -> "erreicht"
+        else -> Dates.month(m)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clickable { edit = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ziel", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                plan.wealthGoal?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "Betrag eintragen",
+                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                color = if (plan.wealthGoal == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        }
+        if (plan.wealthGoal != null) {
+            RowDivider()
+            PlanSummaryRow(if (plan.scenarioActive) "Voraussichtlich, mit Annahmen" else "Voraussichtlich", reachText(plan.goalReach))
+            if (plan.scenarioActive) PlanSummaryRow("Wie heute", reachText(plan.goalReachBaseline))
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+    if (edit) WealthGoalSheet(plan.wealthGoal, onDismiss = { edit = false }, onSet = onSet)
+}
+
+@Composable
+internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long?) -> Unit) {
+    var text by remember { mutableStateOf(current?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val parsed = Money.parse(text)?.takeIf { it > 0 }
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Vermögensziel") },
+        text = {
+            Column {
+                AmountField(text, { text = it }, "Gesamtvermögen in CHF")
+                if (current != null) {
+                    TextButton(onClick = { onSet(null); onDismiss() }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = parsed != null, onClick = { onSet(parsed); onDismiss() }) { Text("Übernehmen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/** Linie Gesamtvermögen (Nachtblau) und Bitcoin-Anteil (Gold) über 5 Jahre, dazu fein das Vermögensziel. */
+@Composable
+private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList(), goal: Long? = null) {
     val navy = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -476,6 +581,13 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             val stepX = size.width / (points.size - 1)
             fun y(v: Long) = size.height - size.height * 0.92f * (v - minV) / range - size.height * 0.04f
             drawLine(grid, Offset(0f, y(0)), Offset(size.width, y(0)), 1.dp.toPx())
+            // Vermögensziel als feine gestrichelte Linie, nur wenn es im sichtbaren Bereich liegt
+            if (goal != null && goal in minV..maxV) {
+                drawLine(
+                    navy.copy(alpha = 0.45f), Offset(0f, y(goal)), Offset(size.width, y(goal)), 1.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())),
+                )
+            }
             for (k in 12 until points.size step 12) {
                 drawLine(grid, Offset(k * stepX, 0f), Offset(k * stepX, size.height), 1.dp.toPx())
             }
@@ -503,6 +615,7 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             LegendItem({ Box(Modifier.size(10.dp).background(navy, CircleShape)) }, "Gesamtvermögen", muted)
             LegendItem({ Box(Modifier.size(10.dp).background(Gold, CircleShape)) }, "davon Bitcoin", muted)
             if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, "wie heute", muted)
+            if (goal != null && goal in minV..maxV) LegendItem({ Box(Modifier.size(width = 14.dp, height = 1.dp).background(navy.copy(alpha = 0.45f))) }, "Ziel", muted)
         }
     }
 }

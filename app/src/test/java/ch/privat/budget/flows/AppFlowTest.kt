@@ -435,6 +435,45 @@ class AppFlowTest {
             waitFor(Dates.month(YearMonth.now().plusMonths(1)))
             assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
         }
+        step("Vermögensziel und einmalige Ausgabe in der Sparprojektion") {
+            // Eingabefenster bleiben in Robolectric hängen: Werte über dieselbe Funktion wie das Fenster
+            vm().setWealthGoal(10_000_000)
+            waitFor("Vermögensziel")
+            waitFor("Voraussichtlich")
+            vm().setOneOff(500_000, YearMonth.now().plusMonths(3))
+            waitFor("Einmalige Ausgabe")
+            waitFor("Voraussichtlich, mit Annahmen")
+            waitFor("Wie heute")
+            rule.waitUntil(10_000) { vm().plan.value.scenarioOneOff == 500_000L }
+            val p = vm().plan.value
+            // Die Ausgabe kann das Ziel nur später machen, nie früher
+            assertTrue("Ziel mit Ausgabe darf nicht früher sein", p.goalReach == null || p.goalReachBaseline == null || !p.goalReach!!.isBefore(p.goalReachBaseline))
+            vm().setOneOff(null, null)
+            rule.waitUntil(10_000) { vm().plan.value.scenarioOneOff == null }
+            waitGone("Wie heute")
+        }
+        step("Anlass zählt Buchungen mit seinem Namen in der Notiz") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            val today = java.time.LocalDate.now()
+            vm().saveOccasion(ch.privat.budget.util.Occasions.Occasion(0, "Sardinien", today.minusDays(1), today.plusDays(10), 50_000))
+            rule.waitUntil(10_000) { vm().occasions.value.isNotEmpty() }
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "40")
+            // Beim Erfassen schlägt die App den laufenden Anlass für die Notiz vor
+            click("Anlass: Sardinien")
+            click("Diverses")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            tab("Monat")
+            waitFor("Anlässe")
+            waitFor("40.00 / 500.00")
+            click("Sardinien")
+            waitFor("Ausgegeben CHF 40.00")
+            clickIcon("Zurück")
+            waitFor("Anlässe")
+        }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit
         step("Layout auf dem S25 Ultra prüfen") {
