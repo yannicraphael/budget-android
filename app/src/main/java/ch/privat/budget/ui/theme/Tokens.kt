@@ -72,3 +72,14 @@ object Radius {
 
 /** Oberer Rand des grauen Blatts unter dem nachtblauen Kopf */
 val SheetTopShape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+
+/** Bewegung (Audit 3): kurz und ruhig, keine Federn */
+object Motion {
+    /** Ziffernwechsel, Auswahl */
+    const val quick = 150
+    /** Ein- und Ausblenden */
+    const val medium = 250
+    /** Balken wachsen */
+    const val slow = 400
+    val ease: androidx.compose.animation.core.Easing = androidx.compose.animation.core.FastOutSlowInEasing
+}
