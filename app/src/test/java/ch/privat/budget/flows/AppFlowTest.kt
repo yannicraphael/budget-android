@@ -186,7 +186,7 @@ class AppFlowTest {
     private fun scanAllScreens(prefix: String) {
             // Der vorige Schritt endet in der Sparprojektion (Unterseite ohne Tabs)
             if (!exists("Übersicht")) clickIcon("Zurück")
-            tab("Übersicht"); waitFor("Gesamtvermögen"); scanLayout(prefix + "Übersicht")
+            tab("Übersicht"); waitFor("Frei bis zum Lohn", substring = true); scanLayout(prefix + "Übersicht")
             tab("Buchungen"); rule.waitForIdle(); scanLayout(prefix + "Buchungen")
             tab("Monat"); waitFor("Gespart im ", substring = true); scanLayout(prefix + "Monat")
             tab("Vermögen"); waitFor("Planen"); scanLayout(prefix + "Vermögen")
@@ -250,15 +250,14 @@ class AppFlowTest {
             clickIcon("Beträge anzeigen")
             waitFor("CHF 2'500.00")
         }
-        step("Schnellaktionen und goldene Zeile") {
-            click("Mein Plan")
+        step("Kopf: Hinweis Lohntag und goldene Zeile") {
+            // Ohne Lohntag zeigt die Übersicht das Vermögen gross und führt zu Mein Plan
+            click("Lohntag in Mein Plan eintragen", substring = true)
             waitFor("Monatslohn netto")
-            clickIcon("Zurück")
-            click("Jahr")
-            waitFor("Jahresübersicht")
             clickIcon("Zurück")
             click("gespart im", substring = true)
             waitFor("Gespart im $monthName")
+            tab("Übersicht")
         }
         step("Ausgabe senkt Kontostand") {
             booking("87.40", "Lebensmittel", "Coop")
@@ -273,8 +272,11 @@ class AppFlowTest {
             waitFor("7'612.60")
         }
         step("Bitcoin-Kauf zählt als gespart, nicht als Ausgabe") {
-            click("Bitcoin")
+            // Keine Schnellaktion mehr: «+» und dann «Bitcoin» wählen
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
+            click("Bitcoin")
             type("Bezahlt in CHF", "100")
             type("Erhaltene Menge in BTC", "0.001")
             click("Speichern")
@@ -321,7 +323,7 @@ class AppFlowTest {
         }
         step("Fixkosten erscheinen unter Sparen als Abhakliste") {
             vm().saveFixedCost(null, "Krankenkasse", 38_000, 1, categoryId("Krankenkasse & Gesundheit"), null)
-            tab("Übersicht")
+            tab("Vermögen")
             click("Mein Plan")
             waitFor("Krankenkasse")
             waitFor("-380.00")

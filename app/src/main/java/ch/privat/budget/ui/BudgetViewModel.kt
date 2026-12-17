@@ -1075,9 +1075,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Frei verfügbar bis zum Lohn (B25) ----------
 
     val freeToSpend: StateFlow<ch.privat.budget.util.FreeToSpend.Result?> =
-        combine(state, settingsMap, db.fixedCosts().observeAll(), goals, today) { st, set, fixed, goals, now ->
+        // «due» ändert sich auch mit dem Datum (today), darum reicht es hier als Auslöser
+        combine(state, settingsMap, db.fixedCosts().observeAll(), goals, due) { st, set, fixed, goals, dueList ->
+            val now = today.value
             val day = set[SettingKeys.SALARY_DAY]?.toIntOrNull() ?: return@combine null
             if (!st.loaded) return@combine null
+            // Audit B1: Lohn dieses Monats ist fällig, aber noch nicht gebucht (höchstens eine Woche zurück)
+            val salaryOpen = dueList.firstOrNull { it.kind == DueKind.SALARY }?.let { d ->
+                val latest = Recurring.salaryDate(YearMonth.from(d.date).plusMonths(d.more.toLong()), day)
+                latest.takeIf { !it.isAfter(now) && !it.isBefore(now.minusDays(7)) }
+            }
             ch.privat.budget.util.FreeToSpend.compute(
                 today = now, balance = st.bankBalance, salaryDay = day, fixed = fixed,
                 // Mit Dauerauftrag kommen die Wochenkäufe aus dem Guthaben der Kauf-App, nicht mehr vom Lohnkonto
@@ -1087,6 +1094,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 reserved = goals.sumOf { it.saved },
                 planned = st.entries.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
                 refundDue = refundDue(st, fixed, now),
+                salaryOpen = salaryOpen,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
