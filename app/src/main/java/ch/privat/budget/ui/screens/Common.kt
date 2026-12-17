@@ -30,7 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-val CardShape = RoundedCornerShape(14.dp)
+val CardShape = RoundedCornerShape(ch.privat.budget.ui.theme.Radius.card)
 
 @Composable
 fun ScreenTitle(title: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
@@ -49,8 +49,10 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, action: @Composabl
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Abschnittstitel deutlich stärker als grauer Nebentext (Audit G3): 14 sp halbfett in Textfarbe
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier.padding(start = 24.dp, top = 24.dp, bottom = 8.dp),
     )
 }

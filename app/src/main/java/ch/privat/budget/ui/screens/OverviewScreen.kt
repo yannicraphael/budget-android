@@ -103,7 +103,7 @@ fun OverviewScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // Kopfbereich in Nachtblau
         Column(
-            Modifier.fillMaxWidth().background(Navy).statusBarsPadding()
+            Modifier.fillMaxWidth().background(ch.privat.budget.ui.theme.Brand.colors.header).statusBarsPadding()
                 .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 36.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -137,7 +137,7 @@ fun OverviewScreen(
                     FitText(
                         fmt(free.free),
                         style = MaterialTheme.typography.displayMedium,
-                        color = if (free.free >= 0) Color.White else Color(0xFFFF8A80),
+                        color = if (free.free >= 0) Color.White else ch.privat.budget.ui.theme.Brand.colors.onHeaderNegative,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -186,10 +186,10 @@ fun OverviewScreen(
         }
 
         // Helles Blatt mit runden Ecken oben
-        Box(Modifier.fillMaxWidth().background(Navy)) {
+        Box(Modifier.fillMaxWidth().background(ch.privat.budget.ui.theme.Brand.colors.header)) {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(MaterialTheme.colorScheme.background, ch.privat.budget.ui.theme.SheetTopShape)
                     .padding(top = 4.dp),
             ) {
 

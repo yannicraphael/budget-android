@@ -137,8 +137,8 @@ fun SavingsScreen(
         // Gespart im Monat
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
+            shape = CardShape,
+            colors = CardDefaults.cardColors(containerColor = ch.privat.budget.ui.theme.Brand.colors.hero, contentColor = Color.White),
         ) {
             Column(Modifier.padding(24.dp)) {
                 Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
@@ -294,8 +294,8 @@ fun SavingsScreen(
         if (section == SavingsSection.WEALTH) {
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
+            shape = CardShape,
+            colors = CardDefaults.cardColors(containerColor = ch.privat.budget.ui.theme.Brand.colors.hero, contentColor = Color.White),
         ) {
             Column(Modifier.padding(24.dp)) {
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)

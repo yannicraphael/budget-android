@@ -142,7 +142,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
             // Jahrestotal
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(Navy, RoundedCornerShape(20.dp)).padding(24.dp),
+                    .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
             ) {
                 Text(
                     if (!hasFuture) "Gespart im Jahr $year" else if (p == null) "Bisher gespart $year" else "Gespart $year, voraussichtlich",

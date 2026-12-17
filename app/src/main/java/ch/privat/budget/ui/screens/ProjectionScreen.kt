@@ -84,7 +84,7 @@ fun ProjectionScreen(
             // Ergebnis
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(Navy, RoundedCornerShape(20.dp)).padding(24.dp),
+                    .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
             ) {
                 if (!plan.ready) {
                     Text("In 5 Jahren", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)

@@ -194,13 +194,14 @@ fun BudgetApp() {
                             selected = selected,
                             onClick = { goTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                indicatorColor = Color.Transparent,
+                                // Gewählter Bereich nicht nur über die Farbe erkennbar (Audit G6): Pille und halbfette Beschriftung
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                             ),
                         )
                     }

@@ -113,7 +113,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
             }
     }
 
-    Column(Modifier.fillMaxSize().background(Navy)) {
+    Column(Modifier.fillMaxSize().background(ch.privat.budget.ui.theme.Brand.colors.header)) {
         // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl)
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = if (collapsed) 12.dp else 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,7 +173,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
 
         // Helles Blatt mit runden Ecken oben
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).padding(top = 4.dp),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, ch.privat.budget.ui.theme.SheetTopShape).padding(top = 4.dp),
         ) {
             if (state.loaded && state.entries.isEmpty()) {
                 EmptyState(
