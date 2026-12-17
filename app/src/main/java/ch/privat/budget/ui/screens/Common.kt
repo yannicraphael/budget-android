@@ -144,18 +144,26 @@ fun MonthSwitcher(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     note: String? = null,
+    /** true = auf dem nachtblauen Kopf (helle Schrift und Pfeile) */
+    onHeader: Boolean = false,
 ) {
+    val brand = ch.privat.budget.ui.theme.Brand.colors
+    val main = if (onHeader) brand.onHeader else MaterialTheme.colorScheme.onSurface
+    val muted = if (onHeader) brand.onHeaderMuted else MaterialTheme.colorScheme.onSurfaceVariant
+    val off = if (onHeader) brand.headerLine else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onPrev, enabled = canPrev) {
-            Icon(AppIcons.Back, contentDescription = "Vorheriger Monat")
+            Icon(AppIcons.Back, contentDescription = "Vorheriger Monat", tint = if (canPrev) main else off)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.GoldInk, maxLines = 1)
+            Text(label, style = if (onHeader) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+                fontWeight = if (onHeader) androidx.compose.ui.text.font.FontWeight.Medium else null, color = main, maxLines = 1)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall,
+                color = if (onHeader) brand.accent else ch.privat.budget.ui.theme.GoldInk, maxLines = 1)
         }
         IconButton(onClick = onNext, enabled = canNext) {
-            Icon(AppIcons.Chevron, contentDescription = "Nächster Monat")
+            Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (canNext) main else off)
         }
     }
 }

@@ -55,6 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
+import ch.privat.budget.ui.components.TabHeader
+import ch.privat.budget.ui.components.TabScaffold
+import ch.privat.budget.ui.components.rememberCollapsed
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
@@ -101,23 +105,25 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
     var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
     val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
-    // Kopf klappt beim Scrollen zusammen: nur noch Monat und Ausgaben (mit Hysterese, damit er nicht flackert)
+    // Kopf klappt beim Scrollen zusammen: nur noch Monat und Ausgaben
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    var collapsed by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(listState) {
-        androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex * 100000 + listState.firstVisibleItemScrollOffset }
-            .collect { pos ->
-                val total = listState.layoutInfo.totalItemsCount
-                if (!collapsed && pos > 300 && total >= 8) collapsed = true
-                else if (collapsed && pos == 0) collapsed = false
-            }
+    val collapsed = rememberCollapsed(listState)
+    val goMonth: (Int) -> Unit = { d ->
+        val next = month.plusMonths(d.toLong())
+        if (next in firstMonth..lastMonth) monthText = next.toString()
     }
+    // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
+    val future = month > thisMonth
+    val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
+    val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
 
-    Column(Modifier.fillMaxSize().background(ch.privat.budget.ui.theme.Brand.colors.header)) {
-        // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl)
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = if (collapsed) 12.dp else 28.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Buchungen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+    // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
+    TabScaffold(header = {
+        TabHeader(
+            title = "Buchungen",
+            collapsed = collapsed && !filterActive,
+            onSwipe = if (filterActive) null else goMonth,
+            actions = {
                 if (state.entries.isNotEmpty()) IconButton(onClick = {
                     if (searchOpen) {
                         // Beim Schliessen alle Filter zurücksetzen, damit nichts unbemerkt ausgeblendet bleibt
@@ -127,37 +133,34 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                 }) {
                     Icon(if (searchOpen) AppIcons.Close else AppIcons.Search, contentDescription = if (searchOpen) "Suche schliessen" else "Suchen und filtern", tint = Color.White)
                 }
-            }
-            if (!filterActive && collapsed) {
+            },
+            collapsedContent = {
                 // Eingeklappt: Pfeile, Monat und Ausgaben in einer Zeile
-                val cm = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (month > thisMonth || it.date <= todayDay) }
-                val cexp = -cm.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
-                Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth, modifier = Modifier.offset(x = (-12).dp)) {
-                        Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
-                    }
-                    Text(Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White, modifier = Modifier.weight(1f).offset(x = (-12).dp))
-                    Text(ch.privat.budget.ui.amountText(hide, cexp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
-                    IconButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < lastMonth, modifier = Modifier.offset(x = 12.dp)) {
-                        Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < lastMonth) Color.White else NavyLine)
-                    }
+                IconButton(onClick = { goMonth(-1) }, enabled = month > firstMonth, modifier = Modifier.offset(x = (-12).dp)) {
+                    Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
                 }
-            }
-            if (!filterActive && !collapsed) {
-                Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { monthText = month.minusMonths(1).toString() }, enabled = month > firstMonth, modifier = Modifier.offset(x = (-12).dp)) {
-                        Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
-                    }
-                    Text(Dates.month(month), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { monthText = month.plusMonths(1).toString() }, enabled = month < lastMonth, modifier = Modifier.offset(x = 12.dp)) {
-                        Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < lastMonth) Color.White else NavyLine)
-                    }
+                Text(Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White, modifier = Modifier.weight(1f).offset(x = (-12).dp))
+                Text(ch.privat.budget.ui.amountText(hide, exp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
+                IconButton(onClick = { goMonth(1) }, enabled = month < lastMonth, modifier = Modifier.offset(x = 12.dp)) {
+                    Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < lastMonth) Color.White else NavyLine)
                 }
-                // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
-                val future = month > thisMonth
-                val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
+            },
+            switcher = if (filterActive) null else {
+                {
+                    MonthSwitcher(
+                        Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
+                        // Pfeile wie bisher bündig an den Bildschirmrändern (12 dp): Zeile 16 dp nach links und 20 dp breiter
+                        modifier = Modifier.padding(top = 4.dp).layout { m, c ->
+                            val extra = 20.dp.roundToPx()
+                            val p = m.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
+                            layout(c.maxWidth, p.height) { p.place(-16.dp.roundToPx(), 0) }
+                        }, onHeader = true,
+                    )
+                }
+            },
+        ) {
+            if (!filterActive) {
                 val inc = inMonth.filter { it.type != EntryType.BTC && it.signed > 0 }.sumOf { it.signed }
-                val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.signed }
                 Spacer(Modifier.height(6.dp))
                 Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
@@ -170,17 +173,13 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                 }
             }
         }
-
-        // Helles Blatt mit runden Ecken oben
-        Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, ch.privat.budget.ui.theme.SheetTopShape).padding(top = 4.dp),
-        ) {
+    }) {
             if (state.loaded && state.entries.isEmpty()) {
                 EmptyState(
                     title = "Noch keine Buchungen",
                     text = "Tippe auf den goldenen Knopf mit dem Plus, um deine erste Einnahme, Ausgabe oder einen Bitcoin-Kauf zu erfassen.",
                 )
-                return@Column
+                return@TabScaffold
             }
             if (searchOpen) SearchBar(
                 state, query, { query = it }, typeFilter, { typeFilter = it; categoryFilter = null },
@@ -211,7 +210,7 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                 }
                 if (shown.isEmpty()) {
                     EmptyState(title = "Nichts gefunden", text = "Ändere den Suchtext oder die Filter.")
-                    return@Column
+                    return@TabScaffold
                 }
             } else {
                 shown = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
@@ -261,7 +260,6 @@ fun BookingsScreen(state: UiState, onOpen: (Entry) -> Unit) {
                 }
                 item { Spacer(Modifier.height(96.dp)) }
             }
-        }
     }
 }
 
