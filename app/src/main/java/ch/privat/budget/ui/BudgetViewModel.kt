@@ -233,6 +233,12 @@ internal fun budgetMap(categories: List<Category>): Map<Long, Long> =
     categories.filter { it.kind == BookingKind.EXPENSE && it.budgetPerMonth > 0 }.associate { it.id to it.budgetPerMonth }
 
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
+/** Buchungen und Bitcoin-Einträge des Lohnkontos als eine Liste, neueste zuerst (auch für die Erinnerungen im Hintergrund) */
+internal fun buildEntries(own: List<ch.privat.budget.data.BookingWithCategory>, ownBtc: List<ch.privat.budget.data.BtcPurchase>): List<Entry> = (
+    own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note, categoryId = it.categoryId) } +
+        ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
+    ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+
 internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
     val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
     return (settings[SettingKeys.SALARY_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } })
@@ -268,10 +274,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val account = accounts.firstOrNull()
         val own = bookings.filter { it.accountId == account?.id }
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
-        val entries = (
-            own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note, categoryId = it.categoryId) } +
-                ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
-            ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+        val entries = buildEntries(own, ownBtc)
         val todayEpoch = LocalDate.now().toEpochDay()
         val pos = Btc.position(btc.map { Btc.Move(it.date, it.id, it.sats, it.chfAmount, it.isSale) })
         // Lohnmonat: vom gebuchten Lohn bis zum Tag vor dem nächsten Lohn

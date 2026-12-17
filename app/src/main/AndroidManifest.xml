@@ -3,6 +3,8 @@
 
     <!-- Nur für die Abfrage des Bitcoin-Kurses. Es werden keine persönlichen Daten gesendet. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Erinnerungen an Lohntag, Bitcoin-Kauf und Fixkosten (nur wenn in den Einstellungen eingeschaltet) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".BudgetApplication"
