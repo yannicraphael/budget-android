@@ -77,8 +77,12 @@ class SheetDialogsTest {
         dialogs.forEachIndexed { i, (title, _) ->
             runCatching {
                 rule.runOnIdle { index = i }
-                repeat(30) { rule.mainClock.advanceTimeByFrame() }
-                val shown = rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+                // Bis zu 4 s Bildzeit warten: ganze Seiten (Fixkost) brauchen länger als Fenster
+                var shown = false
+                for (f in 0 until 240) {
+                    rule.mainClock.advanceTimeByFrame()
+                    if (f >= 29 && rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()) { shown = true; break }
+                }
                 if (!shown) {
                     // Was stattdessen zu sehen ist, damit ein Fehler im Bau-Log verständlich ist
                     val texts = runCatching {
