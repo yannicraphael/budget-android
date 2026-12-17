@@ -261,10 +261,10 @@ fun EditBookingScreen(
                 text = amountText,
                 onTextChange = { amountText = it },
                 label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF",
-                error = if (triedSave && amount == null) "Bitte einen Betrag grösser als 0 eingeben" else null,
+                error = if (triedSave && amount == null) "Betrag fehlt" else null,
                 hint = when {
-                    isBtc && sale -> "So viel, wie auf dem Lohnkonto ankommt. Dieser Betrag schwankt danach nicht mehr mit dem Kurs."
-                    isBtc -> "So viel, wie vom Lohnkonto abgeht, z. B. 102.00 bei 2 Franken Kartengebühr"
+                    isBtc && sale -> "Was aufs Lohnkonto kommt"
+                    isBtc -> "Was vom Lohnkonto abgeht, mit Gebühr"
                     else -> null
                 },
                 focusRequester = amountFocus,
@@ -281,10 +281,10 @@ fun EditBookingScreen(
                     supportingText = {
                         Text(
                             when {
-                                triedSave && sats == null -> "Bitte die Menge eingeben, z. B. 0.00123456"
+                                triedSave && sats == null -> "Menge fehlt"
                                 tooMuch -> "Du hast nur " + Btc.format(available) + ". Stimmt die Menge?"
                                 sale -> "Wie in deiner App angezeigt. Du hast " + Btc.format(available) + "."
-                                else -> "Wie in deiner Kauf-App angezeigt (nach Gebühren)"
+                                else -> "Wie in der Kauf-App, nach Gebühren"
                             }
                         )
                     },
@@ -433,7 +433,7 @@ fun EditBookingScreen(
         AlertDialog(
             onDismissRequest = { removeFavorite = null },
             title = { Text("Favorit entfernen?") },
-            text = { Text("Er verschwindet nur aus der Favoriten-Liste. Deine Buchungen bleiben.") },
+            text = { Text("Deine Buchungen bleiben.") },
             confirmButton = { TextButton(onClick = { vm.deleteFavorite(f.id); removeFavorite = null }) { Text("Entfernen") } },
             dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text("Abbrechen") } },
         )

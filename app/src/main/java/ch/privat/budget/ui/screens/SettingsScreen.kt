@@ -93,7 +93,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                     Column(Modifier.weight(1f)) {
                         Text("App-Sperre", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Beim Öffnen und nach 2 Minuten im Hintergrund mit Fingerabdruck oder Displaysperre entsperren. Im App-Wechsler sind deine Beträge dann verborgen, Bildschirmfotos der App sind nicht möglich.",
+                            "Beim Öffnen und nach 2 Minuten im Hintergrund. Im App-Wechsler sind die Beträge verborgen, Bildschirmfotos gesperrt.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -102,7 +102,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                         checked = lockOn,
                         onCheckedChange = { want ->
                             if (want && !ch.privat.budget.ui.AppLock.available(context)) {
-                                lockInfo = "Richte zuerst in den Handy-Einstellungen eine Displaysperre (PIN, Muster oder Fingerabdruck) ein."
+                                lockInfo = "Zuerst in den Handy-Einstellungen eine Displaysperre einrichten."
                             } else {
                                 ch.privat.budget.ui.AppLock.authenticate(
                                     activity,
@@ -146,7 +146,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
 
             SectionLabel("Startwerte")
             AppCard {
-                StartRow("Kontostand abgleichen", "Wenn SpendSense nicht mehr mit deiner Bank übereinstimmt") { adjustBalance = true }
+                StartRow("Kontostand abgleichen", "An den Stand der Bank angleichen") { adjustBalance = true }
                 RowDivider()
                 StartRow(
                     "Startsaldo Lohnkonto",
@@ -164,7 +164,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                 Column(Modifier.padding(16.dp)) {
                     Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "An diesem Wochentag fragt die App beim Öffnen, ob du gekauft hast. Lohn und Fixkosten stellst du unter Vermögen → Mein Plan ein.",
+                        "Am gewählten Tag fragt die App, ob du gekauft hast.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -190,8 +190,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                         }
                     }
                     Text(
-                        if (current == null) "Aus. Tippe auf einen Tag, um die Erinnerung einzuschalten."
-                        else "Nochmals auf den Tag tippen schaltet die Erinnerung aus.",
+                        if (current == null) "Keine Erinnerung"
+                        else "Jeden " + listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")[(current - 1).coerceIn(0, 6)],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -209,8 +209,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Speichere alle deine Daten regelmässig als Datei, z. B. in Downloads oder Google Drive. " +
-                            "Bei einem Handywechsel oder Problem kannst du sie damit wiederherstellen.",
+                        "Alle Daten als eine Datei, zum Wiederherstellen nach einem Handywechsel.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -234,8 +233,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                         Column(Modifier.weight(1f)) {
                             Text("Mit Passwort schützen", style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                if (passwordOn) "Alle Sicherungen werden verschlüsselt. Beim Wiederherstellen fragt die App nach dem Passwort."
-                                else "Sonst kann jeder mit Zugriff auf die Datei deine Zahlen lesen, z. B. in Google Drive.",
+                                if (passwordOn) "Alle Sicherungen sind verschlüsselt."
+                                else "Ohne Passwort lesbar für alle mit Zugriff auf die Datei.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -254,8 +253,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (auto.folder == null) {
                         Text(
-                            "Wähle einmal einen Ordner. Danach sichert die App beim Öffnen selbst, höchstens einmal pro Woche, " +
-                                "und behält die letzten 8 Sicherungen. Es läuft nichts im Hintergrund.",
+                            "Beim Öffnen in einen Ordner, höchstens einmal pro Woche. Die letzten 8 bleiben.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -275,8 +273,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                         }
                     }
                     Text(
-                        "Tipp: Ein Ordner nur auf dem Handy schützt vor Fehlern in der App, aber nicht vor Verlust des Handys. " +
-                            "Sichere darum ab und zu zusätzlich von Hand, z. B. in Google Drive.",
+                        "Ein Ordner auf dem Handy hilft nicht, wenn das Handy verloren geht. Ab und zu zusätzlich von Hand sichern.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -293,7 +290,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SpendSense, Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Alle Daten bleiben nur auf diesem Handy. Die App verbindet sich nur mit dem Internet, um den Bitcoin-Kurs abzufragen (Bitpanda, Ersatz CoinGecko und Kraken), und sendet dabei keine Daten von dir.",
+                        "Alle Daten bleiben auf diesem Handy. Internet nur für den Bitcoin-Kurs (Bitpanda, Ersatz CoinGecko und Kraken), ohne Daten von dir.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -319,7 +316,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
         AlertDialog(
             onDismissRequest = { confirmImport = false },
             title = { Text("Sicherung wiederherstellen?") },
-            text = { Text("Alle Daten, die jetzt in der App sind, werden durch den Inhalt der Sicherung ersetzt. Das kann nicht rückgängig gemacht werden. Tipp: Sichere vorher die aktuellen Daten.") },
+            text = { Text("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen.") },
             confirmButton = {
                 TextButton(
                     onClick = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
@@ -334,7 +331,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
     if (confirmPasswordOff) AlertDialog(
         onDismissRequest = { confirmPasswordOff = false },
         title = { Text("Passwort-Schutz ausschalten?") },
-        text = { Text("Neue Sicherungen sind dann wieder ohne Passwort lesbar. Bisherige Sicherungen mit Passwort brauchen beim Wiederherstellen weiterhin das alte Passwort.") },
+        text = { Text("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort.") },
         confirmButton = { TextButton(onClick = { vm.setBackupPassword(null); confirmPasswordOff = false }) { Text("Ausschalten") } },
         dismissButton = { TextButton(onClick = { confirmPasswordOff = false }) { Text("Abbrechen") } },
     )
@@ -359,7 +356,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClo
             text = {
                 Text(
                     when (r) {
-                        is BackupResult.Exported -> "Deine Daten wurden als Datei gespeichert."
+                        is BackupResult.Exported -> "Sicherung gespeichert"
                         is BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
                         is BackupResult.Failed -> r.message
                         is BackupResult.NeedsPassword -> ""

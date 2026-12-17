@@ -36,11 +36,11 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Ab jetzt sind alle Sicherungen verschlüsselt, auch die automatischen. Ohne das Passwort kann sie niemand lesen.",
+                    "Alle Sicherungen werden verschlüsselt, auch die automatischen.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "Wichtig: Vergisst du das Passwort, ist die Sicherung unbrauchbar. Notiere es dir an einem sicheren Ort.",
+                    "Ohne Passwort ist die Sicherung unbrauchbar. Gut aufbewahren.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -67,7 +67,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Diese Sicherung ist mit einem Passwort geschützt.", style = MaterialTheme.typography.bodyMedium)
-                PasswordField(pw, { pw = it }, "Passwort", if (wrong) "Das Passwort stimmt nicht. Bitte nochmals versuchen." else null)
+                PasswordField(pw, { pw = it }, "Passwort", if (wrong) "Passwort stimmt nicht" else null)
             }
         },
         confirmButton = { TextButton(onClick = { if (pw.isNotEmpty()) onSubmit(pw) }) { Text("Wiederherstellen") } },

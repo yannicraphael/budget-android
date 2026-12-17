@@ -108,7 +108,7 @@ data class MonthBar(val month: YearMonth, val income: Long, val expenses: Long) 
 fun MonthBars(bars: List<MonthBar>) {
     if (bars.isEmpty()) return
     val incomeColor = chartPalette()[0]
-    val expenseColor = Gold
+    val expenseColor = chartPalette()[2]
     val grid = MaterialTheme.colorScheme.outlineVariant
     var selected by remember(bars.size) { mutableIntStateOf(bars.lastIndex) }
     val maxV = max(1L, bars.maxOf { max(it.income, it.expenses) })
@@ -168,9 +168,9 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         if (points.size < 2) {
             Text(
-                if (points.isEmpty()) "Sobald die App einen Bitcoin-Kurs geladen hat, beginnt hier deine Vermögenskurve."
+                if (points.isEmpty()) "Kurve ab dem ersten Bitcoin-Kurs"
                 else "Gesamtvermögen " + Dates.month(points[0].first) + ": " + ch.privat.budget.ui.money(points[0].second) +
-                    ". Ab nächstem Monat siehst du hier die Entwicklung als Kurve.",
+                    ". Kurve ab nächstem Monat.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -200,7 +200,7 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
                 if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
             }
             drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(Gold, 5.dp.toPx(), Offset((points.size - 1) * stepX, y(last)))
+            drawCircle(line, 5.dp.toPx(), Offset((points.size - 1) * stepX, y(last)))
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(Dates.month(points.first().first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

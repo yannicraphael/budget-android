@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -107,6 +109,11 @@ fun OverviewScreen(
                 .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 36.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Goldenes «S» wie App-Symbol und Startbildschirm (Audit 4)
+                Box(Modifier.size(width = 16.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                    BrandMark(Modifier.wrapContentSize(unbounded = true).requiredSize(60.dp))
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     "SpendSense",
                     style = MaterialTheme.typography.titleMedium,
@@ -147,8 +154,8 @@ fun OverviewScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (free.salaryPending) "bis zum Lohn vom " + free.payday.format(paydayShortFmt)
-                        else "bis " + free.payday.format(paydayShortFmt) + " · " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
-                            (if (free.perDay >= 100) " · etwa " + fmt(free.perDay / 100 * 100).removeSuffix(".00") + " pro Tag" else ""),
+                        else "bis " + free.payday.format(paydayShortFmt) + ", noch " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
+                            (if (free.perDay >= 100) "\netwa " + ch.privat.budget.ui.moneyWhole(free.perDay) + " pro Tag" else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
@@ -174,8 +181,6 @@ fun OverviewScreen(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(6.dp).background(if (saved >= 0) Gold else OnNavyMuted, CircleShape))
-                Spacer(Modifier.width(8.dp))
                 Text(
                     if (saved >= 0) fmt(saved) + " gespart im " + monthName
                     else fmt(-saved) + " mehr ausgegeben als eingenommen",
@@ -212,7 +217,7 @@ fun OverviewScreen(
                     HintCard(
                         if (autoBackupOn) "Kopie ausserhalb des Handys" else "Daten sichern",
                         when {
-                            autoBackupOn -> "Lege einmal im Monat eine Kopie ab, z. B. in Google Drive."
+                            autoBackupOn -> "Seit über 30 Tagen keine Kopie."
                             lastBackup == null -> "Noch nie gesichert."
                             else -> "Letzte Sicherung vor über 30 Tagen."
                         },
@@ -341,16 +346,16 @@ private val GoldOnNavy = Color(0xFFE8C96A)
 
 @Composable
 private fun HintCard(title: String, text: String, onClick: () -> Unit) {
+    // Schmales Band statt Karte (Audit 4): Hinweis links, Knopf rechts
     AppCard(onClick = onClick) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 7.dp).size(8.dp).background(Gold, CircleShape))
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            // Knopf unter dem Text: bleibt auch mit grosser Schrift einzeilig
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) { Text("Jetzt sichern") }
             }
+            TextButton(onClick = onClick) { Text("Sichern") }
         }
     }
 }
@@ -419,7 +424,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
         }
         if (state.btcCount == 0) {
             Text(
-                "Noch keine Käufe. Tippe hier, um deinen ersten Kauf zu erfassen. Bitcoin von vor SpendSense trägst du unter Zahnrad → Startwerte ein.",
+                "Noch keine Käufe",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -452,7 +457,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
         // Yannic: oben die Kurse (CHF und USD) auf einer Zeile, darunter Zeit, Quelle und der Pfeil zum Aktualisieren
         val p = price.price
         if (p != null) Text(
-            "Kurs " + Money.format(p.rappenPerBtc) + (p.usdCents?.let { " · USD " + usdWhole(it) } ?: ""),
+            "Kurs " + Money.formatWhole(p.rappenPerBtc) + (p.usdCents?.let { " (USD " + usdWhole(it) + ")" } ?: ""),
             style = MaterialTheme.typography.bodyMedium, maxLines = 1,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
@@ -461,8 +466,8 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
                 when {
                     p == null && price.loading -> "Kurs wird geladen …"
                     p == null -> "Kein Kurs (keine Verbindung)"
-                    else -> Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
-                        (if (p.source.isNotEmpty()) " · " + p.source else "") +
+                    else -> (if (p.source.isNotEmpty()) p.source + ", " else "") +
+                        Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
                         if (price.failed) " (offline)" else ""
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -585,7 +590,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
         text = {
             Column {
                 Text(
-                    "Wie viel willst du diesmal zurücklegen? Der Betrag bleibt auf dem Lohnkonto, zählt aber bei «Frei bis zum Lohn» nicht mehr mit.",
+                    "Bleibt auf dem Lohnkonto, zählt aber nicht mehr zu «Frei bis zum Lohn».",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -662,10 +667,10 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
         if (f.salaryPending) {
             Spacer(Modifier.height(4.dp))
-            Text("Der Lohn von heute ist noch nicht gebucht. Bis er da ist, rechnet die App nur bis zum Lohn.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet.", style = MaterialTheme.typography.bodySmall, color = muted)
         } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
             Spacer(Modifier.height(4.dp))
-            Text("Bis zum Lohn sind keine Fixkosten mit Zahltag und keine Bitcoin-Käufe geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
         }
         if (missingDates > 0) {
             Spacer(Modifier.height(4.dp))
@@ -738,14 +743,14 @@ private fun ReviewCard(
         Spacer(Modifier.height(12.dp))
         RowDivider()
         Text(
-            "Stimmt dein Lohnkonto noch mit der Bank überein? Laut SpendSense auf der Bank: " + fmt(balance),
+            "Lohnkonto laut SpendSense: " + fmt(balance),
             style = MaterialTheme.typography.bodySmall, color = muted,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onAdjustBalance) { Text("Abgleichen") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss) { Text("Stimmt, erledigt") }
+            TextButton(onClick = onDismiss) { Text("Stimmt") }
         }
     }
 }

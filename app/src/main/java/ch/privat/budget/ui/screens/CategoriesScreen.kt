@@ -167,7 +167,7 @@ internal fun CategoryDialog(
                         {
                             Text(
                                 if (ch.privat.budget.util.Refund.isRefundCategory(name)) "Zählt als Rückzahlung: mindert deine Ausgaben"
-                                else "Beginnt der Name mit «Anteil» oder enthält er «Rückerstattung», zählt das Geld als Rückzahlung"
+                                else "Namen mit «Rückerstattung» oder «Anteil …» zählen als Rückzahlung"
                             )
                         }
                     } else null,

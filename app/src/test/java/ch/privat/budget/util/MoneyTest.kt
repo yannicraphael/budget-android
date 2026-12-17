@@ -14,6 +14,13 @@ class MoneyTest {
         assertEquals("999.99", Money.format(99999, withCurrency = false))
     }
 
+    @Test fun formatsWholeFrancs() {
+        assertEquals("CHF 171'974", Money.formatWhole(17_197_433))
+        assertEquals("CHF 1'235", Money.formatWhole(123_450))
+        assertEquals("-2'603", Money.formatWhole(-260_333, withCurrency = false))
+        assertEquals("0", Money.formatWhole(-40, withCurrency = false))
+    }
+
     @Test fun parsesInput() {
         assertEquals(123450L, Money.parse("1'234.50"))
         assertEquals(123450L, Money.parse("1234.5"))
