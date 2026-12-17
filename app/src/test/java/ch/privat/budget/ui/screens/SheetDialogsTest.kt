@@ -40,11 +40,12 @@ class SheetDialogsTest {
     private val dialogs = listOf(
         d("Bitcoin-Sparplan") { BtcPlanDialog(plan, {}, { _, _, _ -> }) },
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
-        d("Fixkosten bearbeiten") {
-            FixedCostDialog(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
+        // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
+        d("Fixkost") {
+            FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Fixkosten hinzufügen") {
-            FixedCostDialog(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
+        d("Neue Fixkost") {
+            FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
         d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _ -> }, {}) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
@@ -71,14 +72,26 @@ class SheetDialogsTest {
     fun alleEingabefensterOeffnenOhneAbsturz() {
         rule.mainClock.autoAdvance = false
         var index by mutableIntStateOf(0)
-        rule.setContent { BudgetTheme { dialogs[index].second() } }
+        rule.setContent { BudgetTheme { androidx.compose.runtime.key(index) { dialogs[index].second() } } }
         val failures = mutableListOf<String>()
         dialogs.forEachIndexed { i, (title, _) ->
             runCatching {
                 rule.runOnIdle { index = i }
-                repeat(30) { rule.mainClock.advanceTimeByFrame() }
-                val shown = rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
-                if (!shown) failures += "$title: Fenster nicht sichtbar"
+                // Bis zu 4 s Bildzeit warten: ganze Seiten (Fixkost) brauchen länger als Fenster
+                var shown = false
+                for (f in 0 until 240) {
+                    rule.mainClock.advanceTimeByFrame()
+                    if (f >= 29 && rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()) { shown = true; break }
+                }
+                if (!shown) {
+                    // Was stattdessen zu sehen ist, damit ein Fehler im Bau-Log verständlich ist
+                    val texts = runCatching {
+                        rule.onAllNodes(androidx.compose.ui.test.hasText("", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+                            .mapNotNull { n -> runCatching { n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { t -> t.text } }.getOrNull() }
+                            .take(15).toString()
+                    }.getOrDefault("?")
+                    failures += "$title: Fenster nicht sichtbar, sichtbar: $texts"
+                }
             }.onFailure { failures += "$title: ${it::class.simpleName}: ${it.message?.lineSequence()?.firstOrNull()}" }
         }
         assertTrue("Eingabefenster mit Fehler:\n" + failures.joinToString("\n"), failures.isEmpty())

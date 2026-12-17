@@ -55,8 +55,8 @@ fun PlanScreen(
     onSetSalary: (Long?, Boolean, Int?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
-    onSaveFixed: (Long?, String, Long, Int, Long?, java.time.LocalDate?, YearMonth?, Boolean, Int, Long?) -> Unit,
-    onDeleteFixed: (FixedCost) -> Unit,
+    /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
+    onOpenFixed: (Long?, Boolean) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
     onSetBtcPlan: (Long?, Long?, java.time.LocalDate?) -> Unit,
     onSetSavingsTarget: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit = {},
@@ -67,9 +67,6 @@ fun PlanScreen(
     var editSalary by remember { mutableStateOf(false) }
     var editVariable by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf(false) }
-    var editFixed by remember { mutableStateOf<FixedCost?>(null) }
-    var askDate by remember { mutableStateOf(false) }
-    var newFixed by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val now = YearMonth.now()
     val missing = plan.fixedCosts.count { it.missingDate(now) }
@@ -140,7 +137,7 @@ fun PlanScreen(
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 SectionLabel("Fixkosten", Modifier.weight(1f))
-                TextButton(onClick = { newFixed = true }, modifier = Modifier.padding(end = 12.dp)) { Text("Hinzufügen") }
+                TextButton(onClick = { onOpenFixed(null, false) }, modifier = Modifier.padding(end = 12.dp)) { Text("Hinzufügen") }
             }
             if (missing > 0) {
                 Text(
@@ -180,7 +177,7 @@ fun PlanScreen(
                             f.end?.let { e -> if (f.activeIn(now)) "Läuft bis " + Dates.month(e) else "Beendet" },
                         ).joinToString("\n"),
                         "-" + ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false),
-                        { editFixed = f; askDate = f.missingDate(now) },
+                        { onOpenFixed(f.id, f.missingDate(now)) },
                         warning = if (f.missingDate(now)) "Termin fehlt" else null,
                     )
                 }
@@ -254,16 +251,6 @@ fun PlanScreen(
     if (editBonus) BonusDialog(plan, onDismiss = { editBonus = false }, onSave = onSetBonus)
     if (editTarget) SavingsTargetDialog(plan.savingsTarget, onDismiss = { editTarget = false }, onSave = onSetSavingsTarget)
     if (editVariable) VariableDialog(plan, onDismiss = { editVariable = false }, onSave = onSetVariable)
-    if (newFixed || editFixed != null) {
-        FixedCostDialog(
-            current = editFixed,
-            categories = state.categories.filter { it.kind == BookingKind.EXPENSE },
-            onDismiss = { newFixed = false; editFixed = null; askDate = false },
-            onSave = onSaveFixed,
-            onDelete = onDeleteFixed,
-            askDate = askDate,
-        )
-    }
 }
 
 /** Sparziel pro Monat (B46): Sparquote in Prozent oder fester CHF-Betrag. */

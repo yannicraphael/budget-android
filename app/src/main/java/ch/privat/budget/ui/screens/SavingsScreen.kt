@@ -75,6 +75,11 @@ fun SavingsScreen(
     onAdoptFixedAmount: (ch.privat.budget.data.FixedCost, Long) -> Unit = { _, _ -> },
     onAddBtc: () -> Unit = {},
     onRefreshPrice: () -> Unit = {},
+    /** Fixkost-Seite öffnen */
+    onOpenFixed: (Long) -> Unit = {},
+    /** Fällige Fixkosten (wie unter «Fällig»), damit sie direkt in der Liste gebucht werden können */
+    dueFixed: List<ch.privat.budget.ui.DueItem> = emptyList(),
+    onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
@@ -256,7 +261,7 @@ fun SavingsScreen(
             }
         }
 
-        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onAdoptFixedAmount)
+        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
 
         if (unbudgeted.isNotEmpty()) {
             SectionLabel("Ausgaben ohne Budget")
@@ -494,7 +499,14 @@ private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
 
 /** Fixkosten des Monats als Abhakliste: was ist bezahlt, was kommt noch? */
 @Composable
-private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.FixedMonth.Item>, onOpenPlan: () -> Unit, onAdopt: (ch.privat.budget.data.FixedCost, Long) -> Unit) {
+private fun FixedMonthCard(
+    month: YearMonth,
+    items: List<ch.privat.budget.util.FixedMonth.Item>,
+    onOpenFixed: (Long) -> Unit,
+    onAdopt: (ch.privat.budget.data.FixedCost, Long) -> Unit,
+    dueFixed: List<ch.privat.budget.ui.DueItem>,
+    onBookDue: (ch.privat.budget.ui.DueItem) -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val total = items.sumOf { it.amount }
     val done = items.filter { it.done }.sumOf { it.amount }
@@ -527,7 +539,7 @@ private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.F
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
             items.forEach { it ->
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onOpenPlan).padding(horizontal = 20.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -559,11 +571,19 @@ private fun FixedMonthCard(month: YearMonth, items: List<ch.privat.budget.util.F
                             modifier = Modifier.clickable { onAdopt(it.cost, it.amount) }.padding(top = 4.dp, bottom = 2.dp),
                         )
                     }
-                    Text(
-                        "-" + ch.privat.budget.ui.money(it.amount, withCurrency = false),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
-                    )
+                    // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
+                    val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            "-" + ch.privat.budget.ui.money(it.amount, withCurrency = false),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (dueItem != null) Text(
+                            "Buchen", style = MaterialTheme.typography.labelLarge, color = ch.privat.budget.ui.theme.GoldInk,
+                            modifier = Modifier.clickable { onBookDue(dueItem) }.padding(top = 4.dp, bottom = 2.dp),
+                        )
+                    }
                 }
             }
         }
