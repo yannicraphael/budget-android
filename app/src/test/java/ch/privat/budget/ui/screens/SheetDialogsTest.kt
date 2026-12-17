@@ -79,7 +79,15 @@ class SheetDialogsTest {
                 rule.runOnIdle { index = i }
                 repeat(30) { rule.mainClock.advanceTimeByFrame() }
                 val shown = rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
-                if (!shown) failures += "$title: Fenster nicht sichtbar"
+                if (!shown) {
+                    // Was stattdessen zu sehen ist, damit ein Fehler im Bau-Log verständlich ist
+                    val texts = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().flatMap { root ->
+                        fun walk(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+                            (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.map { it.text } ?: emptyList()) + n.children.flatMap { walk(it) }
+                        walk(root)
+                    }.take(12)
+                    failures += "$title: Fenster nicht sichtbar, sichtbar: $texts"
+                }
             }.onFailure { failures += "$title: ${it::class.simpleName}: ${it.message?.lineSequence()?.firstOrNull()}" }
         }
         assertTrue("Eingabefenster mit Fehler:\n" + failures.joinToString("\n"), failures.isEmpty())
