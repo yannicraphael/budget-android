@@ -124,11 +124,23 @@ fun rememberCollapsed(listState: LazyListState, minItems: Int = 8): Boolean {
  * Wie [TabScaffold], aber Kopf und Blatt scrollen zusammen (Monat, Vermögen: der Kopf ist hoch,
  * fest stehend bliebe zu wenig Platz für die Karten). Am Ende Platz für den goldenen Knopf.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ScrollTabPage(
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
     header: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (onRefresh != null) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+            ScrollTabColumn(header, content)
+        }
+    } else ScrollTabColumn(header, content)
+}
+
+@Composable
+private fun ScrollTabColumn(header: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().background(Brand.colors.header)) { header() }
         Box(Modifier.fillMaxWidth().background(Brand.colors.header)) {

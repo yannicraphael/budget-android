@@ -92,6 +92,7 @@ fun EditBookingScreen(
     var removeFavorite by remember { mutableStateOf<ch.privat.budget.data.Favorite?>(null) }
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
     var triedSave by remember { mutableStateOf(false) }
     // Schutz gegen Doppeltippen auf «Speichern»
     var saving by remember { mutableStateOf(false) }
@@ -191,6 +192,7 @@ fun EditBookingScreen(
                         selected = kind == k,
                         onClick = {
                             if (kind != k) {
+                                feedback.tick()
                                 kind = k
                                 categoryId = null
                                 if (k == EntryType.BTC && amountText.isBlank()) {
@@ -225,7 +227,7 @@ fun EditBookingScreen(
                                         categoryId = f.categoryId
                                         note = f.note
                                     },
-                                    onLongClick = { removeFavorite = f },
+                                    onLongClick = { feedback.longPress(); removeFavorite = f },
                                 )
                                 .heightIn(min = 48.dp)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -242,6 +244,7 @@ fun EditBookingScreen(
                         selected = sale == v,
                         onClick = {
                             if (sale != v) {
+                                feedback.tick()
                                 sale = v
                                 // Vorschlag des letzten Kaufbetrags passt nicht zu einem Verkauf
                                 if (v && isNew && amountText == state.lastBtcAmount?.let { Money.format(it, withCurrency = false) }) amountText = ""
@@ -366,7 +369,7 @@ fun EditBookingScreen(
             }
 
             if (!isBtc && amount != null) {
-                TextButton(onClick = { vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
+                TextButton(onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
             }
             if (!isNew && !isBtc && bookingId != null) {
                 TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }) { Text("Duplizieren (heute)") }
@@ -390,19 +393,21 @@ fun EditBookingScreen(
                 if (isBtc) {
                     if (amount != null && sats != null && !tooMuch) {
                         saving = true
+                        feedback.confirm()
                         vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
                         if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                         onClose()
-                    }
+                    } else feedback.reject()
                 } else if (amount != null && categoryOk) {
                     saving = true
+                    feedback.confirm()
                     vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
                     fromDue?.let {
                         if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
                         vm.handleDue(it, book = false)
                     }
                     onClose()
-                }
+                } else feedback.reject()
             },
             modifier = Modifier.fillMaxWidth().padding(20.dp).height(52.dp),
         ) { Text("Speichern") }

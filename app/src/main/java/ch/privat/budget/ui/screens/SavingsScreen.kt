@@ -75,6 +75,7 @@ fun SavingsScreen(
     onAdoptFixedAmount: (ch.privat.budget.data.FixedCost, Long) -> Unit = { _, _ -> },
     onAddBtc: () -> Unit = {},
     onRefreshPrice: () -> Unit = {},
+    refreshing: Boolean = false,
     /** Fixkost-Seite öffnen */
     onOpenFixed: (Long) -> Unit = {},
     /** Fällige Fixkosten (wie unter «Fällig»), damit sie direkt in der Liste gebucht werden können */
@@ -156,7 +157,7 @@ fun SavingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
-                FitText(ch.privat.budget.ui.money(saved), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                HeaderAmount(ch.privat.budget.ui.money(saved), saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(4.dp))
                 if (month <= state.currentPeriod) Text(
                     if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
@@ -305,12 +306,13 @@ fun SavingsScreen(
     }
 
     if (section == SavingsSection.WEALTH) {
-        ScrollTabPage(header = {
+        // Nach unten ziehen holt den Bitcoin-Kurs neu (Audit 3, B5)
+        ScrollTabPage(refreshing = refreshing, onRefresh = onRefreshPrice, header = {
             TabHeader(title = "Vermögen", collapsed = false) {
                 Spacer(Modifier.height(12.dp))
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
-                FitText(ch.privat.budget.ui.money(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                HeaderAmount(ch.privat.budget.ui.money(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 // Aufteilung des Vermögens (B47): wie stark hängt das Vermögen vom Bitcoin-Kurs ab?
                 WealthSplit(state)
             }
@@ -429,9 +431,17 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
             )
         }
         Spacer(Modifier.height(8.dp))
+        // Balken wächst beim Öffnen von 0 und gleitet beim Monatswechsel zum neuen Wert (Audit 3, B3)
+        val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+        androidx.compose.runtime.LaunchedEffect(ratio) {
+            shown.animateTo(
+                ratio.coerceIn(0f, 1f),
+                androidx.compose.animation.core.tween(ch.privat.budget.ui.theme.Motion.slow, easing = ch.privat.budget.ui.theme.Motion.ease),
+            )
+        }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(8.dp)) {
             LinearProgressIndicator(
-                progress = { ratio.coerceIn(0f, 1f) },
+                progress = { shown.value },
                 modifier = Modifier.fillMaxWidth().height(8.dp),
                 color = color,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,

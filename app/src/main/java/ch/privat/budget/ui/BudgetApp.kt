@@ -78,6 +78,7 @@ fun BudgetApp() {
     val goals by vm.goals.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
     androidx.compose.runtime.LaunchedEffect(snack) {
         val s = snack ?: return@LaunchedEffect
         snackHost.currentSnackbarData?.dismiss()
@@ -86,7 +87,7 @@ fun BudgetApp() {
             actionLabel = if (s.undo != null) "Rückgängig" else null,
             duration = androidx.compose.material3.SnackbarDuration.Short,
         )
-        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undo(s)
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) { feedback.confirm(); vm.undo(s) }
         // Erst danach leeren: sonst bricht der Neustart dieses Effekts die Meldung sofort ab
         vm.snackShown(s)
     }
@@ -201,7 +202,7 @@ fun BudgetApp() {
                             selected = selected,
                             onClick = { goTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
+                            label = { Text(tab.label, maxLines = 1, softWrap = false, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -248,12 +249,12 @@ fun BudgetApp() {
                     onOpenPlan = { navController.navigate("plan") },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     onOpenSettings = { navController.navigate("settings") },
-                    onToggleHide = vm::toggleHideAmounts,
+                    onToggleHide = { feedback.toggle(!hideAmounts); vm.toggleHideAmounts() },
                     lastBackup = lastBackup,
                     lastManualBackup = lastManualBackup,
                     autoBackupOn = autoBackup.folder != null,
                     due = due,
-                    onBookDue = { vm.handleDue(it, book = true, undoable = true) },
+                    onBookDue = { feedback.confirm(); vm.handleDue(it, book = true, undoable = true) },
                     onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
                     onEditDue = { d ->
                         vm.prefill = d
@@ -288,7 +289,7 @@ fun BudgetApp() {
                     onAdoptFixedAmount = vm::setFixedAmount,
                     onOpenFixed = { id -> navController.navigate("fixed/$id") },
                     dueFixed = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED },
-                    onBookDue = { d -> vm.handleDue(d, book = true, undoable = true) },
+                    onBookDue = { d -> feedback.confirm(); vm.handleDue(d, book = true, undoable = true) },
                 ) {
                     navController.navigate("categories")
                 }
@@ -309,6 +310,7 @@ fun BudgetApp() {
                     onAdoptFixedAmount = vm::setFixedAmount,
                     onAddBtc = { openNew(btc = true) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
+                    refreshing = state.price.loading,
                 ) {
                     navController.navigate("categories")
                 }

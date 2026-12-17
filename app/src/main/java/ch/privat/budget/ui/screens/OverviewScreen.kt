@@ -138,8 +138,9 @@ fun OverviewScreen(
                             tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
                     }
                     Spacer(Modifier.height(6.dp))
-                    FitText(
+                    HeaderAmount(
                         fmt(free.free),
+                        free.free,
                         style = MaterialTheme.typography.displayMedium,
                         color = if (free.free >= 0) Color.White else ch.privat.budget.ui.theme.Brand.colors.onHeaderNegative,
                     )
@@ -147,7 +148,7 @@ fun OverviewScreen(
                     Text(
                         if (free.salaryPending) "bis zum Lohn vom " + free.payday.format(paydayShortFmt)
                         else "bis " + free.payday.format(paydayShortFmt) + " · " + free.days + (if (free.days == 1L) " Tag" else " Tage") +
-                            (if (free.perDay > 0) " · etwa " + fmt(free.perDay) + " pro Tag" else ""),
+                            (if (free.perDay >= 100) " · etwa " + fmt(free.perDay / 100 * 100).removeSuffix(".00") + " pro Tag" else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
@@ -164,7 +165,7 @@ fun OverviewScreen(
             } else {
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
-                FitText(fmt(state.netWorth), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                HeaderAmount(fmt(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 if (state.loaded) HeaderWarning("Lohntag in Mein Plan eintragen", onOpenPlan)
             }
             val saved = state.thisMonth.saved
@@ -316,7 +317,8 @@ private fun HeaderWarning(text: String, onClick: () -> Unit) {
         Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("! $text", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = GoldOnNavy, maxLines = 1, softWrap = false)
+        Icon(AppIcons.Warning, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = GoldOnNavy, maxLines = 1, softWrap = false)
         Icon(AppIcons.Chevron, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(start = 2.dp).size(14.dp))
     }
 }
