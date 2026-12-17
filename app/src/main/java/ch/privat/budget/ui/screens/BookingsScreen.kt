@@ -233,7 +233,16 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     Text("Keine Buchungen im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
                 }
+                var lastMonth: YearMonth? = null
                 byDay.forEach { (day, list) ->
+                    // Bei der Suche über alle Monate: Monatstrenner, damit man sieht, wann etwas war (Audit 2)
+                    val ym = YearMonth.from(LocalDate.ofEpochDay(day))
+                    if (searchOpen && ym != lastMonth) item(key = "m$ym") {
+                        Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 0.dp))
+                    }
+                    lastMonth = ym
                     item(key = "d$day") {
                         val date = LocalDate.ofEpochDay(day)
                         val daySum = list.filter { it.type != EntryType.BTC }.sumOf { it.signed }

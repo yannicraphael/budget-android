@@ -133,11 +133,14 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
     Column(Modifier.fillMaxSize()) {
         AppTopBar(title = { Text("Jahresübersicht", style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { year-- }) { Text("‹ ${year - 1}") }
-                Text("$year", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                TextButton(onClick = { year++ }, enabled = year < today.year + 4) { Text("${year + 1} ›") }
-            }
+            // Jahreswahl mit Pfeilen wie die Monatswahl (Audit 2, F2): zurück nur bis zum Jahr der ersten Buchung
+            val firstYear = state.entries.minOfOrNull { it.date }?.let { java.time.LocalDate.ofEpochDay(it).year } ?: today.year
+            MonthSwitcher(
+                label = "$year", sub = null,
+                canPrev = year > minOf(firstYear, today.year), canNext = year < today.year + 4,
+                onPrev = { year-- }, onNext = { year++ },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
 
             // Jahrestotal
             Column(
@@ -153,7 +156,8 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 if (hasFuture && p != null && months.any { it.kind == YearPlan.Kind.PAST }) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Bis Ende " + Dates.month(YearMonth.from(today).minusMonths(1)).substringBefore(" ") + " gebucht: " + money(soFar),
+                        // F1: vergangene Monate sind Lohnmonate, also bis Ende des letzten abgeschlossenen Lohnmonats
+                        "Bis Ende " + Dates.month(state.currentPeriod.minusMonths(1)).substringBefore(" ") + " gebucht: " + money(soFar),
                         style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
                     )
                 }
@@ -179,7 +183,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                         )
                         Text(
-                            "Sie sind gleichmässig auf alle Monate verteilt. Tippe hier und trag die nächste Zahlung ein, dann stehen sie im richtigen Monat.",
+                            "Sie sind gleichmässig auf alle Monate verteilt. Nächste Zahlung in Mein Plan eintragen ›",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -203,13 +207,12 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                     }
                 }
             }
-            Text(
+            // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
+            HowItWorks(
                 "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, dazu schon vorerfasste Buchungen. " +
-                    "Bitcoin-Käufe zählen als gespart. Tippe auf einen Monat für Details und seine Buchungen.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
+                    "Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen.",
             )
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -282,10 +285,9 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             DetailLine("Ausgaben", m.expenses, "-")
             if (m.btc != 0L) DetailLine(if (m.btc > 0) "In Bitcoin angelegt" else "Aus Bitcoin verkauft", kotlin.math.abs(m.btc))
             // B39: direkt zu den Buchungen dieses Monats
-            Text(
-                "Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable(onClick = onOpenMonth).padding(vertical = 8.dp),
-            )
+            TextButton(onClick = onOpenMonth, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
+                Text("Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge)
+            }
         }
         if (m.kind != YearPlan.Kind.PAST && planned) {
             if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))

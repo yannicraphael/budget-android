@@ -207,8 +207,10 @@ fun EditBookingScreen(
             // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt
             if (isNew && !isBtc && favorites.isNotEmpty()) {
                 Text("Favoriten", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    favorites.forEach { f ->
+                // Eine waagrechte Zeile (Audit 2, E1): viele Favoriten schieben das Formular nicht nach unten
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(favorites.size) { i ->
+                        val f = favorites[i]
                         val catName = categories.firstOrNull { it.id == f.categoryId }?.name
                         val label = (f.note.ifBlank { catName ?: if (f.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe" }) +
                             " " + Money.format(f.amount, withCurrency = false)

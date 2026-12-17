@@ -78,16 +78,7 @@ fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
                     ) { Text(l) }
                 }
             }
-            if (kind == BookingKind.EXPENSE) {
-                Text(
-                    "Tippe auf eine Kategorie, um sie umzubenennen oder ein Monatsbudget festzulegen.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                )
-            } else {
-                Spacer(Modifier.height(12.dp))
-            }
+            Spacer(Modifier.height(12.dp))
             CategoryCard(visible, kind, onClick = { editing = it })
             OutlinedButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
                 Text("Neue Kategorie")

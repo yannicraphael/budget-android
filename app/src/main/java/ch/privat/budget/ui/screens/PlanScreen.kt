@@ -141,7 +141,7 @@ fun PlanScreen(
             }
             if (missing > 0) {
                 Text(
-                    (if (missing == 1) "1 Fixkost hat" else "$missing Fixkosten haben") + " keinen Termin. Tippe darauf und wähle die nächste Zahlung.",
+                    (if (missing == 1) "1 Fixkost hat" else "$missing Fixkosten haben") + " keinen Termin.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 )

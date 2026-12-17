@@ -51,7 +51,7 @@ import java.time.format.DateTimeFormatter
 private val stamp = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
 
 @Composable
-fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
+fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onClose: () -> Unit) {
     val lastManual by vm.lastManualBackup.collectAsStateWithLifecycle()
     val result by vm.backupResult.collectAsStateWithLifecycle()
     val settings by vm.settingsMap.collectAsStateWithLifecycle()
@@ -134,6 +134,12 @@ fun SettingsScreen(vm: BudgetViewModel, onClose: () -> Unit) {
                         }
                     }
                 }
+            }
+
+            // Kategorien auch hier, wo man Einstellungen sucht (Audit 2, D3)
+            SectionLabel("Kategorien")
+            AppCard {
+                StartRow("Kategorien und Budgets", "Umbenennen, Symbol, Monats- oder Jahresbudget", onOpenCategories)
             }
 
             SectionLabel("Startwerte")

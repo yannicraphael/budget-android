@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -150,7 +152,15 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                 )
                 val maxV = maxOf(months.maxOf { it.second }, budget ?: 0L, 1L)
-                Canvas(Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                // Beschreibung für Screenreader (Audit 2, F4)
+                val peak = months.maxByOrNull { it.second }
+                val chartText = "Säulen: Ausgaben in " + (cat?.name ?: "dieser Kategorie") + " der letzten 12 Monate" +
+                    (peak?.takeIf { it.second > 0 }?.let { ", am meisten " + money(it.second) } ?: "") +
+                    (avg?.let { ", Durchschnitt " + money(it) } ?: "")
+                Canvas(
+                    Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+                        .semantics { contentDescription = chartText },
+                ) {
                     val slot = size.width / months.size
                     val w = slot * 0.6f
                     drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())

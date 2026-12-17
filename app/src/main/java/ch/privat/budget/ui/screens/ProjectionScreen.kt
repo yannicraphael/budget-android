@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import ch.privat.budget.ui.components.InputSheet
@@ -100,12 +101,12 @@ fun ProjectionScreen(
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        "Monatslohn eintragen",
-                        style = MaterialTheme.typography.labelLarge, color = Navy,
-                        modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable(onClick = onOpenPlan)
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                    )
+                    // Echter Knopf mit 48 dp Tippfläche (Audit 2)
+                    androidx.compose.material3.Button(
+                        onClick = onOpenPlan,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Monatslohn eintragen", style = MaterialTheme.typography.labelLarge) }
                 } else {
                     val end = plan.points.last()
                     Text(
@@ -198,7 +199,7 @@ fun ProjectionScreen(
                     }
                 }
                 Text(
-                    "Tippe auf ein Jahr, um die einzelnen Monate zu sehen. Die kleine Zahl ist die Veränderung zum Vormonat.",
+                    "Die kleine Zahl ist die Veränderung zum Vormonat.",
                     style = MaterialTheme.typography.bodySmall, color = muted,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
@@ -218,13 +219,12 @@ fun ProjectionScreen(
                 }
             }
 
-            Text(
-                "So wird gerechnet: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. " +
+            HowItWorks(
+                "Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. " +
                     "Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. " +
                     "Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. " +
                     "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben.",
-                style = MaterialTheme.typography.bodySmall, color = muted,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                Modifier.padding(top = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
         }
@@ -421,7 +421,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit) {
             "Bitcoin-Kurs",
             (endMonth?.let { "Im " + Dates.month(it) + ". " } ?: "In 5 Jahren. ") + when {
                 plan.btcPriceNow == null -> "Erst möglich, wenn ein Kurs geladen ist"
-                plan.scenarioBtcPrice == null -> "Tippe, um deinen Kurs einzutragen"
+                plan.scenarioBtcPrice == null -> "Eigenen Kurs eintragen"
                 else -> "Heute " + Money.format(plan.btcPriceNow)
             },
             plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",

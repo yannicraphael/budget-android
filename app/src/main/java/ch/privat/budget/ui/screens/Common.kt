@@ -167,3 +167,23 @@ fun MonthSwitcher(
         }
     }
 }
+
+
+/** Rechenerklärung, die erst nach Antippen von «So wird gerechnet» aufklappt (Audit 2, G8). */
+@Composable
+fun HowItWorks(text: String, modifier: Modifier = Modifier) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        androidx.compose.material3.TextButton(onClick = { open = !open }) {
+            Text(if (open) "So wird gerechnet ˄" else "So wird gerechnet ˅", style = MaterialTheme.typography.labelLarge)
+        }
+        androidx.compose.animation.AnimatedVisibility(open) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            )
+        }
+    }
+}
