@@ -155,10 +155,11 @@ fun HeaderAmount(
 /** Kopfleiste aller Unterseiten: Pfeil zurück (48 dp), Titel in der Mitte */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun AppTopBar(title: @Composable () -> Unit, onBack: () -> Unit) {
+fun AppTopBar(title: @Composable () -> Unit, onBack: () -> Unit, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
     CenterAlignedTopAppBar(
         title = title,
         navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Zurück") } },
+        actions = actions,
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
     )
 }

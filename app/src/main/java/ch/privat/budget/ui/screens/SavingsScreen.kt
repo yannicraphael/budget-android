@@ -81,6 +81,10 @@ fun SavingsScreen(
     /** Fällige Fixkosten (wie unter «Fällig»), damit sie direkt in der Liste gebucht werden können */
     dueFixed: List<ch.privat.budget.ui.DueItem> = emptyList(),
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
+    /** Anlässe (E5) */
+    occasions: List<ch.privat.budget.util.Occasions.Occasion> = emptyList(),
+    onOpenOccasion: (Long) -> Unit = {},
+    onSaveOccasion: (ch.privat.budget.util.Occasions.Occasion) -> Unit = {},
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
@@ -262,6 +266,38 @@ fun SavingsScreen(
             }
         }
 
+        // Anlässe (E5): Ferien, Umzug, Fest über alle Kategorien, erkannt am Namen in der Notiz
+        val isCurrent = month == state.currentPeriod
+        val shownOccasions = ch.privat.budget.util.Occasions.shownIn(occasions, pay.start(month), pay.end(month), isCurrent)
+        var newOccasion by rememberSaveable { mutableStateOf(false) }
+        if (shownOccasions.isNotEmpty() || isCurrent) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("Anlässe", Modifier.weight(1f))
+                if (shownOccasions.isNotEmpty() && isCurrent) TextButton(onClick = { newOccasion = true }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Neu") }
+            }
+            budgetCard {
+                if (shownOccasions.isEmpty()) NewOccasionRow { newOccasion = true }
+                val occItems = remember(state.entries) { ch.privat.budget.ui.occasionItems(state.entries) }
+                shownOccasions.forEachIndexed { i, o ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    val spent = ch.privat.budget.util.Occasions.spent(o, occItems)
+                    val range = ch.privat.budget.util.Occasions.range(o, today)
+                    if (o.budget != null) {
+                        BudgetRow(o.name, spent, o.budget, elapsed = ch.privat.budget.util.BudgetStatus.elapsed(today, o.from, o.to), sub = range) { onOpenOccasion(o.id) }
+                    } else {
+                        Row(Modifier.fillMaxWidth().clickable { onOpenOccasion(o.id) }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(o.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text(range, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                            }
+                            Text(ch.privat.budget.ui.money(spent), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+        if (newOccasion) OccasionSheet(null, onDismiss = { newOccasion = false }, onSave = onSaveOccasion)
+
         if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
 
         if (unbudgeted.isNotEmpty()) {
@@ -410,7 +446,7 @@ private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, elapsed: Float? = null, onClick: (() -> Unit)? = null) {
+private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, elapsed: Float? = null, sub: String? = null, onClick: (() -> Unit)? = null) {
     val ratio = if (budget > 0) spent.toFloat() / budget else 0f
     val status = ch.privat.budget.util.BudgetStatus.level(spent, budget, elapsed)
     // Rot erst über 100 %; sonst bleibt der Balken ruhig und die Zeitmarke zeigt, wo man stehen sollte
@@ -430,6 +466,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
         Spacer(Modifier.height(8.dp))
         // Balken wächst beim Öffnen von 0 und gleitet beim Monatswechsel zum neuen Wert (Audit 3, B3)
         val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
@@ -467,7 +504,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
         )
         if (status == ch.privat.budget.util.BudgetStatus.Level.AHEAD && elapsed != null) {
             Text(
-                "Über Plan: " + (ratio * 100).roundToInt() + " % ausgegeben, " + (elapsed * 100).roundToInt() + " % " + (if (yearly) "des Jahres" else "des Monats") + " um",
+                "Über Plan: " + (ratio * 100).roundToInt() + " % ausgegeben, " + (elapsed * 100).roundToInt() + " % " + (if (yearly) "des Jahres" else if (sub != null) "der Zeit" else "des Monats") + " um",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface,
             )
         }

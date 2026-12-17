@@ -68,6 +68,10 @@ data class Entry(
     val savingsExpense: Long get() = when { type == EntryType.EXPENSE -> amount; isRefund -> -amount; else -> 0 }
 }
 
+/** Buchungen für den Abgleich mit Anlässen (E5) */
+internal fun occasionItems(entries: List<Entry>): List<ch.privat.budget.util.Occasions.Item> =
+    entries.map { ch.privat.budget.util.Occasions.Item(LocalDate.ofEpochDay(it.date), it.signed, it.note, btc = it.type == EntryType.BTC) }
+
 data class MonthSummary(val income: Long = 0, val expenses: Long = 0, val btc: Long = 0) {
     val saved: Long get() = income - expenses
 }
@@ -190,11 +194,20 @@ data class PlanState(
     val bonusMonth: Int = 4,
     /** Sparziel pro Monat (B46), null = keins */
     val savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
+    /** Vermögensziel (E3) in Rappen, null = keins */
+    val wealthGoal: Long? = null,
+    /** Monat, in dem das Ziel voraussichtlich erreicht ist (mit Annahmen, falls aktiv); null = nicht innert 30 Jahren */
+    val goalReach: YearMonth? = null,
+    /** Dasselbe «wie heute», nur gefüllt, wenn ein Szenario aktiv ist */
+    val goalReachBaseline: YearMonth? = null,
+    /** «Was wäre, wenn»: einmalige Ausgabe (E4), null = keine */
+    val scenarioOneOff: Long? = null,
+    val scenarioOneOffMonth: YearMonth? = null,
 ) {
     /** Bonus (B24): eingerechnet? Eigener Betrag oder Durchschnitt der gebuchten Boni pro Jahr */
     val bonusOn: Boolean get() = bonusOnSetting
     val effectiveBonus: Long get() = if (bonusOnSetting) (bonusOverride ?: bonusAverage ?: 0) else 0
-    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtcPrice != null
+    val scenarioActive: Boolean get() = scenarioRaise != 0.0 || scenarioBtcPrice != null || scenarioOneOff != null
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
     /** Geplante Einnahmen pro Monat im Schnitt: Lohn, 13. Monatslohn und Bonus verteilt */
@@ -390,6 +403,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             bonusAverage = bonusAverage,
             bonusMonth = map[SettingKeys.BONUS_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 4,
             savingsTarget = ch.privat.budget.util.SavingsTarget.parse(map[SettingKeys.SAVE_TARGET]),
+            wealthGoal = map[SettingKeys.WEALTH_GOAL]?.toLongOrNull()?.takeIf { it > 0 },
+            // Eine einmalige Ausgabe in einem vergangenen Monat gilt nicht mehr
+            scenarioOneOff = map[SettingKeys.SC_ONE_OFF]?.toLongOrNull()?.takeIf { it > 0 }
+                ?.takeIf { map[SettingKeys.SC_ONE_OFF_MONTH]?.let { m -> runCatching { YearMonth.parse(m) }.getOrNull() }?.let { m -> !m.isBefore(now) } == true },
+            scenarioOneOffMonth = map[SettingKeys.SC_ONE_OFF_MONTH]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }?.takeIf { !it.isBefore(now) },
         )
         if (!base.ready) return@combine base
         // Rest des laufenden Kalendermonats (z. B. Lohn und 13. Monatslohn am 22. Dez.), damit er in der Projektion nicht fehlt
@@ -409,11 +427,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             btcSats = st.btcSats, btcPriceNow = base.btcPriceNow,
         )
-        val scenario = input.copy(salaryRaisePct = base.scenarioRaise, btcPriceEnd = base.scenarioBtcPrice)
+        val scenario = input.copy(
+            salaryRaisePct = base.scenarioRaise, btcPriceEnd = base.scenarioBtcPrice,
+            oneOff = base.scenarioOneOff ?: 0, oneOffMonth = base.scenarioOneOffMonth,
+        )
+        val goal = base.wealthGoal
         base.copy(
             points = Projection.run(scenario),
             baselinePoints = if (base.scenarioActive) Projection.run(input) else emptyList(),
             savedPerMonth = Projection.savedPerMonth(input),
+            goalReach = goal?.let { Projection.reach(scenario, it) },
+            goalReachBaseline = if (goal != null && base.scenarioActive) Projection.reach(input, goal) else null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
 
@@ -422,6 +446,20 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             db.settings().put(Setting(SettingKeys.SC_RAISE, raisePct.toString()))
             db.settings().put(Setting(SettingKeys.SC_BTC_PRICE, btcPrice?.toString() ?: ""))
+        }
+    }
+
+    /** Vermögensziel (E3), null = keins */
+    fun setWealthGoal(rappen: Long?) {
+        viewModelScope.launch { db.settings().put(Setting(SettingKeys.WEALTH_GOAL, rappen?.takeIf { it > 0 }?.toString() ?: "")) }
+    }
+
+    /** «Was wäre, wenn»: einmalige Ausgabe (E4), null = keine */
+    fun setOneOff(rappen: Long?, month: YearMonth?) {
+        viewModelScope.launch {
+            val on = rappen != null && rappen > 0 && month != null
+            db.settings().put(Setting(SettingKeys.SC_ONE_OFF, if (on) rappen.toString() else ""))
+            db.settings().put(Setting(SettingKeys.SC_ONE_OFF_MONTH, if (on) month.toString() else ""))
         }
     }
 
@@ -1019,6 +1057,36 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- Sparziele (B27) ----------
+
+    /** Anlässe (E5): gespeichert als Text in den Einstellungen, siehe util/Occasions.kt */
+    val occasions: StateFlow<List<ch.privat.budget.util.Occasions.Occasion>> = db.settings().observeAll()
+        .map { l -> ch.privat.budget.util.Occasions.decode(l.firstOrNull { it.key == SettingKeys.OCCASIONS }?.value) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private suspend fun storedOccasions() =
+        ch.privat.budget.util.Occasions.decode(db.settings().all().firstOrNull { it.key == SettingKeys.OCCASIONS }?.value)
+
+    /** Anlass neu (id 0) oder ändern */
+    fun saveOccasion(o: ch.privat.budget.util.Occasions.Occasion) {
+        viewModelScope.launch {
+            if (o.name.isBlank()) return@launch
+            val list = ch.privat.budget.util.Occasions.upsert(storedOccasions(), o)
+            db.settings().put(Setting(SettingKeys.OCCASIONS, ch.privat.budget.util.Occasions.encode(list)))
+        }
+    }
+
+    /** Anlass löschen, mit Rückgängig. Die Buchungen bleiben unverändert. */
+    fun deleteOccasion(id: Long) {
+        viewModelScope.launch {
+            val before = storedOccasions()
+            val old = before.firstOrNull { it.id == id } ?: return@launch
+            db.settings().put(Setting(SettingKeys.OCCASIONS, ch.privat.budget.util.Occasions.encode(before.filter { it.id != id })))
+            _snack.value = Snack("Anlass «${old.name}» gelöscht", undo = {
+                val now = storedOccasions().filter { it.id != id }
+                db.settings().put(Setting(SettingKeys.OCCASIONS, ch.privat.budget.util.Occasions.encode(now + old)))
+            })
+        }
+    }
 
     val goals: StateFlow<List<ch.privat.budget.data.SavingsGoal>> = db.goals().observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

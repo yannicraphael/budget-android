@@ -66,6 +66,13 @@ class SheetDialogsTest {
         d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}) },
         d("Sicherung mit Passwort") { SetBackupPasswordDialog({}, {}) },
         d("Passwort eingeben") { ImportPasswordDialog(false, {}, {}) },
+        // Planen und Anlässe (Erweiterungen E3–E5)
+        d("Vermögensziel") { WealthGoalSheet(10_000_000, {}, {}) },
+        d("Einmalige Ausgabe") { OneOffSheet(plan.copy(scenarioOneOff = 500_000, scenarioOneOffMonth = java.time.YearMonth.now().plusMonths(2)), {}, { _, _ -> }) },
+        d("Neuer Anlass") { OccasionSheet(null, {}, {}) },
+        d("Anlass") {
+            OccasionSheet(ch.privat.budget.util.Occasions.Occasion(1, "Sardinien", java.time.LocalDate.of(2027, 7, 5), java.time.LocalDate.of(2027, 7, 19), 250_000), {}, {}, {})
+        },
     )
 
     @Test

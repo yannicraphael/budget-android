@@ -106,4 +106,47 @@ class ProjectionTest {
         assertEquals(plain[4].cash + 300_000, r[4].cash) // April 2027: Bonus da
         assertEquals(Projection.savedPerMonth(base) + 25_000, Projection.savedPerMonth(base.copy(bonus = 300_000)))
     }
+
+    // ---------- Vermögensziel (E3) und einmalige Ausgabe (E4) ----------
+
+    @Test fun reachFindsFirstMonthAtOrAboveGoal() {
+        val i = base.copy(salary13 = false, btcPerMonth = 0) // Start 1500, +2000 pro Monat
+        // 1500 + k × 2000 >= 15'000 -> k = 7
+        assertEquals(YearMonth.of(2027, 7), Projection.reach(i, 1_500_000))
+        // Schon erreicht: Monat von heute
+        assertEquals(YearMonth.of(2026, 12), Projection.reach(i, 100_000))
+        // Weit über 5 Jahre hinaus: rechnet weiter (k = 75)
+        assertEquals(YearMonth.of(2026, 12).plusMonths(75), Projection.reach(i, 15_000_000))
+        // Nie erreicht, wenn nichts gespart wird
+        assertNull(Projection.reach(i.copy(variablePerMonth = 300_000), 1_000_000))
+    }
+
+    @Test fun oneOffLowersCashInItsMonthOnly() {
+        val i = base.copy(oneOff = 1_000_000, oneOffMonth = YearMonth.of(2027, 3))
+        val with = Projection.run(i)
+        val without = Projection.run(base)
+        assertEquals(without[2].cash, with[2].cash) // Februar unverändert
+        assertEquals(without[3].cash - 1_000_000, with[3].cash) // März
+        assertEquals(without.last().total - 1_000_000, with.last().total)
+    }
+
+    @Test fun oneOffInCurrentMonthCountsInFirstStep() {
+        val i = base.copy(oneOff = 200_000, oneOffMonth = YearMonth.of(2026, 12))
+        assertEquals(Projection.run(base)[1].cash - 200_000, Projection.run(i)[1].cash)
+    }
+
+    @Test fun oneOffDelaysGoal() {
+        val i = base.copy(salary13 = false, btcPerMonth = 0)
+        val later = Projection.reach(i.copy(oneOff = 300_000, oneOffMonth = YearMonth.of(2027, 2)), 1_500_000)
+        // 1500 + k × 2000 - 3000 >= 15'000 -> k = 9 statt 7
+        assertEquals(YearMonth.of(2027, 9), later)
+    }
+
+    @Test fun btcPriceTargetHeldAfterProjectionEnd() {
+        val i = base.copy(btcPriceNow = 10_000_000, btcPriceEnd = 20_000_000, btcSats = 500_000, btcValue = 50_000, btcPerMonth = 0)
+        // Ohne priceMonths würde die Projektion über 120 Monate den Kurs nur zur Hälfte erreichen
+        val long = Projection.run(i.copy(months = 120, priceMonths = 60))
+        assertEquals(Projection.run(i)[60].btc, long[60].btc)
+        assertEquals(long[60].btc, long[120].btc)
+    }
 }

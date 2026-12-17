@@ -76,6 +76,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     val review by vm.review.collectAsStateWithLifecycle()
     val yearReview by vm.yearReview.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
+    val occasions by vm.occasions.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     val feedback = ch.privat.budget.ui.components.rememberFeedback()
@@ -305,6 +306,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenFixed = { id -> navController.navigate("fixed/$id") },
                     dueFixed = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED },
                     onBookDue = { d -> feedback.confirm(); vm.handleDue(d, book = true, undoable = true) },
+                    occasions = occasions,
+                    onOpenOccasion = { id -> navController.navigate("occasion/$id") },
+                    onSaveOccasion = { o -> feedback.confirm(); vm.saveOccasion(o) },
                 ) {
                     navController.navigate("categories")
                 }
@@ -337,6 +341,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPlan = { navController.navigate("plan") },
                     onBack = { navController.popBackStack() },
                     onSetScenario = vm::setScenario,
+                    onSetGoal = vm::setWealthGoal,
+                    onSetOneOff = vm::setOneOff,
                 )
             }
             composable("plan") {
@@ -407,6 +413,22 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     categoryId = entry.arguments?.getLong("id") ?: -1L,
                     onOpenMonth = { m, cat -> navController.navigate("month?m=$m&cat=$cat&p=1") },
                     onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                "occasion/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+            ) { entry ->
+                val id = entry.arguments?.getLong("id") ?: -1L
+                ch.privat.budget.ui.screens.OccasionScreen(
+                    state = state,
+                    occasion = occasions.firstOrNull { it.id == id },
+                    onOpen = { openEntry(it) },
+                    onBack = { navController.popBackStack() },
+                    onSave = { o -> feedback.confirm(); vm.saveOccasion(o) },
+                    onDelete = { o -> vm.deleteOccasion(o.id) },
+                    onDeleteEntry = ::deleteEntry,
+                    onDuplicate = ::duplicateEntry,
                 )
             }
             composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }

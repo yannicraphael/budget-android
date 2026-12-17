@@ -364,6 +364,21 @@ fun EditBookingScreen(
                 }
             }
 
+            // Anlass (E5): läuft am gewählten Tag ein Anlass, schlägt die App seinen Namen für die Notiz vor
+            if (!isBtc) {
+                val occasions by vm.occasions.collectAsStateWithLifecycle()
+                val active = ch.privat.budget.util.Occasions.activeOn(occasions, LocalDate.ofEpochDay(dateEpoch))
+                    .filter { !note.contains(it.name, ignoreCase = true) }
+                if (active.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    active.forEach { o ->
+                        androidx.compose.material3.SuggestionChip(
+                            onClick = { note = (note.trim() + " " + o.name).trim() },
+                            label = { Text("Anlass: " + o.name, maxLines = 1, softWrap = false) },
+                        )
+                    }
+                }
+            }
+
             if (!isBtc && amount != null) {
                 TextButton(onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
             }

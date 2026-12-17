@@ -51,6 +51,14 @@ object Projection {
         val restCash: Long = 0,
         /** Rest des Bitcoin-Sparplans im laufenden Monat */
         val restBtc: Long = 0,
+        /** «Was wäre, wenn»: einmalige Ausgabe (Rappen) in einem Monat, z. B. ein Auto. 0 = keine */
+        val oneOff: Long = 0,
+        val oneOffMonth: YearMonth? = null,
+        /**
+         * Nach wie vielen Monaten der angenommene Bitcoin-Kurs erreicht ist (null = am Ende, also nach [months]).
+         * Für das Vermögensziel rechnet die App über 5 Jahre hinaus; der Kurs bleibt danach beim angenommenen Wert.
+         */
+        val priceMonths: Int? = null,
     )
 
     /** sats = Bitcoin-Menge (Satoshi); null, wenn kein Kurs bekannt ist und die Menge der Käufe darum offen bleibt. */
@@ -76,11 +84,14 @@ object Projection {
             val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
+            // Einmalige Ausgabe im gewählten Monat (liegt sie im laufenden Monat, zählt sie im ersten Schritt)
+            if (i.oneOff != 0L && i.oneOffMonth != null && (m == i.oneOffMonth || (k == 1 && !i.oneOffMonth.isAfter(i.start)))) cash -= i.oneOff
             // Rest des laufenden Monats kommt mit dem ersten Schritt dazu
             val restBtc = if (k == 1) i.restBtc else 0
             if (k == 1) cash += i.restCash
             if (target != null) {
-                val price = now!! + (target - now).toDouble() * k / i.months
+                val pm = i.priceMonths ?: i.months
+                val price = now!! + (target - now).toDouble() * minOf(k, pm) / pm
                 sats += (i.btcPerMonth + restBtc) * Btc.SATS_PER_BTC / price
                 btc = Math.round(sats * price / Btc.SATS_PER_BTC)
             } else {
@@ -91,6 +102,13 @@ object Projection {
         }
         return out
     }
+
+    /**
+     * Vermögensziel (E3): erster Monat, in dem das Gesamtvermögen das Ziel erreicht.
+     * Monat von heute = schon erreicht. Rechnet bis [maxMonths] (30 Jahre) weiter; null = nicht erreicht.
+     */
+    fun reach(i: Input, target: Long, maxMonths: Int = 360): YearMonth? =
+        run(i.copy(months = maxMonths, priceMonths = i.priceMonths ?: i.months)).firstOrNull { it.total >= target }?.month
 
     /** Durchschnittlich gespart pro Monat (über ein Jahr gerechnet, inkl. Bitcoin-Käufe). */
     fun savedPerMonth(i: Input): Long =
