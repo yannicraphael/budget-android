@@ -1166,16 +1166,39 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 val latest = Recurring.salaryDate(YearMonth.from(d.date).plusMonths(d.more.toLong()), day)
                 latest.takeIf { !it.isAfter(now) && !it.isBefore(now.minusDays(7)) }
             }
+            // Yannic 18.12.2026: nur das Geld dieses Lohnmonats ist frei, Erspartes von früher (Übertrag) nie.
+            // Am Lohntag vor der Lohnbuchung gilt noch der alte Lohnmonat.
+            val period = st.pay.of(salaryOpen?.minusDays(1) ?: now)
+            val start = st.pay.start(period)
+            val startEpoch = start.toEpochDay()
+            val btcMonthly = set[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
+            val btcFrom = set[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
+            val btcBuys = st.entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount) }
+            // Kauf-App-Rest vor dem Lohnmonat: lag schon nicht mehr auf dem Lohnkonto der Bank
+            val restBefore = if (btcMonthly != null && btcFrom != null) ch.privat.budget.util.BtcStanding.rest(btcMonthly, btcFrom, day, start.minusDays(1), btcBuys) else 0L
+            val carryOver = (st.account?.openingBalance ?: 0) + st.entries.filter { it.date < startEpoch }.sumOf { it.signed } - restBefore
+            val inPeriod = st.entries.filter { it.date in startEpoch..now.toEpochDay() }
+            // In Bitcoin gespart: mit Dauerauftrag die Überweisungen an die Kauf-App, sonst die Käufe (minus Verkäufe)
+            val btcSaved = if (st.btcStandingActive && btcMonthly != null && btcFrom != null)
+                ch.privat.budget.util.BtcStanding.transfers(btcFrom, day, now).count { !it.isBefore(start) } * btcMonthly
+            else inPeriod.filter { it.type == EntryType.BTC }.sumOf { -it.signed }
+            val target = ch.privat.budget.util.SavingsTarget.parse(set[SettingKeys.SAVE_TARGET])?.let { t ->
+                if (t.percent) inPeriod.sumOf { it.savingsIncome } * t.value / 100 else t.value
+            } ?: 0L
             ch.privat.budget.util.FreeToSpend.compute(
                 today = now, balance = st.bankBalance, salaryDay = day, fixed = fixed,
                 // Mit Dauerauftrag kommen die Wochenkäufe aus dem Guthaben der Kauf-App, nicht mehr vom Lohnkonto
                 btcWeekday = if (st.btcStandingActive) null else set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull(),
                 btcDone = set[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
                 btcAmount = set[SettingKeys.BTC_WEEKLY]?.toLongOrNull() ?: st.lastBtcAmount,
-                reserved = goals.sumOf { it.saved },
+                // Für Sparziele Reserviertes kommt zuerst aus dem Ersparten von früher; nur was darüber hinausgeht, fehlt diesen Monat
+                reserved = (goals.sumOf { it.saved } - carryOver.coerceAtLeast(0)).coerceAtLeast(0),
                 planned = st.entries.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
                 refundDue = refundDue(st, fixed, now),
                 salaryOpen = salaryOpen,
+                carryOver = carryOver,
+                savingsTarget = target,
+                btcSaved = btcSaved,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
