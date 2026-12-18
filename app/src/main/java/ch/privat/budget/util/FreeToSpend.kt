@@ -10,6 +10,7 @@ import java.time.temporal.ChronoUnit
  * «Frei verfügbar bis zum Lohn» (B25): Saldo minus alles, was bis zum nächsten Lohn sicher noch abgeht.
  * Gezählt werden Fixkosten mit Zahltag (auch verpasste, noch nicht gebuchte), geplante Bitcoin-Käufe
  * und das Geld, das für Sparziele reserviert ist. Fixkosten ohne Zahltag kennt die App zeitlich nicht.
+ * Monats-Sparziel (Yannic, 18.12.2026): der noch nicht weggelegte Teil wird abgezogen.
  * Yannic (18.12.2026): Die Sparziele sind die Untergrenze des Kontos. Frei ist nie weniger als 0;
  * was darunter liegt, steht als [Result.shortfall] («unter deinen Rücklagen»).
  */
@@ -26,6 +27,10 @@ object FreeToSpend {
         val plannedCount: Int = 0,
         /** B53: Rückzahlung für schon bezahlte geteilte Fixkosten, die noch nicht gebucht ist */
         val refund: Long = 0,
+        /** Monats-Sparziel im laufenden Lohnmonat (Rappen, 0 = keins oder nicht berechenbar) */
+        val saveTarget: Long = 0,
+        /** Davon noch nicht weggelegt: wird von «frei» abgezogen. Weggelegtes (Bitcoin, Sparziele) zählt nicht doppelt. */
+        val saveMissing: Long = 0,
         /** Frei verfügbar, nie unter 0 */
         val free: Long,
         /** Um so viel liegt das Konto (nach allem, was bis zum Lohn abgeht) unter den Rücklagen */
@@ -65,6 +70,9 @@ object FreeToSpend {
          * sonst würde die App am Lohntag schon bis zum nächsten Monat rechnen, ohne den heutigen Lohn.
          */
         salaryOpen: LocalDate? = null,
+        /** Monats-Sparziel des laufenden Lohnmonats und was davon schon weggelegt ist (Bitcoin-Käufe, Einlagen in Sparziele) */
+        saveTarget: Long = 0,
+        setAside: Long = 0,
     ): Result {
         val open = salaryOpen?.takeIf { !it.isAfter(today) }
         val payday = open ?: nextPayday(today, salaryDay)
@@ -94,10 +102,13 @@ object FreeToSpend {
         val plannedIn = planned.filter { (d, _) -> d.isAfter(today) && d.isBefore(payday) }
         val plannedSum = plannedIn.sumOf { it.second }
         val days = ChronoUnit.DAYS.between(today, payday).coerceAtLeast(1)
-        val raw = balance - fixedSum - btcSum - reserved - plannedSum + refundDue.coerceAtLeast(0)
+        // Wartet der Lohn noch, gehört das Sparziel zum nächsten Lohnmonat: noch nicht abziehen
+        val missing = if (open != null) 0L else (saveTarget - setAside).coerceAtLeast(0)
+        val raw = balance - fixedSum - btcSum - reserved - plannedSum - missing + refundDue.coerceAtLeast(0)
         return Result(
             payday = payday, fixed = fixedSum, fixedCount = fixedCount, btc = btcSum, btcCount = btcCount,
             reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refundDue.coerceAtLeast(0),
+            saveTarget = if (open != null) 0 else saveTarget, saveMissing = missing,
             free = raw.coerceAtLeast(0), shortfall = (-raw).coerceAtLeast(0), days = days,
             salaryPending = open != null, balance = balance,
         )

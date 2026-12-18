@@ -666,6 +666,7 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
         if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
         if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
+        if (f.saveMissing > 0) FreeLine("Monats-Sparziel, noch offen", f.saveMissing)
         if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
         if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
         if (f.shortfall > 0) {
@@ -678,7 +679,7 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         if (f.salaryPending) {
             Spacer(Modifier.height(4.dp))
             Text("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet.", style = MaterialTheme.typography.bodySmall, color = muted)
-        } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
+        } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
             Spacer(Modifier.height(4.dp))
             Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
         }
