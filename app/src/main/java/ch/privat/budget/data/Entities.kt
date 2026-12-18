@@ -243,6 +243,7 @@ object SettingKeys {
     const val SC_BTC = "scenarioBtc"     // alt (bis PR 9): Bitcoin-Kurs pro Jahr in Prozent, nicht mehr verwendet
     const val SC_BTC_PRICE = "scenarioBtcPrice" // Annahme Bitcoin-Kurs in 5 Jahren in Rappen pro BTC ("" = heutiger Kurs)
     const val GOAL_DONE_PREFIX = "goalDone." // + Sparziel-Id: Monat ("JJJJ-MM") des Lohns, nach dem der Vorschlag erledigt ist (B33)
+    const val SET_ASIDE_PREFIX = "setAside." // + Lohnmonat ("JJJJ-MM"): Rappen, die in diesem Lohnmonat in Sparziele zurückgelegt wurden
     const val SAVE_TARGET = "savingsTarget" // Sparziel pro Monat (B46): "pct:20" oder "chf:<Rappen>", "" = keins
     const val WEALTH_GOAL = "wealthGoal" // Vermögensziel in Rappen für die Sparprojektion (E3, "" = keins)
     const val SC_ONE_OFF = "scenarioOneOff" // «Was wäre, wenn»: einmalige Ausgabe in Rappen (E4, "" = keine)

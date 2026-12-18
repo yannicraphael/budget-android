@@ -119,4 +119,23 @@ class FreeToSpendTest {
         assertEquals(100_000L, r.free)
         assertEquals(0L, r.shortfall)
     }
+
+    @Test fun offenesMonatsSparzielWirdAbgezogen() {
+        val today = LocalDate.of(2026, 12, 24)
+        // Ziel 1500, davon 400 Bitcoin und 300 Sparziele weggelegt -> 800 offen
+        val r = FreeToSpend.compute(today, 500_000, 22, emptyList(), null, null, null, 30_000, saveTarget = 150_000, setAside = 70_000)
+        assertEquals(80_000L, r.saveMissing)
+        assertEquals(500_000L - 30_000 - 80_000, r.free)
+        // Ziel schon erreicht: nichts abziehen
+        val done = FreeToSpend.compute(today, 500_000, 22, emptyList(), null, null, null, 30_000, saveTarget = 150_000, setAside = 150_000)
+        assertEquals(0L, done.saveMissing)
+        assertEquals(470_000L, done.free)
+    }
+
+    @Test fun sparzielZaehltNichtVorDemLohn() {
+        val today = LocalDate.of(2026, 12, 22)
+        val r = FreeToSpend.compute(today, 500_000, 22, emptyList(), null, null, null, 0, salaryOpen = today, saveTarget = 150_000)
+        assertEquals(0L, r.saveMissing)
+        assertEquals(500_000L, r.free)
+    }
 }

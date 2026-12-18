@@ -580,10 +580,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     if (book && a > 0) {
                         val old = db.goals().get(id) ?: return@launch
                         db.goals().update(old.copy(saved = old.saved + a))
+                        trackSetAside(a)
                         _snack.value = Snack(
                             ch.privat.budget.util.Money.format(a) + " für «" + old.name + "» zurückgelegt",
                             undo = {
                                 db.goals().get(id)?.let { g -> db.goals().update(g.copy(saved = (g.saved - a).coerceAtLeast(0))) }
+                                trackSetAside(-a)
                                 db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, ""))
                             },
                         )
@@ -1115,8 +1117,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun addToGoal(id: Long, delta: Long) {
         viewModelScope.launch {
             val old = db.goals().get(id) ?: return@launch
-            db.goals().update(old.copy(saved = (old.saved + delta).coerceAtLeast(0)))
+            val after = (old.saved + delta).coerceAtLeast(0)
+            db.goals().update(old.copy(saved = after))
+            trackSetAside(after - old.saved)
         }
+    }
+
+    /** Merkt, wie viel im laufenden Lohnmonat in Sparziele zurückgelegt wurde (für «Frei bis zum Lohn»). */
+    private suspend fun trackSetAside(delta: Long) {
+        if (delta == 0L) return
+        val key = SettingKeys.SET_ASIDE_PREFIX + state.value.pay.of(today.value.toEpochDay())
+        val cur = db.settings().all().firstOrNull { it.key == key }?.value?.toLongOrNull() ?: 0
+        db.settings().put(Setting(key, (cur + delta).coerceAtLeast(0).toString()))
     }
 
     fun deleteGoal(id: Long) {
@@ -1166,6 +1178,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 val latest = Recurring.salaryDate(YearMonth.from(d.date).plusMonths(d.more.toLong()), day)
                 latest.takeIf { !it.isAfter(now) && !it.isBefore(now.minusDays(7)) }
             }
+            // Monats-Sparziel des Lohnmonats: Soll, und was schon weggelegt ist (Bitcoin-Käufe + Einlagen in Sparziele)
+            val period = st.pay.of(now.toEpochDay())
+            val inPeriod = st.entries.filter { it.date in st.pay.start(period).toEpochDay()..now.toEpochDay() }
+            val btcBought = inPeriod.filter { it.isBtcBuy }.sumOf { it.amount }
+            val btcAside = if (st.btcStandingActive) maxOf(btcBought, set[SettingKeys.BTC_MONTHLY]?.toLongOrNull() ?: 0) else btcBought
+            val setAside = btcAside + (set[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0)
+            val saveTarget = ch.privat.budget.util.SavingsTarget.check(
+                ch.privat.budget.util.SavingsTarget.parse(set[SettingKeys.SAVE_TARGET]), inPeriod.sumOf { it.savingsIncome }, setAside,
+            )?.target ?: 0
             ch.privat.budget.util.FreeToSpend.compute(
                 today = now, balance = st.bankBalance, salaryDay = day, fixed = fixed,
                 // Mit Dauerauftrag kommen die Wochenkäufe aus dem Guthaben der Kauf-App, nicht mehr vom Lohnkonto
@@ -1176,6 +1197,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 planned = st.entries.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
                 refundDue = refundDue(st, fixed, now),
                 salaryOpen = salaryOpen,
+                saveTarget = saveTarget, setAside = setAside,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
