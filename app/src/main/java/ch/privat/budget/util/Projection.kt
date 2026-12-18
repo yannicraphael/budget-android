@@ -21,6 +21,8 @@ object Projection {
         val salary: Long,
         /** 13. Monatslohn im Dezember */
         val salary13: Boolean,
+        /** Betrag des 13. Monatslohns (Rappen), null = wie der Monatslohn. Yannic: ohne PK-Abzug, also nicht einfach der Lohn. */
+        val salary13Amount: Long? = null,
         /** Fixkosten pro Monat umgerechnet (Rappen) */
         val fixedPerMonth: Long,
         /** Übrige Ausgaben pro Monat (Rappen) */
@@ -79,8 +81,10 @@ object Projection {
         out += Point(i.start, cash, btc, satsOrNull())
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
-            val salary = Math.round(i.salary * Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble()))
-            val income = salary + (if (i.salary13 && m.monthValue == 12) salary else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
+            val raise = Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble())
+            val salary = Math.round(i.salary * raise)
+            val salary13 = Math.round((i.salary13Amount ?: i.salary) * raise)
+            val income = salary + (if (i.salary13 && m.monthValue == 12) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
             val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
@@ -112,7 +116,7 @@ object Projection {
 
     /** Durchschnittlich gespart pro Monat (über ein Jahr gerechnet, inkl. Bitcoin-Käufe). */
     fun savedPerMonth(i: Input): Long =
-        i.salary + (if (i.salary13) i.salary / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variablePerMonth
+        i.salary + (if (i.salary13) (i.salary13Amount ?: i.salary) / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variablePerMonth
 
     /**
      * Hochrechnung des laufenden Monats auf einen ganzen Monat (z. B. am 10. von 31 Tagen: Betrag × 31 / 10).

@@ -68,6 +68,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (p
     fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
     salaryCategoryId = plan.salaryCategoryId,
     budgets = ch.privat.budget.ui.budgetMap(state.categories),
+    salary13Amount = plan.salary13Amount,
 ) else null
 
 /** Was im laufenden Lohnmonat noch kommt (offener Lohn, offene Fixkosten, Rest in den Budgets); null ohne Plan */

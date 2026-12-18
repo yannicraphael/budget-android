@@ -33,6 +33,8 @@ object YearPlan {
          * was in den Budgets übrig ist. Leer = Rest vom Durchschnitt.
          */
         val budgets: Map<Long, Long> = emptyMap(),
+        /** Betrag des 13. Monatslohns, null = wie der Monatslohn */
+        val salary13Amount: Long? = null,
     )
 
     enum class Kind { PAST, CURRENT, FUTURE }
@@ -93,7 +95,7 @@ object YearPlan {
 
     private fun plannedIncome(plan: Plan, m: YearMonth): List<Pair<String, Long>> = listOfNotNull(
         ("Lohn" to plan.salary).takeIf { it.second > 0 },
-        ("13. Monatslohn" to plan.salary).takeIf { plan.salary13 && m.monthValue == 12 && it.second > 0 },
+        ("13. Monatslohn" to (plan.salary13Amount ?: plan.salary)).takeIf { plan.salary13 && m.monthValue == 12 && it.second > 0 },
         ("Bonus" to plan.bonus).takeIf { m.monthValue == plan.bonusMonth && it.second > 0 },
     )
 
