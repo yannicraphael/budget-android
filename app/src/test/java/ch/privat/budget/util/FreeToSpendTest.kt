@@ -104,30 +104,19 @@ class FreeToSpendTest {
         assertEquals(false, r.salaryPending)
     }
 
-    // Yannic 18.12.2026: Erspartes von früher zählt nie als frei
-    @Test fun erspartesVonFrueherZaehltNichtAlsFrei() {
-        val today = LocalDate.of(2026, 12, 28)
-        // 20'000 Erspartes + 5'000 Lohn, davon 1'000 ausgegeben
-        val r = FreeToSpend.compute(today, 2_400_000, 22, emptyList(), null, null, null, 0, carryOver = 2_000_000)
-        assertEquals(400_000L, r.free)
-        assertEquals(2_000_000L, r.carryOver)
+    // Yannic 18.12.2026: Sparziele sind die Untergrenze, frei ist nie unter 0
+    @Test fun unterDenRuecklagenIstFreiNullMitLuecke() {
+        val today = LocalDate.of(2026, 12, 18)
+        val r = FreeToSpend.compute(today, 469_414, 22, emptyList(), null, null, null, reserved = 500_000)
+        assertEquals(0L, r.free)
+        assertEquals(30_586L, r.shortfall)
+        assertEquals(0L, r.perDay)
     }
 
-    @Test fun sparzielWirdAbgezogenBitcoinZaehltMit() {
-        val today = LocalDate.of(2026, 12, 28)
-        // Sparziel 1'000, davon 300 schon in Bitcoin gekauft
-        val r = FreeToSpend.compute(today, 2_400_000, 22, emptyList(), null, null, null, 0,
-            carryOver = 2_000_000, savingsTarget = 100_000, btcSaved = 30_000)
-        assertEquals(70_000L, r.target)
-        assertEquals(330_000L, r.free)
-    }
-
-    @Test fun geplanteBitcoinKaeufeDeckenSparziel() {
-        val today = LocalDate.of(2026, 12, 28) // Montag; Freitage bis 22. Jan.: 1., 8., 15. Jan.
-        val r = FreeToSpend.compute(today, 500_000, 22, emptyList(), 5, LocalDate.of(2026, 12, 25), 10_000, 0,
-            savingsTarget = 20_000)
-        assertEquals(3, r.btcCount)
-        assertEquals(0L, r.target)
-        assertEquals(470_000L, r.free)
+    @Test fun ueberDenRuecklagenKeineLuecke() {
+        val today = LocalDate.of(2026, 12, 18)
+        val r = FreeToSpend.compute(today, 600_000, 22, emptyList(), null, null, null, reserved = 500_000)
+        assertEquals(100_000L, r.free)
+        assertEquals(0L, r.shortfall)
     }
 }

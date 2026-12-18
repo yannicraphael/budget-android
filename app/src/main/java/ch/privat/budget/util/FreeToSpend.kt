@@ -7,11 +7,11 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /**
- * «Frei verfügbar bis zum Lohn» (B25): Geld dieses Lohnmonats minus alles, was bis zum nächsten Lohn sicher noch abgeht.
- * Yannic (18.12.2026): Erspartes von früher liegt auch auf dem Lohnkonto und darf nie als frei zählen. Darum wird
- * der Übertrag vom Beginn des Lohnmonats ([carryOver]) abgezogen, ebenso der noch offene Teil des Sparziels aus Mein Plan.
+ * «Frei verfügbar bis zum Lohn» (B25): Saldo minus alles, was bis zum nächsten Lohn sicher noch abgeht.
  * Gezählt werden Fixkosten mit Zahltag (auch verpasste, noch nicht gebuchte), geplante Bitcoin-Käufe
- * und Vorerfasstes. Fixkosten ohne Zahltag kennt die App zeitlich nicht.
+ * und das Geld, das für Sparziele reserviert ist. Fixkosten ohne Zahltag kennt die App zeitlich nicht.
+ * Yannic (18.12.2026): Die Sparziele sind die Untergrenze des Kontos. Frei ist nie weniger als 0;
+ * was darunter liegt, steht als [Result.shortfall] («unter deinen Rücklagen»).
  */
 object FreeToSpend {
     data class Result(
@@ -26,17 +26,16 @@ object FreeToSpend {
         val plannedCount: Int = 0,
         /** B53: Rückzahlung für schon bezahlte geteilte Fixkosten, die noch nicht gebucht ist */
         val refund: Long = 0,
+        /** Frei verfügbar, nie unter 0 */
         val free: Long,
+        /** Um so viel liegt das Konto (nach allem, was bis zum Lohn abgeht) unter den Rücklagen */
+        val shortfall: Long = 0,
         /** Tage bis zum Lohn, mindestens 1 */
         val days: Long,
         /** Lohn ist heute (oder vor kurzem) fällig, aber noch nicht gebucht: gerechnet wird nur bis zu diesem Lohn */
         val salaryPending: Boolean = false,
         /** Kontostand, von dem aus gerechnet wurde */
         val balance: Long = 0,
-        /** Kontostand vor Beginn des Lohnmonats (Erspartes von früher), zählt nie als frei */
-        val carryOver: Long = 0,
-        /** Noch offener Teil des Sparziels (Ziel minus Bitcoin, das in diesem Lohnmonat schon gekauft ist oder bis zum Lohn geplant ist) */
-        val target: Long = 0,
     ) {
         val perDay: Long get() = if (free > 0) free / days else 0
     }
@@ -66,12 +65,6 @@ object FreeToSpend {
          * sonst würde die App am Lohntag schon bis zum nächsten Monat rechnen, ohne den heutigen Lohn.
          */
         salaryOpen: LocalDate? = null,
-        /** Kontostand vor Beginn des Lohnmonats: bleibt unangetastet */
-        carryOver: Long = 0,
-        /** Sparziel des Lohnmonats in Rappen (0 = keins) */
-        savingsTarget: Long = 0,
-        /** In diesem Lohnmonat schon in Bitcoin gespart (zählt zum Sparziel und ist schon vom Konto weg) */
-        btcSaved: Long = 0,
     ): Result {
         val open = salaryOpen?.takeIf { !it.isAfter(today) }
         val payday = open ?: nextPayday(today, salaryDay)
@@ -101,14 +94,12 @@ object FreeToSpend {
         val plannedIn = planned.filter { (d, _) -> d.isAfter(today) && d.isBefore(payday) }
         val plannedSum = plannedIn.sumOf { it.second }
         val days = ChronoUnit.DAYS.between(today, payday).coerceAtLeast(1)
-        // Bitcoin zählt als Gespartes: was schon gekauft oder bis zum Lohn geplant ist, deckt einen Teil des Sparziels
-        val targetRest = (savingsTarget - btcSaved.coerceAtLeast(0) - btcSum).coerceAtLeast(0)
-        val refund = refundDue.coerceAtLeast(0)
+        val raw = balance - fixedSum - btcSum - reserved - plannedSum + refundDue.coerceAtLeast(0)
         return Result(
             payday = payday, fixed = fixedSum, fixedCount = fixedCount, btc = btcSum, btcCount = btcCount,
-            reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refund,
-            free = balance - carryOver - fixedSum - btcSum - reserved - plannedSum - targetRest + refund, days = days,
-            salaryPending = open != null, balance = balance, carryOver = carryOver, target = targetRest,
+            reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refundDue.coerceAtLeast(0),
+            free = raw.coerceAtLeast(0), shortfall = (-raw).coerceAtLeast(0), days = days,
+            salaryPending = open != null, balance = balance,
         )
     }
 
