@@ -1215,15 +1215,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 refundDue = refundDue(st, fixed, now),
                 salaryOpen = salaryOpen,
                 saveTarget = saveTarget, setAside = setAside,
-            ).let { r ->
-                // Budgetplan: was in den Budgets dieses Lohnmonats noch offen ist, steht neben «frei» (passt es noch?)
-                val budgets = budgetMap(st.categories)
-                if (budgets.isEmpty() || r.salaryPending) r else {
-                    val spent: Map<Long?, Long> = st.entries.filter { it.type == EntryType.EXPENSE && it.date in st.pay.start(period).toEpochDay()..now.toEpochDay() }
-                        .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
-                    r.copy(budgetOpen = ch.privat.budget.util.BudgetPlan.open(budgets, spent, fixedPaidInPeriod(st, fixed, period, now)))
-                }
-            }
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // ---------- Budgetplan (18.12.2026): Budgets aus dem verteilbaren Geld ----------
@@ -1234,7 +1226,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salary = p.effectiveSalary, salary13Yearly = p.amount13, bonusYearly = p.effectiveBonus,
             fixed = p.fixedCosts, month = YearMonth.now(), btcPerMonth = p.btcPerMonth,
             target = p.savingsTarget,
-            budgetsPerMonth = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived }.sumOf { it.budgetPerMonth },
+            monthlyBudgets = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && !it.budgetYearly }.sumOf { it.budgetPerMonth },
+            yearlyBudgetsPerMonth = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && it.budgetYearly }.sumOf { it.budgetPerMonth },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
