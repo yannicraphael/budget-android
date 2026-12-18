@@ -62,6 +62,7 @@ object BudgetPlan {
     /** Ausgaben einer Kategorie ohne die bezahlten Fixkosten darin */
     fun beyondFixed(spent: Long, fixedPaid: Long): Long = (spent - fixedPaid).coerceAtLeast(0)
 
+    /** [proposed] = 0: Budget entfernen */
     data class Suggestion(val categoryId: Long, val current: Long?, val proposed: Long)
 
     /**
@@ -69,24 +70,32 @@ object BudgetPlan {
      * (Ausgaben ohne Fixkosten; bei drei Monaten der mittlere, damit ein Ausreisser wie Weihnachten nicht zählt),
      * auf 10 Franken aufgerundet. Reicht das verteilbare Geld nicht, wird alles im gleichen Verhältnis gekürzt.
      * Kategorien ohne Ausgaben behalten ihr bisheriges Monatsbudget. Jahresbudgets bleiben, wie sie sind.
+     * Ausnahme [withFixed]: Kategorien mit Fixkosten, in denen nichts darüber hinaus ausgegeben wurde. Ihr Budget deckte
+     * wohl die Fixkosten selbst (z. B. «Wohnen» = Miete) und zählte sonst doppelt: Vorschlag 0 = Budget entfernen.
      */
     fun suggest(
         months: List<Map<Long, Long>>,
         current: Map<Long, Long>,
         categories: Collection<Long>,
         available: Long,
+        withFixed: Set<Long> = emptySet(),
     ): List<Suggestion> {
         if (months.isEmpty() || available <= 0) return emptyList()
-        val base = categories.associateWith { c ->
+        val all = categories.associateWith { c ->
             val m = median(months.map { it[c] ?: 0 })
-            if (m > 0) roundUp(m) else current[c] ?: 0
-        }.filterValues { it > 0 }
+            when {
+                m > 0 -> roundUp(m)
+                c in withFixed -> if (current[c] != null) 0L else -1L
+                else -> current[c] ?: -1L
+            }
+        }.filterValues { it >= 0 }
+        val base = all.filterValues { it > 0 }
+        val remove = all.filterValues { it == 0L }
         val sum = base.values.sum()
-        if (sum == 0L) return emptyList()
         val scaled = if (sum <= available) base else base.mapValues { (_, v) ->
             (v.toDouble() * available / sum).toLong() / STEP * STEP
         }.filterValues { it > 0 }
-        return scaled.map { (c, v) -> Suggestion(c, current[c], v) }.sortedByDescending { it.proposed }
+        return (scaled + remove).map { (c, v) -> Suggestion(c, current[c], v) }.sortedByDescending { it.proposed }
     }
 
     /** 10 Franken */

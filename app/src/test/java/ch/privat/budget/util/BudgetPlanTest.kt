@@ -61,6 +61,14 @@ class BudgetPlanTest {
     }
 
     @Test
+    fun vorschlag_budgetNurFuerFixkostenWirdEntfernt() {
+        // «Wohnen» hat ein Budget in der Höhe der Miete, darüber hinaus keine Ausgaben: zählte sonst doppelt
+        val s = BudgetPlan.suggest(listOf(mapOf(2L to 30_000L)), mapOf(1L to 185_000L), listOf(1L, 2L), 100_000, withFixed = setOf(1L))
+        assertEquals(0L, s.first { it.categoryId == 1L }.proposed)
+        assertEquals(30_000L, s.first { it.categoryId == 2L }.proposed)
+    }
+
+    @Test
     fun vorschlag_gekuerztWennZuWenigDa() {
         val months = listOf(mapOf(1L to 60_000L, 2L to 40_000L))
         val s = BudgetPlan.suggest(months, emptyMap(), listOf(1L, 2L), available = 50_000)

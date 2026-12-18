@@ -233,7 +233,7 @@ private fun SuggestionSheet(
                 when {
                     plan == null -> Text("Lohn fehlt in Mein Plan", style = MaterialTheme.typography.bodyMedium, color = muted)
                     months == 0 -> Text("Noch kein abgeschlossener Monat", style = MaterialTheme.typography.bodyMedium, color = muted)
-                    list.isEmpty() -> Text("Kein Geld zu verteilen", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    list.isEmpty() -> Text("Kein Vorschlag", style = MaterialTheme.typography.bodyMedium, color = muted)
                     else -> {
                         Text(
                             if (months == 1) "Ausgaben im letzten Monat, ohne Fixkosten" else "Mittlerer Wert der letzten $months Monate, ohne Fixkosten",
@@ -256,7 +256,10 @@ private fun SuggestionSheet(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text(ch.privat.budget.ui.moneyWhole(sg.proposed, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false)
+                                Text(
+                                    if (sg.proposed > 0) ch.privat.budget.ui.moneyWhole(sg.proposed, withCurrency = false) else "kein Budget",
+                                    style = MaterialTheme.typography.bodyLarge, softWrap = false,
+                                )
                             }
                         }
                         val sum = list.filter { chosen[it.categoryId] != false }.sumOf { it.proposed }

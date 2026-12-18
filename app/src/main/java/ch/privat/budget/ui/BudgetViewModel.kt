@@ -1260,14 +1260,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val cats = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && !it.budgetYearly }
         val yearly = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && it.budgetYearly }.sumOf { it.budgetPerMonth }
         val current = cats.mapNotNull { c -> c.monthlyBudget?.takeIf { it > 0 }?.let { c.id to it } }.toMap()
-        return ch.privat.budget.util.BudgetPlan.suggest(perMonth, current, cats.map { it.id }, bp.distributable - yearly) to months.size
+        return ch.privat.budget.util.BudgetPlan.suggest(
+            perMonth, current, cats.map { it.id }, bp.distributable - yearly, withFixed = bp.fixedByCategory.keys,
+        ) to months.size
     }
 
     /** Vorgeschlagene Monatsbudgets übernehmen (mit Rückgängig) */
     fun applyBudgets(values: Map<Long, Long>) {
         viewModelScope.launch {
             val before = db.categories().all().filter { it.id in values }
-            before.forEach { c -> db.categories().update(c.copy(monthlyBudget = values[c.id], budgetYearly = false)) }
+            before.forEach { c -> db.categories().update(c.copy(monthlyBudget = values[c.id]?.takeIf { it > 0 }, budgetYearly = false)) }
             _snack.value = Snack(
                 if (before.size == 1) "1 Budget übernommen" else "${before.size} Budgets übernommen",
                 undo = { before.forEach { db.categories().update(it) } },
