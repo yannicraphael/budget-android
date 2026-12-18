@@ -15,7 +15,7 @@ class BudgetPlanTest {
 
     @Test
     fun verteilbar_lohnMinusFixkostenBitcoinSparziel() {
-        val p = BudgetPlan.compute(600_000, listOf(rent, tax, ended), m, 50_000, SavingsTarget.Target(true, 10), 150_000)!!
+        val p = BudgetPlan.compute(600_000, 0, 0, listOf(rent, tax, ended), m, 50_000, SavingsTarget.Target(true, 10), 150_000)!!
         // Miete mit eigenem Anteil 65 %, Steuern ein Zwölftel, abgelaufener Kredit zählt nicht
         assertEquals(130_000 + 10_000, p.fixedTotal)
         assertEquals(60_000, p.saving)
@@ -25,14 +25,25 @@ class BudgetPlanTest {
     }
 
     @Test
+    fun dreizehnterUndBonus_alsZwoelftel() {
+        // 13. Monatslohn 7'200 und Bonus 3'600 im Jahr = 600 + 300 pro Monat; Sparquote 10 % rechnet vom ganzen Monatseinkommen
+        val p = BudgetPlan.compute(600_000, 720_000, 360_000, emptyList(), m, 0, SavingsTarget.Target(true, 10), 0)!!
+        assertEquals(60_000, p.salary13)
+        assertEquals(30_000, p.bonus)
+        assertEquals(690_000, p.income)
+        assertEquals(69_000, p.saving)
+        assertEquals(690_000 - 69_000, p.distributable)
+    }
+
+    @Test
     fun ohneLohn_keinPlan() {
-        assertNull(BudgetPlan.compute(null, listOf(rent), m, 0, null, 0))
-        assertNull(BudgetPlan.compute(0, listOf(rent), m, 0, null, 0))
+        assertNull(BudgetPlan.compute(null, 0, 0, listOf(rent), m, 0, null, 0))
+        assertNull(BudgetPlan.compute(0, 0, 0, listOf(rent), m, 0, null, 0))
     }
 
     @Test
     fun sparzielInFranken() {
-        val p = BudgetPlan.compute(500_000, emptyList(), m, 0, SavingsTarget.Target(false, 80_000), 0)!!
+        val p = BudgetPlan.compute(500_000, 0, 0, emptyList(), m, 0, SavingsTarget.Target(false, 80_000), 0)!!
         assertEquals(420_000, p.distributable)
     }
 
