@@ -165,6 +165,8 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
             Spacer(Modifier.height(12.dp))
             var showFixed by rememberSaveable { mutableStateOf(false) }
             PlanLine("Lohn", p.salary, "")
+            if (p.salary13 > 0) PlanLine("13. Monatslohn, ein Zwölftel", p.salary13, "+")
+            if (p.bonus > 0) PlanLine("Bonus, ein Zwölftel", p.bonus, "+")
             if (p.fixed.isNotEmpty()) {
                 PlanLine(
                     "Fixkosten (" + p.fixed.size + ") " + if (showFixed) "˄" else "˅", p.fixedTotal, "-",
@@ -184,7 +186,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             HowItWorks(
-                "Lohn aus Mein Plan, ohne 13. Monatslohn und Bonus. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
+                "Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
                     "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel. " +
                     "Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
                 Modifier.weight(1f),

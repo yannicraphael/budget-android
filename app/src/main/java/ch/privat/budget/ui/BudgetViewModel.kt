@@ -1231,7 +1231,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     /** Verteilbar pro Monat (Lohn − Fixkosten − Bitcoin − Monats-Sparziel) und was die Budgets davon brauchen; null ohne Lohn in Mein Plan */
     val budgetPlan: StateFlow<ch.privat.budget.util.BudgetPlan.Plan?> = combine(state, plan) { st, p ->
         ch.privat.budget.util.BudgetPlan.compute(
-            salary = p.effectiveSalary, fixed = p.fixedCosts, month = YearMonth.now(), btcPerMonth = p.btcPerMonth,
+            salary = p.effectiveSalary, salary13Yearly = p.amount13, bonusYearly = p.effectiveBonus,
+            fixed = p.fixedCosts, month = YearMonth.now(), btcPerMonth = p.btcPerMonth,
             target = p.savingsTarget,
             budgetsPerMonth = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived }.sumOf { it.budgetPerMonth },
         )

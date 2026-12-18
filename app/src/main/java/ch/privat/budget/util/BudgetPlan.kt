@@ -8,7 +8,7 @@ import java.time.YearMonth
  * das nach Fixkosten, Bitcoin-Sparplan und Monats-Sparziel übrig bleibt («verteilbar»).
  * Fixkosten stehen im Plan mit ihrem eigenen Anteil, auf den Monat umgerechnet (jährliche Steuern = ein Zwölftel).
  * Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.
- * 13. Monatslohn und Bonus zählen nicht: sie kommen nicht jeden Monat.
+ * 13. Monatslohn und Bonus zählen mit einem Zwölftel (Yannic: das Geld kommt nicht jeden Monat, steht aufs Jahr gesehen aber zur Verfügung).
  */
 object BudgetPlan {
     data class Fixed(val id: Long, val name: String, val perMonth: Long, val categoryId: Long?)
@@ -16,6 +16,9 @@ object BudgetPlan {
     data class Plan(
         /** Monatslohn aus Mein Plan */
         val salary: Long,
+        /** 13. Monatslohn und Bonus, je ein Zwölftel (0 = keiner) */
+        val salary13: Long,
+        val bonus: Long,
         val fixed: List<Fixed>,
         val btc: Long,
         /** Monats-Sparziel in Rappen (bei einer Quote: Anteil vom Monatslohn) */
@@ -24,7 +27,8 @@ object BudgetPlan {
         val budgets: Long,
     ) {
         val fixedTotal: Long get() = fixed.sumOf { it.perMonth }
-        val distributable: Long get() = salary - fixedTotal - btc - saving
+        val income: Long get() = salary + salary13 + bonus
+        val distributable: Long get() = income - fixedTotal - btc - saving
         /** Noch nicht auf Budgets verteilt; negativ = mehr verteilt, als da ist */
         val rest: Long get() = distributable - budgets
         val fixedByCategory: Map<Long, Long> get() = fixed.filter { it.categoryId != null }
@@ -33,6 +37,9 @@ object BudgetPlan {
 
     fun compute(
         salary: Long?,
+        /** Jahresbetrag des 13. Monatslohns und des Bonus (0 = keiner) */
+        salary13Yearly: Long,
+        bonusYearly: Long,
         fixed: List<FixedCost>,
         month: YearMonth,
         btcPerMonth: Long,
@@ -44,12 +51,14 @@ object BudgetPlan {
             .map { Fixed(it.id, it.name, it.ownPerMonth, it.categoryId) }
             .filter { it.perMonth > 0 }
             .sortedByDescending { it.perMonth }
+        val extra13 = salary13Yearly.coerceAtLeast(0) / 12
+        val extraBonus = bonusYearly.coerceAtLeast(0) / 12
         val saving = when {
             target == null -> 0
-            target.percent -> s * target.value / 100
+            target.percent -> (s + extra13 + extraBonus) * target.value / 100
             else -> target.value
         }
-        return Plan(s, items, btcPerMonth.coerceAtLeast(0), saving, budgetsPerMonth)
+        return Plan(s, extra13, extraBonus, items, btcPerMonth.coerceAtLeast(0), saving, budgetsPerMonth)
     }
 
     /**
