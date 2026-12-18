@@ -35,6 +35,8 @@ object YearPlan {
         val budgets: Map<Long, Long> = emptyMap(),
         /** Betrag des 13. Monatslohns, null = wie der Monatslohn */
         val salary13Amount: Long? = null,
+        /** Kategorie «Bonus…» (oft «Bonus & 13. Monatslohn»): ein vorerfasster Bonus bzw. 13. ersetzt den geplanten */
+        val bonusCategoryId: Long? = null,
     )
 
     enum class Kind { PAST, CURRENT, FUTURE }
@@ -98,6 +100,28 @@ object YearPlan {
         ("13. Monatslohn" to (plan.salary13Amount ?: plan.salary)).takeIf { plan.salary13 && m.monthValue == 12 && it.second > 0 },
         ("Bonus" to plan.bonus).takeIf { m.monthValue == plan.bonusMonth && it.second > 0 },
     )
+
+    /**
+     * Kommende Monate: vorerfasste Einnahmen ersetzen geplante (Yannic 18.12.2026: 13. Monatslohn zählte doppelt,
+     * weil er zusammen mit dem Lohn vorerfasst war). Buchungen in der Bonus-Kategorie decken zuerst 13. Monatslohn bzw. Bonus,
+     * Buchungen in der Lohn-Kategorie der Reihe nach Lohn, 13. Monatslohn, Bonus. Ein Posten gilt als erfasst,
+     * sobald mindestens die Hälfte gedeckt ist (der Lohn schwankt durch Zuschläge); er fällt dann ganz weg.
+     */
+    internal fun withoutPreBooked(planned: List<Pair<String, Long>>, salaryBooked: Long, bonusBooked: Long): List<Pair<String, Long>> {
+        val open = planned.toMutableList()
+        fun cover(pool: Long, eligible: (String) -> Boolean) {
+            var left = pool
+            val it = open.listIterator()
+            while (it.hasNext() && left > 0) {
+                val (n, a) = it.next()
+                if (!eligible(n)) continue
+                if (left * 2 >= a) { it.remove(); left = (left - a).coerceAtLeast(0) } else left = 0
+            }
+        }
+        cover(bonusBooked) { it != "Lohn" }
+        cover(salaryBooked) { true }
+        return open
+    }
 
     /**
      * Rest des Monats m im Zeitraum [from, to] (Yannic: «warum sollte mein Konto im Dezember ins Minus gehen?»).
@@ -222,14 +246,17 @@ object YearPlan {
             }
             val l = byMonth[m].orEmpty()
             // Kommende Monate: vorerfasste Buchungen (Yannic: «Zahlungen nach dem nächsten Lohntag schon erfasst») zählen mit.
-            // Passt eine zu einer Fixkost, ersetzt sie diese; ein vorerfasster Lohn ersetzt den geplanten Lohn.
+            // Passt eine zu einer Fixkost, ersetzt sie diese; ein vorerfasster Lohn, 13. Monatslohn oder Bonus ersetzt den geplanten.
             val pre = if (plan == null || kind != Kind.FUTURE) emptyList() else l.filter { !it.btc }
             val matched = if (pre.isEmpty()) emptySet() else FixedMonth.items(
                 plan!!.fixed, m, pay.start(m), pay.end(m),
                 pre.filter { !it.income }.map { FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
                 today,
             ).filter { it.status != FixedMonth.Status.OPEN }.map { it.cost.id }.toSet()
-            val salaryPre = plan?.salaryCategoryId != null && pre.any { it.income && it.categoryId == plan.salaryCategoryId }
+            val preIncome = pre.filter { it.income }
+            val bonusCat = plan?.bonusCategoryId?.takeIf { it != plan.salaryCategoryId }
+            val salaryBooked = preIncome.filter { plan?.salaryCategoryId != null && it.categoryId == plan.salaryCategoryId }.sumOf { it.amount }
+            val bonusBooked = preIncome.filter { bonusCat != null && it.categoryId == bonusCat }.sumOf { it.amount }
             val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.amount else -it.amount) }
             // Laufender Monat: nur noch, was offen ist
             val openRest = if (plan != null && kind == Kind.CURRENT) rest(plan, m, pay.start(m), pay.end(m), today, l) else null
@@ -239,7 +266,7 @@ object YearPlan {
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()
-                else plannedIncome(plan, m).filter { !(salaryPre && it.first == "Lohn") }
+                else withoutPreBooked(plannedIncome(plan, m), salaryBooked, bonusBooked)
             val planIncome = incomeItems.sumOf { it.second }
             Month(
                 month = m, kind = kind,
