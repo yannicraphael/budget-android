@@ -155,6 +155,8 @@ data class PlanState(
     val salary: Long? = null,
     /** Kategorie, in der der Lohn gebucht wird */
     val salaryCategoryId: Long? = null,
+    /** Kategorie «Bonus…» (13. Monatslohn bzw. Bonus), null = keine eigene */
+    val bonusCategoryId: Long? = null,
     val salary13: Boolean = false,
     /** Betrag des 13. Monatslohns, null = wie der Monatslohn */
     val salary13Amount: Long? = null,
@@ -395,7 +397,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         val base = PlanState(
-            salary = salary, salaryCategoryId = lohnCat, salary13 = salary13, salary13Amount = salary13Amount, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
+            salary = salary, salaryCategoryId = lohnCat, bonusCategoryId = bonusCat, salary13 = salary13, salary13Amount = salary13Amount, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             btcMonthly = btcMonthly, btcMonthlyFrom = map[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
@@ -419,7 +421,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val yPlan = YearPlan.Plan(
             salary = base.effectiveSalary ?: 0, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = base.variable, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
-            budgets = budgetMap, salary13Amount = salary13Amount,
+            budgets = budgetMap, salary13Amount = salary13Amount, bonusCategoryId = bonusCat,
         )
         val monthRest = YearPlan.rest(yPlan, now, now.atDay(1), now.atEndOfMonth(), today, yBookings)
         val input = Projection.Input(

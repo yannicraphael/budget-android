@@ -98,6 +98,37 @@ class YearPlanTest {
         assertEquals(250_000L + 500_000 - 150_000 - 100_000 - 800_000, b[YearMonth.of(2027, 2)]!!.cash)
     }
 
+    /** Yannic 18.12.2026: Lohn inkl. 13. Monatslohn vorerfasst, der 13. stand trotzdem noch unter «Geplant». */
+    @Test fun vorerfassterDreizehnterErsetztGeplanten() {
+        val today = LocalDate.of(2027, 11, 30)
+        val plan = YearPlan.Plan(salary = 720_000, salary13 = true, bonus = 400_000, bonusMonth = 4,
+            fixed = emptyList(), variable = 0, btcPerMonth = 0, salaryCategoryId = 9, salary13Amount = 790_000, bonusCategoryId = 10)
+        val pay = PayPeriods(listOf(LocalDate.of(2027, 11, 22)), 22)
+        val dec = LocalDate.of(2027, 12, 22).toEpochDay()
+        // Eine Buchung mit Lohn und 13. Monatslohn zusammen (Lohn etwas höher als geplant)
+        val together = listOf(YearPlan.Booking(dec, true, 1_519_620, id = 1, categoryId = 9, note = "Lohn inkl. 13. Monatslohn"))
+        val m1 = YearPlan.compute(2027, today, together, plan, pay)[11]
+        assertEquals(YearPlan.Kind.FUTURE, m1.kind)
+        assertEquals(emptyList<Pair<String, Long>>(), m1.incomeItems)
+        assertEquals(1_519_620L, m1.incomeForYear)
+        // Nur der normale Lohn vorerfasst: der 13. bleibt geplant
+        val onlySalary = listOf(YearPlan.Booking(dec, true, 730_000, id = 1, categoryId = 9))
+        assertEquals(listOf("13. Monatslohn" to 790_000L), YearPlan.compute(2027, today, onlySalary, plan, pay)[11].incomeItems)
+        // Lohn und 13. getrennt, der 13. in «Bonus & 13. Monatslohn»
+        val separate = onlySalary + YearPlan.Booking(dec, true, 790_000, id = 2, categoryId = 10)
+        assertEquals(emptyList<Pair<String, Long>>(), YearPlan.compute(2027, today, separate, plan, pay)[11].incomeItems)
+        // Nur der 13. vorerfasst: der Lohn bleibt geplant
+        val only13 = listOf(YearPlan.Booking(dec, true, 790_000, id = 2, categoryId = 10))
+        assertEquals(listOf("Lohn" to 720_000L), YearPlan.compute(2027, today, only13, plan, pay)[11].incomeItems)
+        // Bonus im April vorerfasst
+        val apr = LocalDate.of(2028, 4, 22).toEpochDay()
+        val bonus = listOf(YearPlan.Booking(apr, true, 350_000, id = 3, categoryId = 10))
+        assertEquals(listOf("Lohn" to 720_000L), YearPlan.compute(2028, today, bonus, plan, pay)[3].incomeItems)
+        // Andere Einnahmen (z. B. Verkauf) ersetzen nichts
+        val other = listOf(YearPlan.Booking(dec, true, 900_000, id = 4, categoryId = 11))
+        assertEquals(2, YearPlan.compute(2027, today, other, plan, pay)[11].incomeItems.size)
+    }
+
     @Test fun projektionMitRestDesMonats() {
         val i = Projection.Input(start = YearMonth.of(2027, 12), cash = 0, btcValue = 0, salary = 0, salary13 = false,
             fixedPerMonth = 0, variablePerMonth = 0, btcPerMonth = 0, months = 2, restCash = 1_000_000)
