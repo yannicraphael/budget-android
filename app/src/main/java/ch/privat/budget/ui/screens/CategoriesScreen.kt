@@ -182,11 +182,14 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
             if (p.saving > 0) PlanLine("Monats-Sparziel", p.saving, "-")
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
             PlanLine("Verteilbar", p.distributable, "", bold = true)
-            PlanLine("Budgets", p.budgets, "-")
+            if (p.budgetsYearly > 0) {
+                PlanLine("Monatsbudgets", p.budgetsMonthly, "-")
+                PlanLine("Jahresbudgets, ein Zwölftel", p.budgetsYearly, "-")
+            } else PlanLine("Budgets", p.budgets, "-")
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             HowItWorks(
-                "Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
+                "Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
                     "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel. " +
                     "Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
                 Modifier.weight(1f),

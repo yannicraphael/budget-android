@@ -8,7 +8,8 @@ import java.time.YearMonth
  * das nach Fixkosten, Bitcoin-Sparplan und Monats-Sparziel übrig bleibt («verteilbar»).
  * Fixkosten stehen im Plan mit ihrem eigenen Anteil, auf den Monat umgerechnet (jährliche Steuern = ein Zwölftel).
  * Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.
- * 13. Monatslohn und Bonus zählen mit einem Zwölftel (Yannic: das Geld kommt nicht jeden Monat, steht aufs Jahr gesehen aber zur Verfügung).
+ * 13. Monatslohn und Bonus zählen mit einem Zwölftel (Yannic: das Geld kommt nicht jeden Monat, steht aufs Jahr gesehen aber zur Verfügung;
+ * Jahresbudgets wie Ferien laufen zu einem grossen Teil darüber). Nur hier: «Frei bis zum Lohn» kennt sie nicht, die Zahlungen kommen einmal im Jahr.
  */
 object BudgetPlan {
     data class Fixed(val id: Long, val name: String, val perMonth: Long, val categoryId: Long?)
@@ -23,9 +24,12 @@ object BudgetPlan {
         val btc: Long,
         /** Monats-Sparziel in Rappen (bei einer Quote: Anteil vom Monatslohn) */
         val saving: Long,
-        /** Summe aller Budgets pro Monat (Jahresbudgets mit einem Zwölftel) */
-        val budgets: Long,
+        /** Monatsbudgets, Summe pro Monat */
+        val budgetsMonthly: Long,
+        /** Jahresbudgets (z. B. Ferien), je ein Zwölftel pro Monat: werden aufs Jahr gesehen auch aus 13. Monatslohn und Bonus bezahlt */
+        val budgetsYearly: Long = 0,
     ) {
+        val budgets: Long get() = budgetsMonthly + budgetsYearly
         val fixedTotal: Long get() = fixed.sumOf { it.perMonth }
         val income: Long get() = salary + salary13 + bonus
         val distributable: Long get() = income - fixedTotal - btc - saving
@@ -44,7 +48,8 @@ object BudgetPlan {
         month: YearMonth,
         btcPerMonth: Long,
         target: SavingsTarget.Target?,
-        budgetsPerMonth: Long,
+        monthlyBudgets: Long,
+        yearlyBudgetsPerMonth: Long = 0,
     ): Plan? {
         val s = salary?.takeIf { it > 0 } ?: return null
         val items = fixed.filter { it.activeIn(month) }
@@ -58,7 +63,7 @@ object BudgetPlan {
             target.percent -> (s + extra13 + extraBonus) * target.value / 100
             else -> target.value
         }
-        return Plan(s, extra13, extraBonus, items, btcPerMonth.coerceAtLeast(0), saving, budgetsPerMonth)
+        return Plan(s, extra13, extraBonus, items, btcPerMonth.coerceAtLeast(0), saving, monthlyBudgets, yearlyBudgetsPerMonth)
     }
 
     /**
