@@ -53,14 +53,26 @@ import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.Category
 import ch.privat.budget.ui.BudgetViewModel
 import ch.privat.budget.ui.UiState
+import ch.privat.budget.util.BudgetPlan
 import ch.privat.budget.util.Money
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontWeight
 
 /** Kategorien verwalten: umbenennen, Budget festlegen, hinzufügen, ausblenden */
 @Composable
-fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
+fun CategoriesScreen(
+    state: UiState,
+    vm: BudgetViewModel,
+    budgetPlan: BudgetPlan.Plan? = null,
+    onOpenFixed: (Long) -> Unit = {},
+    onOpenPlan: () -> Unit = {},
+    onClose: () -> Unit,
+) {
     var kind by rememberSaveable { mutableStateOf(BookingKind.EXPENSE) }
     var editing by remember { mutableStateOf<Category?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var suggestion by remember { mutableStateOf<Pair<List<BudgetPlan.Suggestion>, Int>?>(null) }
+    val fixedByCat = budgetPlan?.fixedByCategory.orEmpty()
     val list = state.allCategories.filter { it.kind == kind }
     val visible = list.filter { !it.archived }
     val hidden = list.filter { it.archived }
@@ -79,30 +91,196 @@ fun CategoriesScreen(state: UiState, vm: BudgetViewModel, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            CategoryCard(visible, kind, onClick = { editing = it })
+            if (kind == BookingKind.EXPENSE) {
+                // Budgetplan (Yannic, 18.12.2026): Budgets aus dem Geld, das nach Fixkosten, Bitcoin und Sparziel bleibt
+                BudgetPlanCard(budgetPlan, onOpenFixed, onOpenPlan, onSuggest = { suggestion = vm.budgetSuggestion() })
+                Spacer(Modifier.height(12.dp))
+            }
+            CategoryCard(visible, kind, fixedByCat, onClick = { editing = it })
             OutlinedButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
                 Text("Neue Kategorie")
             }
             if (hidden.isNotEmpty()) {
                 SectionLabel("Ausgeblendet")
-                CategoryCard(hidden, kind, onClick = { editing = it })
+                CategoryCard(hidden, kind, fixedByCat, onClick = { editing = it })
             }
         }
     }
 
     if (creating || editing != null) {
+        val e = editing
         CategoryDialog(
-            category = editing,
-            kind = editing?.kind ?: kind,
+            category = e,
+            kind = e?.kind ?: kind,
             onDismiss = { creating = false; editing = null },
-            onSave = { name, budget, yearly, icon -> vm.saveCategory(editing?.id, name, editing?.kind ?: kind, budget, yearly, icon) },
-            onToggleHidden = editing?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
+            onSave = { name, budget, yearly, icon -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon) },
+            onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
+            // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
+            available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.budgetPerMonth ?: 0) },
+            fixedPerMonth = e?.let { fixedByCat[it.id] } ?: 0,
+        )
+    }
+    suggestion?.let { (list, months) ->
+        SuggestionSheet(
+            list, months, budgetPlan,
+            names = state.allCategories.associate { it.id to it.name },
+            onDismiss = { suggestion = null },
+            onApply = { vm.applyBudgets(it) },
         )
     }
 }
 
+/** Verteilbares Geld pro Monat und was davon noch nicht auf Budgets verteilt ist */
 @Composable
-private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category) -> Unit) {
+private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onOpenPlan: () -> Unit, onSuggest: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    AppCard {
+        if (p == null) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text("Verteilbar pro Monat", style = MaterialTheme.typography.titleMedium)
+                Text("Lohn fehlt in Mein Plan", style = MaterialTheme.typography.bodyMedium, color = muted)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onOpenPlan) { Text("Mein Plan") }
+            }
+            return@AppCard
+        }
+        val over = p.rest < 0
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+            Text(if (over) "Zu viel verteilt" else "Noch zu verteilen", style = MaterialTheme.typography.bodyMedium, color = muted)
+            Text(
+                ch.privat.budget.ui.moneyWhole(kotlin.math.abs(p.rest)),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(8.dp))
+            // Balken: Anteil der Budgets am verteilbaren Geld
+            val share = if (p.distributable > 0) (p.budgets.toFloat() / p.distributable).coerceIn(0f, 1f) else if (p.budgets > 0) 1f else 0f
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                Box(
+                    Modifier.fillMaxWidth(share).height(6.dp).clip(RoundedCornerShape(3.dp))
+                        .background(if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            var showFixed by rememberSaveable { mutableStateOf(false) }
+            PlanLine("Lohn", p.salary, "")
+            if (p.fixed.isNotEmpty()) {
+                PlanLine(
+                    "Fixkosten (" + p.fixed.size + ") " + if (showFixed) "˄" else "˅", p.fixedTotal, "-",
+                    onClick = { showFixed = !showFixed },
+                )
+                androidx.compose.animation.AnimatedVisibility(showFixed) {
+                    Column(Modifier.padding(start = 12.dp)) {
+                        p.fixed.forEach { f -> PlanLine(f.name, f.perMonth, "", small = true, onClick = { onOpenFixed(f.id) }) }
+                    }
+                }
+            }
+            if (p.btc > 0) PlanLine("Bitcoin-Sparplan", p.btc, "-")
+            if (p.saving > 0) PlanLine("Monats-Sparziel", p.saving, "-")
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            PlanLine("Verteilbar", p.distributable, "", bold = true)
+            PlanLine("Budgets", p.budgets, "-")
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            HowItWorks(
+                "Lohn aus Mein Plan, ohne 13. Monatslohn und Bonus. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
+                    "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel. " +
+                    "Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
+                Modifier.weight(1f),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+            TextButton(onClick = onSuggest) { Text("Budgets vorschlagen") }
+        }
+    }
+}
+
+@Composable
+private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = false, small: Boolean = false, onClick: (() -> Unit)? = null) {
+    val style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+    val color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = style, color = color, fontWeight = if (bold) FontWeight.SemiBold else null, modifier = Modifier.weight(1f), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        Text(sign + ch.privat.budget.ui.moneyWhole(amount, withCurrency = false), style = style, color = color,
+            fontWeight = if (bold) FontWeight.SemiBold else null, softWrap = false)
+    }
+}
+
+/** «Budgets vorschlagen»: Vorschlag ansehen, einzelne abwählen, übernehmen */
+@Composable
+private fun SuggestionSheet(
+    list: List<BudgetPlan.Suggestion>,
+    months: Int,
+    plan: BudgetPlan.Plan?,
+    names: Map<Long, String>,
+    onDismiss: () -> Unit,
+    onApply: (Map<Long, Long>) -> Unit,
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val chosen = remember(list) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>().apply { list.forEach { put(it.categoryId, true) } } }
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Budgets vorschlagen") },
+        text = {
+            Column {
+                when {
+                    plan == null -> Text("Lohn fehlt in Mein Plan", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    months == 0 -> Text("Noch kein abgeschlossener Monat", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    list.isEmpty() -> Text("Kein Geld zu verteilen", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    else -> {
+                        Text(
+                            if (months == 1) "Ausgaben im letzten Monat, ohne Fixkosten" else "Mittlerer Wert der letzten $months Monate, ohne Fixkosten",
+                            style = MaterialTheme.typography.bodySmall, color = muted,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        list.forEach { sg ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .clickable { chosen[sg.categoryId] = !(chosen[sg.categoryId] ?: true) },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                androidx.compose.material3.Checkbox(checked = chosen[sg.categoryId] ?: true, onCheckedChange = { chosen[sg.categoryId] = it })
+                                Column(Modifier.weight(1f)) {
+                                    Text(names[sg.categoryId] ?: "", style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    Text(
+                                        sg.current?.let { "bisher " + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "bisher kein Budget",
+                                        style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(ch.privat.budget.ui.moneyWhole(sg.proposed, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false)
+                            }
+                        }
+                        val sum = list.filter { chosen[it.categoryId] != false }.sumOf { it.proposed }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Zusammen " + ch.privat.budget.ui.moneyWhole(sum) + " von " + ch.privat.budget.ui.moneyWhole(plan.distributable),
+                            style = MaterialTheme.typography.bodySmall, color = muted,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = list.any { chosen[it.categoryId] != false },
+                onClick = { onApply(list.filter { chosen[it.categoryId] != false }.associate { it.categoryId to it.proposed }); onDismiss() },
+            ) { Text("Übernehmen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
+private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Long, Long>, onClick: (Category) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = CardShape,
@@ -115,7 +293,18 @@ private fun CategoryCard(items: List<Category>, kind: String, onClick: (Category
                     Modifier.fillMaxWidth().clickable { onClick(c) }.padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(c.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(c.name, style = MaterialTheme.typography.bodyLarge)
+                        // Fixkosten in dieser Kategorie: das Budget gilt für alles darüber
+                        fixedByCat[c.id]?.takeIf { it > 0 && kind == BookingKind.EXPENSE }?.let {
+                            Text(
+                                "Fixkosten " + ch.privat.budget.ui.moneyWhole(it) + " / Mt.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                softWrap = false,
+                            )
+                        }
+                    }
                     if (kind == BookingKind.EXPENSE) {
                         Text(
                             c.monthlyBudget?.let { Money.format(it) + if (c.budgetYearly) " / Jahr" else " / Monat" } ?: "kein Budget",
@@ -143,6 +332,10 @@ internal fun CategoryDialog(
     onDismiss: () -> Unit,
     onSave: (String, Long?, Boolean, String?) -> Unit,
     onToggleHidden: (() -> Unit)?,
+    /** Budgetplan: noch zu verteilen ohne das bisherige Budget dieser Kategorie (null = kein Lohn in Mein Plan) */
+    available: Long? = null,
+    /** Fixkosten pro Monat in dieser Kategorie */
+    fixedPerMonth: Long = 0,
 ) {
     var name by remember { mutableStateOf(category?.name ?: "") }
     var budgetText by remember { mutableStateOf(category?.monthlyBudget?.let { Money.format(it, withCurrency = false) } ?: "") }
@@ -189,7 +382,24 @@ internal fun CategoryDialog(
                         label = { Text(if (yearly) "Jahresbudget in CHF (freiwillig)" else "Monatsbudget in CHF (freiwillig)") },
                         singleLine = true,
                         isError = budgetInvalid,
-                        supportingText = { Text(if (budgetInvalid) "Bitte einen gültigen Betrag eingeben" else if (yearly) "Gilt vom 1. Januar bis 31. Dezember" else "Leer lassen für kein Budget") },
+                        supportingText = {
+                            Column {
+                                when {
+                                    budgetInvalid -> Text("Ungültiger Betrag")
+                                    fixedPerMonth > 0 -> Text("Zusätzlich zu den Fixkosten von " + ch.privat.budget.ui.moneyWhole(fixedPerMonth) + " / Mt.")
+                                    yearly -> Text("Gilt vom 1. Januar bis 31. Dezember")
+                                }
+                                // Laufende Restanzeige (Budgetplan): warnt, blockiert aber nichts
+                                if (available != null && !budgetInvalid) {
+                                    val after = available - (budget ?: 0).let { if (yearly) it / 12 else it }
+                                    Text(
+                                        if (after >= 0) "Danach noch zu verteilen: " + ch.privat.budget.ui.moneyWhole(after)
+                                        else ch.privat.budget.ui.moneyWhole(-after) + " mehr als verteilbar",
+                                        color = if (after >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }

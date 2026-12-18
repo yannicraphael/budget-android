@@ -1,0 +1,77 @@
+package ch.privat.budget.util
+
+import ch.privat.budget.data.FixedCost
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.YearMonth
+
+class BudgetPlanTest {
+    private val m = YearMonth.of(2027, 1)
+    private val rent = FixedCost(id = 1, name = "Miete", amount = 200_000, intervalMonths = 1, categoryId = 10, sharePct = 65)
+    private val tax = FixedCost(id = 2, name = "Steuern", amount = 120_000, intervalMonths = 12, categoryId = 11)
+    private val ended = FixedCost(id = 3, name = "Kredit", amount = 50_000, intervalMonths = 1, categoryId = null, endMonth = "2026-11")
+
+    @Test
+    fun verteilbar_lohnMinusFixkostenBitcoinSparziel() {
+        val p = BudgetPlan.compute(600_000, listOf(rent, tax, ended), m, 50_000, SavingsTarget.Target(true, 10), 150_000)!!
+        // Miete mit eigenem Anteil 65 %, Steuern ein Zwölftel, abgelaufener Kredit zählt nicht
+        assertEquals(130_000 + 10_000, p.fixedTotal)
+        assertEquals(60_000, p.saving)
+        assertEquals(600_000 - 140_000 - 50_000 - 60_000, p.distributable)
+        assertEquals(p.distributable - 150_000, p.rest)
+        assertEquals(mapOf(10L to 130_000L, 11L to 10_000L), p.fixedByCategory)
+    }
+
+    @Test
+    fun ohneLohn_keinPlan() {
+        assertNull(BudgetPlan.compute(null, listOf(rent), m, 0, null, 0))
+        assertNull(BudgetPlan.compute(0, listOf(rent), m, 0, null, 0))
+    }
+
+    @Test
+    fun sparzielInFranken() {
+        val p = BudgetPlan.compute(500_000, emptyList(), m, 0, SavingsTarget.Target(false, 80_000), 0)!!
+        assertEquals(420_000, p.distributable)
+    }
+
+    @Test
+    fun offen_budgetOhneBezahlteFixkosten() {
+        // Wohnen: Budget 300 über die Miete hinaus; Miete 2000 bezahlt, dazu 100 ausgegeben -> 200 offen
+        // Lebensmittel: 650 von 600 -> überzogen zählt 0
+        val open = BudgetPlan.open(
+            mapOf(10L to 30_000L, 20L to 60_000L),
+            mapOf(10L to 210_000L, 20L to 65_000L),
+            mapOf(10L to 200_000L),
+        )
+        assertEquals(20_000, open)
+    }
+
+    @Test
+    fun vorschlag_mittlererWertAufgerundet() {
+        // Dezember mit Weihnachten fällt beim mittleren Wert von drei Monaten weg
+        val months = listOf(mapOf(1L to 50_000L, 2L to 9_000L), mapOf(1L to 120_000L), mapOf(1L to 55_550L, 2L to 11_000L))
+        val s = BudgetPlan.suggest(months, current = mapOf(3L to 20_000L), categories = listOf(1L, 2L, 3L, 4L), available = 1_000_000)
+        val byCat = s.associate { it.categoryId to it.proposed }
+        assertEquals(56_000L, byCat[1]) // 555.50 -> 560
+        assertEquals(9_000L, byCat[2])  // 0, 90, 110 -> 90
+        assertEquals(20_000L, byCat[3]) // keine Ausgaben: bisheriges Budget bleibt
+        assertTrue(4L !in byCat)
+    }
+
+    @Test
+    fun vorschlag_gekuerztWennZuWenigDa() {
+        val months = listOf(mapOf(1L to 60_000L, 2L to 40_000L))
+        val s = BudgetPlan.suggest(months, emptyMap(), listOf(1L, 2L), available = 50_000)
+        assertTrue(s.sumOf { it.proposed } <= 50_000)
+        assertEquals(30_000L, s.first { it.categoryId == 1L }.proposed)
+        assertEquals(20_000L, s.first { it.categoryId == 2L }.proposed)
+    }
+
+    @Test
+    fun vorschlag_leerOhneMonateOderGeld() {
+        assertTrue(BudgetPlan.suggest(emptyList(), emptyMap(), listOf(1L), 100_000).isEmpty())
+        assertTrue(BudgetPlan.suggest(listOf(mapOf(1L to 10_000L)), emptyMap(), listOf(1L), 0).isEmpty())
+    }
+}

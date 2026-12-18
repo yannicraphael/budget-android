@@ -41,7 +41,11 @@ object FreeToSpend {
         val salaryPending: Boolean = false,
         /** Kontostand, von dem aus gerechnet wurde */
         val balance: Long = 0,
+        /** Budgetplan: in den Budgets dieses Lohnmonats noch offen (null = keine Budgets) */
+        val budgetOpen: Long? = null,
     ) {
+        /** Was ausserhalb der Budgets frei bleibt; negativ = die Budgets übersteigen das freie Geld */
+        val beyondBudgets: Long? get() = budgetOpen?.let { free - it }
         val perDay: Long get() = if (free > 0) free / days else 0
     }
 

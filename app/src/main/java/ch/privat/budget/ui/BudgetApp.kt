@@ -68,6 +68,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     val autoBackup by vm.autoBackup.collectAsStateWithLifecycle()
     val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
+    val budgetPlan by vm.budgetPlan.collectAsStateWithLifecycle()
     val hideAmounts by vm.hideAmounts.collectAsStateWithLifecycle()
     val due by vm.due.collectAsStateWithLifecycle()
     val setupDone by vm.setupDone.collectAsStateWithLifecycle()
@@ -317,6 +318,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     occasions = occasions,
                     onOpenOccasion = { id -> navController.navigate("occasion/$id") },
                     onSaveOccasion = { o -> feedback.confirm(); vm.saveOccasion(o) },
+                    budgetPlan = budgetPlan,
                 ) {
                     navController.navigate("categories")
                 }
@@ -439,7 +441,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDuplicate = ::duplicateEntry,
                 )
             }
-            composable("categories") { CategoriesScreen(state, vm) { navController.popBackStack() } }
+            composable("categories") {
+                CategoriesScreen(
+                    state, vm, budgetPlan,
+                    onOpenFixed = { id -> navController.navigate("fixed/$id") },
+                    onOpenPlan = { navController.navigate("plan") },
+                ) { navController.popBackStack() }
+            }
             composable("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }) { navController.popBackStack() } }
             composable(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}",

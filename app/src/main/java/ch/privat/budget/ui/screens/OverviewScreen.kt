@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -682,6 +683,21 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
             Spacer(Modifier.height(4.dp))
             Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        // Budgetplan: passt, was in den Budgets noch offen ist, ins freie Geld?
+        val open = f.budgetOpen
+        val beyond = f.beyondBudgets
+        if (open != null && beyond != null) {
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(6.dp))
+            FreeLine("In Budgets noch offen", open, "")
+            if (beyond >= 0) FreeLine("Frei ausserhalb der Budgets", beyond, "")
+            else Text(
+                "Budgets übersteigen das freie Geld um " + fmt(-beyond),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(vertical = 2.dp),
+            )
         }
         if (missingDates > 0) {
             Spacer(Modifier.height(4.dp))
