@@ -28,6 +28,13 @@ class ProjectionTest {
         assertEquals(r[11].cash + 650_000, r[12].cash)
     }
 
+    @Test fun thirteenthSalaryOwnAmount() {
+        // Yannic: der 13. hat keinen PK-Abzug, ist also höher als der Monatslohn
+        val r = Projection.run(base.copy(salary13Amount = 560_000))
+        assertEquals(r[11].cash + 560_000 + 150_000, r[12].cash)
+        assertEquals(500_000L + 560_000 / 12 - 300_000, Projection.savedPerMonth(base.copy(salary13Amount = 560_000)))
+    }
+
     @Test fun btcPurchasesMoveMoneyWithoutChangingTotal() {
         val withBtc = Projection.run(base).last().total
         val without = Projection.run(base.copy(btcPerMonth = 0)).last().total

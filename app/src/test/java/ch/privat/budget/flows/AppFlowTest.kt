@@ -434,6 +434,18 @@ class AppFlowTest {
             clickIcon("Monate anzeigen")
             waitFor(Dates.month(YearMonth.now().plusMonths(1)))
             assertTrue(rule.onAllNodes(hasContentDescription("Monate ausblenden")).fetchSemanticsNodes().isNotEmpty())
+            // Verlauf mit Werten: zeigt Monat und Betrag des gewählten Punkts
+            assertTrue(rule.onAllNodes(hasContentDescription("Verlauf des Vermögens", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        }
+        step("13. Monatslohn mit eigenem Betrag") {
+            vm().setSalary(600_000, true, 22, 700_000)
+            clickIcon("Zurück")
+            click("Mein Plan")
+            waitFor("13. Lohn CHF 7'000", substring = true)
+            vm().setSalary(600_000, false, 22)
+            clickIcon("Zurück")
+            click("Sparprojektion")
+            waitFor("Pro Jahr")
         }
         step("Vermögensziel und einmalige Ausgabe in der Sparprojektion") {
             // Eingabefenster bleiben in Robolectric hängen: Werte über dieselbe Funktion wie das Fenster

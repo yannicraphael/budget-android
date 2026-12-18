@@ -56,6 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.Category
 import ch.privat.budget.data.FixedCost
@@ -566,30 +572,82 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
     )
 }
 
-/** Linie Gesamtvermögen (Nachtblau) und Bitcoin-Anteil (Gold) über 5 Jahre, dazu fein das Vermögensziel. */
+/**
+ * Linie Gesamtvermögen (Nachtblau) und Bitcoin-Anteil (Gold) über 5 Jahre, dazu fein das Vermögensziel.
+ * Yannic: Werte und Jahre fehlten. Darum Jahreslinien mit Jahreszahl, Betragslinien mit Beschriftung,
+ * und Antippen oder Wischen zeigt die Werte eines Monats (sonst die des letzten).
+ */
 @Composable
 private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList(), goal: Long? = null) {
     val navy = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val surface = MaterialTheme.colorScheme.surface
+    val hide = ch.privat.budget.ui.LocalHideAmounts.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = muted)
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(points.size) { mutableStateOf(points.lastIndex) }
+    val sel = points[selected.coerceIn(0, points.lastIndex)]
+    val base = baseline.getOrNull(selected)
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        // Werte des gewählten Monats
+        Text(
+            if (selected == 0) "Heute" else "Ende " + Dates.month(sel.month),
+            style = MaterialTheme.typography.bodySmall, color = muted,
+        )
+        Text(ch.privat.budget.ui.moneyWhole(sel.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Lohnkonto " + ch.privat.budget.ui.moneyWhole(sel.cash, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+            Text("Bitcoin " + ch.privat.budget.ui.moneyWhole(sel.btc, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+            if (base != null) Text("Wie heute " + ch.privat.budget.ui.moneyWhole(base.total, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+        }
+        Spacer(Modifier.height(12.dp))
+
         val all = points + baseline
-        val minV = minOf(0L, all.minOf { minOf(it.total, it.btc) })
-        val maxV = all.maxOf { maxOf(it.total, it.btc) }.coerceAtLeast(minV + 1)
+        val lo = minOf(0L, all.minOf { minOf(it.total, it.btc) })
+        val hi = all.maxOf { maxOf(it.total, it.btc) }.coerceAtLeast(lo + 1)
+        val step = niceStep((hi - lo) / 3)
+        val minV = Math.floorDiv(lo, step) * step
+        val maxV = maxOf(Math.floorDiv(hi + step - 1, step) * step, minV + step)
         val range = maxV - minV
-        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+        val chartText = "Verlauf des Vermögens bis " + Dates.month(points.last().month) + ". " +
+            (if (selected == 0) "Heute" else Dates.month(sel.month)) + ": " + ch.privat.budget.ui.moneyWhole(sel.total)
+        fun pick(x: Float, width: Float) {
+            val i = Math.round(x / (width / (points.size - 1))).coerceIn(0, points.lastIndex)
+            if (i != selected) selected = i
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(200.dp)
+                .semantics { contentDescription = chartText }
+                .pointerInput(points.size) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
+                .pointerInput(points.size) { detectHorizontalDragGestures { c, _ -> pick(c.position.x, size.width.toFloat()) } }
+        ) {
+            val bottom = size.height - 18.dp.toPx() // Platz für die Jahreszahlen
             val stepX = size.width / (points.size - 1)
-            fun y(v: Long) = size.height - size.height * 0.92f * (v - minV) / range - size.height * 0.04f
-            drawLine(grid, Offset(0f, y(0)), Offset(size.width, y(0)), 1.dp.toPx())
+            fun y(v: Long) = bottom - bottom * 0.9f * (v - minV) / range - bottom * 0.05f
+            // Betragslinien (Beschriftung kommt am Schluss, damit die Kurven sie nicht verdecken)
+            var v = minV
+            while (v <= maxV) {
+                drawLine(grid, Offset(0f, y(v)), Offset(size.width, y(v)), if (v == 0L) 1.dp.toPx() else 0.5.dp.toPx())
+                v += step
+            }
+            // Jahreswechsel als feine senkrechte Linie, die Jahreszahl steht mittig unter ihren Monaten
+            val bounds = listOf(0) + points.indices.filter { it > 0 && points[it].month.monthValue == 12 } +
+                listOf(points.lastIndex).filter { points[it].month.monthValue != 12 }
+            bounds.zipWithNext().forEach { (a, b) ->
+                if (points[b].month.monthValue == 12 && b < points.lastIndex) drawLine(grid, Offset(b * stepX, 0f), Offset(b * stepX, bottom), 0.5.dp.toPx())
+                val t = measurer.measure(points[b].month.year.toString(), labelStyle)
+                if ((b - a) * stepX >= t.size.width + 4.dp.toPx()) {
+                    val left = ((a + b) / 2f * stepX - t.size.width / 2f).coerceIn(0f, size.width - t.size.width)
+                    drawText(t, topLeft = Offset(left, bottom + 4.dp.toPx()))
+                }
+            }
             // Vermögensziel als feine gestrichelte Linie, nur wenn es im sichtbaren Bereich liegt
             if (goal != null && goal in minV..maxV) {
                 drawLine(
                     navy.copy(alpha = 0.45f), Offset(0f, y(goal)), Offset(size.width, y(goal)), 1.dp.toPx(),
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())),
                 )
-            }
-            for (k in 12 until points.size step 12) {
-                drawLine(grid, Offset(k * stepX, 0f), Offset(k * stepX, size.height), 1.dp.toPx())
             }
             fun line(sel: (Projection.Point) -> Long, color: Color, w: Float, pts: List<Projection.Point> = points, dashed: Boolean = false) {
                 val path = Path()
@@ -605,10 +663,24 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             if (baseline.isNotEmpty()) line({ it.total }, muted.copy(alpha = 0.7f), 1.5.dp.toPx(), baseline, dashed = true)
             line({ it.btc }, Gold, 2.dp.toPx())
             line({ it.total }, navy, 3.dp.toPx())
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            Text("Heute", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
-            Text(points.last().month.year.toString(), style = MaterialTheme.typography.bodySmall, color = muted)
+            // Gewählter Monat: senkrechte Linie und Punkte
+            val sx = selected.coerceIn(0, points.lastIndex) * stepX
+            drawLine(navy.copy(alpha = 0.35f), Offset(sx, 0f), Offset(sx, bottom), 1.dp.toPx())
+            drawCircle(surface, 6.dp.toPx(), Offset(sx, y(sel.total)))
+            drawCircle(navy, 4.5.dp.toPx(), Offset(sx, y(sel.total)))
+            drawCircle(surface, 5.dp.toPx(), Offset(sx, y(sel.btc)))
+            drawCircle(Gold, 3.5.dp.toPx(), Offset(sx, y(sel.btc)))
+            // Beschriftung der Betragslinien in ganzen Franken, keine, wenn Beträge verborgen sind
+            if (!hide) {
+                var w = minV
+                while (w <= maxV) {
+                    val t = measurer.measure(Money.formatWhole(w, withCurrency = false), labelStyle)
+                    val top = (y(w) - t.size.height - 1.dp.toPx()).let { if (it < 0f) y(w) + 1.dp.toPx() else it }
+                    drawRect(surface.copy(alpha = 0.85f), Offset(0f, top), androidx.compose.ui.geometry.Size(t.size.width + 4.dp.toPx(), t.size.height.toFloat()))
+                    drawText(t, topLeft = Offset(0f, top))
+                    w += step
+                }
+            }
         }
         // Legende: jeder Eintrag bleibt zusammen und rutscht bei wenig Platz als Ganzes auf die nächste Zeile (kein Umbruch im Wort)
         FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -617,6 +689,16 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, "wie heute", muted)
             if (goal != null && goal in minV..maxV) LegendItem({ Box(Modifier.size(width = 14.dp, height = 1.dp).background(navy.copy(alpha = 0.45f))) }, "Ziel", muted)
         }
+    }
+}
+
+/** Runder Abstand für Betragslinien (Rappen): 1, 2 oder 5 mal eine Zehnerpotenz Franken, mindestens CHF 100. */
+
+internal fun niceStep(raw: Long): Long {
+    var p = 10_000L // CHF 100
+    while (true) {
+        for (f in longArrayOf(1, 2, 5)) if (p * f >= raw) return p * f
+        p *= 10
     }
 }
 
@@ -636,10 +718,13 @@ internal fun AmountField(text: String, onChange: (String) -> Unit, label: String
 }
 
 @Composable
-internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?) -> Unit, onSetAverage: (Boolean) -> Unit) {
+internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?, Long?) -> Unit, onSetAverage: (Boolean) -> Unit) {
     var useAvg by remember { mutableStateOf(plan.useSalaryAverage) }
     var text by remember { mutableStateOf(plan.salary?.takeIf { it > 0 }?.let { Money.format(it, withCurrency = false) } ?: "") }
     var thirteenth by remember { mutableStateOf(plan.salary13) }
+    var text13 by remember { mutableStateOf(plan.salary13Amount?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val parsed13 = Money.parse(text13)
+    val ok13 = !thirteenth || text13.isBlank() || parsed13 != null
     var dayText by remember { mutableStateOf(plan.salaryDay?.toString() ?: "") }
     val parsed = Money.parse(text)
     val day = dayText.trim().toIntOrNull()?.takeIf { it in 1..31 }
@@ -658,6 +743,20 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 Row(Modifier.fillMaxWidth().clickable { thirteenth = !thirteenth }, verticalAlignment = Alignment.CenterVertically) {
                     Text("13. Monatslohn im Dezember", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
+                }
+                // Yannic: der 13. hat keinen PK-Abzug, ist also nicht einfach gleich hoch wie der Monatslohn
+                if (thirteenth) {
+                    OutlinedTextField(
+                        value = text13,
+                        onValueChange = { text13 = it },
+                        label = { Text("Betrag 13. Monatslohn") },
+                        placeholder = { Text(if (parsed != null) Money.format(parsed, withCurrency = false) else "wie Monatslohn") },
+                        singleLine = true,
+                        isError = !ok13,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        supportingText = { Text(if (!ok13) "Ungültiger Betrag" else "Leer = wie Monatslohn") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Row(Modifier.fillMaxWidth().clickable { useAvg = !useAvg }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -686,7 +785,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
             }
         },
         confirmButton = {
-            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk, onClick = { onSave(parsed, thirteenth, day); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
+            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = { onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )

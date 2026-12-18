@@ -226,6 +226,7 @@ object SettingKeys {
     const val SALARY = "salary"          // Netto-Monatslohn in Rappen
     const val SALARY_AVG = "salaryAverage" // "1" = Projektion mit Durchschnitt der letzten 3 Lohnbuchungen
     const val SALARY_13 = "salary13"     // "1" = 13. Monatslohn
+    const val SALARY_13_AMOUNT = "salary13Amount" // Betrag des 13. Monatslohns in Rappen ("" = wie der Monatslohn; ohne PK-Abzug meist mehr)
     const val SALARY_DAY = "salaryDay"   // Lohntag im Monat ("" = keine Erinnerung)
     const val SALARY_CAT = "salaryCategory" // zuletzt für den Lohn gewählte Kategorie (id)
     const val SALARY_DONE = "salaryDone" // letzter erledigter Lohnmonat "YYYY-MM"

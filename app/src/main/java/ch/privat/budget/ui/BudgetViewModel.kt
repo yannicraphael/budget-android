@@ -156,6 +156,8 @@ data class PlanState(
     /** Kategorie, in der der Lohn gebucht wird */
     val salaryCategoryId: Long? = null,
     val salary13: Boolean = false,
+    /** Betrag des 13. Monatslohns, null = wie der Monatslohn */
+    val salary13Amount: Long? = null,
     /** Lohntag für die Erinnerung (null = keine) */
     val salaryDay: Int? = null,
     val fixedCosts: List<FixedCost> = emptyList(),
@@ -211,7 +213,9 @@ data class PlanState(
     /** Lohn, mit dem die Projektion rechnet */
     val effectiveSalary: Long? get() = if (useSalaryAverage && salaryAverage != null) salaryAverage else salary
     /** Geplante Einnahmen pro Monat im Schnitt: Lohn, 13. Monatslohn und Bonus verteilt */
-    val incomePerMonth: Long get() = (effectiveSalary ?: 0).let { it + (if (salary13) it / 12 else 0) } + effectiveBonus / 12
+    val incomePerMonth: Long get() = (effectiveSalary ?: 0) + amount13 / 12 + effectiveBonus / 12
+    /** 13. Monatslohn, mit dem gerechnet wird (0 = keiner) */
+    val amount13: Long get() = if (salary13) (salary13Amount ?: effectiveSalary ?: 0) else 0
     val variable: Long get() = variableOverride ?: variableAverage ?: variableEstimate ?: 0
     /** Mindestens eine Fixkost ohne Kategorie: Gefahr der Doppelzählung */
     val fixedWithoutCategory: Boolean get() = fixedCosts.any { it.categoryId == null }
@@ -347,6 +351,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val map = settings.associate { it.key to it.value }
         val salary = map[SettingKeys.SALARY]?.toLongOrNull()
         val salary13 = map[SettingKeys.SALARY_13] == "1"
+        val salary13Amount = map[SettingKeys.SALARY_13_AMOUNT]?.toLongOrNull()?.takeIf { it > 0 }
         val override = map[SettingKeys.VARIABLE]?.toLongOrNull()
         val fixedCats = fixed.mapNotNull { it.categoryId }.toSet()
         val now = YearMonth.now()
@@ -375,7 +380,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
             .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
             // Wurde der 13. Monatslohn als Lohn gebucht, zählt im Dezember nur der halbe Betrag (sonst doppelt in der Projektion)
-            .mapValues { (m, l) -> l.sumOf { it.amount }.let { if (salary13 && m.monthValue == 12 && l.size >= 2) it / 2 else it } }
+            .mapValues { (m, l) -> l.sumOf { it.amount }.let { if (salary13 && m.monthValue == 12 && l.size >= 2) (if (salary13Amount != null) it - salary13Amount else it / 2) else it } }
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne Dezember (dort kann der 13. Monatslohn liegen)
@@ -390,7 +395,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
         val base = PlanState(
-            salary = salary, salaryCategoryId = lohnCat, salary13 = salary13, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
+            salary = salary, salaryCategoryId = lohnCat, salary13 = salary13, salary13Amount = salary13Amount, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
             variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, btcPerMonth = btcPerMonth, btcWeekly = weekly, btcWeeklyOwn = weeklyOverride != null,
             btcMonthly = btcMonthly, btcMonthlyFrom = map[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
@@ -414,13 +419,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val yPlan = YearPlan.Plan(
             salary = base.effectiveSalary ?: 0, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = base.variable, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
-            budgets = budgetMap,
+            budgets = budgetMap, salary13Amount = salary13Amount,
         )
         val monthRest = YearPlan.rest(yPlan, now, now.atDay(1), now.atEndOfMonth(), today, yBookings)
         val input = Projection.Input(
             start = now, cash = st.balance + upcomingNotPlanned(st, fixed, lohnCat, now), btcValue = st.btcValue ?: st.btcInvested,
             restCash = monthRest.cash, restBtc = monthRest.btc,
-            salary = base.effectiveSalary ?: 0, salary13 = salary13, fixedPerMonth = fixedPerMonth,
+            salary = base.effectiveSalary ?: 0, salary13 = salary13, salary13Amount = salary13Amount, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.ownPerMonth to it } },
             fixedCosts = fixed,
@@ -464,10 +469,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** day = Lohntag für die Erinnerung (null = keine Erinnerung) */
-    fun setSalary(rappen: Long?, thirteenth: Boolean, day: Int?) {
+    fun setSalary(rappen: Long?, thirteenth: Boolean, day: Int?, amount13: Long? = null) {
         viewModelScope.launch {
             db.settings().put(Setting(SettingKeys.SALARY, (rappen ?: 0).toString()))
             db.settings().put(Setting(SettingKeys.SALARY_13, if (thirteenth) "1" else "0"))
+            db.settings().put(Setting(SettingKeys.SALARY_13_AMOUNT, amount13?.takeIf { thirteenth && it > 0 }?.toString() ?: ""))
             val old = db.settings().all().firstOrNull { it.key == SettingKeys.SALARY_DAY }?.value?.toIntOrNull()
             db.settings().put(Setting(SettingKeys.SALARY_DAY, day?.toString() ?: ""))
             if (day != null && day != old) {
