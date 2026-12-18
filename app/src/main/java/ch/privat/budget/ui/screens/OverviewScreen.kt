@@ -164,6 +164,9 @@ fun OverviewScreen(
                 when {
                     free.salaryPending && salaryDue != null ->
                         HeaderWarning("Lohn noch nicht gebucht") { onEditDue(salaryDue) }
+                    // Yannic 18.12.2026: nie ein Minusbetrag als frei, stattdessen die Lücke zu den Rücklagen
+                    free.shortfall > 0 ->
+                        HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + " unter deinen Rücklagen") { showFreeDetails = true }
                     fixedWithoutDate > 0 ->
                         HeaderWarning(if (fixedWithoutDate == 1) "1 Fixkost ohne Termin" else "$fixedWithoutDate Fixkosten ohne Termin", onOpenPlan)
                 }
@@ -660,18 +663,22 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Rechnung schliessen", onClick = onClose).padding(16.dp)) {
         FreeLine("Kontostand heute", kotlin.math.abs(f.balance), if (f.balance >= 0) "" else "-")
-        // Erspartes von früher bleibt unangetastet (Yannic 18.12.2026)
-        if (f.carryOver != 0L) FreeLine("Erspartes von früher", kotlin.math.abs(f.carryOver), if (f.carryOver > 0) "-" else "+")
         if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
         if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
         if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
         if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
-        if (f.target > 0) FreeLine("Sparziel noch offen", f.target)
         if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
+        if (f.shortfall > 0) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Unter deinen Rücklagen: " + fmt(f.shortfall),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (f.salaryPending) {
             Spacer(Modifier.height(4.dp))
             Text("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet.", style = MaterialTheme.typography.bodySmall, color = muted)
-        } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.target == 0L) {
+        } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0) {
             Spacer(Modifier.height(4.dp))
             Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
         }
