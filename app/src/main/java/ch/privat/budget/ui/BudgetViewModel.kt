@@ -1182,7 +1182,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val btcSaved = if (st.btcStandingActive && btcMonthly != null && btcFrom != null)
                 ch.privat.budget.util.BtcStanding.transfers(btcFrom, day, now).count { !it.isBefore(start) } * btcMonthly
             else inPeriod.filter { it.type == EntryType.BTC }.sumOf { -it.signed }
-            val target = st.savingsTarget?.let { t ->
+            val target = ch.privat.budget.util.SavingsTarget.parse(set[SettingKeys.SAVE_TARGET])?.let { t ->
                 if (t.percent) inPeriod.sumOf { it.savingsIncome } * t.value / 100 else t.value
             } ?: 0L
             ch.privat.budget.util.FreeToSpend.compute(
