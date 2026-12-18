@@ -68,15 +68,6 @@ import ch.privat.budget.util.Money
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Zeitraum-Filter in den Buchungen. */
-private enum class Period(val label: String) { ALL("Alle Zeit"), MONTH("Dieser Monat"), THREE("Letzte 3 Monate"), YEAR("Dieses Jahr") }
-
-/** Art-Filter in den Buchungen. */
-private enum class TypeFilter(val label: String, val type: String?) {
-    ALL("Alle", null), EXPENSE("Ausgaben", ch.privat.budget.data.BookingKind.EXPENSE),
-    INCOME("Einnahmen", ch.privat.budget.data.BookingKind.INCOME), BTC("Bitcoin", EntryType.BTC),
-}
-
 /** Prüft, ob eine Buchung zum Suchtext passt (Titel, Notiz oder Betrag). */
 internal fun matchesQuery(e: Entry, query: String): Boolean {
     val q = query.trim().lowercase()
@@ -101,10 +92,10 @@ fun BookingsScreen(
     // Aus der App-Verknüpfung «Suchen»
     androidx.compose.runtime.LaunchedEffect(startSearch) { if (startSearch) { searchOpen = true; onSearchStarted() } }
     var query by rememberSaveable { mutableStateOf("") }
-    var typeFilter by rememberSaveable { mutableStateOf(TypeFilter.ALL) }
-    var categoryFilter by rememberSaveable { mutableStateOf<Long?>(null) }
-    var period by rememberSaveable { mutableStateOf(Period.ALL) }
-    val filterActive = query.isNotBlank() || typeFilter != TypeFilter.ALL || categoryFilter != null || period != Period.ALL
+    var filter by rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(BookingFilter()) }
+    var filterSheet by rememberSaveable { mutableStateOf(false) }
+    // Suche und Filter gelten immer über alle Monate (Yannic, 18.12.2026); die Monatsansicht gibt es nur ohne Suche
+    val filterActive = searchOpen
     val today = LocalDate.now()
     val todayDay = today.toEpochDay()
     val thisMonth = YearMonth.from(today)
@@ -126,17 +117,28 @@ fun BookingsScreen(
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
     val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
 
+    // Suchergebnisse über alle Monate
+    val results: List<Entry> = if (searchOpen) state.entries.filter { filter.matches(it) && matchesQuery(it, query) } else emptyList()
+    val resultSum = results.sumOf { it.signed }
+    val resultLabel = when (filter.type) {
+        TypeFilter.EXPENSE -> "Ausgaben"
+        TypeFilter.INCOME -> "Einnahmen"
+        TypeFilter.BTC -> "Bitcoin netto gekauft"
+        TypeFilter.ALL -> "Summe"
+    }
+    val resultValue = if (filter.type == TypeFilter.EXPENSE || filter.type == TypeFilter.BTC) -resultSum else resultSum
+
     // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
     TabScaffold(header = {
         TabHeader(
-            title = "Buchungen",
+            title = if (searchOpen) "Suchen" else "Buchungen",
             collapsed = collapsed && !filterActive,
             onSwipe = if (filterActive) null else goMonth,
             actions = {
                 if (state.entries.isNotEmpty()) IconButton(onClick = {
                     if (searchOpen) {
                         // Beim Schliessen alle Filter zurücksetzen, damit nichts unbemerkt ausgeblendet bleibt
-                        query = ""; typeFilter = TypeFilter.ALL; categoryFilter = null; period = Period.ALL
+                        query = ""; filter = BookingFilter()
                     }
                     searchOpen = !searchOpen
                 }) {
@@ -163,7 +165,15 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 }
             },
         ) {
-            if (!filterActive) {
+            if (searchOpen) {
+                Spacer(Modifier.height(6.dp))
+                Text((if (results.size == 1) "1 Buchung" else "${results.size} Buchungen") + " · " + resultLabel, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                Spacer(Modifier.height(4.dp))
+                HeaderAmount(
+                    (if (filter.type == TypeFilter.ALL && resultValue > 0) "+" else "") + ch.privat.budget.ui.amountText(hide, resultValue),
+                    resultValue, style = MaterialTheme.typography.displaySmall, color = Color.White,
+                )
+            } else {
                 val inc = inMonth.filter { it.type != EntryType.BTC && it.signed > 0 }.sumOf { it.signed }
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.signed }
                 Spacer(Modifier.height(6.dp))
@@ -185,33 +195,18 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 )
                 return@TabScaffold
             }
-            if (searchOpen) SearchBar(
-                state, query, { query = it }, typeFilter, { typeFilter = it; categoryFilter = null },
-                categoryFilter, { categoryFilter = it }, period, { period = it },
+            if (searchOpen) {
+                SearchField(query) { query = it }
+                ActiveFilterChips(state, filter, today, { filter = it }, { filterSheet = true })
+            }
+            if (filterSheet) BookingFilterSheet(
+                state, filter, today, countFor = { f -> state.entries.count { f.matches(it) && matchesQuery(it, query) } },
+                onApply = { filter = it; filterSheet = false }, onDismiss = { filterSheet = false },
             )
 
             val shown: List<Entry>
-            if (filterActive) {
-                val from: LocalDate? = when (period) {
-                    Period.ALL -> null
-                    Period.MONTH -> today.withDayOfMonth(1)
-                    Period.THREE -> today.withDayOfMonth(1).minusMonths(2)
-                    Period.YEAR -> today.withDayOfYear(1)
-                }
-                shown = state.entries.filter { e ->
-                    (typeFilter.type == null || e.type == typeFilter.type) &&
-                        (categoryFilter == null || e.categoryId == categoryFilter) &&
-                        (from == null || e.date >= from.toEpochDay()) &&
-                        matchesQuery(e, query)
-                }
-                val sum = shown.sumOf { it.signed }
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        (if (shown.size == 1) "1 Treffer" else "${shown.size} Treffer") + ", Summe " + (if (sum > 0) "+" else "") + ch.privat.budget.ui.money(sum),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { query = ""; typeFilter = TypeFilter.ALL; categoryFilter = null; period = Period.ALL }) { Text("Zurücksetzen") }
-                }
+            if (searchOpen) {
+                shown = results
                 if (shown.isEmpty()) {
                     EmptyState(title = "Nichts gefunden", text = "Ändere den Suchtext oder die Filter.")
                     return@TabScaffold
@@ -219,6 +214,9 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             } else {
                 shown = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
             }
+            // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
+            val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC }
+                .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.signed } } else emptyMap()
             val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
             val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
@@ -247,9 +245,13 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     // Bei der Suche über alle Monate: Monatstrenner, damit man sieht, wann etwas war (Audit 2)
                     val ym = YearMonth.from(LocalDate.ofEpochDay(day))
                     if (searchOpen && ym != lastMonth) item(key = "m$ym") {
-                        Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 0.dp))
+                        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                            val ms = monthSums[ym] ?: 0L
+                            if (ms != 0L) Text((if (ms > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(ms), withCurrency = false),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
                     }
                     lastMonth = ym
                     item(key = "d$day") {
@@ -277,68 +279,18 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
     }
 }
 
-/** Suchfeld und Filter (hinter der Lupe). */
+/** Suchfeld (hinter der Lupe). Die Filter stehen im Filter-Blatt, gesetzte als Chips darunter. */
 @Composable
-private fun SearchBar(
-    state: UiState, query: String, onQuery: (String) -> Unit, typeFilter: TypeFilter, onType: (TypeFilter) -> Unit,
-    categoryFilter: Long?, onCategory: (Long?) -> Unit, period: Period, onPeriod: (Period) -> Unit,
-) {
+private fun SearchField(query: String, onQuery: (String) -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onQuery,
-        placeholder = { Text("Suchen: Text, Notiz oder Betrag") },
+        placeholder = { Text("Notiz, Kategorie oder Betrag") },
         singleLine = true,
         leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
     )
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TypeFilter.entries.forEach { t ->
-            FilterChip(
-                selected = typeFilter == t,
-                onClick = { onType(t) },
-                label = { Text(t.label) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-            )
-        }
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val cats = state.categories.filter { typeFilter.type == null || it.kind == typeFilter.type }
-        var catMenu by remember { mutableStateOf(false) }
-        if (typeFilter != TypeFilter.BTC) Column {
-            FilterChip(
-                selected = categoryFilter != null,
-                onClick = { catMenu = true },
-                label = {
-                    Text(
-                        state.categories.firstOrNull { it.id == categoryFilter }?.name ?: "Kategorie",
-                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 180.dp),
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-            )
-            DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {
-                DropdownMenuItem(text = { Text("Alle Kategorien") }, onClick = { onCategory(null); catMenu = false })
-                cats.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { onCategory(c.id); catMenu = false }) }
-            }
-        }
-        var periodMenu by remember { mutableStateOf(false) }
-        Column {
-            FilterChip(
-                selected = period != Period.ALL,
-                onClick = { periodMenu = true },
-                label = { Text(period.label) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-            )
-            DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
-                Period.entries.forEach { p -> DropdownMenuItem(text = { Text(p.label) }, onClick = { onPeriod(p); periodMenu = false }) }
-            }
-        }
-    }
 }
 
 /** Feiner gestrichelter Rahmen (vorerfasste Buchungen). */
