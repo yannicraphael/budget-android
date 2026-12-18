@@ -339,8 +339,8 @@ class AppFlowTest {
         step("Suche findet Notiz") {
             tab("Buchungen")
             clickIcon("Suchen und filtern")
-            type("Suchen", "Testnotiz")
-            waitFor("1 Treffer", substring = true)
+            type("Notiz, Kategorie", "Testnotiz")
+            waitFor("1 Buchung", substring = true)
             clickIcon("Suche schliessen")
         }
         step("Notiz-Vorschlag ab drei Nutzungen übernimmt Kategorie") {

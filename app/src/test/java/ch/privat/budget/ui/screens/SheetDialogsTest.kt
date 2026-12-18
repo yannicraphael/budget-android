@@ -69,6 +69,10 @@ class SheetDialogsTest {
         // Planen und Anlässe (Erweiterungen E3–E5)
         d("Vermögensziel") { WealthGoalSheet(10_000_000, {}, {}) },
         d("Einmalige Ausgabe") { OneOffSheet(plan.copy(scenarioOneOff = 500_000, scenarioOneOffMonth = java.time.YearMonth.now().plusMonths(2)), {}, { _, _ -> }) },
+        // Filter in den Buchungen (Audit 18.12.2026)
+        d("0 Buchungen anzeigen") {
+            BookingFilterSheet(ch.privat.budget.ui.UiState(allCategories = listOf(cat)), BookingFilter(), java.time.LocalDate.of(2026, 12, 18), { 0 }, {}, {})
+        },
         d("Neuer Anlass") { OccasionSheet(null, {}, {}) },
         d("Anlass") {
             OccasionSheet(ch.privat.budget.util.Occasions.Occasion(1, "Sardinien", java.time.LocalDate.of(2027, 7, 5), java.time.LocalDate.of(2027, 7, 19), 250_000), {}, {}, {})
