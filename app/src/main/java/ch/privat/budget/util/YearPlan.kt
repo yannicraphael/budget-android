@@ -130,7 +130,7 @@ object YearPlan {
         return Rest(
             incomeItems = income,
             fixedItems = fixedRest,
-            variable = if (plan.budgets.isNotEmpty()) budgetRest(plan.budgets, from, to, today, bookings)
+            variable = if (plan.budgets.isNotEmpty()) budgetRest(plan.budgets, from, to, today, bookings, fixedPaidByCategory(items, today))
                 else (plan.variable - spent).coerceAtLeast(0),
             btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
         )
@@ -150,13 +150,24 @@ object YearPlan {
         return (exp.sumOf { it.amount } - paid).coerceAtLeast(0)
     }
 
-    /** Was in den Budgets bis heute noch übrig ist, pro Kategorie mindestens 0 (überzogenes Budget zählt 0). */
-    fun budgetRest(budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>): Long {
+    /**
+     * Was in den Budgets bis heute noch übrig ist, pro Kategorie mindestens 0 (überzogenes Budget zählt 0).
+     * Ein Budget in einer Kategorie mit Fixkosten gilt nur für das, was darüber hinausgeht ([fixedPaid], Budgetplan 18.12.2026).
+     */
+    fun budgetRest(
+        budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>,
+        fixedPaid: Map<Long, Long> = emptyMap(),
+    ): Long {
         val t = today.toEpochDay()
-        val spent = bookings.filter { !it.income && !it.btc && it.date <= t && it.date in from.toEpochDay()..to.toEpochDay() }
+        val spent: Map<Long?, Long> = bookings.filter { !it.income && !it.btc && it.date <= t && it.date in from.toEpochDay()..to.toEpochDay() }
             .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
-        return budgets.entries.sumOf { (cat, b) -> (b - (spent[cat] ?: 0)).coerceAtLeast(0) }
+        return BudgetPlan.open(budgets, spent, fixedPaid)
     }
+
+    /** Bezahlte Fixkosten (Datum bis heute) pro Kategorie, mit dem gebuchten Betrag */
+    fun fixedPaidByCategory(items: List<FixedMonth.Item>, today: LocalDate): Map<Long, Long> =
+        items.filter { it.status == FixedMonth.Status.PAID && it.cost.categoryId != null && (it.date == null || !it.date.isAfter(today)) }
+            .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
 
     data class Balance(val cash: Long, val total: Long)
 

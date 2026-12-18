@@ -195,7 +195,8 @@ class AppFlowTest {
             runCatching { click(monthName) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
             clickIcon("Zurück")
             click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); clickIcon("Zurück")
-            runCatching { click("Budgets festlegen"); rule.waitForIdle(); scanLayout(prefix + "Kategorien"); clickIcon("Zurück") }
+            tab("Monat")
+            runCatching { click(if (exists("Budgets festlegen")) "Budgets festlegen" else "Bearbeiten"); waitFor("Kategorien und Budgets"); scanLayout(prefix + "Kategorien"); clickIcon("Zurück") }
             tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout(prefix + "Einstellungen")
             scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             rule.waitForIdle()
@@ -485,6 +486,24 @@ class AppFlowTest {
             waitFor("Ausgegeben CHF 40.00")
             clickIcon("Zurück")
             waitFor("Anlässe")
+        }
+        step("Budgetplan zeigt verteilbares Geld, Fixkosten und warnt bei zu viel") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            tab("Monat")
+            click("Bearbeiten")
+            waitFor("Noch zu verteilen")
+            waitFor("Verteilbar")
+            // Fixkost in der Kategorie: das Budget gilt für alles darüber
+            waitFor("Fixkosten CHF 380 / Mt.")
+            click("Fixkosten (1) ˅")
+            waitFor("Krankenkasse")
+            clickIcon("Zurück")
+            // Mehr verteilen, als da ist: Monat warnt (blockiert aber nichts)
+            val misc = vm().state.value.allCategories.first { it.name == "Diverses" }
+            vm().saveCategory(misc.id, misc.name, misc.kind, 1_000_000)
+            waitFor("mehr verteilt als verfügbar", substring = true)
+            vm().saveCategory(misc.id, misc.name, misc.kind, null)
+            waitGone("mehr verteilt als verfügbar", substring = true)
         }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit

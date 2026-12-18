@@ -1,0 +1,112 @@
+package ch.privat.budget.util
+
+import ch.privat.budget.data.FixedCost
+import java.time.YearMonth
+
+/**
+ * Budgetplan (Yannic, 18.12.2026): Budgets sollen nicht frei gewählt werden, sondern aus dem Geld kommen,
+ * das nach Fixkosten, Bitcoin-Sparplan und Monats-Sparziel übrig bleibt («verteilbar»).
+ * Fixkosten stehen im Plan mit ihrem eigenen Anteil, auf den Monat umgerechnet (jährliche Steuern = ein Zwölftel).
+ * Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.
+ * 13. Monatslohn und Bonus zählen nicht: sie kommen nicht jeden Monat.
+ */
+object BudgetPlan {
+    data class Fixed(val id: Long, val name: String, val perMonth: Long, val categoryId: Long?)
+
+    data class Plan(
+        /** Monatslohn aus Mein Plan */
+        val salary: Long,
+        val fixed: List<Fixed>,
+        val btc: Long,
+        /** Monats-Sparziel in Rappen (bei einer Quote: Anteil vom Monatslohn) */
+        val saving: Long,
+        /** Summe aller Budgets pro Monat (Jahresbudgets mit einem Zwölftel) */
+        val budgets: Long,
+    ) {
+        val fixedTotal: Long get() = fixed.sumOf { it.perMonth }
+        val distributable: Long get() = salary - fixedTotal - btc - saving
+        /** Noch nicht auf Budgets verteilt; negativ = mehr verteilt, als da ist */
+        val rest: Long get() = distributable - budgets
+        val fixedByCategory: Map<Long, Long> get() = fixed.filter { it.categoryId != null }
+            .groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.perMonth } }
+    }
+
+    fun compute(
+        salary: Long?,
+        fixed: List<FixedCost>,
+        month: YearMonth,
+        btcPerMonth: Long,
+        target: SavingsTarget.Target?,
+        budgetsPerMonth: Long,
+    ): Plan? {
+        val s = salary?.takeIf { it > 0 } ?: return null
+        val items = fixed.filter { it.activeIn(month) }
+            .map { Fixed(it.id, it.name, it.ownPerMonth, it.categoryId) }
+            .filter { it.perMonth > 0 }
+            .sortedByDescending { it.perMonth }
+        val saving = when {
+            target == null -> 0
+            target.percent -> s * target.value / 100
+            else -> target.value
+        }
+        return Plan(s, items, btcPerMonth.coerceAtLeast(0), saving, budgetsPerMonth)
+    }
+
+    /**
+     * Was in den Budgets noch offen ist: pro Kategorie Budget minus Ausgaben, die nicht zu einer bezahlten Fixkost gehören,
+     * mindestens 0 (überzogenes Budget zählt 0).
+     */
+    fun open(budgets: Map<Long, Long>, spent: Map<Long?, Long>, fixedPaid: Map<Long, Long>): Long =
+        budgets.entries.sumOf { (cat, b) -> (b - beyondFixed(spent[cat] ?: 0, fixedPaid[cat] ?: 0)).coerceAtLeast(0) }
+
+    /** Ausgaben einer Kategorie ohne die bezahlten Fixkosten darin */
+    fun beyondFixed(spent: Long, fixedPaid: Long): Long = (spent - fixedPaid).coerceAtLeast(0)
+
+    /** [proposed] = 0: Budget entfernen */
+    data class Suggestion(val categoryId: Long, val current: Long?, val proposed: Long)
+
+    /**
+     * Vorschlag für Monatsbudgets: pro Kategorie der mittlere Wert der letzten abgeschlossenen Monate
+     * (Ausgaben ohne Fixkosten; bei drei Monaten der mittlere, damit ein Ausreisser wie Weihnachten nicht zählt),
+     * auf 10 Franken aufgerundet. Reicht das verteilbare Geld nicht, wird alles im gleichen Verhältnis gekürzt.
+     * Kategorien ohne Ausgaben behalten ihr bisheriges Monatsbudget. Jahresbudgets bleiben, wie sie sind.
+     * Ausnahme [withFixed]: Kategorien mit Fixkosten, in denen nichts darüber hinaus ausgegeben wurde. Ihr Budget deckte
+     * wohl die Fixkosten selbst (z. B. «Wohnen» = Miete) und zählte sonst doppelt: Vorschlag 0 = Budget entfernen.
+     */
+    fun suggest(
+        months: List<Map<Long, Long>>,
+        current: Map<Long, Long>,
+        categories: Collection<Long>,
+        available: Long,
+        withFixed: Set<Long> = emptySet(),
+    ): List<Suggestion> {
+        if (months.isEmpty() || available <= 0) return emptyList()
+        val all = categories.associateWith { c ->
+            val m = median(months.map { it[c] ?: 0 })
+            when {
+                m > 0 -> roundUp(m)
+                c in withFixed -> if (current[c] != null) 0L else -1L
+                else -> current[c] ?: -1L
+            }
+        }.filterValues { it >= 0 }
+        val base = all.filterValues { it > 0 }
+        val remove = all.filterValues { it == 0L }
+        val sum = base.values.sum()
+        val scaled = if (sum <= available) base else base.mapValues { (_, v) ->
+            (v.toDouble() * available / sum).toLong() / STEP * STEP
+        }.filterValues { it > 0 }
+        return (scaled + remove).map { (c, v) -> Suggestion(c, current[c], v) }.sortedByDescending { it.proposed }
+    }
+
+    /** 10 Franken */
+    private const val STEP = 1_000L
+
+    private fun roundUp(v: Long): Long = (v + STEP - 1) / STEP * STEP
+
+    internal fun median(values: List<Long>): Long {
+        if (values.isEmpty()) return 0
+        val s = values.sorted()
+        val n = s.size
+        return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2
+    }
+}

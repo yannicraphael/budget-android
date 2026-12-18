@@ -85,6 +85,8 @@ fun SavingsScreen(
     occasions: List<ch.privat.budget.util.Occasions.Occasion> = emptyList(),
     onOpenOccasion: (Long) -> Unit = {},
     onSaveOccasion: (ch.privat.budget.util.Occasions.Occasion) -> Unit = {},
+    /** Budgetplan: verteilbares Geld pro Monat (null = kein Lohn in Mein Plan) */
+    budgetPlan: ch.privat.budget.util.BudgetPlan.Plan? = null,
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
@@ -128,6 +130,9 @@ fun SavingsScreen(
         .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum - (fixedByCat[id] ?: 0)) }
         .filter { it.third > 0 }
         .sortedByDescending { it.third }
+    // Budgetplan: ein Monatsbudget in einer Kategorie mit Fixkosten gilt für das, was über die Fixkosten hinausgeht
+    fun budgetSpent(c: ch.privat.budget.data.Category): Long =
+        ch.privat.budget.util.BudgetPlan.beyondFixed(spentByCategory[c.id] ?: 0, fixedByCat[c.id] ?: 0)
 
     if (section == SavingsSection.MONTH) {
         // Monatswahl
@@ -232,7 +237,7 @@ fun SavingsScreen(
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text("Noch keine Budgets", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Monats- oder Jahresbudget pro Kategorie",
+                        budgetPlan?.let { ch.privat.budget.ui.moneyWhole(it.distributable) + " pro Monat verteilbar" } ?: "Monats- oder Jahresbudget pro Kategorie",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -244,12 +249,22 @@ fun SavingsScreen(
         if (monthBudgets.isNotEmpty()) {
             budgetHeader("Monatsbudgets", true)
             budgetCard {
+                // Budgetplan: mehr verteilt, als nach Fixkosten, Bitcoin und Sparziel da ist
+                if (budgetPlan != null && budgetPlan.rest < 0) {
+                    Text(
+                        ch.privat.budget.ui.moneyWhole(-budgetPlan.rest) + " mehr verteilt als verfügbar",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onEditCategories).padding(horizontal = 20.dp, vertical = 10.dp),
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
                 if (monthBudgets.size > 1) {
-                    BudgetRow("Alle Monatsbudgets", monthBudgets.sumOf { spentByCategory[it.id] ?: 0 }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed)
+                    BudgetRow("Alle Monatsbudgets", monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 monthBudgets.forEach { c ->
-                    BudgetRow(c.name, spentByCategory[c.id] ?: 0, budgetOf(c), elapsed = monthElapsed) { onOpenCategory(c.id) }
+                    BudgetRow(c.name, budgetSpent(c), budgetOf(c), elapsed = monthElapsed) { onOpenCategory(c.id) }
                 }
             }
         }
