@@ -47,13 +47,13 @@ class SheetDialogsTest {
         d("Neue Fixkost") {
             FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _, _ -> }, {}) },
+        d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _ -> }, {}) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
         d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _ -> }, {}) },
         d("Übrige Ausgaben") { VariableDialog(plan, {}, {}) },
         // Alle übrigen Eingabefenster (Brief Audit 2, Schritt 2)
-        d("Für «Ferien» zurücklegen") { GoalMoveDialog(goal, true, java.time.YearMonth.of(2026, 12), {}, {}) },
+        d("Für «Ferien» zurücklegen") { GoalMoveDialog(goal, true, java.time.YearMonth.of(2026, 12), onDismiss = {}, onSave = {}) },
         d("Für «Ferien» aufs Sparkonto") { GoalMoveDialog(goal, true, java.time.YearMonth.of(2026, 12), savingsMode = true, onDismiss = {}, onSave = {}) },
         d("Sparkonto einrichten") { SavingsSetupSheet(120_000, {}, { _, _ -> }) },
         d("Sparkonto abgleichen") { SavingsBalanceSheet(500_000, {}, {}) },
