@@ -12,7 +12,8 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY sortOrder, id")
     fun observeAll(): Flow<List<Account>>
 
-    @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY sortOrder, id LIMIT 1")
+    // Lohnkonto zuerst, nie das Sparkonto
+    @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY (type = 'SAVINGS'), sortOrder, id LIMIT 1")
     suspend fun first(): Account?
 
     @Query("SELECT * FROM accounts ORDER BY id")
@@ -26,6 +27,36 @@ interface AccountDao {
 
     @Query("UPDATE accounts SET openingBalance = :rappen WHERE id = :id")
     suspend fun setOpeningBalance(id: Long, rappen: Long)
+
+    @Insert
+    suspend fun insert(a: Account): Long
+}
+
+@Dao
+interface TransferDao {
+    @Query("SELECT * FROM transfers ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<Transfer>>
+
+    @Query("SELECT * FROM transfers ORDER BY id")
+    suspend fun all(): List<Transfer>
+
+    @Query("SELECT * FROM transfers WHERE id = :id")
+    suspend fun get(id: Long): Transfer?
+
+    @Insert
+    suspend fun insert(t: Transfer): Long
+
+    @Update
+    suspend fun update(t: Transfer)
+
+    @Query("DELETE FROM transfers WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Insert
+    suspend fun insertAll(items: List<Transfer>)
+
+    @Query("DELETE FROM transfers")
+    suspend fun deleteAll()
 }
 
 @Dao

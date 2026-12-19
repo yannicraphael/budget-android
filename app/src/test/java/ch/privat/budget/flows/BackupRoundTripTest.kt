@@ -52,6 +52,8 @@ class BackupRoundTripTest {
         source.settings().insertAll(listOf(Setting("salary", "520000"), Setting("savingsTarget", "pct:20")))
         source.goals().insert(SavingsGoal(name = "Ferien", target = 300_000, saved = 120_000, targetMonth = "2027-07"))
         source.favorites().insert(Favorite(kind = BookingKind.EXPENSE, categoryId = food.id, amount = 450, note = "Kaffee"))
+        val savingsId = source.accounts().insert(ch.privat.budget.data.Account(name = "Sparkonto", type = ch.privat.budget.data.AccountType.SAVINGS, openingBalance = 1_000_000, sortOrder = 1))
+        source.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = account.id, toAccountId = savingsId, amount = 50_000, date = 20_004, note = "Ferien"))
 
         val first = Backup.export(source, "test")
         source.close()

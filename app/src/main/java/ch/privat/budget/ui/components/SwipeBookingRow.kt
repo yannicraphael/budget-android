@@ -38,7 +38,7 @@ fun SwipeBookingRow(
     onClick: () -> Unit,
 ) {
     val feedback = rememberFeedback()
-    val canDuplicate = e.type != EntryType.BTC
+    val canDuplicate = e.type != EntryType.BTC && e.type != EntryType.TRANSFER
     val state = rememberSwipeToDismissBoxState()
     LaunchedEffect(state.currentValue) {
         when (state.currentValue) {

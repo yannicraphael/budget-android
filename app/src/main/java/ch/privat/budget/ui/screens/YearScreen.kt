@@ -112,17 +112,24 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
     val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d. MMM", Locale("de", "CH"))
     fun balanceLines(m: YearPlan.Month): List<Pair<String, List<Pair<String, Long>>>> {
         val ahead = balances[m.month]?.let {
-            "Voraussichtlich am " + pay.end(m.month).format(dayFmt) to listOf("Lohnkonto" to it.cash, "Vermögen mit Bitcoin" to it.total)
+            "Voraussichtlich am " + pay.end(m.month).format(dayFmt) to listOfNotNull("Lohnkonto" to it.cash, ("Sparkonto" to state.savingsBalance).takeIf { state.savings != null }, "Vermögen mit Bitcoin" to it.total + state.savingsBalance)
         }
         return when (m.kind) {
             YearPlan.Kind.PAST -> {
                 val endDay = pay.end(m.month)
                 val end = endDay.toEpochDay()
                 if (state.entries.none { it.date <= end }) emptyList()
-                else listOf("Stand am " + endDay.format(dayFmt) to listOf("Lohnkonto" to opening + state.entries.filter { it.date <= end }.sumOf { it.signed }))
+                else listOf("Stand am " + endDay.format(dayFmt) to listOfNotNull(
+                    "Lohnkonto" to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
+                    state.savings?.let { s -> "Sparkonto" to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
+                ))
             }
             YearPlan.Kind.CURRENT -> listOfNotNull(
-                "Stand heute" to listOfNotNull("Lohnkonto" to state.bankBalance, ("Bitpanda" to state.btcAppRest).takeIf { it.second > 0 }),
+                "Stand heute" to listOfNotNull(
+                    "Lohnkonto" to state.bankBalance,
+                    ("Sparkonto" to state.savingsBalance).takeIf { state.savings != null },
+                    ("Bitpanda" to state.btcAppRest).takeIf { it.second > 0 },
+                ),
                 ahead,
             )
             YearPlan.Kind.FUTURE -> listOfNotNull(ahead)

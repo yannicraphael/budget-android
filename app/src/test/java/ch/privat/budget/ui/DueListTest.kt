@@ -62,6 +62,18 @@ class DueListTest {
         dueDay = 22, nextDue = LocalDate.of(2026, 11, 22).toEpochDay(), endMonth = end, standingOrder = standingOrder,
     )
 
+    @Test fun thirteenthSalaryInChosenMonth() {
+        // Yannic 19.12.2026: Monat des 13. wählbar, z. B. November
+        val set = salary + (SettingKeys.SALARY_13 to "1") + (SettingKeys.SALARY_13_MONTH to "11") + (SettingKeys.SALARY_DONE to "2026-11") + (SettingKeys.SALARY13_DONE to "2025")
+        assertTrue(run(LocalDate.of(2026, 10, 30), settings = set).open.none { it.kind == DueKind.SALARY13 })
+        // 22. Nov. 2026 = Sonntag -> Freitag 20.
+        val s = run(LocalDate.of(2026, 11, 20), settings = set).open.single { it.kind == DueKind.SALARY13 }
+        assertEquals(LocalDate.of(2026, 11, 20), s.date)
+        // Verpasst: im Januar noch da, im Februar nicht mehr
+        assertTrue(run(LocalDate.of(2027, 1, 5), settings = set).open.any { it.kind == DueKind.SALARY13 })
+        assertTrue(run(LocalDate.of(2027, 2, 5), settings = set).open.none { it.kind == DueKind.SALARY13 })
+    }
+
     @Test fun standingOrderOnWeekendIsDueFridayBefore() {
         val now = LocalDate.of(2026, 11, 20)
         val so = run(now, settings = emptyMap(), fixed = listOf(rent(true))).open.single()

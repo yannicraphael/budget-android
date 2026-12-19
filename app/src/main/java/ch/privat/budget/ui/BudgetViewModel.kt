@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.asStateFlow
 import ch.privat.budget.data.Account
+import ch.privat.budget.data.AccountType
 import ch.privat.budget.data.Booking
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.BtcPurchase
@@ -41,6 +42,8 @@ object EntryType {
     const val EXPENSE = BookingKind.EXPENSE
     const val INCOME = BookingKind.INCOME
     const val BTC = "BTC"
+    /** Übertrag zwischen Lohn- und Sparkonto (weder Einnahme noch Ausgabe) */
+    const val TRANSFER = "TRANSFER"
 }
 
 /** Eine Zeile in der Buchungsliste: normale Buchung oder Bitcoin-Kauf */
@@ -55,8 +58,11 @@ data class Entry(
     val categoryId: Long? = null,
     /** Bitcoin-Verkauf (F12): Geld kommt aufs Konto, Bitcoin geht weg */
     val sale: Boolean = false,
+    /** Übertrag vom Sparkonto aufs Lohnkonto (kommt aufs Lohnkonto) */
+    val incoming: Boolean = false,
 ) {
-    val signed: Long get() = if (type == EntryType.INCOME || sale) amount else -amount
+    val signed: Long get() = if (type == EntryType.INCOME || sale || incoming) amount else -amount
+    val isTransfer: Boolean get() = type == EntryType.TRANSFER
     /** Bitcoin-Menge mit Vorzeichen (Kauf +, Verkauf -) */
     val signedSats: Long get() = if (sale) -sats else sats
     val isBtcBuy: Boolean get() = type == EntryType.BTC && !sale
@@ -114,10 +120,20 @@ data class UiState(
     val lastBtcAmount: Long? = null,
     val btcOpening: BtcPurchase? = null,
     val price: PriceState = PriceState(),
+    /** Sparkonto (Yannic 19.12.2026), null = noch nicht eingerichtet */
+    val savings: Account? = null,
+    /** Stand des Sparkontos per heute */
+    val savingsBalance: Long = 0,
+    /** Überträge zwischen Lohn- und Sparkonto, aus Sicht des Lohnkontos (neueste zuerst) */
+    val transfers: List<Entry> = emptyList(),
+    /** Buchungen, Bitcoin und Überträge des Lohnkontos für die Listen (Kontoauszug); Rechnungen nutzen [entries] */
+    val ledger: List<Entry> = emptyList(),
 ) {
     /** Wert des Bitcoin-Bestands in Rappen, null wenn noch nie ein Kurs geladen wurde */
     val btcValue: Long? get() = price.price?.let { Btc.valueRappen(btcSats, it.rappenPerBtc) }
-    val netWorth: Long get() = balance + (btcValue ?: btcInvested)
+    val netWorth: Long get() = balance + savingsBalance + (btcValue ?: btcInvested)
+    /** Alles Geld auf den Konten (Lohn- und Sparkonto) */
+    val cashTotal: Long get() = balance + savingsBalance
     /** Lohnkonto wie auf der Bank: ohne das Geld, das schon in der Kauf-App liegt (zählt aber zum Vermögen) */
     val bankBalance: Long get() = balance - btcAppRest
 }
@@ -196,6 +212,8 @@ data class PlanState(
     /** Durchschnitt der gebuchten Boni pro Jahr (letzte bis 3 Jahre), null = noch keiner gebucht */
     val bonusAverage: Long? = null,
     val bonusMonth: Int = 4,
+    /** Monat des 13. Monatslohns (1–12, Standard Dezember) */
+    val month13: Int = 12,
     /** Sparziel pro Monat (B46), null = keins */
     val savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
     /** Vermögensziel (E3) in Rappen, null = keins */
@@ -282,15 +300,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         db.bookings().observeAll(),
         db.categories().observeAllIncludingHidden(),
         db.btc().observeAll(),
-        combine(priceState, db.settings().observeAll()) { p, s -> p to s.associate { it.key to it.value } },
+        combine(priceState, db.settings().observeAll(), db.transfers().observeAll()) { p, s, t -> Triple(p, s.associate { it.key to it.value }, t) },
     ) { accounts, bookings, rawCategories, btc, priceAndSettings ->
-        val (price, settingsMap) = priceAndSettings
+        val (price, settingsMap, rawTransfers) = priceAndSettings
         // Kategorien immer alphabetisch (Yannics Wunsch), Umlaute richtig einsortiert
         val collator = java.text.Collator.getInstance(java.util.Locale.GERMAN)
         val categories = rawCategories.sortedWith(
             compareBy<ch.privat.budget.data.Category>({ it.kind }, { it.archived }).thenComparator { a, b -> collator.compare(a.name, b.name) }
         )
-        val account = accounts.firstOrNull()
+        val account = accounts.firstOrNull { it.type != AccountType.SAVINGS } ?: accounts.firstOrNull()
+        val savings = accounts.firstOrNull { it.type == AccountType.SAVINGS && it.id != account?.id }
         val own = bookings.filter { it.accountId == account?.id }
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
         val entries = buildEntries(own, ownBtc)
@@ -313,12 +332,24 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount) },
         )
         val inMonth = entries.filter { pay.of(it.date) == month }
+        // Überträge Lohnkonto <-> Sparkonto, aus Sicht des Lohnkontos
+        val transfers = if (account == null || savings == null) emptyList() else
+            rawTransfers.filter { (it.fromAccountId == account.id && it.toAccountId == savings.id) || (it.fromAccountId == savings.id && it.toAccountId == account.id) }
+                .map { t ->
+                    val toSavings = t.toAccountId == savings.id
+                    Entry(t.id, EntryType.TRANSFER, t.amount, t.date, if (toSavings) "Aufs Sparkonto" else "Vom Sparkonto", t.note, incoming = !toSavings)
+                }
+        val ledger = (entries + transfers).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
         UiState(
             loaded = true,
             account = account,
             // Kontostand per heute: in die Zukunft erfasste Buchungen (z. B. Steuerzahlung per Monatsende) zählen erst an ihrem Datum
-            balance = (account?.openingBalance ?: 0) + entries.filter { it.date <= todayEpoch }.sumOf { it.signed },
-            upcoming = entries.filter { it.date > todayEpoch }.sumOf { it.signed },
+            balance = (account?.openingBalance ?: 0) + ledger.filter { it.date <= todayEpoch }.sumOf { it.signed },
+            upcoming = ledger.filter { it.date > todayEpoch }.sumOf { it.signed },
+            savings = savings,
+            savingsBalance = if (savings == null) 0 else savings.openingBalance - transfers.filter { it.date <= todayEpoch }.sumOf { it.signed },
+            transfers = transfers,
+            ledger = ledger,
             thisMonth = MonthSummary(
                 income = inMonth.sumOf { it.savingsIncome },
                 expenses = inMonth.sumOf { it.savingsExpense },
@@ -343,6 +374,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
+    /**
+     * Sparziele. Mit Sparkonto (Yannic 19.12.2026) kommt «schon zurückgelegt» immer vom Stand des Sparkontos,
+     * der Reihe nach verteilt (frühester Termin zuerst); ohne Sparkonto wie bisher von Hand reserviert.
+     */
+    val goals: StateFlow<List<ch.privat.budget.data.SavingsGoal>> = combine(db.goals().observeAll(), state) { g, st ->
+        if (st.savings != null) ch.privat.budget.util.SavingsAccount.allocate(g, st.savingsBalance) else g
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     // ---------- Sparprojektion ----------
 
     val plan: StateFlow<PlanState> = combine(
@@ -354,6 +393,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val salary = map[SettingKeys.SALARY]?.toLongOrNull()
         val salary13 = map[SettingKeys.SALARY_13] == "1"
         val salary13Amount = map[SettingKeys.SALARY_13_AMOUNT]?.toLongOrNull()?.takeIf { it > 0 }
+        val month13 = map[SettingKeys.SALARY_13_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 12
         val override = map[SettingKeys.VARIABLE]?.toLongOrNull()
         val now = YearMonth.now()
         val today = LocalDate.now()
@@ -381,17 +421,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val lohnCat = salaryCategoryId(map, st.allCategories)
         val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
             .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
-            // Wurde der 13. Monatslohn als Lohn gebucht, zählt im Dezember nur der halbe Betrag (sonst doppelt in der Projektion)
-            .mapValues { (m, l) -> l.sumOf { it.amount }.let { if (salary13 && m.monthValue == 12 && l.size >= 2) (if (salary13Amount != null) it - salary13Amount else it / 2) else it } }
+            // Wurde der 13. Monatslohn als Lohn gebucht, zählt in seinem Monat nur der halbe Betrag (sonst doppelt in der Projektion)
+            .mapValues { (m, l) -> l.sumOf { it.amount }.let { if (salary13 && m.monthValue == month13 && l.size >= 2) (if (salary13Amount != null) it - salary13Amount else it / 2) else it } }
             .toSortedMap().values.toList().takeLast(3)
             .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
-        // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne Dezember (dort kann der 13. Monatslohn liegen)
+        // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne den Monat des 13. Monatslohns (der kann dort gebucht sein)
         val bonusCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name.startsWith("Bonus") }?.id
             ?.takeIf { it != lohnCat }
         val bonusAverage = if (bonusCat == null) null else st.entries
             .filter { it.type == EntryType.INCOME && it.categoryId == bonusCat }
             .map { LocalDate.ofEpochDay(it.date) to it.amount }
-            .filter { (d, _) -> d.monthValue != 12 }
+            .filter { (d, _) -> !salary13 || d.monthValue != month13 }
             .groupBy({ it.first.year }, { it.second })
             .mapValues { (_, l) -> l.sum() }
             .toSortedMap().values.toList().takeLast(3)
@@ -409,6 +449,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             bonusOverride = map[SettingKeys.BONUS]?.toLongOrNull(),
             bonusAverage = bonusAverage,
             bonusMonth = map[SettingKeys.BONUS_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 4,
+            month13 = month13,
             savingsTarget = ch.privat.budget.util.SavingsTarget.parse(map[SettingKeys.SAVE_TARGET]),
             wealthGoal = map[SettingKeys.WEALTH_GOAL]?.toLongOrNull()?.takeIf { it > 0 },
             // Eine einmalige Ausgabe in einem vergangenen Monat gilt nicht mehr
@@ -421,17 +462,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val yPlan = YearPlan.Plan(
             salary = base.effectiveSalary ?: 0, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = base.variable, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
-            budgets = budgetMap, salary13Amount = salary13Amount, bonusCategoryId = bonusCat,
+            budgets = budgetMap, salary13Amount = salary13Amount, bonusCategoryId = bonusCat, month13 = month13,
         )
         val monthRest = YearPlan.rest(yPlan, now, now.atDay(1), now.atEndOfMonth(), today, yBookings)
         val input = Projection.Input(
-            start = now, cash = st.balance + upcomingNotPlanned(st, fixed, lohnCat, now), btcValue = st.btcValue ?: st.btcInvested,
+            start = now, cash = st.cashTotal + upcomingNotPlanned(st, fixed, lohnCat, now), btcValue = st.btcValue ?: st.btcInvested,
             restCash = monthRest.cash, restBtc = monthRest.btc,
             salary = base.effectiveSalary ?: 0, salary13 = salary13, salary13Amount = salary13Amount, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.ownPerMonth to it } },
             fixedCosts = fixed,
-            bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
+            bonus = base.effectiveBonus, bonusMonth = base.bonusMonth, month13 = month13,
             btcSats = st.btcSats, btcPriceNow = base.btcPriceNow,
         )
         val scenario = input.copy(
@@ -471,20 +512,29 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** day = Lohntag für die Erinnerung (null = keine Erinnerung) */
-    fun setSalary(rappen: Long?, thirteenth: Boolean, day: Int?, amount13: Long? = null) {
+    fun setSalary(rappen: Long?, thirteenth: Boolean, day: Int?, amount13: Long? = null, month13: Int = 12) {
         viewModelScope.launch {
+            val all = db.settings().all()
+            val oldMonth13 = all.firstOrNull { it.key == SettingKeys.SALARY_13_MONTH }?.value?.toIntOrNull() ?: 12
             db.settings().put(Setting(SettingKeys.SALARY, (rappen ?: 0).toString()))
             db.settings().put(Setting(SettingKeys.SALARY_13, if (thirteenth) "1" else "0"))
             db.settings().put(Setting(SettingKeys.SALARY_13_AMOUNT, amount13?.takeIf { thirteenth && it > 0 }?.toString() ?: ""))
-            val old = db.settings().all().firstOrNull { it.key == SettingKeys.SALARY_DAY }?.value?.toIntOrNull()
+            db.settings().put(Setting(SettingKeys.SALARY_13_MONTH, month13.coerceIn(1, 12).toString()))
+            val old = all.firstOrNull { it.key == SettingKeys.SALARY_DAY }?.value?.toIntOrNull()
             db.settings().put(Setting(SettingKeys.SALARY_DAY, day?.toString() ?: ""))
+            if (day != null && month13 != oldMonth13 && day == old) {
+                // Neuer Monat für den 13.: liegt er dieses Jahr schon zurück, nicht rückwirkend erinnern
+                val passed = !Recurring.salaryDate(YearMonth.of(LocalDate.now().year, month13.coerceIn(1, 12)), day).isAfter(LocalDate.now())
+                db.settings().put(Setting(SettingKeys.SALARY13_DONE, (if (passed) LocalDate.now().year else LocalDate.now().year - 1).toString()))
+            }
             if (day != null && day != old) {
                 // Lohn dieses Monats schon vorbei? Dann ist er vermutlich schon erfasst: erst ab nächstem Monat erinnern.
                 val month = YearMonth.now()
                 val passed = !Recurring.salaryDate(month, day).isAfter(LocalDate.now())
                 // Erinnern erst ab dem nächsten Lohn, nicht rückwirkend
                 db.settings().put(Setting(SettingKeys.SALARY_DONE, (if (passed) month else month.minusMonths(1)).toString()))
-                val done13 = if (passed && month.monthValue == 12) month.year else month.year - 1
+                val m13 = month13.coerceIn(1, 12)
+                val done13 = if (!Recurring.salaryDate(YearMonth.of(month.year, m13), day).isAfter(LocalDate.now())) month.year else month.year - 1
                 db.settings().put(Setting(SettingKeys.SALARY13_DONE, done13.toString()))
             }
         }
@@ -544,7 +594,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         .map { l -> l.associate { it.key to it.value } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    val due: StateFlow<List<DueItem>> = combine(settingsMap, db.fixedCosts().observeAll(), state, today, db.goals().observeAll()) { set, fixed, st, now, goalList ->
+    val due: StateFlow<List<DueItem>> = combine(settingsMap, db.fixedCosts().observeAll(), state, today, goals) { set, fixed, st, now, goalList ->
         // Berechnung in DueList (F19, mit Tests); hier nur noch: Erkanntes abhaken (F9)
         val r = DueList.compute(set, fixed, st.entries, st.allCategories, st.lastBtcAmount, goalList, now)
         if (r.matched.isNotEmpty()) viewModelScope.launch { r.matched.forEach { handleDue(it, book = false) } }
@@ -579,6 +629,19 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         })
                     }
                     val a = amount ?: item.amount
+                    if (book && a > 0 && state.value.savings != null) {
+                        // Mit Sparkonto: Übertrag vom Lohnkonto, das Ziel füllt sich über den Kontostand
+                        val name = db.goals().get(id)?.name ?: ""
+                        val tid = insertTransfer(toSavings = true, amount = a, date = LocalDate.now(), note = name) ?: return@launch
+                        _snack.value = Snack(
+                            ch.privat.budget.util.Money.format(a) + " aufs Sparkonto übertragen",
+                            undo = {
+                                db.transfers().delete(tid)
+                                db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
+                            },
+                        )
+                        return@launch
+                    }
                     if (book && a > 0) {
                         val old = db.goals().get(id) ?: return@launch
                         db.goals().update(old.copy(saved = old.saved + a))
@@ -934,6 +997,76 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.accounts().setOpeningBalance(acc.id, rappen) }
     }
 
+    // ---------- Sparkonto (Yannic 19.12.2026) ----------
+
+    /**
+     * Sparkonto einrichten mit dem heutigen Stand laut Bank. moveReserves = bisherige Sparziel-Rücklagen
+     * (lagen auf dem Lohnkonto) heute als Übertrag aufs Sparkonto buchen.
+     */
+    fun setupSavings(balance: Long, moveReserves: Boolean) {
+        viewModelScope.launch {
+            if (state.value.savings != null) return@launch
+            val lohn = accountId() ?: return@launch
+            val reserves = db.goals().all().sumOf { it.saved.coerceAtLeast(0) }
+            // Stand laut Bank vor dem Übertrag; die Rücklagen kommen mit dem Übertrag dazu
+            val move = if (moveReserves) reserves else 0L
+            val id = db.accounts().insert(
+                Account(name = "Sparkonto", type = AccountType.SAVINGS, openingBalance = balance, sortOrder = 1)
+            )
+            if (move > 0) db.transfers().insert(
+                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = "Rücklagen Sparziele")
+            )
+            _snack.value = Snack("Sparkonto eingerichtet")
+        }
+    }
+
+    /** Stand des Sparkontos abgleichen: heutigen Stand laut Bank eingeben, die App passt den Startsaldo an */
+    fun setSavingsBalance(balanceToday: Long) {
+        val st = state.value
+        val acc = st.savings ?: return
+        viewModelScope.launch { db.accounts().setOpeningBalance(acc.id, acc.openingBalance + (balanceToday - st.savingsBalance)) }
+    }
+
+    private suspend fun insertTransfer(toSavings: Boolean, amount: Long, date: LocalDate, note: String): Long? {
+        val st = state.value
+        val lohn = st.account?.id ?: return null
+        val spar = st.savings?.id ?: return null
+        if (amount <= 0) return null
+        return db.transfers().insert(
+            ch.privat.budget.data.Transfer(
+                fromAccountId = if (toSavings) lohn else spar, toAccountId = if (toSavings) spar else lohn,
+                amount = amount, date = date.toEpochDay(), note = note.trim(),
+            )
+        )
+    }
+
+    suspend fun loadTransfer(id: Long): ch.privat.budget.data.Transfer? = db.transfers().get(id)
+
+    /** Übertrag zwischen Lohn- und Sparkonto erfassen oder ändern (toSavings = vom Lohnkonto aufs Sparkonto) */
+    fun saveTransfer(id: Long?, toSavings: Boolean, amount: Long, date: LocalDate, note: String) {
+        viewModelScope.launch {
+            if (id == null) { insertTransfer(toSavings, amount, date, note); return@launch }
+            val st = state.value
+            val lohn = st.account?.id ?: return@launch
+            val spar = st.savings?.id ?: return@launch
+            val old = db.transfers().get(id) ?: return@launch
+            db.transfers().update(
+                old.copy(
+                    fromAccountId = if (toSavings) lohn else spar, toAccountId = if (toSavings) spar else lohn,
+                    amount = amount, date = date.toEpochDay(), note = note.trim(),
+                )
+            )
+        }
+    }
+
+    fun deleteTransfer(id: Long) {
+        viewModelScope.launch {
+            val old = db.transfers().get(id) ?: return@launch
+            db.transfers().delete(id)
+            _snack.value = Snack("Übertrag gelöscht", undo = { db.transfers().insert(old) })
+        }
+    }
+
     suspend fun loadBooking(id: Long): Booking? = db.bookings().get(id)
     suspend fun loadBtc(id: Long): BtcPurchase? = db.btc().get(id)
 
@@ -1115,9 +1248,6 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    val goals: StateFlow<List<ch.privat.budget.data.SavingsGoal>> = db.goals().observeAll()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     fun saveGoal(id: Long?, name: String, target: Long, saved: Long, month: YearMonth?) {
         viewModelScope.launch {
             val n = name.trim()
@@ -1127,7 +1257,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.goals().insert(ch.privat.budget.data.SavingsGoal(name = n, target = target, saved = saved.coerceAtLeast(0), targetMonth = month?.toString(), sortOrder = order))
             } else {
                 val old = db.goals().get(id) ?: return@launch
-                db.goals().update(old.copy(name = n, target = target, saved = saved.coerceAtLeast(0), targetMonth = month?.toString()))
+                // Mit Sparkonto kommt «zurückgelegt» vom Konto: der gespeicherte Wert bleibt unberührt
+                val keep = if (state.value.savings != null) old.saved else saved.coerceAtLeast(0)
+                db.goals().update(old.copy(name = n, target = target, saved = keep, targetMonth = month?.toString()))
             }
         }
     }
@@ -1136,6 +1268,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun addToGoal(id: Long, delta: Long) {
         viewModelScope.launch {
             val old = db.goals().get(id) ?: return@launch
+            if (state.value.savings != null) {
+                // Mit Sparkonto: Einzahlen/Entnehmen ist ein Übertrag zwischen Lohn- und Sparkonto
+                if (delta == 0L) return@launch
+                val tid = insertTransfer(toSavings = delta > 0, amount = kotlin.math.abs(delta), date = LocalDate.now(), note = old.name) ?: return@launch
+                _snack.value = Snack(
+                    ch.privat.budget.util.Money.format(kotlin.math.abs(delta)) + if (delta > 0) " aufs Sparkonto übertragen" else " aufs Lohnkonto übertragen",
+                    undo = { db.transfers().delete(tid) },
+                )
+                return@launch
+            }
             val after = (old.saved + delta).coerceAtLeast(0)
             db.goals().update(old.copy(saved = after))
             trackSetAside(after - old.saved)
@@ -1202,7 +1344,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val inPeriod = st.entries.filter { it.date in st.pay.start(period).toEpochDay()..now.toEpochDay() }
             val btcBought = inPeriod.filter { it.isBtcBuy }.sumOf { it.amount }
             val btcAside = if (st.btcStandingActive) maxOf(btcBought, set[SettingKeys.BTC_MONTHLY]?.toLongOrNull() ?: 0) else btcBought
-            val setAside = btcAside + (set[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0)
+            // Überträge aufs Sparkonto in diesem Lohnmonat (minus Rückzüge) zählen als weggelegt, auch vorerfasste
+            val toSavings = st.transfers.filter { st.pay.of(it.date) == period }.sumOf { -it.signed }
+            val setAside = btcAside + (set[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0) + toSavings
             val saveTarget = ch.privat.budget.util.SavingsTarget.check(
                 ch.privat.budget.util.SavingsTarget.parse(set[SettingKeys.SAVE_TARGET]), inPeriod.sumOf { it.savingsIncome }, setAside,
             )?.target ?: 0
@@ -1212,8 +1356,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 btcWeekday = if (st.btcStandingActive) null else set[SettingKeys.BTC_WEEKDAY]?.toIntOrNull(),
                 btcDone = set[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
                 btcAmount = set[SettingKeys.BTC_WEEKLY]?.toLongOrNull() ?: st.lastBtcAmount,
-                reserved = goals.sumOf { it.saved },
-                planned = st.entries.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
+                // Mit Sparkonto liegen die Rücklagen dort, nicht auf dem Lohnkonto (Yannic 19.12.2026)
+                reserved = if (st.savings != null) 0 else goals.sumOf { it.saved },
+                planned = st.ledger.filter { it.signed < 0 && it.date > now.toEpochDay() }.map { LocalDate.ofEpochDay(it.date) to -it.signed },
                 refundDue = refundDue(st, fixed, now),
                 salaryOpen = salaryOpen,
                 saveTarget = saveTarget, setAside = setAside,

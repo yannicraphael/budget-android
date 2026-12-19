@@ -57,6 +57,8 @@ fun GoalsSection(
     onDelete: (Long) -> Unit,
     // Laufender Lohnmonat: vom 1. bis zum Lohn zählt noch der Vormonat, sonst wäre der Monatsbetrag zu hoch
     period: YearMonth = YearMonth.now(),
+    /** Sparkonto vorhanden: «zurückgelegt» kommt vom Kontostand, Einzahlen/Entnehmen sind Überträge */
+    savingsMode: Boolean = false,
 ) {
     var editing by remember { mutableStateOf<SavingsGoal?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -89,6 +91,7 @@ fun GoalsSection(
 
     if (creating || editing != null) {
         GoalDialog(
+            savingsMode = savingsMode,
             current = editing,
             onDismiss = { creating = false; editing = null },
             onSave = onSave,
@@ -96,7 +99,7 @@ fun GoalsSection(
         )
     }
     moving?.let { (g, isIn) ->
-        GoalMoveDialog(g, isIn, period, onDismiss = { moving = null }) { onAdd(g.id, if (isIn) it else -it) }
+        GoalMoveDialog(g, isIn, period, savingsMode = savingsMode, onDismiss = { moving = null }) { onAdd(g.id, if (isIn) it else -it) }
     }
 }
 
@@ -151,6 +154,7 @@ internal fun GoalDialog(
     onDismiss: () -> Unit,
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
     onDelete: (Long) -> Unit,
+    savingsMode: Boolean = false,
 ) {
     var name by remember { mutableStateOf(current?.name ?: "") }
     var targetText by remember { mutableStateOf(current?.let { Money.format(it.target, withCurrency = false) } ?: "") }
@@ -174,12 +178,15 @@ internal fun GoalDialog(
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = savedText, onValueChange = { savedText = it }, label = { Text("Schon zurückgelegt (freiwillig)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(), isError = saved == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                )
+                // Mit Sparkonto kommt «zurückgelegt» vom Kontostand (Yannic 19.12.2026)
+                if (!savingsMode) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = savedText, onValueChange = { savedText = it }, label = { Text("Schon zurückgelegt (freiwillig)") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(), isError = saved == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("Bis wann? (freiwillig)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val m = month
@@ -212,12 +219,21 @@ internal fun GoalDialog(
 }
 
 @Composable
-internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, savingsMode: Boolean = false, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var text by remember { mutableStateOf("") }
     val amount = Money.parse(text)?.takeIf { it > 0 && (isIn || it <= g.saved) }
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (isIn) "Für «${g.name}» zurücklegen" else "Aus «${g.name}» entnehmen") },
+        title = {
+            Text(
+                when {
+                    savingsMode && isIn -> "Für «${g.name}» aufs Sparkonto"
+                    savingsMode -> "Aus «${g.name}» aufs Lohnkonto"
+                    isIn -> "Für «${g.name}» zurücklegen"
+                    else -> "Aus «${g.name}» entnehmen"
+                }
+            )
+        },
         text = {
             Column {
                 OutlinedTextField(

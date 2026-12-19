@@ -30,10 +30,15 @@ import ch.privat.budget.util.Btc
 @Composable
 fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, markUpcoming: Boolean = false, onClick: () -> Unit) {
     val hide = LocalHideAmounts.current
-    val income = e.type == EntryType.INCOME || e.sale
+    val income = e.type == EntryType.INCOME || e.sale || e.incoming
     val btc = e.type == EntryType.BTC
     val cat = e.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
-    val icon = if (btc) CategoryIcons.of("bitcoin")!! else CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
+    val icon = when {
+        btc -> CategoryIcons.of("bitcoin")!!
+        // Übertrag Lohnkonto <-> Sparkonto
+        e.type == EntryType.TRANSFER -> CategoryIcons.of("piggy") ?: CategoryIcons.forCategory("Sparen", null)
+        else -> CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
+    }
     val note = e.note.trim()
     val title = note.ifEmpty { e.title }
     val sub = listOfNotNull(

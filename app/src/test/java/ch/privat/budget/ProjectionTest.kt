@@ -28,6 +28,13 @@ class ProjectionTest {
         assertEquals(r[11].cash + 650_000, r[12].cash)
     }
 
+    @Test fun thirteenthSalaryInChosenMonth() {
+        // Yannic 19.12.2026: Monat wählbar, z. B. November; Dezember dann ohne 13.
+        val r = Projection.run(base.copy(month13 = 11))
+        assertEquals(r[10].cash + 650_000, r[11].cash) // November 2027
+        assertEquals(r[11].cash + 150_000, r[12].cash) // Dezember 2027
+    }
+
     @Test fun thirteenthSalaryOwnAmount() {
         // Yannic: der 13. hat keinen PK-Abzug, ist also höher als der Monatslohn
         val r = Projection.run(base.copy(salary13Amount = 560_000))

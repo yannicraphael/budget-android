@@ -37,6 +37,8 @@ object YearPlan {
         val salary13Amount: Long? = null,
         /** Kategorie «Bonus…» (oft «Bonus & 13. Monatslohn»): ein vorerfasster Bonus bzw. 13. ersetzt den geplanten */
         val bonusCategoryId: Long? = null,
+        /** Monat des 13. Monatslohns, 1 = Januar … 12 = Dezember */
+        val month13: Int = 12,
     )
 
     enum class Kind { PAST, CURRENT, FUTURE }
@@ -97,7 +99,7 @@ object YearPlan {
 
     private fun plannedIncome(plan: Plan, m: YearMonth): List<Pair<String, Long>> = listOfNotNull(
         ("Lohn" to plan.salary).takeIf { it.second > 0 },
-        ("13. Monatslohn" to (plan.salary13Amount ?: plan.salary)).takeIf { plan.salary13 && m.monthValue == 12 && it.second > 0 },
+        ("13. Monatslohn" to (plan.salary13Amount ?: plan.salary)).takeIf { plan.salary13 && m.monthValue == plan.month13 && it.second > 0 },
         ("Bonus" to plan.bonus).takeIf { m.monthValue == plan.bonusMonth && it.second > 0 },
     )
 

@@ -87,6 +87,9 @@ fun SavingsScreen(
     onSaveOccasion: (ch.privat.budget.util.Occasions.Occasion) -> Unit = {},
     /** Budgetplan: verteilbares Geld pro Monat (null = kein Lohn in Mein Plan) */
     budgetPlan: ch.privat.budget.util.BudgetPlan.Plan? = null,
+    /** Sparkonto (Yannic 19.12.2026) */
+    onOpenSavingsAccount: () -> Unit = {},
+    onSetupSavings: (Long, Boolean) -> Unit = { _, _ -> },
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
@@ -371,10 +374,16 @@ fun SavingsScreen(
         Spacer(Modifier.height(12.dp))
         BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
         SectionLabel("Verlauf")
-        val worth = remember(state.entries, state.btcOpening, state.account, monthPrices) { netWorthByMonth(state, monthPrices) }
+        val worth = remember(state.entries, state.btcOpening, state.account, state.savings, monthPrices) { netWorthByMonth(state, monthPrices) }
         ChartCard { NetWorthLine(worth) }
 
-        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod)
+        // Sparkonto (Yannic 19.12.2026): die Sparziele zeigen seinen Stand als «zurückgelegt»
+        var setupSavings by remember { mutableStateOf(false) }
+        SectionLabel("Sparkonto")
+        AppCard { SavingsAccountRow(state, onOpen = onOpenSavingsAccount, onSetup = { setupSavings = true }) }
+        if (setupSavings) SavingsSetupSheet(goals.sumOf { it.saved.coerceAtLeast(0) }, onDismiss = { setupSavings = false }, onSave = onSetupSavings)
+
+        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod, savingsMode = state.savings != null)
 
         // Planen (F14): Plan bearbeiten, Jahr ansehen, 5 Jahre vorausschauen
         SectionLabel("Planen")
@@ -441,7 +450,8 @@ private fun lastMonths(state: UiState, n: Int): List<MonthBar> {
 
 /** Gesamtvermögen am Monatsende für alle Monate, für die ein Bitcoin-Kurs gespeichert ist */
 private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<Pair<YearMonth, Long>> {
-    val opening = state.account?.openingBalance ?: 0
+    // Überträge zwischen Lohn- und Sparkonto ändern das Vermögen nicht: Startsaldi beider Konten + Buchungen
+    val opening = (state.account?.openingBalance ?: 0) + (state.savings?.openingBalance ?: 0)
     val openingBtc = state.btcOpening
     return prices.keys.sorted().map { m ->
         val end = m.atEndOfMonth().toEpochDay()
@@ -529,20 +539,22 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
 /** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, nur wenn beides positiv ist. */
 @Composable
 private fun WealthSplit(state: UiState) {
-    val cash = state.balance
-    val btc = state.btcValue ?: return
-    if (cash <= 0 || btc <= 0) return
-    val total = cash + btc
-    val btcPct = ((btc * 100.0 / total) + 0.5).toInt().coerceIn(0, 100)
     val brand = ch.privat.budget.ui.theme.Brand.colors
+    // Lohnkonto, Sparkonto (falls eingerichtet) und Bitcoin; nur positive Teile, mindestens zwei
+    val parts = listOfNotNull(
+        Triple(if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", state.balance, brand.onHeader),
+        state.savings?.let { Triple("Sparkonto", state.savingsBalance, brand.onHeaderMuted) },
+        state.btcValue?.let { Triple("Bitcoin", it, brand.accent) },
+    ).filter { it.second > 0 }
+    if (parts.size < 2) return
+    val total = parts.sumOf { it.second }
+    val pcts = parts.map { ((it.second * 100.0 / total) + 0.5).toInt().coerceIn(0, 100) }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-            Box(Modifier.weight((total - btc).toFloat().coerceAtLeast(1f)).fillMaxHeight().background(brand.onHeader))
-            Box(Modifier.weight(btc.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(brand.accent))
+            parts.forEach { (_, a, c) -> Box(Modifier.weight(a.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(c)) }
         }
         Spacer(Modifier.height(10.dp))
-        SplitRow(brand.onHeader, if (state.btcAppRest > 0) "Lohnkonto + Bitpanda" else state.account?.name ?: "Lohnkonto", cash, 100 - btcPct)
-        SplitRow(brand.accent, "Bitcoin", btc, btcPct)
+        parts.forEachIndexed { i, (label, a, c) -> SplitRow(c, label, a, pcts[i]) }
     }
 }
 

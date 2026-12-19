@@ -142,7 +142,7 @@ fun ProjectionScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        HeroStat("Lohnkonto", end.cash)
+                        HeroStat(if (state.savings != null) "Konten" else "Lohnkonto", end.cash)
                         HeroStat("Bitcoin", end.btc, end.sats?.takeIf { it > 0 }?.let { "≈ " + ch.privat.budget.util.Btc.formatShort(it) + " BTC" })
                     }
                 }
@@ -150,7 +150,7 @@ fun ProjectionScreen(
 
             if (plan.ready) {
                 SectionLabel("Verlauf")
-                AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal) }
+                AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null) "Konten" else "Lohnkonto") }
 
                 SectionLabel("Vermögensziel")
                 AppCard { WealthGoalCard(plan, onSetGoal) }
@@ -390,8 +390,8 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
                     if (invalid) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Text("In welchem Monat?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (1..11).forEach { m ->
-                            FilterChip(selected = month == m, onClick = { month = m }, label = { Text(monthName(m).take(3)) })
+                        (1..12).forEach { m ->
+                            FilterChip(selected = month == m, onClick = { month = m }, label = { Text(monthName(m).take(3), softWrap = false) })
                         }
                     }
                 }
@@ -578,7 +578,7 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
  * und Antippen oder Wischen zeigt die Werte eines Monats (sonst die des letzten).
  */
 @Composable
-private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList(), goal: Long? = null) {
+private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList(), goal: Long? = null, cashLabel: String = "Lohnkonto") {
     val navy = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -597,7 +597,7 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
         )
         Text(ch.privat.budget.ui.moneyWhole(sel.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Lohnkonto " + ch.privat.budget.ui.moneyWhole(sel.cash, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+            Text(cashLabel + " " + ch.privat.budget.ui.moneyWhole(sel.cash, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
             Text("Bitcoin " + ch.privat.budget.ui.moneyWhole(sel.btc, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
             if (base != null) Text("Wie heute " + ch.privat.budget.ui.moneyWhole(base.total, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
         }
@@ -718,11 +718,14 @@ internal fun AmountField(text: String, onChange: (String) -> Unit, label: String
 }
 
 @Composable
-internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?, Long?) -> Unit, onSetAverage: (Boolean) -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?, Long?, Int) -> Unit, onSetAverage: (Boolean) -> Unit) {
     var useAvg by remember { mutableStateOf(plan.useSalaryAverage) }
     var text by remember { mutableStateOf(plan.salary?.takeIf { it > 0 }?.let { Money.format(it, withCurrency = false) } ?: "") }
     var thirteenth by remember { mutableStateOf(plan.salary13) }
     var text13 by remember { mutableStateOf(plan.salary13Amount?.let { Money.format(it, withCurrency = false) } ?: "") }
+    // Yannic 19.12.2026: Monat des 13. wählbar wie beim Bonus
+    var month13 by remember { mutableStateOf(plan.month13) }
     val parsed13 = Money.parse(text13)
     val ok13 = !thirteenth || text13.isBlank() || parsed13 != null
     var dayText by remember { mutableStateOf(plan.salaryDay?.toString() ?: "") }
@@ -741,7 +744,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 Spacer(Modifier.height(12.dp))
                 AmountField(text, { text = it }, "Betrag in CHF")
                 Row(Modifier.fillMaxWidth().clickable { thirteenth = !thirteenth }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("13. Monatslohn im Dezember", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text("13. Monatslohn", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                 }
                 // Yannic: der 13. hat keinen PK-Abzug, ist also nicht einfach gleich hoch wie der Monatslohn
@@ -757,6 +760,13 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                         supportingText = { Text(if (!ok13) "Ungültiger Betrag" else "Leer = wie Monatslohn") },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Text("In welchem Monat?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..12).forEach { m ->
+                            FilterChip(selected = month13 == m, onClick = { month13 = m }, label = { Text(monthName(m).take(3), softWrap = false) })
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
                 Row(Modifier.fillMaxWidth().clickable { useAvg = !useAvg }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -785,7 +795,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
             }
         },
         confirmButton = {
-            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = { onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
+            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = { onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null, month13); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )

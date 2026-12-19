@@ -139,9 +139,19 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     }
 
     fun openNew(btc: Boolean = false) = navController.navigate(if (btc) "edit?newBtc=true" else "edit")
-    fun deleteEntry(e: Entry) = if (e.type == EntryType.BTC) vm.deleteBtc(e.id) else vm.deleteBooking(e.id)
-    fun duplicateEntry(e: Entry) { if (e.type != EntryType.BTC) vm.duplicateBooking(e.id) }
-    fun openEntry(e: Entry) = navController.navigate(if (e.type == EntryType.BTC) "edit?btc=${e.id}" else "edit?id=${e.id}")
+    fun deleteEntry(e: Entry) = when (e.type) {
+        EntryType.BTC -> vm.deleteBtc(e.id)
+        EntryType.TRANSFER -> vm.deleteTransfer(e.id)
+        else -> vm.deleteBooking(e.id)
+    }
+    fun duplicateEntry(e: Entry) { if (e.type != EntryType.BTC && e.type != EntryType.TRANSFER) vm.duplicateBooking(e.id) }
+    fun openEntry(e: Entry) = navController.navigate(
+        when (e.type) {
+            EntryType.BTC -> "edit?btc=${e.id}"
+            EntryType.TRANSFER -> "edit?transfer=${e.id}"
+            else -> "edit?id=${e.id}"
+        }
+    )
 
     fun goTab(tab: Tab) = navController.navigate(tab.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -295,6 +305,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     fixedWithoutDate = plan.fixedCosts.count { it.missingDate() },
                     savingsTarget = plan.savingsTarget,
                     onSetOpeningBalance = vm::setOpeningBalance,
+                    onOpenSavingsAccount = { navController.navigate("savings") },
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
@@ -340,9 +351,23 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onAddBtc = { openNew(btc = true) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     refreshing = state.price.loading,
+                    onOpenSavingsAccount = { navController.navigate("savings") },
+                    onSetupSavings = { b, move -> feedback.confirm(); vm.setupSavings(b, move) },
                 ) {
                     navController.navigate("categories")
                 }
+            }
+            // Sparkonto (Yannic 19.12.2026): Stand, Überträge, Einzahlen/Abheben
+            composable("savings") {
+                ch.privat.budget.ui.screens.SavingsAccountScreen(
+                    state = state,
+                    goals = goals,
+                    onBack = { navController.popBackStack() },
+                    onTransfer = { toSavings -> navController.navigate("edit?newTransfer=" + if (toSavings) 1 else 2) },
+                    onOpen = { openEntry(it) },
+                    onDelete = ::deleteEntry,
+                    onSetBalance = { feedback.confirm(); vm.setSavingsBalance(it) },
+                )
             }
             composable("projection") {
                 ProjectionScreen(
@@ -450,11 +475,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             }
             composable("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }) { navController.popBackStack() } }
             composable(
-                "edit?id={id}&btc={btc}&newBtc={newBtc}",
+                "edit?id={id}&btc={btc}&newBtc={newBtc}&transfer={transfer}&newTransfer={newTransfer}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("btc") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("newBtc") { type = NavType.BoolType; defaultValue = false },
+                    // Übertrag Lohnkonto <-> Sparkonto: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto)
+                    navArgument("transfer") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("newTransfer") { type = NavType.IntType; defaultValue = 0 },
                 ),
             ) { entry ->
                 val args = entry.arguments
@@ -462,6 +490,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     bookingId = args?.getLong("id")?.takeIf { it > 0 },
                     btcId = args?.getLong("btc")?.takeIf { it > 0 },
                     startWithBtc = args?.getBoolean("newBtc") ?: false,
+                    transferId = args?.getLong("transfer")?.takeIf { it > 0 },
+                    newTransfer = args?.getInt("newTransfer") ?: 0,
                     state = state,
                     vm = vm,
                     onClose = { navController.popBackStack() },

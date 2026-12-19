@@ -77,10 +77,22 @@ fun EditBookingScreen(
     state: UiState,
     vm: BudgetViewModel,
     onClose: () -> Unit,
+    /** Übertrag Lohnkonto <-> Sparkonto: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto) */
+    transferId: Long? = null,
+    newTransfer: Int = 0,
 ) {
     val categories = state.categories
-    val isNew = bookingId == null && btcId == null
-    var kind by rememberSaveable { mutableStateOf(if (btcId != null || startWithBtc) EntryType.BTC else BookingKind.EXPENSE) }
+    val isNew = bookingId == null && btcId == null && transferId == null
+    var kind by rememberSaveable {
+        mutableStateOf(
+            when {
+                transferId != null || newTransfer != 0 -> EntryType.TRANSFER
+                btcId != null || startWithBtc -> EntryType.BTC
+                else -> BookingKind.EXPENSE
+            }
+        )
+    }
+    var toSavings by rememberSaveable { mutableStateOf(newTransfer != 2) }
     var satsText by rememberSaveable { mutableStateOf("") }
     var amountText by rememberSaveable { mutableStateOf("") }
     var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
@@ -100,8 +112,16 @@ fun EditBookingScreen(
     // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
     val fromDue = remember { if (isNew) vm.prefill else null }
 
-    LaunchedEffect(bookingId, btcId) {
-        if (bookingId != null && !loaded) {
+    LaunchedEffect(bookingId, btcId, transferId) {
+        if (transferId != null && !loaded) {
+            vm.loadTransfer(transferId)?.let { t ->
+                toSavings = t.toAccountId == state.savings?.id
+                amountText = Money.format(t.amount, withCurrency = false)
+                dateEpoch = t.date
+                note = t.note
+            }
+            loaded = true
+        } else if (bookingId != null && !loaded) {
             vm.loadBooking(bookingId)?.let { b ->
                 kind = b.kind
                 amountText = Money.format(b.amount, withCurrency = false)
@@ -120,6 +140,8 @@ fun EditBookingScreen(
                 note = p.note
             }
             loaded = true
+        } else if (isNew && kind == EntryType.TRANSFER) {
+            amountFocus.requestFocus()
         } else if (isNew && vm.prefill != null) {
             // Aus einem Dauerauftrag ("Ändern"): Werte vorbelegen
             vm.prefill?.let { p ->
@@ -141,6 +163,9 @@ fun EditBookingScreen(
     val amount = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
+    val isTransfer = kind == EntryType.TRANSFER
+    // Übertrag braucht Betrag, Datum und Richtung, sonst nichts (keine Kategorie, keine Favoriten)
+    val plain = !isBtc && !isTransfer
     // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
     val categoryOk = !isNew || kind != BookingKind.EXPENSE || categoryId != null
     // Beim Bearbeiten eines Verkaufs ist seine eigene Menge wieder verfügbar
@@ -167,6 +192,8 @@ fun EditBookingScreen(
             title = {
                 Text(
                     when {
+                        isTransfer && transferId == null -> "Neuer Übertrag"
+                        isTransfer -> "Übertrag bearbeiten"
                         isNew -> "Neue Buchung"
                         isBtc && sale -> "Bitcoin-Verkauf bearbeiten"
                         isBtc -> "Bitcoin-Kauf bearbeiten"
@@ -183,6 +210,7 @@ fun EditBookingScreen(
         ) {
             // Bei bestehenden Einträgen kann nicht zwischen Buchung und Bitcoin gewechselt werden
             val options = when {
+                isTransfer -> emptyList()
                 isNew -> listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme", EntryType.BTC to "Bitcoin")
                 btcId != null -> emptyList()
                 else -> listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme")
@@ -208,7 +236,7 @@ fun EditBookingScreen(
             }
 
             // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt
-            if (isNew && !isBtc && favorites.isNotEmpty()) {
+            if (isNew && plain && favorites.isNotEmpty()) {
                 Text("Favoriten", style = MaterialTheme.typography.titleSmall)
                 // Eine waagrechte Zeile (Audit 2, E1): viele Favoriten schieben das Formular nicht nach unten
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,6 +266,18 @@ fun EditBookingScreen(
                 }
             }
 
+            // Übertrag: Richtung (Yannic 19.12.2026, Sparkonto)
+            if (isTransfer) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(true to "Aufs Sparkonto", false to "Vom Sparkonto").forEachIndexed { i, (v, label) ->
+                    SegmentedButton(
+                        selected = toSavings == v,
+                        onClick = { if (toSavings != v) { feedback.tick(); toSavings = v } },
+                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    ) { Text(label, maxLines = 1, softWrap = false) }
+                }
+            }
+
             // Bitcoin: Kauf oder Verkauf (F12)
             if (isBtc) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(false to "Kauf", true to "Verkauf").forEachIndexed { i, (v, label) ->
@@ -263,6 +303,7 @@ fun EditBookingScreen(
                 label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF",
                 error = if (triedSave && amount == null) "Betrag fehlt" else null,
                 hint = when {
+                    isTransfer -> if (toSavings) "Vom Lohnkonto aufs Sparkonto" else "Vom Sparkonto aufs Lohnkonto"
                     isBtc && sale -> "Was aufs Lohnkonto kommt"
                     isBtc -> "Was vom Lohnkonto abgeht, mit Gebühr"
                     else -> null
@@ -299,7 +340,7 @@ fun EditBookingScreen(
             }
 
             // Kategorie direkt unter dem Betrag: bleibt bei offener Tastatur sichtbar (zuletzt benutzte zuerst)
-            if (!isBtc) {
+            if (plain) {
                 var showAll by rememberSaveable { mutableStateOf(false) }
                 val categoryError = triedSave && !categoryOk
                 Text(
@@ -344,7 +385,7 @@ fun EditBookingScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             // Notiz-Vorschläge (B43): nur Notizen, die schon mehrmals verwendet wurden; übernimmt die Kategorie von damals
-            if (!isBtc && isNew) {
+            if (plain && isNew) {
                 val uses = remember(state.entries) {
                     state.entries.filter { it.type != EntryType.BTC }
                         .map { ch.privat.budget.util.NoteSuggest.Use(it.type, it.note, it.categoryId, it.date) }
@@ -365,7 +406,7 @@ fun EditBookingScreen(
             }
 
             // Anlass (E5): läuft am gewählten Tag ein Anlass, schlägt die App seinen Namen für die Notiz vor
-            if (!isBtc) {
+            if (plain) {
                 val occasions by vm.occasions.collectAsStateWithLifecycle()
                 val active = ch.privat.budget.util.Occasions.activeOn(occasions, LocalDate.ofEpochDay(dateEpoch))
                     .filter { !note.contains(it.name, ignoreCase = true) }
@@ -379,21 +420,22 @@ fun EditBookingScreen(
                 }
             }
 
-            if (!isBtc && amount != null) {
+            if (plain && amount != null) {
                 TextButton(onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
             }
-            if (!isNew && !isBtc && bookingId != null) {
+            if (!isNew && plain && bookingId != null) {
                 TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }) { Text("Duplizieren (heute)") }
             }
             if (!isNew) {
                 // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
                 TextButton(
                     onClick = {
-                        if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
+                        if (transferId != null) vm.deleteTransfer(transferId)
+                        else if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
                         onClose()
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(if (isBtc && sale) "Verkauf löschen" else if (isBtc) "Kauf löschen" else "Buchung löschen") }
+                ) { Text(if (isTransfer) "Übertrag löschen" else if (isBtc && sale) "Verkauf löschen" else if (isBtc) "Kauf löschen" else "Buchung löschen") }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -401,7 +443,14 @@ fun EditBookingScreen(
             onClick = {
                 if (saving) return@Button
                 triedSave = true
-                if (isBtc) {
+                if (isTransfer) {
+                    if (amount != null) {
+                        saving = true
+                        feedback.confirm()
+                        vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note)
+                        onClose()
+                    } else feedback.reject()
+                } else if (isBtc) {
                     if (amount != null && sats != null && !tooMuch) {
                         saving = true
                         feedback.confirm()

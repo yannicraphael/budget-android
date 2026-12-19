@@ -8,6 +8,8 @@ import androidx.room.PrimaryKey
 
 object AccountType {
     const val CHECKING = "CHECKING"
+    /** Sparkonto (DB-Version 15, Yannic 19.12.2026): Geld kommt nur über Überträge vom/aufs Lohnkonto */
+    const val SAVINGS = "SAVINGS"
 }
 
 object BookingKind {
@@ -127,6 +129,30 @@ data class SavingsGoal(
     val month: java.time.YearMonth? get() = targetMonth?.let { runCatching { java.time.YearMonth.parse(it) }.getOrNull() }
 }
 
+/**
+ * Übertrag zwischen zwei eigenen Konten (DB-Version 15), z. B. Lohnkonto -> Sparkonto.
+ * Weder Einnahme noch Ausgabe: ändert nur, auf welchem Konto das Geld liegt.
+ */
+@Entity(
+    tableName = "transfers",
+    foreignKeys = [
+        ForeignKey(entity = Account::class, parentColumns = ["id"], childColumns = ["fromAccountId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = Account::class, parentColumns = ["id"], childColumns = ["toAccountId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("fromAccountId"), Index("toAccountId"), Index("date")],
+)
+data class Transfer(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fromAccountId: Long,
+    val toAccountId: Long,
+    /** Betrag in Rappen, immer positiv */
+    val amount: Long,
+    /** Tage seit 1970-01-01 */
+    val date: Long,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
 /** Favorit (B30): häufige Buchung zum schnellen Erfassen. */
 @Entity(
     tableName = "favorites",
@@ -227,6 +253,7 @@ object SettingKeys {
     const val SALARY_AVG = "salaryAverage" // "1" = Projektion mit Durchschnitt der letzten 3 Lohnbuchungen
     const val SALARY_13 = "salary13"     // "1" = 13. Monatslohn
     const val SALARY_13_AMOUNT = "salary13Amount" // Betrag des 13. Monatslohns in Rappen ("" = wie der Monatslohn; ohne PK-Abzug meist mehr)
+    const val SALARY_13_MONTH = "salary13Month" // Monat des 13. Monatslohns 1–12 (Standard 12 = Dezember; Yannic 19.12.2026: wählbar wie beim Bonus)
     const val SALARY_DAY = "salaryDay"   // Lohntag im Monat ("" = keine Erinnerung)
     const val SALARY_CAT = "salaryCategory" // zuletzt für den Lohn gewählte Kategorie (id)
     const val SALARY_DONE = "salaryDone" // letzter erledigter Lohnmonat "YYYY-MM"
