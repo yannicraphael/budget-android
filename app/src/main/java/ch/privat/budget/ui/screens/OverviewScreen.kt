@@ -93,6 +93,7 @@ fun OverviewScreen(
     fixedWithoutDate: Int = 0,
     savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
     onSetOpeningBalance: (Long) -> Unit = {},
+    onOpenSavingsAccount: () -> Unit = {},
 ) {
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
@@ -166,7 +167,7 @@ fun OverviewScreen(
                         HeaderWarning("Lohn noch nicht gebucht") { onEditDue(salaryDue) }
                     // Yannic 18.12.2026: nie ein Minusbetrag als frei, stattdessen die Lücke zu den Rücklagen
                     free.shortfall > 0 ->
-                        HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + " unter deinen Rücklagen") { showFreeDetails = true }
+                        HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + if (free.reserved > 0) " unter deinen Rücklagen" else " fehlen bis zum Lohn") { showFreeDetails = true }
                     fixedWithoutDate > 0 ->
                         HeaderWarning(if (fixedWithoutDate == 1) "1 Fixkost ohne Termin" else "$fixedWithoutDate Fixkosten ohne Termin", onOpenPlan)
                 }
@@ -280,6 +281,18 @@ fun OverviewScreen(
                         Text(fmt(state.bankBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     }
+                    // Sparkonto (Yannic 19.12.2026): Antippen öffnet es mit den Überträgen
+                    if (state.savings != null) {
+                        RowDivider()
+                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenSavingsAccount).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(state.savings.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(fmt(state.savingsBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                        }
+                    }
                     // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
                     if (state.btcAppRest > 0) {
                         RowDivider()
@@ -295,13 +308,13 @@ fun OverviewScreen(
                 Spacer(Modifier.height(12.dp))
                 BitcoinSummary(state, onOpenWealth)
 
-                if (state.entries.isNotEmpty()) {
+                if (state.ledger.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         SectionLabel("Letzte Bewegungen", Modifier.weight(1f))
                         TextButton(onClick = onShowAll, modifier = Modifier.padding(end = 12.dp)) { Text("Alle") }
                     }
                     AppCard {
-                        state.entries.take(5).forEachIndexed { i, e ->
+                        state.ledger.take(5).forEachIndexed { i, e ->
                             if (i > 0) RowDivider()
                             ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
                         }
@@ -314,7 +327,7 @@ fun OverviewScreen(
     }
 
     if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest)
-    goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }) { a -> onSaveGoalDue(d, a) } }
+    goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }, onSave = { a -> onSaveGoalDue(d, a) }, toSavings = state.savings != null) }
 
 }
 
@@ -584,7 +597,7 @@ private fun DueRowLayout(
 }
 
 @Composable
-internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit, toSavings: Boolean = false) {
     var text by remember { mutableStateOf(if (d.amount > 0) ch.privat.budget.util.Money.format(d.amount, withCurrency = false) else "") }
     val amount = ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
@@ -593,7 +606,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
         text = {
             Column {
                 Text(
-                    "Bleibt auf dem Lohnkonto, zählt aber nicht mehr zu «Frei bis zum Lohn».",
+                    if (toSavings) "Übertrag vom Lohnkonto aufs Sparkonto." else "Bleibt auf dem Lohnkonto, zählt aber nicht mehr zu «Frei bis zum Lohn».",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -604,7 +617,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
                 )
             }
         },
-        confirmButton = { TextButton(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text("Zurücklegen") } },
+        confirmButton = { TextButton(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (toSavings) "Übertragen" else "Zurücklegen") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
@@ -672,7 +685,7 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         if (f.shortfall > 0) {
             Spacer(Modifier.height(4.dp))
             Text(
-                "Unter deinen Rücklagen: " + fmt(f.shortfall),
+                (if (f.reserved > 0) "Unter deinen Rücklagen: " else "Fehlen bis zum Lohn: ") + fmt(f.shortfall),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
             )
         }

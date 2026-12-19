@@ -42,11 +42,12 @@ object DueList {
                 // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
                 items += DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
             }
-            // 13. Monatslohn: im Dezember, verpasst auch noch im Januar und Februar
-            val dec = if (now.monthValue == 12) YearMonth.of(now.year, 12) else YearMonth.of(now.year - 1, 12)
+            // 13. Monatslohn: in seinem Monat (Standard Dezember, wählbar), verpasst auch noch in den zwei Monaten danach
+            val m13 = settings[SettingKeys.SALARY_13_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 12
+            val dec = if (now.monthValue >= m13) YearMonth.of(now.year, m13) else YearMonth.of(now.year - 1, m13)
             val done13 = settings[SettingKeys.SALARY13_DONE]?.toIntOrNull()
             val date13 = Recurring.salaryDate(dec, salaryDay)
-            val inWindow = now.monthValue == 12 || now.monthValue <= 2
+            val inWindow = java.time.temporal.ChronoUnit.MONTHS.between(dec, YearMonth.from(now)) <= 2
             if (settings[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
                 val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
                 items += DueItem(DueKind.SALARY13, "13. Monatslohn", 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)

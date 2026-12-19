@@ -100,8 +100,8 @@ fun BookingsScreen(
     val todayDay = today.toEpochDay()
     val thisMonth = YearMonth.from(today)
     // Monate von der ersten Buchung bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Vorerfasstes im Monat seines Datums)
-    val firstMonth = state.entries.minOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtMost(thisMonth) ?: thisMonth
-    val lastMonth = state.entries.maxOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtLeast(thisMonth) ?: thisMonth
+    val firstMonth = state.ledger.minOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtMost(thisMonth) ?: thisMonth
+    val lastMonth = state.ledger.maxOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtLeast(thisMonth) ?: thisMonth
     var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
     val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
@@ -114,6 +114,7 @@ fun BookingsScreen(
     }
     // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
     val future = month > thisMonth
+    // Überträge aufs/vom Sparkonto sind weder Einnahme noch Ausgabe: stehen in der Liste, zählen aber nicht mit
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
     val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
 
@@ -188,7 +189,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             }
         }
     }, sheetColor = MaterialTheme.colorScheme.surface) {
-            if (state.loaded && state.entries.isEmpty()) {
+            if (state.loaded && state.ledger.isEmpty()) {
                 EmptyState(
                     title = "Noch keine Buchungen",
                     text = "Erfassen mit «+»",
@@ -212,7 +213,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     return@TabScaffold
                 }
             } else {
-                shown = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+                shown = state.ledger.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
             }
             // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
             val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC }
@@ -256,7 +257,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     lastMonth = ym
                     item(key = "d$day") {
                         val date = LocalDate.ofEpochDay(day)
-                        val daySum = list.filter { it.type != EntryType.BTC }.sumOf { it.signed }
+                        val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.signed }
                         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(Dates.dayHeader(date, today), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)

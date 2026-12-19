@@ -52,7 +52,7 @@ internal fun FixedCost.missingDate(now: YearMonth = YearMonth.now()): Boolean = 
 fun PlanScreen(
     state: UiState,
     plan: PlanState,
-    onSetSalary: (Long?, Boolean, Int?, Long?) -> Unit,
+    onSetSalary: (Long?, Boolean, Int?, Long?, Int) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
     /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
@@ -114,7 +114,7 @@ fun PlanScreen(
                     "Monatslohn netto",
                     listOfNotNull(
                         plan.salaryDay?.let { "Lohntag $it." } ?: "Kein Lohntag",
-                        if (plan.salary13) "13. Lohn " + (plan.salary13Amount?.let { ch.privat.budget.ui.moneyWhole(it) } ?: "wie Monatslohn") else "Ohne 13. Lohn",
+                        if (plan.salary13) "13. Lohn im " + monthName(plan.month13) + (plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: ", wie Monatslohn") else "Ohne 13. Lohn",
                         if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
                     ).joinToString("\n"),
                     plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "eintragen",

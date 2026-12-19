@@ -1,0 +1,187 @@
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.data.SavingsGoal
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.Entry
+import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.components.InputSheet
+import ch.privat.budget.ui.money
+import ch.privat.budget.util.Dates
+import ch.privat.budget.util.Money
+import java.time.LocalDate
+
+/**
+ * Sparkonto (Yannic 19.12.2026): eigenes Konto neben dem Lohnkonto. Geld kommt nur über Überträge
+ * vom und aufs Lohnkonto. Die Sparziele zeigen als «zurückgelegt» den Stand dieses Kontos.
+ */
+@Composable
+fun SavingsAccountScreen(
+    state: UiState,
+    goals: List<SavingsGoal>,
+    onBack: () -> Unit,
+    onTransfer: (toSavings: Boolean) -> Unit,
+    onOpen: (Entry) -> Unit,
+    onDelete: (Entry) -> Unit,
+    onSetBalance: (Long) -> Unit,
+) {
+    var adjust by remember { mutableStateOf(false) }
+    val today = LocalDate.now().toEpochDay()
+    Column(Modifier.fillMaxSize()) {
+        AppTopBar(
+            title = { Text("Sparkonto", style = MaterialTheme.typography.titleMedium) },
+            onBack = onBack,
+            actions = { if (state.savings != null) TextButton(onClick = { adjust = true }) { Text("Abgleichen") } },
+        )
+        if (state.savings == null) {
+            EmptyState("Kein Sparkonto", "")
+            return
+        }
+        // Aus Sicht des Sparkontos: was vom Lohnkonto kommt, ist hier ein Eingang
+        val shown = state.transfers.map { it.copy(title = if (it.incoming) "Aufs Lohnkonto" else "Vom Lohnkonto", incoming = !it.incoming) }
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
+                    Text("Stand heute", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FitText(money(state.savingsBalance), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
+                    val pre = shown.filter { it.date > today }.sumOf { it.signed }
+                    if (pre != 0L) Text(
+                        "Vorerfasst " + (if (pre > 0) "+" else "-") + money(kotlin.math.abs(pre), withCurrency = false),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (goals.isNotEmpty()) {
+                        val free = ch.privat.budget.util.SavingsAccount.unassigned(goals, state.savingsBalance)
+                        val inGoals = state.savingsBalance.coerceAtLeast(0) - free
+                        Spacer(Modifier.height(8.dp))
+                        Text("Für Sparziele " + money(inGoals), style = MaterialTheme.typography.bodyMedium)
+                        if (free > 0) Text("Ohne Ziel " + money(free), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text("Einzahlen", softWrap = false) }
+                        OutlinedButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text("Abheben", softWrap = false) }
+                    }
+                }
+            }
+            if (shown.isEmpty()) {
+                item {
+                    Text(
+                        "Noch keine Überträge", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+            } else item {
+                SectionLabel("Überträge")
+                AppCard {
+                    shown.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        ch.privat.budget.ui.components.SwipeBookingRow(
+                            e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true,
+                            onDelete = onDelete, onDuplicate = {},
+                        ) { onOpen(e) }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+    if (adjust) SavingsBalanceSheet(state.savingsBalance, onDismiss = { adjust = false }) { onSetBalance(it) }
+}
+
+/** Sparkonto einrichten: Stand heute laut Bank, auf Wunsch die bisherigen Sparziel-Rücklagen vom Lohnkonto übertragen */
+@Composable
+internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (Long, Boolean) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var move by remember { mutableStateOf(false) }
+    val parsed = if (text.isBlank()) 0L else Money.parse(text)
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Sparkonto einrichten") },
+        text = {
+            Column {
+                AmountField(text, { text = it }, "Stand heute laut Bank")
+                if (reserves > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().clickable { move = !move }, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Rücklagen übertragen", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                money(reserves) + " aus den Sparzielen heute vom Lohnkonto aufs Sparkonto",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = move, onCheckedChange = { move = it })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = parsed != null, onClick = { onSave(parsed ?: 0, move); onDismiss() }) { Text("Einrichten") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/** Stand des Sparkontos abgleichen (z. B. nach Zinsen): die App passt den Startsaldo an */
+@Composable
+internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+    var text by remember { mutableStateOf(Money.format(current, withCurrency = false)) }
+    val parsed = Money.parse(text)
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Sparkonto abgleichen") },
+        text = {
+            Column {
+                Text("Laut SpendSense: " + Money.format(current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                AmountField(text, { text = it }, "Stand heute laut Bank")
+            }
+        },
+        confirmButton = { TextButton(enabled = parsed != null, onClick = { onSave(parsed ?: current); onDismiss() }) { Text("Speichern") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/** Zeile «Sparkonto» bzw. «Sparkonto einrichten» unter Vermögen */
+@Composable
+internal fun SavingsAccountRow(state: UiState, onOpen: () -> Unit, onSetup: () -> Unit) {
+    val has = state.savings != null
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = if (has) onOpen else onSetup).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(if (has) "Sparkonto" else "Sparkonto einrichten", style = MaterialTheme.typography.titleMedium,
+                color = if (has) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
+            if (has) Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (has) Text(money(state.savingsBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+    }
+}

@@ -57,6 +57,11 @@ object Backup {
             JSONObject().put("id", it.id).put("name", it.name).put("target", it.target).put("saved", it.saved)
                 .put("targetMonth", it.targetMonth ?: JSONObject.NULL).put("sortOrder", it.sortOrder).put("createdAt", it.createdAt)
         }))
+        // Ab DB-Version 15: Überträge zwischen Lohn- und Sparkonto
+        root.put("transfers", JSONArray(db.transfers().all().map {
+            JSONObject().put("id", it.id).put("fromAccountId", it.fromAccountId).put("toAccountId", it.toAccountId)
+                .put("amount", it.amount).put("date", it.date).put("note", it.note).put("createdAt", it.createdAt)
+        }))
         root.put("favorites", JSONArray(db.favorites().all().map {
             JSONObject().put("id", it.id).put("kind", it.kind).put("categoryId", it.categoryId ?: JSONObject.NULL)
                 .put("amount", it.amount).put("note", it.note).put("sortOrder", it.sortOrder)
@@ -139,12 +144,22 @@ object Backup {
                 amount = it.getLong("amount"), note = it.optString("note", ""), sortOrder = it.optInt("sortOrder", 0),
             )
         }
-        if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds }) {
+        // Ab DB-Version 15 (ältere Sicherungen haben keine Überträge)
+        val transfers = root.optJSONArray("transfers").objects().map {
+            Transfer(
+                id = it.getLong("id"), fromAccountId = it.getLong("fromAccountId"), toAccountId = it.getLong("toAccountId"),
+                amount = it.getLong("amount"), date = it.getLong("date"), note = it.optString("note", ""),
+                createdAt = it.optLong("createdAt", System.currentTimeMillis()),
+            )
+        }
+        if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds } ||
+            transfers.any { it.fromAccountId !in accountIds || it.toAccountId !in accountIds }) {
             throw InvalidBackup("Die Sicherung ist beschädigt (Buchung ohne Konto).")
         }
 
         db.withTransaction {
             db.favorites().deleteAll()
+            db.transfers().deleteAll()
             db.goals().deleteAll()
             db.fixedCosts().deleteAll()
             db.settings().deleteAll()
@@ -162,6 +177,7 @@ object Backup {
             db.settings().insertAll(settings)
             db.goals().insertAll(goals)
             db.favorites().insertAll(favorites)
+            db.transfers().insertAll(transfers)
         }
         return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size)
     }

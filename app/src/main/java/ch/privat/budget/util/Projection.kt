@@ -19,7 +19,7 @@ object Projection {
         val btcValue: Long,
         /** Netto-Monatslohn (Rappen) */
         val salary: Long,
-        /** 13. Monatslohn im Dezember */
+        /** 13. Monatslohn (im Monat [month13]) */
         val salary13: Boolean,
         /** Betrag des 13. Monatslohns (Rappen), null = wie der Monatslohn. Yannic: ohne PK-Abzug, also nicht einfach der Lohn. */
         val salary13Amount: Long? = null,
@@ -45,6 +45,8 @@ object Projection {
         val bonus: Long = 0,
         /** Monat des Bonus, 1 = Januar … 12 = Dezember */
         val bonusMonth: Int = 4,
+        /** Monat des 13. Monatslohns, 1 = Januar … 12 = Dezember */
+        val month13: Int = 12,
         /** Fixkosten einzeln: dann zählt jede im Monat ihrer Zahlung (jährliche nur einmal im Jahr) statt gleichmässig verteilt */
         val fixedCosts: List<ch.privat.budget.data.FixedCost>? = null,
         /** Heutiger Bitcoin-Bestand in Satoshi (B37: Menge am Ende anzeigen) */
@@ -84,7 +86,7 @@ object Projection {
             val raise = Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble())
             val salary = Math.round(i.salary * raise)
             val salary13 = Math.round((i.salary13Amount ?: i.salary) * raise)
-            val income = salary + (if (i.salary13 && m.monthValue == 12) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
+            val income = salary + (if (i.salary13 && m.monthValue == i.month13) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
             val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
             cash += income - fixed - i.variablePerMonth - i.btcPerMonth
