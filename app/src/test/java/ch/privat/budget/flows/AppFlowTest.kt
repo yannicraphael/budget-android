@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import ch.privat.budget.MainActivity
 import ch.privat.budget.data.PriceService
 import ch.privat.budget.util.Dates
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -442,7 +443,10 @@ class AppFlowTest {
             vm().setSalary(600_000, true, 22, 700_000)
             clickIcon("Zurück")
             click("Mein Plan")
-            waitFor("13. Lohn CHF 7'000", substring = true)
+            waitFor("13. Lohn im Dezember: CHF 7'000", substring = true)
+            // Monat wählbar (Yannic 19.12.2026)
+            vm().setSalary(600_000, true, 22, 700_000, 11)
+            waitFor("13. Lohn im November: CHF 7'000", substring = true)
             vm().setSalary(600_000, false, 22)
             clickIcon("Zurück")
             click("Sparprojektion")
@@ -504,6 +508,25 @@ class AppFlowTest {
             waitFor("mehr verteilt als verfügbar", substring = true)
             vm().saveCategory(misc.id, misc.name, misc.kind, null)
             waitGone("mehr verteilt als verfügbar", substring = true)
+        }
+        step("Sparkonto mit Übertrag, Sparziel aus dem Sparkonto") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            val before = vm().state.value
+            vm().setupSavings(100_000, moveReserves = false)
+            rule.waitUntil(10_000) { vm().state.value.savings != null }
+            vm().saveTransfer(null, toSavings = true, amount = 25_000, date = java.time.LocalDate.now(), note = "")
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == 125_000L }
+            val st = vm().state.value
+            // Übertrag: Lohnkonto weniger, Vermögen unverändert (plus Startsaldo des Sparkontos)
+            assertEquals(before.balance - 25_000, st.balance)
+            assertEquals(before.netWorth + 100_000, st.netWorth)
+            // Sparziele zeigen den Stand des Sparkontos
+            rule.waitUntil(10_000) { vm().goals.value.sumOf { it.saved } == minOf(125_000L, vm().goals.value.sumOf { it.target }) }
+            tab("Übersicht")
+            waitFor("Sparkonto")
+            tab("Buchungen")
+            waitFor("Aufs Sparkonto")
+            tab("Übersicht")
         }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit
