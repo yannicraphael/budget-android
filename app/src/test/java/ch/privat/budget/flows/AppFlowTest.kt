@@ -522,11 +522,13 @@ class AppFlowTest {
             assertEquals(before.netWorth + 100_000, st.netWorth)
             // Sparziele zeigen den Stand des Sparkontos
             rule.waitUntil(10_000) { vm().goals.value.sumOf { it.saved } == minOf(125_000L, vm().goals.value.sumOf { it.target }) }
+            assertTrue(vm().state.value.ledger.any { it.title == "Aufs Sparkonto" && it.amount == 25_000L })
             tab("Übersicht")
-            waitFor("Sparkonto")
-            tab("Buchungen")
-            waitFor("Aufs Sparkonto")
-            tab("Übersicht")
+            // Konten auf der Übersicht: Sparkonto antippen öffnet seine Seite mit den Überträgen
+            click("Sparkonto")
+            waitFor("Vom Lohnkonto")
+            clickIcon("Zurück")
+            waitFor("Frei bis zum Lohn")
         }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit
