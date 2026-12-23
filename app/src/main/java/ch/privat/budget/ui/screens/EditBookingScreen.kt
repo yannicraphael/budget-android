@@ -120,6 +120,10 @@ fun EditBookingScreen(
     var refundFor by rememberSaveable { mutableStateOf(longArrayOf()) }
     var ownLinks by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
     var absorbRest by rememberSaveable { mutableStateOf(false) }
+    // Über «Erhalten» geöffnet: Betrag und Kategorie stehen schon, Favoriten würden sie nur überschreiben
+    var receiving by rememberSaveable { mutableStateOf(false) }
+    // Vorbelegte Kategorie steht zuvorderst, sonst wäre die Auswahl in der Zeile nicht sichtbar
+    var presetCategory by rememberSaveable { mutableStateOf<Long?>(null) }
     var refundCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     fun loadShare(pct: Int?, chf: Long?) {
         shared = pct != null || chf != null
@@ -144,6 +148,7 @@ fun EditBookingScreen(
                 amountText = Money.format(b.amount, withCurrency = false)
                 dateEpoch = b.date
                 categoryId = b.categoryId
+                presetCategory = b.categoryId
                 note = b.note
                 loadShare(b.sharePct, b.shareAmount)
                 refundCategoryId = b.refundCategoryId
@@ -168,11 +173,13 @@ fun EditBookingScreen(
             val ids = vm.prefillRefund.orEmpty()
             vm.prefillRefund = null
             kind = BookingKind.INCOME
+            receiving = true
             refundFor = ids.toLongArray()
             val sum = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }.sumOf { it.openRefund }
             if (sum > 0) amountText = Money.format(sum, withCurrency = false)
             val refundCats = categories.filter { it.kind == BookingKind.INCOME && it.isRefund }.map { it.id }
             categoryId = state.entries.firstOrNull { it.type == EntryType.INCOME && it.categoryId in refundCats }?.categoryId ?: refundCats.firstOrNull()
+            presetCategory = categoryId
         } else if (isNew && vm.prefill != null) {
             // Aus einem Dauerauftrag ("Ändern"): Werte vorbelegen
             vm.prefill?.let { p ->
@@ -180,6 +187,7 @@ fun EditBookingScreen(
                 if (p.amount > 0) amountText = Money.format(p.amount, withCurrency = false)
                 dateEpoch = p.date.toEpochDay()
                 categoryId = p.categoryId
+                presetCategory = p.categoryId
                 if (p.kind == ch.privat.budget.ui.DueKind.FIXED) note = p.title
                 loadShare(p.sharePct, p.shareAmount)
             }
@@ -241,7 +249,7 @@ fun EditBookingScreen(
     val tooMuch = isBtc && sale && sats != null && sats > available
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
-    val visibleCategories = remember(categories, kind, state.entries) {
+    val visibleCategories = remember(categories, kind, state.entries, presetCategory) {
         val ofKind = categories.filter { it.kind == kind }
         val recentIds = state.entries.asSequence()
             .filter { it.type == kind && it.categoryId != null }
@@ -251,7 +259,7 @@ fun EditBookingScreen(
             .take(4)
             .toList()
         val recent = recentIds.mapNotNull { id -> ofKind.firstOrNull { it.id == id } }
-        recent + ofKind.filter { it !in recent }
+        (listOfNotNull(ofKind.firstOrNull { it.id == presetCategory }) + recent + ofKind).distinct()
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -304,7 +312,7 @@ fun EditBookingScreen(
             }
 
             // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt
-            if (isNew && plain && favorites.isNotEmpty()) {
+            if (isNew && plain && !receiving && favorites.isNotEmpty()) {
                 Text("Favoriten", style = MaterialTheme.typography.titleSmall)
                 // Eine waagrechte Zeile (Audit 2, E1): viele Favoriten schieben das Formular nicht nach unten
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
