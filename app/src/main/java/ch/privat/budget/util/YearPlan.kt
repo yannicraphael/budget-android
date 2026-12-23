@@ -22,6 +22,8 @@ object YearPlan {
         val openRefund: Long? = null,
         /** Teil, der aus einem Sparziel bezahlt ist: verlässt das Lohnkonto, zählt aber nicht in [counted] */
         val fromGoal: Long = 0,
+        /** Rückerstattung, die eine Ausgabenkategorie entlastet (z. B. Rücksendung): keine Rückzahlung für geteilte Fixkosten */
+        val relief: Boolean = false,
     ) {
         internal val matching: FixedMonth.Booking
             get() = FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (openRefund != null || fromGoal > 0) counted else null)
@@ -139,12 +141,28 @@ object YearPlan {
             while (it.hasNext() && left > 0) {
                 val (n, a) = it.next()
                 if (!eligible(n)) continue
-                if (left * 2 >= a) { it.remove(); left = (left - a).coerceAtLeast(0) } else left = 0
+                if (left * 2 >= a) { it.remove(); left = (left - a).coerceAtLeast(0) } else {
+                    // Lohn in zwei Teilen: der Rest fehlt noch. Ein kleiner Überschuss (Zuschläge) kürzt den 13. Monatslohn dagegen nicht.
+                    if (n == "Lohn") it.set(n to a - left)
+                    left = 0
+                }
             }
         }
         cover(bonusBooked) { it != "Lohn" }
         cover(salaryBooked) { true }
         return open
+    }
+
+    /** Geplante Einnahmen, die noch nicht gebucht sind. Nebeneinkünfte decken den Lohn nicht, und ein etwas tieferer Lohn ist trotzdem ganz da. */
+    private fun openIncome(plan: Plan, m: YearMonth, bookings: List<Booking>): List<Pair<String, Long>> {
+        val income = bookings.filter { it.income && !it.btc }
+        val bonusCat = plan.bonusCategoryId?.takeIf { it != plan.salaryCategoryId }
+        return withoutPreBooked(
+            plannedIncome(plan, m),
+            // Ohne bekannte Lohn-Kategorie zählt jede Einnahme als Lohn
+            income.filter { if (plan.salaryCategoryId == null) bonusCat == null || it.categoryId != bonusCat else it.categoryId == plan.salaryCategoryId }.sumOf { it.counted },
+            income.filter { bonusCat != null && it.categoryId == bonusCat }.sumOf { it.counted },
+        )
     }
 
     /**
@@ -154,12 +172,7 @@ object YearPlan {
      */
     fun rest(plan: Plan, m: YearMonth, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>): Rest {
         val inRange = bookings.filter { it.date in from.toEpochDay()..to.toEpochDay() }
-        var booked = inRange.filter { it.income && !it.btc }.sumOf { it.amount }
-        val income = plannedIncome(plan, m).map { (n, a) ->
-            val open = (a - booked).coerceAtLeast(0)
-            booked = (booked - a).coerceAtLeast(0)
-            n to open
-        }.filter { it.second > 0 }
+        val income = openIncome(plan, m, inRange)
         val exp = inRange.filter { !it.income && !it.btc }
         val items = FixedMonth.items(
             plan.fixed, m, from, to,
@@ -170,7 +183,7 @@ object YearPlan {
         val fixedOpen = items.filter { it.status == FixedMonth.Status.OPEN }
             .map { Triple(it.cost.name, it.cost.own(it.amount), FixedSchedule.scheduled(it.cost)) }
         val expected = items.filter { it.status != FixedMonth.Status.OPEN && it.cost.shared && it.own == null }.sumOf { it.amount - it.cost.own(it.amount) }
-        val refunded = -exp.filter { it.amount < 0 }.sumOf { it.counted }
+        val refunded = -exp.filter { it.amount < 0 && !it.relief }.sumOf { it.counted }
         val refundOpen = (expected - refunded).coerceAtLeast(0)
         val fixedRest = if (refundOpen > 0) fixedOpen + Triple(REFUND_LABEL, -refundOpen, true) else fixedOpen
         val spent = variableSpent(plan.fixed, m, from, to, today, bookings)
@@ -221,7 +234,7 @@ object YearPlan {
     }
 
     /** Ausgaben einer Kategorie im Kalenderjahr, auch schon vorerfasste */
-    private fun spentInYear(categoryId: Long, year: Int, bookings: List<Booking>): Long =
+    internal fun spentInYear(categoryId: Long, year: Int, bookings: List<Booking>): Long =
         bookings.filter { !it.income && !it.btc && it.categoryId == categoryId && LocalDate.ofEpochDay(it.date).year == year }
             .sumOf { it.counted }.coerceAtLeast(0)
 
@@ -242,9 +255,9 @@ object YearPlan {
         return v.coerceAtLeast(0)
     }
 
-    /** Bezahlte Fixkosten (Datum bis heute) pro Kategorie, mit dem gebuchten Betrag */
+    /** Bezahlte und bis [today] vorerfasste Fixkosten pro Kategorie, mit dem gebuchten Betrag */
     fun fixedPaidByCategory(items: List<FixedMonth.Item>, today: LocalDate): Map<Long, Long> =
-        items.filter { it.status == FixedMonth.Status.PAID && it.cost.categoryId != null && (it.date == null || !it.date.isAfter(today)) }
+        items.filter { it.status != FixedMonth.Status.OPEN && it.cost.categoryId != null && (it.date == null || !it.date.isAfter(today)) }
             .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
 
     /** Stand am Monatsende: Lohnkonto, Sparkonto, alles zusammen mit Bitcoin; [toSavings] = im Monat aufs Sparkonto (negativ = von dort geholt) */
@@ -306,8 +319,11 @@ object YearPlan {
                         }
                         cash += m.planIncome - m.planFixed - m.planVariable - m.planBtc + m.refundCash
                     }
-                    Kind.FUTURE -> cash += m.planIncome + m.preIncome - m.planExpenses - m.planBtc -
-                        bookings.filter { it.fromGoal > 0 && pay.of(it.date) == m.month }.sumOf { it.fromGoal }
+                    Kind.FUTURE -> {
+                        cash += m.planIncome + m.preIncome - m.planExpenses - m.planBtc - m.btc -
+                            bookings.filter { it.fromGoal > 0 && pay.of(it.date) == m.month }.sumOf { it.fromGoal }
+                        btc += m.btc
+                    }
                 }
                 btc += m.planBtc
                 var moved = 0L
@@ -351,10 +367,6 @@ object YearPlan {
                 .groupBy { it.cost.categoryId!! }.mapValues { (_, x) -> x.sumOf { it.counted } }
             val preByCategory = pre.filter { !it.income && it.categoryId != null }.groupBy { it.categoryId!! }
                 .mapValues { (c, x) -> BudgetPlan.beyondFixed(x.sumOf { it.counted }, matchedByCategory[c] ?: 0) }
-            val preIncome = pre.filter { it.income }
-            val bonusCat = plan?.bonusCategoryId?.takeIf { it != plan.salaryCategoryId }
-            val salaryBooked = preIncome.filter { plan?.salaryCategoryId != null && it.categoryId == plan.salaryCategoryId }.sumOf { it.amount }
-            val bonusBooked = preIncome.filter { bonusCat != null && it.categoryId == bonusCat }.sumOf { it.amount }
             val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.counted else -it.counted) }.filter { it.second != 0L }
             // Laufender Monat: nur noch, was offen ist
             val openRest = if (plan != null && kind == Kind.CURRENT) rest(plan, m, pay.start(m), pay.end(m), today, bookings) else null
@@ -364,7 +376,7 @@ object YearPlan {
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()
-                else withoutPreBooked(plannedIncome(plan, m), salaryBooked, bonusBooked)
+                else openIncome(plan, m, if (plan.salaryCategoryId == null) emptyList() else pre)
             val planIncome = incomeItems.sumOf { it.second }
             Month(
                 month = m, kind = kind,
@@ -374,7 +386,7 @@ object YearPlan {
                 planIncome = planIncome,
                 planFixed = items.sumOf { it.second },
                 planVariable = openRest?.variable ?: if (plan == null || kind == Kind.PAST) 0 else futureVariable(plan, m, now, preByCategory, bookings),
-                planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else plan.btcPerMonth,
+                planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else (plan.btcPerMonth - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
                 fixedItems = items,
                 incomeItems = incomeItems,
                 preItems = preItems,

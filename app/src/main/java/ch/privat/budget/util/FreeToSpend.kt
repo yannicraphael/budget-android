@@ -73,6 +73,10 @@ object FreeToSpend {
         /** Monats-Sparziel des laufenden Lohnmonats und was davon schon weggelegt ist (Bitcoin-Käufe, Einlagen in Sparziele) */
         saveTarget: Long = 0,
         setAside: Long = 0,
+        /** Schon gebuchte oder vorerfasste Zahlungen von Fixkosten ([FixedMonth.booked]): sie stecken im Kontostand oder in [planned] */
+        fixedBooked: Set<Pair<Long, YearMonth>> = emptySet(),
+        /** Tage mit erfassten Bitcoin-Käufen: ein Kauftag in ihrer Nähe ist erledigt (wie bei «Fällig») */
+        btcBuys: List<LocalDate> = emptyList(),
     ): Result {
         val open = salaryOpen?.takeIf { !it.isAfter(today) }
         val payday = open ?: nextPayday(today, salaryDay)
@@ -84,7 +88,8 @@ object FreeToSpend {
             var guard = 0
             while (f.payDate(d).isBefore(payday) && f.activeIn(YearMonth.from(d)) && guard < 24) {
                 // Geteilte Fixkosten nur mit dem eigenen Anteil (Yannic: die Rückzahlung kommt nur wenige Tage später)
-                fixedSum += f.at(YearMonth.from(d)).let { it.own(it.amount) }; fixedCount++; guard++
+                if ((f.id to YearMonth.from(d)) !in fixedBooked) { fixedSum += f.at(YearMonth.from(d)).let { it.own(it.amount) }; fixedCount++ }
+                guard++
                 d = Recurring.nextDue(d, day, f.intervalMonths)
             }
         }
@@ -94,7 +99,7 @@ object FreeToSpend {
             // Offene Kauftage: nach dem letzten erledigten (höchstens 4 Wochen zurück) bis vor dem Lohn
             var d = (btcDone?.plusDays(1) ?: today).coerceAtLeast(today.minusWeeks(4))
             while (d.isBefore(payday)) {
-                if (d.dayOfWeek == wd) btcCount++
+                if (d.dayOfWeek == wd && btcBuys.none { kotlin.math.abs(ChronoUnit.DAYS.between(it, d)) <= 3 }) btcCount++
                 d = d.plusDays(1)
             }
         }

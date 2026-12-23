@@ -83,4 +83,21 @@ class FixedMonthTest {
             listOf(FixedMonth.Booking(2, LocalDate.of(2027, 1, 8), 8_000, 5, "")), LocalDate.of(2027, 1, 10))
         assertEquals(FixedMonth.Status.OPEN, other.single().status)
     }
+
+    /** Logik-Audit: zwei ähnliche Versicherungen in einer Kategorie dürfen sich nicht gegenseitig abhaken */
+    @Test
+    fun aehnlicheFixkostenBleibenGetrennt() {
+        val d = LocalDate.of(2026, 12, 1)
+        fun cost(id: Long, name: String, amount: Long, next: LocalDate) = FixedCost(id = id, name = name, amount = amount, intervalMonths = 1, categoryId = 4, dueDay = 1, nextDue = next.toEpochDay())
+        val a = cost(1, "Hausrat", 10_000, d)
+        val b = cost(2, "Auto", 10_500, d)
+        val nurB = listOf(FixedMonth.Booking(1, d, 10_500, 4, ""))
+        val items = FixedMonth.items(listOf(a, b), YearMonth.of(2026, 12), nurB, d)
+        assertEquals(listOf("Auto"), items.filter { it.done }.map { it.cost.name })
+        assertEquals(setOf(2L to YearMonth.of(2026, 12)), FixedMonth.booked(listOf(a, b), nurB, d))
+        // Hausrat über «Fällig» gebucht, Termin schon weitergerückt: Auto bleibt fällig
+        val gebucht = listOf(FixedMonth.Booking(1, d, 10_000, 4, "Hausrat"))
+        val offen = FixedMonth.booked(listOf(a.copy(nextDue = LocalDate.of(2027, 1, 1).toEpochDay()), b), gebucht, d)
+        assertEquals(setOf(1L to YearMonth.of(2026, 12)), offen)
+    }
 }

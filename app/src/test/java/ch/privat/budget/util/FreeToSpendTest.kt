@@ -138,4 +138,22 @@ class FreeToSpendTest {
         assertEquals(0L, r.saveMissing)
         assertEquals(500_000L, r.free)
     }
+
+    /** Logik-Audit: Miete schon gebucht oder vorerfasst, Termin noch nicht erreicht: sie ging doppelt ab */
+    @Test fun schonGebuchteFixkostUndBitcoinZaehlenNichtDoppelt() {
+        val today = LocalDate.of(2026, 11, 28)
+        val due = LocalDate.of(2026, 12, 1)
+        val miete = FixedCost(id = 7, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 2, dueDay = 1, nextDue = due.toEpochDay())
+        fun free(paid: LocalDate?, buys: List<LocalDate> = emptyList()) = FreeToSpend.compute(
+            today = today, balance = 500_000, salaryDay = 22, fixed = listOf(miete), btcWeekday = 5, btcDone = LocalDate.of(2026, 11, 27), btcAmount = 10_000, reserved = 0,
+            fixedBooked = FixedMonth.booked(listOf(miete), listOfNotNull(paid?.let { FixedMonth.Booking(1, it, 150_000, 2, "") }), today.plusDays(45)),
+            btcBuys = buys,
+        )
+        assertEquals(150_000L, free(null).fixed)
+        assertEquals(0L, free(LocalDate.of(2026, 11, 27)).fixed)
+        assertEquals(0L, free(due).fixed)
+        assertEquals(150_000L, free(LocalDate.of(2026, 11, 1)).fixed) // November-Miete deckt den Dezember nicht
+        assertEquals(3, free(null).btcCount)
+        assertEquals(2, free(null, listOf(LocalDate.of(2026, 12, 3))).btcCount)
+    }
 }

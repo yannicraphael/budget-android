@@ -34,6 +34,53 @@ object FixedMonth {
         val changed: Boolean get() = status != Status.OPEN && amount != planned
     }
 
+    /** Stufen des Abgleichs, beste zuerst; jede Buchung gehört höchstens zu einer Fixkost */
+    private enum class Match(val loose: Boolean) { NAME(false), EXACT(false), CLOSE(false), LOOSE_NAME(true), LOOSE(true) }
+
+    private fun fits(f: FixedCost, amount: Long, b: Booking, level: Match): Boolean {
+        val named = b.note.trim().equals(f.name.trim(), ignoreCase = true)
+        val diff = kotlin.math.abs(b.amount - amount)
+        if (f.categoryId == null) return level == Match.NAME && named && diff * 10 <= amount
+        if (b.categoryId != f.categoryId) return false
+        return when (level) {
+            Match.NAME -> named && diff * 10 <= amount
+            Match.EXACT -> diff == 0L
+            Match.CLOSE -> diff * 10 <= amount
+            Match.LOOSE_NAME -> named && diff * 4 <= amount
+            Match.LOOSE -> diff * 4 <= amount
+        }
+    }
+
+    /**
+     * Schon gebuchte oder vorerfasste Zahlungen rund um ihren Zahltag (Fixkost, Monat des Termins), für «Fällig» und «Frei bis zum Lohn».
+     * Höchstens 10 Tage zu früh oder 5 Tage zu spät, bei abweichendem Betrag (±25 %) höchstens 5 Tage daneben.
+     * Die letzte schon abgehakte Zahlung zählt mit, damit ihre Buchung nicht eine andere Fixkost der gleichen Kategorie abhakt.
+     */
+    fun booked(fixed: List<FixedCost>, expenses: List<Booking>, until: LocalDate): Set<Pair<Long, YearMonth>> {
+        data class Payment(val cost: FixedCost, val amount: Long, val date: LocalDate, val month: YearMonth)
+        val payments = fixed.flatMap { f ->
+            val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
+            if (next == null || f.dueDay == null) emptyList() else {
+                val step = f.intervalMonths.coerceAtLeast(1)
+                (generateSequence(Recurring.dayIn(YearMonth.from(next).minusMonths(step.toLong()), f.dueDay)) { Recurring.nextDue(it, f.dueDay, step) })
+                    .takeWhile { it <= next || !f.payDate(it).isAfter(until) }.take(26)
+                    .filter { f.activeIn(YearMonth.from(it)) }
+                    .map { d -> YearMonth.from(d).let { m -> Payment(f.at(m), f.at(m).amount, f.payDate(d), m) } }.toList()
+            }
+        }.sortedBy { it.date }
+        val open = expenses.toMutableList()
+        val out = mutableSetOf<Pair<Long, YearMonth>>()
+        for (level in Match.entries) payments.forEach { p ->
+            val key = p.cost.id to p.month
+            if (key in out) return@forEach
+            open.filter { b ->
+                val days = b.date.toEpochDay() - p.date.toEpochDay()
+                days in (if (level.loose) -5L else -10L)..5L && fits(p.cost, p.amount, b, level)
+            }.minByOrNull { kotlin.math.abs(it.date.toEpochDay() - p.date.toEpochDay()) }?.let { open.remove(it); out += key }
+        }
+        return out
+    }
+
     /** Fällige Zahlung: Fixkost mit dem Betrag ihres Monats */
     private data class Due(val cost: FixedCost, val amount: Long, val date: LocalDate?, val month: YearMonth)
 
@@ -69,19 +116,14 @@ object FixedMonth {
         // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±25 %),
         // z. B. neue Krankenkassenprämie. Sonst bliebe die Fixkost offen und die Buchung zählte doppelt.
         // Vor der nächsten Zahlung nur passende Beträge (andere Steuerzahlungen vor dem Start bleiben normale Ausgaben).
-        val strict = due.map { (f, amount, _) ->
-            inRange.firstOrNull { b ->
-                kotlin.math.abs(b.amount - amount) * 10 <= amount &&
-                    (if (f.categoryId != null) b.categoryId == f.categoryId else b.note.trim().equals(f.name.trim(), ignoreCase = true))
-            }?.also { inRange.remove(it) }
-        }
-        val loose = due.mapIndexed { i, (f, amount, _) ->
-            if (strict[i] != null || f.categoryId == null || beforeNext[i]) null
-            else inRange.firstOrNull { b -> b.categoryId == f.categoryId && kotlin.math.abs(b.amount - amount) * 4 <= amount }
-                ?.also { inRange.remove(it) }
+        // Mehrere ähnliche Fixkosten in einer Kategorie (z. B. zwei Versicherungen): zuerst die Buchung mit dem Namen, dann der genaue Betrag.
+        val matches = arrayOfNulls<Booking>(due.size)
+        for (level in Match.entries) due.forEachIndexed { i, (f, amount, _) ->
+            if (matches[i] == null && !(level.loose && beforeNext[i]))
+                matches[i] = inRange.firstOrNull { b -> fits(f, amount, b, level) }?.also { inRange.remove(it) }
         }
         return due.mapIndexedNotNull { i, (f, amount, date, month) ->
-            val match = strict[i] ?: loose[i]
+            val match = matches[i]
             if (match != null) {
                 // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
                 Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own, month = month)

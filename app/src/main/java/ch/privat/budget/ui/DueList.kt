@@ -75,7 +75,11 @@ object DueList {
             }
         }
         // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
-        val (matched, open) = items.partition { alreadyRecorded(it, entries) }
+        val bookedFixed = ch.privat.budget.util.FixedMonth.booked(fixed, entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }, now)
+        val dueMonth = fixed.associate { f -> f.id to f.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) } }
+        val (matched, open) = items.partition { d ->
+            if (d.kind == DueKind.FIXED) dueMonth[d.fixedCostId]?.let { (d.fixedCostId!! to it) in bookedFixed } == true else alreadyRecorded(d, entries)
+        }
         // B33: Nach dem Lohn für jedes offene Sparziel einen Betrag zum Zurücklegen vorschlagen (frei änderbar)
         val goalItems = mutableListOf<DueItem>()
         val lastSalary = entries.firstOrNull {
@@ -96,21 +100,15 @@ object DueList {
         return Result(open.sortedBy { it.date } + goalItems, matched)
     }
 
-    /** Gibt es schon eine passende Buchung zu dieser Erinnerung? */
+    /** Gibt es schon eine passende Buchung zu dieser Erinnerung? Fixkosten gleicht [compute] zusammen ab (jede Buchung zählt nur für eine). */
     fun alreadyRecorded(d: DueItem, entries: List<Entry>): Boolean {
         fun near(e: Entry, days: Long) = kotlin.math.abs(e.date - d.date.toEpochDay()) <= days
         return when (d.kind) {
             DueKind.SALARY -> entries.any { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) }
             DueKind.SALARY13 -> entries.count { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) } >=
                 (if (d.sameCategoryAsSalary) 2 else 1)
-            // F29: in der Kategorie der Fixkost reicht ein Betrag ±25 % (neue Prämie), sonst ±10 % und Notiz = Name
-            DueKind.FIXED -> entries.any {
-                it.type == EntryType.EXPENSE && near(it, 5) &&
-                    (if (d.categoryId != null) it.categoryId == d.categoryId && kotlin.math.abs(it.amount - d.amount) * 4 <= d.amount
-                    else kotlin.math.abs(it.amount - d.amount) * 10 <= d.amount && it.note.equals(d.title, ignoreCase = true))
-            }
             DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
-            DueKind.GOAL -> false
+            DueKind.FIXED, DueKind.GOAL -> false
         }
     }
 }
