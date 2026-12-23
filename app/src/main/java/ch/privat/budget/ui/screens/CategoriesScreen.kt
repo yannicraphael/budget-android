@@ -480,12 +480,14 @@ internal fun CategoryDialog(
                     Text("Symbol", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     Text(if (showIcons) "Fertig" else "Ändern", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                if (showIcons) {
+                // Nach Themen geordnet (Yannic, 24.12.2026)
+                if (showIcons) ch.privat.budget.ui.CategoryIcons.groups.forEach { (title, items) ->
+                    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ch.privat.budget.ui.CategoryIcons.all.forEach { item ->
+                        items.forEach { item ->
                             Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { iconKey = item.key }) {
                                 CategoryIconBox(item.vector, selected = item.key == current.key, label = item.label)
                             }
