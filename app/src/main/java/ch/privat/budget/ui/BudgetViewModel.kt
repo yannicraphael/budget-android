@@ -246,7 +246,10 @@ data class PlanState(
  * Vorerfasste Buchungen für die Projektion. In kommenden Monaten rechnet die Projektion Lohn und Fixkosten selbst:
  * ein dort schon vorerfasster Lohn oder eine passende Fixkost (z. B. Steuern im Januar) darf nicht doppelt zählen.
  */
-internal fun upcomingNotPlanned(st: UiState, fixed: List<ch.privat.budget.data.FixedCost>, lohnCat: Long?, now: YearMonth): Long {
+internal fun upcomingNotPlanned(
+    st: UiState, fixed: List<ch.privat.budget.data.FixedCost>, lohnCat: Long?, now: YearMonth,
+    budgets: Map<Long, Long> = emptyMap(), yearly: Set<Long> = emptySet(),
+): Long {
     val today = LocalDate.now()
     val future = st.entries.filter { it.date > today.toEpochDay() && it.type != EntryType.BTC }
     val skip = mutableSetOf<Long>()
@@ -262,12 +265,60 @@ internal fun upcomingNotPlanned(st: UiState, fixed: List<ch.privat.budget.data.F
         }
     }
     val btc = st.entries.filter { it.date > today.toEpochDay() && it.type == EntryType.BTC }.sumOf { it.signed }
-    return future.filter { it.id !in skip }.sumOf { it.signed } + btc
+    // Vorerfasste Ausgaben in Budget-Kategorien brauchen das Budget auf, das die Projektion schon mitrechnet
+    val covered = future.filter { it.id !in skip && it.type == EntryType.EXPENSE && it.categoryId in budgets }
+        .map { YearMonth.from(LocalDate.ofEpochDay(it.date)) to it }.filter { it.first > now }
+        .groupBy { (m, e) -> e.categoryId!! to (if (e.categoryId in yearly) "${m.year}" else "$m") }
+        .entries.sumOf { (k, l) ->
+            val months = if (k.first !in yearly) 1 else if (l.first().first.year == now.year) 12 - now.monthValue else 12
+            minOf(budgets.getValue(k.first) * months, l.sumOf { it.second.amount })
+        }
+    return future.filter { it.id !in skip }.sumOf { it.signed } + covered + btc
 }
 
-/** Budgets der Ausgaben-Kategorien pro Monat (Kategorie -> Rappen); Jahresbudgets mit einem Zwölftel */
-internal fun budgetMap(categories: List<Category>): Map<Long, Long> =
-    categories.filter { it.kind == BookingKind.EXPENSE && it.budgetPerMonth > 0 }.associate { it.id to it.budgetPerMonth }
+/**
+ * Budgets der Ausgaben-Kategorien pro Monat für die Planung (Kategorie -> Rappen); Jahresbudgets mit einem Zwölftel.
+ * Ein Jahresbudget umfasst alle Ausgaben der Kategorie, auch die Fixkosten (so zeigt es der Bereich Monat). Diese stehen im Plan
+ * schon als Fixkosten und werden darum abgezogen, sonst zählen sie doppelt (Yannic 23.12.2026).
+ */
+internal fun budgetMap(categories: List<Category>, fixed: List<FixedCost>): Map<Long, Long> =
+    categories.filter { it.kind == BookingKind.EXPENSE }.associate { it.id to plannedBudget(it, fixed) }.filterValues { it > 0 }
+
+internal fun plannedBudget(c: Category, fixed: List<FixedCost>): Long =
+    if (!c.budgetYearly) c.budgetPerMonth
+    else (c.budgetPerMonth - fixed.filter { it.categoryId == c.id && it.activeIn(YearMonth.now()) }.sumOf { it.ownPerMonth }).coerceAtLeast(0)
+
+/**
+ * Monatsbudgets, die wohl die Fixkosten der Kategorie selbst decken (z. B. «Wohnen» = Miete) und darum in der Planung doppelt zählen:
+ * Budget etwa so hoch wie die Fixkosten, und in den letzten bis 3 abgeschlossenen Lohnmonaten kam nichts darüber hinaus dazu.
+ */
+internal fun doubledBudgets(st: UiState, fixed: List<FixedCost>): List<Category> {
+    val now = YearMonth.now()
+    val first = st.entries.minOfOrNull { st.pay.of(it.date) } ?: return emptyList()
+    val months = (1..3).map { st.currentPeriod.minusMonths(it.toLong()) }.filter { it >= first }
+    if (months.isEmpty()) return emptyList()
+    val today = LocalDate.now()
+    return st.categories.filter { c ->
+        if (c.kind != BookingKind.EXPENSE || c.budgetYearly || c.budgetPerMonth <= 0) return@filter false
+        val own = fixed.filter { it.categoryId == c.id && it.activeIn(now) }
+        val sum = own.sumOf { it.perMonth }
+        if (sum <= 0 || c.budgetPerMonth * 10 < own.sumOf { it.ownPerMonth } * 8) return@filter false
+        months.all { m ->
+            val from = st.pay.start(m)
+            val to = st.pay.end(m)
+            val l = st.entries.filter { it.type == EntryType.EXPENSE && it.categoryId == c.id && it.date in from.toEpochDay()..to.toEpochDay() }
+            val paid = ch.privat.budget.util.FixedMonth.items(
+                own, m, from, to, l.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) }, today,
+            ).filter { it.done }.sumOf { it.amount }
+            (l.sumOf { it.amount } - paid) * 10 <= c.budgetPerMonth
+        }
+    }
+}
+
+/** Jahresbudgets ohne Fixkosten in der Kategorie: für sie weiss die Planung, was im Jahr noch übrig ist */
+internal fun yearBudgetMap(categories: List<Category>, fixed: List<FixedCost>): Map<Long, Long> =
+    categories.filter { c -> c.kind == BookingKind.EXPENSE && c.budgetYearly && c.budgetPerMonth > 0 && fixed.none { it.categoryId == c.id && it.activeIn(YearMonth.now()) } }
+        .associate { it.id to (it.monthlyBudget ?: 0) }
 
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
 /** Buchungen und Bitcoin-Einträge des Lohnkontos als eine Liste, neueste zuerst (auch für die Erinnerungen im Hintergrund) */
@@ -405,8 +456,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
         val avg: Long? = null
         // Budgetplan (18.12.2026): ein Budget in einer Kategorie mit Fixkosten gilt für das, was darüber hinausgeht, zählt also ganz
-        val budgets = st.categories.filter { it.kind == BookingKind.EXPENSE }.sumOf { it.budgetPerMonth }
-        val budgetMap = budgetMap(st.categories)
+        val budgetMap = budgetMap(st.categories, fixed)
+        val budgets = budgetMap.values.sum()
+        val yearBudgets = yearBudgetMap(st.categories, fixed)
         val estimate = budgets.takeIf { it > 0 }
         // Eigener Sparplan-Betrag (F11), sonst der letzte Kauf. Ohne beides: kein Sparplan.
         val weeklyOverride = map[SettingKeys.BTC_WEEKLY]?.toLongOrNull()
@@ -462,11 +514,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val yPlan = YearPlan.Plan(
             salary = base.effectiveSalary ?: 0, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = base.variable, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
-            budgets = budgetMap, salary13Amount = salary13Amount, bonusCategoryId = bonusCat, month13 = month13,
+            budgets = budgetMap, salary13Amount = salary13Amount, bonusCategoryId = bonusCat, month13 = month13, yearBudgets = yearBudgets,
         )
         val monthRest = YearPlan.rest(yPlan, now, now.atDay(1), now.atEndOfMonth(), today, yBookings)
         val input = Projection.Input(
-            start = now, cash = st.cashTotal + upcomingNotPlanned(st, fixed, lohnCat, now), btcValue = st.btcValue ?: st.btcInvested,
+            start = now, cash = st.cashTotal + upcomingNotPlanned(st, fixed, lohnCat, now, budgetMap, yearBudgets.keys), btcValue = st.btcValue ?: st.btcInvested,
             restCash = monthRest.cash, restBtc = monthRest.btc,
             salary = base.effectiveSalary ?: 0, salary13 = salary13, salary13Amount = salary13Amount, fixedPerMonth = fixedPerMonth,
             variablePerMonth = base.variable, btcPerMonth = btcPerMonth,
@@ -1374,7 +1426,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             fixed = p.fixedCosts, month = YearMonth.now(), btcPerMonth = p.btcPerMonth,
             target = p.savingsTarget,
             monthlyBudgets = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && !it.budgetYearly }.sumOf { it.budgetPerMonth },
-            yearlyBudgetsPerMonth = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && it.budgetYearly }.sumOf { it.budgetPerMonth },
+            yearlyBudgetsPerMonth = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && it.budgetYearly }.sumOf { plannedBudget(it, p.fixedCosts) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -1399,7 +1451,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             spent.mapValues { (c, v) -> ch.privat.budget.util.BudgetPlan.beyondFixed(v, paid[c] ?: 0) }
         }
         val cats = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && !it.budgetYearly }
-        val yearly = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && it.budgetYearly }.sumOf { it.budgetPerMonth }
+        val yearly = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived && it.budgetYearly }.sumOf { plannedBudget(it, fixed) }
         val current = cats.mapNotNull { c -> c.monthlyBudget?.takeIf { it > 0 }?.let { c.id to it } }.toMap()
         return ch.privat.budget.util.BudgetPlan.suggest(
             perMonth, current, cats.map { it.id }, bp.distributable - yearly, withFixed = bp.fixedByCategory.keys,

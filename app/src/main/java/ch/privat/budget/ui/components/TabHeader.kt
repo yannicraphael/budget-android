@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.layout
@@ -68,7 +69,8 @@ fun TabHeader(
         Modifier.fillMaxWidth().then(swipeModifier).statusBarsPadding()
             .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = if (collapsed) 12.dp else 28.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Gleiche Höhe mit und ohne Knöpfe: der Titel sitzt in allen Bereichen an derselben Stelle (Audit 5)
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 color = Brand.colors.onHeader, modifier = Modifier.weight(1f),

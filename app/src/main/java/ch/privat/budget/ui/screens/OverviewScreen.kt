@@ -92,6 +92,8 @@ fun OverviewScreen(
     onSaveGoalDue: (ch.privat.budget.ui.DueItem, Long) -> Unit = { _, _ -> },
     fixedWithoutDate: Int = 0,
     savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
+    /** Bis zum nächsten Lohn voraussichtlich gespart (Audit 5), null = ohne Plan nicht bekannt */
+    expectedSaved: Long? = null,
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
 ) {
@@ -179,14 +181,16 @@ fun OverviewScreen(
                 HeaderAmount(fmt(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 if (state.loaded) HeaderWarning("Lohntag in Mein Plan eintragen", onOpenPlan)
             }
-            val saved = state.thisMonth.saved
+            // Mit Plan die erwartete Zahl: kurz nach dem Lohn zählte sonst fast der ganze Lohn als gespart (Audit 5)
+            val saved = expectedSaved ?: state.thisMonth.saved
             // Antippen öffnet Monat; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (saved >= 0) fmt(saved) + " gespart im " + monthName
+                    if (expectedSaved != null) ch.privat.budget.ui.moneyWhole(kotlin.math.abs(saved)) + (if (saved >= 0) " gespart im " else " Minus im ") + monthName + " erwartet"
+                    else if (saved >= 0) fmt(saved) + " gespart im " + monthName
                     else fmt(-saved) + " mehr ausgegeben als eingenommen",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (saved >= 0) Gold else OnNavyMuted,
@@ -699,7 +703,7 @@ private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDate
         if (missingDates > 0) {
             Spacer(Modifier.height(4.dp))
             Text(
-                (if (missingDates == 1) "1 Fixkost hat" else "$missingDates Fixkosten haben") + " keinen Termin und fehlt hier.",
+                if (missingDates == 1) "1 Fixkost hat keinen Termin und fehlt hier." else "$missingDates Fixkosten haben keinen Termin und fehlen hier.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
             )
         }

@@ -41,10 +41,11 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
     }
     val note = e.note.trim()
     val title = note.ifEmpty { e.title }
+    // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie, sonst wird das Datum abgeschnitten (Audit 5)
+    val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()
     val sub = listOfNotNull(
-        if (note.isNotEmpty()) e.title else null,
-        // Mit späterem Datum erfasst: zählt erst dann im Kontostand
-        if (markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()) "Vorerfasst" else null,
+        if (note.isNotEmpty() && !upcoming) e.title else null,
+        if (upcoming) "Vorerfasst" else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
         extra,
     ).joinToString(" · ")

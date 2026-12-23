@@ -159,6 +159,28 @@ fun EditBookingScreen(
         }
     }
 
+    // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
+    var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings")
+    LaunchedEffect(loaded) {
+        // Ein Bild später: dann hat das Laden oben die Felder gefüllt
+        if (loaded && base == null) { androidx.compose.runtime.withFrameNanos { }; base = values() }
+    }
+    val dirty = base?.let { b ->
+        val v = values()
+        if (!isNew) v != b
+        // Neu: nur, was selbst eingetippt ist (der vorgeschlagene Bitcoin-Betrag und die Auswahl von Datum oder Kategorie zählen nicht)
+        else (v[0].isNotBlank() && v[0] != b[0] && v[0] != state.lastBtcAmount?.let { Money.format(it, withCurrency = false) }) || v[1] != b[1] || v[2] != b[2]
+    } ?: false
+    var confirmDiscard by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = dirty && !saving) { confirmDiscard = true }
+    if (confirmDiscard) AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = { Text("Eingaben verwerfen?") },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; onClose() }) { Text("Verwerfen") } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Weiter bearbeiten") } },
+    )
+
     // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
     val amount = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
@@ -198,10 +220,11 @@ fun EditBookingScreen(
                         isBtc && sale -> "Bitcoin-Verkauf bearbeiten"
                         isBtc -> "Bitcoin-Kauf bearbeiten"
                         else -> "Buchung bearbeiten"
-                    }
+                    },
+                    style = MaterialTheme.typography.titleMedium,
                 )
             },
-            navigationIcon = { androidx.compose.material3.IconButton(onClick = onClose) { Icon(ch.privat.budget.ui.AppIcons.Close, contentDescription = "Abbrechen") } },
+            navigationIcon = { androidx.compose.material3.IconButton(onClick = { if (dirty && !saving) confirmDiscard = true else onClose() }) { Icon(ch.privat.budget.ui.AppIcons.Close, contentDescription = "Abbrechen") } },
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(
