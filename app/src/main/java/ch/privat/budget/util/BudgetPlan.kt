@@ -22,7 +22,7 @@ object BudgetPlan {
         val bonus: Long,
         val fixed: List<Fixed>,
         val btc: Long,
-        /** Monats-Sparziel in Rappen (bei einer Quote: Anteil vom Monatslohn) */
+        /** Was vom Monats-Sparziel nach dem Bitcoin-Sparplan noch fehlt (Yannic 23.12.2026: Bitcoin ist Teil des Sparziels, wie überall sonst) */
         val saving: Long,
         /** Monatsbudgets, Summe pro Monat */
         val budgetsMonthly: Long,
@@ -58,12 +58,13 @@ object BudgetPlan {
             .sortedByDescending { it.perMonth }
         val extra13 = salary13Yearly.coerceAtLeast(0) / 12
         val extraBonus = bonusYearly.coerceAtLeast(0) / 12
-        val saving = when {
+        val goal = when {
             target == null -> 0
             target.percent -> (s + extra13 + extraBonus) * target.value / 100
             else -> target.value
         }
-        return Plan(s, extra13, extraBonus, items, btcPerMonth.coerceAtLeast(0), saving, monthlyBudgets, yearlyBudgetsPerMonth)
+        val btc = btcPerMonth.coerceAtLeast(0)
+        return Plan(s, extra13, extraBonus, items, btc, (goal - btc).coerceAtLeast(0), monthlyBudgets, yearlyBudgetsPerMonth)
     }
 
     /**
