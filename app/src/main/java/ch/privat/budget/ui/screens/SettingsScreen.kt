@@ -88,8 +88,19 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SectionLabel("Sicherheit")
             AppCard {
+                val setLock: (Boolean) -> Unit = { want ->
+                    if (want && !ch.privat.budget.ui.AppLock.available(context)) {
+                        lockInfo = "Zuerst in den Handy-Einstellungen eine Displaysperre einrichten."
+                    } else {
+                        ch.privat.budget.ui.AppLock.authenticate(
+                            activity,
+                            if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
+                            onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want; ch.privat.budget.ui.AppLock.applySecureWindow(activity) },
+                        )
+                    }
+                }
                 androidx.compose.foundation.layout.Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
+                    Modifier.fillMaxWidth().clickable { setLock(!lockOn) }.padding(16.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -102,17 +113,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                     }
                     androidx.compose.material3.Switch(
                         checked = lockOn,
-                        onCheckedChange = { want ->
-                            if (want && !ch.privat.budget.ui.AppLock.available(context)) {
-                                lockInfo = "Zuerst in den Handy-Einstellungen eine Displaysperre einrichten."
-                            } else {
-                                ch.privat.budget.ui.AppLock.authenticate(
-                                    activity,
-                                    if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
-                                    onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want; ch.privat.budget.ui.AppLock.applySecureWindow(activity) },
-                                )
-                            }
-                        },
+                        onCheckedChange = setLock,
                     )
                 }
                 lockInfo?.let {

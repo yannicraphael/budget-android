@@ -157,6 +157,12 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         }
     )
 
+    /** Kategorie-Seite für einen Lohnmonat (null = laufender) */
+    fun openCategory(id: Long, month: java.time.YearMonth?) = navController.navigate("category/$id" + (month?.let { "?m=$it" } ?: ""))
+    fun openFixed(id: Long) = navController.navigate("fixed/$id")
+    /** Buchungen eines Lohnmonats, nur ein Teil davon (BookingsPart) */
+    fun openPart(month: java.time.YearMonth, part: String) = navController.navigate("month?m=$month&p=1&t=$part")
+
     fun goTab(tab: Tab) = navController.navigate(tab.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -336,9 +342,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenSavingsAccount = { navController.navigate("savings") },
                     onOpenRepayments = { navController.navigate("repayments") },
                     onBookDifference = { vm.bookDifference(it) },
+                    onOpenFixed = ::openFixed,
+                    onOpenBitcoin = { navController.navigate("bitcoin") },
+                    onOpenCategory = ::openCategory,
+                    onOpenYear = { navController.navigate("year?y=$it") },
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
+            composable(Tab.Bookings.route) { BookingsScreen(state, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") }, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             composable(Tab.Month.route) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
@@ -347,16 +357,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year") },
                     onOpenPlan = { navController.navigate("plan") },
                     onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
-                    onOpenCategory = { id -> navController.navigate("category/$id") },
+                    onOpenCategory = ::openCategory,
                     onOpenAnalysis = { m -> navController.navigate("analysis?m=$m") },
                     goals = goals,
-                    onSaveGoal = vm::saveGoal,
-                    onAddToGoal = vm::addToGoal,
-                    onDeleteGoal = vm::deleteGoal,
+                    onOpenPart = ::openPart,
                     onAdoptFixedAmount = vm::setFixedAmount,
                     onKeepFixedAmount = { id, amount, m -> feedback.confirm(); vm.keepFixedAmount(id, amount, m) },
                     settings = settings,
-                    onOpenFixed = { id -> navController.navigate("fixed/$id") },
+                    onOpenFixed = ::openFixed,
                     dueFixed = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED },
                     onBookDue = { d -> feedback.confirm(); vm.handleDue(d, book = true, undoable = true) },
                     occasions = occasions,
@@ -375,16 +383,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year") },
                     onOpenPlan = { navController.navigate("plan") },
                     onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
-                    onOpenCategory = { id -> navController.navigate("category/$id") },
+                    onOpenCategory = ::openCategory,
                     goals = goals,
                     onSaveGoal = vm::saveGoal,
-                    onAddToGoal = vm::addToGoal,
-                    onDeleteGoal = vm::deleteGoal,
                     goalHistory = goalHistory,
-                    onPayGoal = { vm.prefillGoal = it; openNew() },
-                    onCloseGoal = vm::closeGoal,
-                    onAdoptFixedAmount = vm::setFixedAmount,
-                    onAddBtc = { openNew(btc = true) },
+                    onOpenGoal = { navController.navigate("goal/$it") },
+                    onOpenBitcoin = { navController.navigate("bitcoin") },
+                    onOpenAccount = { goTab(Tab.Bookings) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     refreshing = state.price.loading,
                     onOpenSavingsAccount = { navController.navigate("savings") },
@@ -404,10 +409,36 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDelete = ::deleteEntry,
                     onSetBalance = { feedback.confirm(); vm.setSavingsBalance(it) },
                     onBookDifference = { feedback.confirm(); vm.bookDifference(it, savings = true) },
+                    onOpenGoal = { navController.navigate("goal/$it") },
+                )
+            }
+            // Bitcoin: Bestand, Kurs, Gewinn und alle Käufe (Yannic 23.12.2026)
+            composable("bitcoin") {
+                ch.privat.budget.ui.screens.BitcoinScreen(
+                    state, onAdd = { openNew(btc = true) }, onRefresh = { vm.refreshPrice(force = true) }, onOpen = { openEntry(it) },
+                    onSaveOpening = vm::saveBtcOpening, onBack = { navController.popBackStack() },
+                )
+            }
+            composable("goal/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                val id = entry.arguments?.getLong("id") ?: -1L
+                val open = goals.firstOrNull { it.id == id }
+                ch.privat.budget.ui.screens.GoalScreen(
+                    goal = open ?: goalHistory.closed.firstOrNull { it.id == id },
+                    closed = open == null,
+                    paid = goalHistory.spent[id] ?: 0,
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onSave = vm::saveGoal,
+                    onAdd = vm::addToGoal,
+                    onDelete = vm::deleteGoal,
+                    onClose = vm::closeGoal,
+                    onPay = { vm.prefillGoal = it; openNew() },
+                    onOpen = { openEntry(it) },
+                    onOpenSavings = { navController.navigate("savings") },
                 )
             }
             composable("repayments") {
-                ch.privat.budget.ui.screens.RepaymentsScreen(state, onReceive = { vm.prefillRefund = it; openNew() }) { navController.popBackStack() }
+                ch.privat.budget.ui.screens.RepaymentsScreen(state, onReceive = { vm.prefillRefund = it; openNew() }, onOpen = { openEntry(it) }) { navController.popBackStack() }
             }
             composable("projection") {
                 ProjectionScreen(
@@ -427,16 +458,30 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onSetSalary = vm::setSalary,
                     onSetSalaryAverage = vm::setSalaryAverage,
                     onSetVariable = vm::setVariableOverride,
-                    onOpenFixed = { id, ask -> navController.navigate("fixed/${id ?: -1L}?askDate=$ask") },
+                    // Neu oder ohne Termin: gleich das Formular, sonst die Seite mit den Zahlungen
+                    onOpenFixed = { id, ask -> if (id == null || ask) navController.navigate("fixedEdit/${id ?: -1L}?askDate=$ask") else openFixed(id) },
                     onSetBonus = vm::setBonus,
                     onSetBtcPlan = vm::setBtcPlan,
                     onSetSavingsTarget = vm::setSavingsTarget,
                     onBack = { navController.popBackStack() },
                 )
             }
-            // Fixkost als eigene Seite (Audit 2, E3): id -1 = neu, askDate öffnet gleich den Kalender (F13)
+            composable("fixed/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                val id = entry.arguments?.getLong("id") ?: -1L
+                ch.privat.budget.ui.screens.FixedDetailScreen(
+                    state, plan,
+                    cost = plan.fixedCosts.firstOrNull { it.id == id },
+                    due = due.firstOrNull { it.kind == ch.privat.budget.ui.DueKind.FIXED && it.fixedCostId == id },
+                    onEdit = { ask -> navController.navigate("fixedEdit/$id?askDate=$ask") },
+                    onBook = { d -> feedback.confirm(); vm.handleDue(d, book = true, undoable = true) },
+                    onOpen = { openEntry(it) },
+                    onOpenCategory = { openCategory(it, null) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            // Formular der Fixkost (Audit 2, E3): id -1 = neu, askDate öffnet gleich den Kalender (F13)
             composable(
-                "fixed/{id}?askDate={askDate}",
+                "fixedEdit/{id}?askDate={askDate}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType },
                     navArgument("askDate") { type = NavType.BoolType; defaultValue = false },
@@ -444,12 +489,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             ) { back ->
                 val id = back.arguments?.getLong("id") ?: -1L
                 val current = plan.fixedCosts.firstOrNull { it.id == id }
+                // Nach dem Löschen auch die Seite der Fixkost schliessen
+                var deleted by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 ch.privat.budget.ui.screens.FixedCostScreen(
                     current = current,
                     categories = state.categories.filter { it.kind == ch.privat.budget.data.BookingKind.EXPENSE },
-                    onBack = { navController.popBackStack() },
+                    onBack = { if (!deleted || !navController.popBackStack("fixed/{id}", inclusive = true)) navController.popBackStack() },
                     onSave = vm::saveFixedCost,
-                    onDelete = vm::deleteFixedCost,
+                    onDelete = { deleted = true; vm.deleteFixedCost(it) },
                     askDate = back.arguments?.getBoolean("askDate") ?: false,
                 )
             }
@@ -460,20 +507,25 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 ch.privat.budget.ui.screens.AnalysisScreen(
                     state, plan,
                     startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
-                    onOpenCategory = { id -> navController.navigate("category/$id") },
+                    onOpenCategory = ::openCategory,
+                    onOpenPart = ::openPart,
                 ) { navController.popBackStack() }
             }
-            composable("year") {
+            composable("year?y={y}", arguments = listOf(navArgument("y") { type = NavType.IntType; defaultValue = 0 })) { entry ->
                 ch.privat.budget.ui.screens.YearScreen(
                     state, plan, goals,
                     onOpenPlan = { navController.navigate("plan") },
                     onOpenCategories = { navController.navigate("categories") },
                     onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
+                    onOpenPart = ::openPart,
+                    onOpenFixed = ::openFixed,
+                    startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 },
                 ) { navController.popBackStack() }
             }
             composable(
-                "month?m={m}&cat={cat}&p={p}",
+                "month?m={m}&cat={cat}&p={p}&t={t}",
                 arguments = listOf(
+                    navArgument("t") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("p") { type = NavType.IntType; defaultValue = 0 },
                     navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("cat") { type = NavType.LongType; defaultValue = -1L },
@@ -486,19 +538,29 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpen = { openEntry(it) },
                     onBack = { navController.popBackStack() },
                     payPeriod = entry.arguments?.getInt("p") == 1,
+                    part = entry.arguments?.getString("t"),
                     onDelete = ::deleteEntry,
                     onDuplicate = ::duplicateEntry,
                 )
             }
             composable(
-                "category/{id}",
-                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                "category/{id}?m={m}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
             ) { entry ->
-                ch.privat.budget.ui.screens.CategoryYearScreen(
+                ch.privat.budget.ui.screens.CategoryScreen(
                     state = state,
+                    plan = plan,
                     categoryId = entry.arguments?.getLong("id") ?: -1L,
-                    onOpenMonth = { m, cat -> navController.navigate("month?m=$m&cat=$cat&p=1") },
+                    startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
+                    onOpen = { openEntry(it) },
                     onBack = { navController.popBackStack() },
+                    onDelete = ::deleteEntry,
+                    onDuplicate = ::duplicateEntry,
+                    onOpenFixed = ::openFixed,
+                    editSheet = { c, dismiss -> ch.privat.budget.ui.screens.CategoryEditSheet(vm, budgetPlan, c, c.kind, dismiss) },
                 )
             }
             composable(
@@ -520,7 +582,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             composable("categories") {
                 CategoriesScreen(
                     state, vm, budgetPlan,
-                    onOpenFixed = { id -> navController.navigate("fixed/$id") },
+                    onOpenFixed = ::openFixed,
                     onOpenPlan = { navController.navigate("plan") },
                 ) { navController.popBackStack() }
             }

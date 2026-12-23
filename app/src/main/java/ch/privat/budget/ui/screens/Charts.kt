@@ -66,7 +66,7 @@ class CategorySum(val id: Long?, val name: String, val icon: androidx.compose.ui
 
 /** Ausgaben nach Kategorie als Rangliste: der Balken vergleicht mit der grössten Kategorie, die Prozente gelten vom Ganzen. */
 @Composable
-fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long) -> Unit) {
+fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long?) -> Unit) {
     val sorted = items.filter { it.amount > 0 }.sortedByDescending { it.amount }
     val total = sorted.sumOf { it.amount }.coerceAtLeast(1)
     val biggest = sorted.firstOrNull()?.amount ?: 1L
@@ -75,7 +75,7 @@ fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long) -> Unit) {
         sorted.forEachIndexed { i, c ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().then(if (c.id != null) Modifier.clickable { onOpen(c.id) } else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clickable { onOpen(c.id) }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryIconBox(c.icon, selected = false)
@@ -95,7 +95,7 @@ fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long) -> Unit) {
                 }
                 Icon(
                     ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
-                    tint = if (c.id != null) muted else Color.Transparent, modifier = Modifier.padding(start = 10.dp).size(14.dp),
+                    tint = muted, modifier = Modifier.padding(start = 10.dp).size(14.dp),
                 )
             }
         }
@@ -108,7 +108,7 @@ data class MonthBar(val month: YearMonth, val income: Long, val expenses: Long) 
 
 /** Säulen: Einnahmen und Ausgaben je Monat, mit Betragslinien. Antippen zeigt die Zahlen des Monats. */
 @Composable
-fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth? = null) {
+fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth? = null, onOpen: (YearMonth, String) -> Unit = { _, _ -> }) {
     if (bars.isEmpty()) return
     val incomeColor = chartPalette()[0]
     val expenseColor = chartPalette()[2]
@@ -124,9 +124,10 @@ fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         val sel = bars[selected.coerceIn(0, bars.lastIndex)]
         Text(Dates.month(sel.month), style = MaterialTheme.typography.titleMedium)
-        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Legend(incomeColor, "Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false))
-            Legend(expenseColor, "Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false))
+        // Antippen zeigt die Buchungen des gewählten Monats
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Legend(incomeColor, "Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false) + " ›") { onOpen(sel.month, BookingsPart.INCOME) }
+            Legend(expenseColor, "Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false) + " ›") { onOpen(sel.month, BookingsPart.EXPENSE) }
         }
         Text(
             (if (sel.month == current) "Bisher gespart " else "Gespart ") + ch.privat.budget.ui.money(sel.saved),
@@ -253,8 +254,8 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
 }
 
 @Composable
-private fun Legend(color: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun Legend(color: Color, text: String, onClick: () -> Unit) {
+    Row(Modifier.clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(color, CircleShape))
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)

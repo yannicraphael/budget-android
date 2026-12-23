@@ -118,6 +118,8 @@ object YearPlan {
         val btc: Long,
         /** Offene Rückzahlungen geteilter Zahlungen: kommen aufs Lohnkonto, zählen aber nicht zum Gesparten (der fremde Teil war nie eine Ausgabe) */
         val refundCash: Long = 0,
+        /** Woraus [variable] besteht: Rest pro Budget (Kategorie, Betrag); leer bei eigener Reserve */
+        val variableItems: List<Pair<Long, Long>> = emptyList(),
     ) {
         val income: Long get() = incomeItems.sumOf { it.second }
         val fixed: Long get() = fixedItems.sumOf { it.second }
@@ -194,14 +196,17 @@ object YearPlan {
         val fixedRest = if (refundOpen > 0) fixedOpen + Triple(REFUND_LABEL, -refundOpen, true) else fixedOpen
         val spent = variableSpent(plan.fixed, m, from, to, today, bookings)
         val bought = inRange.filter { it.btc && !it.sale }.sumOf { it.amount }
+        val budgetsLeft = if (plan.budgets.isEmpty()) emptyMap()
+            else budgetRests(plan.budgets, from, to, maxOf(today, to), bookings, fixedPaidByCategory(items, to), plan.yearBudgets, today.year)
         return Rest(
             incomeItems = income,
             fixedItems = fixedRest,
             // Vorerfasste Buchungen des Monats zählen schon als Ausgabe und brauchen ihr Budget auf
-            variable = if (plan.budgets.isNotEmpty()) budgetRest(plan.budgets, from, to, maxOf(today, to), bookings, fixedPaidByCategory(items, to), plan.yearBudgets, today.year)
+            variable = if (plan.budgets.isNotEmpty()) budgetsLeft.values.sum()
                 else (plan.variable - spent).coerceAtLeast(0),
             btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
             refundCash = bookings.filter { it.date <= to.toEpochDay() }.sumOf { it.openRefund ?: 0 },
+            variableItems = budgetsLeft.filterValues { it > 0 }.toList().sortedByDescending { it.second },
         )
     }
 
@@ -245,11 +250,19 @@ object YearPlan {
         fixedPaid: Map<Long, Long> = emptyMap(),
         yearBudgets: Map<Long, Long> = emptyMap(),
         year: Int = today.year,
-    ): Long {
+    ): Long = budgetRests(budgets, from, to, today, bookings, fixedPaid, yearBudgets, year).values.sum()
+
+    /** Wie [budgetRest], pro Kategorie */
+    fun budgetRests(
+        budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>,
+        fixedPaid: Map<Long, Long> = emptyMap(),
+        yearBudgets: Map<Long, Long> = emptyMap(),
+        year: Int = today.year,
+    ): Map<Long, Long> {
         val t = today.toEpochDay()
         val spent: Map<Long?, Long> = bookings.filter { !it.income && !it.btc && it.date <= t && it.date in from.toEpochDay()..to.toEpochDay() }
             .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.counted } }
-        return budgets.entries.sumOf { (c, b) ->
+        return budgets.mapValues { (c, b) ->
             val open = BudgetPlan.open(mapOf(c to b), spent, fixedPaid)
             yearBudgets[c]?.let { minOf(open, (it - spentInYear(c, year, bookings)).coerceAtLeast(0)) } ?: open
         }

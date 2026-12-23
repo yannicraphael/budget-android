@@ -110,17 +110,7 @@ fun CategoriesScreen(
 
     if (creating || editing != null) {
         val e = editing
-        CategoryDialog(
-            category = e,
-            kind = e?.kind ?: kind,
-            onDismiss = { creating = false; editing = null },
-            onSave = { name, budget, yearly, icon, refund, expected -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected) },
-            onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
-            // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
-            available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.let { c -> if (c.budgetYearly) (c.budgetPerMonth - (fixedByCat[c.id] ?: 0)).coerceAtLeast(0) else c.budgetPerMonth } ?: 0) },
-            fixedPerMonth = e?.let { fixedByCat[it.id] } ?: 0,
-            spentHelp = { yearly -> e?.let { vm.spentHelp(it.id, yearly) }.orEmpty() },
-        )
+        CategoryEditSheet(vm, budgetPlan, e, kind) { creating = false; editing = null }
     }
     suggestion?.let { (list, months) ->
         SuggestionSheet(
@@ -130,6 +120,24 @@ fun CategoriesScreen(
             onApply = { vm.applyBudgets(it) },
         )
     }
+}
+
+/** Fenster «Kategorie bearbeiten» (null = neue Kategorie der Art [kind]), auch von der Kategorie-Seite aus */
+@Composable
+internal fun CategoryEditSheet(vm: BudgetViewModel, budgetPlan: BudgetPlan.Plan?, category: Category?, kind: String, onDismiss: () -> Unit) {
+    val e = category
+    val fixedByCat = budgetPlan?.fixedByCategory.orEmpty()
+    CategoryDialog(
+        category = e,
+        kind = e?.kind ?: kind,
+        onDismiss = onDismiss,
+        onSave = { name, budget, yearly, icon, refund, expected -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected) },
+        onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
+        // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
+        available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.let { c -> if (c.budgetYearly) (c.budgetPerMonth - (fixedByCat[c.id] ?: 0)).coerceAtLeast(0) else c.budgetPerMonth } ?: 0) },
+        fixedPerMonth = e?.let { fixedByCat[it.id] } ?: 0,
+        spentHelp = { yearly -> e?.let { vm.spentHelp(it.id, yearly) }.orEmpty() },
+    )
 }
 
 /** Verteilbares Geld pro Monat und was davon noch nicht auf Budgets verteilt ist */

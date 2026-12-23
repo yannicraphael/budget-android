@@ -118,6 +118,16 @@ data class Entry(
             share = if (own != null) cost else null)
 }
 
+/** Ein Lohnmonat im Vergleich zum Vormonat (Rückblick und Auswertung), null ohne Buchungen */
+internal fun monthReview(st: UiState, month: YearMonth): ch.privat.budget.util.MonthReview.Result? {
+    val names = st.allCategories.associate { it.id to it.name }
+    val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map { e ->
+        val income = e.type == EntryType.INCOME && !e.isRefund
+        ch.privat.budget.util.MonthReview.Item(e.date, income, if (income) e.savingsIncome else e.savingsExpense, e.refundCategoryId?.let { names[it] } ?: e.title)
+    }
+    return ch.privat.budget.util.MonthReview.compute(items, month) { st.pay.of(it) }
+}
+
 /** Ausgaben pro Kategorie (eigener Anteil, Rückerstattungen mit Kategorie abgezogen) */
 internal fun List<Entry>.spentByCategory(): Map<Long?, Long> =
     filter { it.inExpenseCategory }.groupBy { it.expenseCategoryId }.mapValues { (_, l) -> l.sumOf { it.savingsExpense } }
@@ -1752,8 +1762,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 // Mit Dauerauftrag zahlt das Guthaben bei der Kauf-App auch vorerfasste Käufe
                 planned = st.ledger.filter { it.signed < 0 && it.date > now.toEpochDay() && !(st.btcStandingActive && it.type == EntryType.BTC) }
                     // Aus einem Sparziel vorerfasst: das Geld kommt am selben Tag vom Sparkonto
-                    .map { e -> LocalDate.ofEpochDay(e.date) to -e.signed - (st.transfers.firstOrNull { e.type == EntryType.EXPENSE && it.forBooking == e.id }?.amount ?: 0) }
-                    .filter { it.second > 0 },
+                    .map { e ->
+                        ch.privat.budget.util.FreeToSpend.Line(
+                            e.note.trim().ifEmpty { e.title }, LocalDate.ofEpochDay(e.date),
+                            -e.signed - (st.transfers.firstOrNull { e.type == EntryType.EXPENSE && it.forBooking == e.id }?.amount ?: 0),
+                            id = e.id, type = e.type,
+                        )
+                    }
+                    .filter { it.amount > 0 },
                 refundDue = refundDue(st, fixed, now, planned = salaryOpen == null),
                 fixedBooked = fixedBooked,
                 btcBuys = st.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) },
@@ -1894,12 +1910,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val prev = cur.minusMonths(1)
         // Rückblick in den ersten 10 Tagen nach dem Lohn. Im Januar zuerst der Jahresrückblick: immer nur eine Rückblick-Karte auf einmal
         if (now.isAfter(st.pay.start(cur).plusDays(9)) || dismissed == prev.toString() || yr != null) return@combine null
-        val names = st.allCategories.associate { it.id to it.name }
-        val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map { e ->
-            val income = e.type == EntryType.INCOME && !e.isRefund
-            ch.privat.budget.util.MonthReview.Item(e.date, income, if (income) e.savingsIncome else e.savingsExpense, e.refundCategoryId?.let { names[it] } ?: e.title)
-        }
-        ch.privat.budget.util.MonthReview.compute(items, prev) { st.pay.of(it) }
+        monthReview(st, prev)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun dismissReview(month: YearMonth) {
