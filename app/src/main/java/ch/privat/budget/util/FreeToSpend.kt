@@ -84,7 +84,7 @@ object FreeToSpend {
             var guard = 0
             while (f.payDate(d).isBefore(payday) && f.activeIn(YearMonth.from(d)) && guard < 24) {
                 // Geteilte Fixkosten nur mit dem eigenen Anteil (Yannic: die Rückzahlung kommt nur wenige Tage später)
-                fixedSum += f.own(f.amount); fixedCount++; guard++
+                fixedSum += f.at(YearMonth.from(d)).let { it.own(it.amount) }; fixedCount++; guard++
                 d = Recurring.nextDue(d, day, f.intervalMonths)
             }
         }

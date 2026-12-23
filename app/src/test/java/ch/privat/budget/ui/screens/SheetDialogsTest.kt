@@ -42,16 +42,25 @@ class SheetDialogsTest {
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
         // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
         d("Fixkost") {
-            FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
+            FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
+        },
+        d("Neuer Betrag gilt") {
+            FixedCostScreen(fixed.withAmountFrom(fixed.amount + 1_000, java.time.YearMonth.now().plusMonths(1)), listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
         d("Neue Fixkost") {
-            FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
+            FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
         d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _, _ -> }, {}) },
         d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _ -> }, null) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
-        d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _ -> }, {}) },
+        d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _, _ -> }, {}) },
+        d("Neuer Betrag gilt") {
+            SalaryDialog(
+                plan.copy(salary = 500_000, salaryLatest = 550_000, salaryEarlier = listOf(ch.privat.budget.util.AmountSteps.Step(java.time.YearMonth.now().plusMonths(1), 500_000))),
+                {}, { _, _, _, _, _, _ -> }, {},
+            )
+        },
         d("Übrige Ausgaben") { VariableDialog(plan, {}, {}) },
         // Alle übrigen Eingabefenster (Brief Audit 2, Schritt 2)
         d("Für «Ferien» zurücklegen") { GoalMoveDialog(goal, true, java.time.YearMonth.of(2026, 12), onDismiss = {}, onSave = {}) },

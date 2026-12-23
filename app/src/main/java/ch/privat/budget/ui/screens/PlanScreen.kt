@@ -52,7 +52,7 @@ internal fun FixedCost.missingDate(now: YearMonth = YearMonth.now()): Boolean = 
 fun PlanScreen(
     state: UiState,
     plan: PlanState,
-    onSetSalary: (Long?, Boolean, Int?, Long?, Int) -> Unit,
+    onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
     /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
@@ -115,6 +115,7 @@ fun PlanScreen(
                     listOfNotNull(
                         plan.salaryDay?.let { "Lohntag $it." } ?: "Kein Lohntag",
                         if (plan.salary13) "13. Lohn im " + monthName(plan.month13) + (plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: ", wie Monatslohn") else "Ohne 13. Lohn",
+                        plan.salaryChangeAt?.let { "Ab " + Dates.month(it) + ": " + ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false) },
                         if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
                     ).joinToString("\n"),
                     plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "eintragen",
@@ -162,14 +163,16 @@ fun PlanScreen(
                     )
                 }
                 // Fehlende Termine zuerst, beendete zuletzt
-                plan.fixedCosts.sortedWith(compareBy<FixedCost>({ !it.missingDate(now) }, { !it.activeIn(now) })).forEachIndexed { i, f ->
+                plan.fixedCosts.sortedWith(compareBy<FixedCost>({ !it.missingDate(now) }, { !it.activeIn(now) })).forEachIndexed { i, latest ->
                     if (i > 0) RowDivider()
+                    val f = latest.at(now)
                     // Yannic: Betrag und nächste Zahlung je auf eigener Zeile, ohne Kategorie und Zahlungsart
                     AssumptionRow(
                         f.name,
                         listOfNotNull(
                             ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths),
                             f.takeIf { it.shared }?.let { "Mein Anteil " + ch.privat.budget.ui.money(it.own(it.amount)) },
+                            latest.changeAfter(now)?.let { "Ab " + Dates.month(it) + ": " + ch.privat.budget.ui.money(latest.amount, withCurrency = false) },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
                                 "Nächste Zahlung " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate)
                             },

@@ -248,7 +248,25 @@ data class FixedCost(
     @androidx.room.ColumnInfo(defaultValue = "100") val sharePct: Int = 100,
     /** DB-Version 14 (Yannics Wunsch): Mein Anteil als fester CHF-Betrag pro Zahlung (Rappen), statt Prozent. null = Prozent gilt. */
     val shareAmount: Long? = null,
+    /** DB-Version 17: frühere Beträge mit ihrem Anteil ([ch.privat.budget.util.AmountSteps]), null = der Betrag galt schon immer */
+    val earlier: String? = null,
 ) {
+    /** Frühere Beträge, ältester zuerst */
+    val steps: List<ch.privat.budget.util.AmountSteps.Step> get() = ch.privat.budget.util.AmountSteps.parse(earlier)
+    /** Die Fixkost mit Betrag und Anteil, wie sie im Monat [m] gelten. Nur zum Rechnen, nie speichern. */
+    fun at(m: java.time.YearMonth): FixedCost =
+        if (earlier == null) this
+        else ch.privat.budget.util.AmountSteps.at(steps, m)?.let { copy(amount = it.amount, sharePct = it.sharePct, shareAmount = it.shareAmount, earlier = null) } ?: this
+    /** Neuer Betrag ab [from]; eine schon eingetragene spätere Änderung bleibt */
+    fun withAmountFrom(amount: Long, from: java.time.YearMonth): FixedCost {
+        val steps = ch.privat.budget.util.AmountSteps
+        steps.changeUntilNext(this.steps, amount, from)?.let { return copy(earlier = steps.encode(it)) }
+        return copy(amount = amount, earlier = steps.encode(steps.change(this.steps, step(from), from)))
+    }
+    /** Betrag und Anteil als Schritt für die Zeit vor [until] */
+    fun step(until: java.time.YearMonth) = ch.privat.budget.util.AmountSteps.Step(until, amount, sharePct, shareAmount)
+    /** Schon eingetragene Änderung nach dem Monat [now]: ab wann der neueste Betrag gilt */
+    fun changeAfter(now: java.time.YearMonth): java.time.YearMonth? = steps.lastOrNull()?.until?.takeIf { it > now }
     private val shareChf: Boolean get() = shareAmount != null && shareAmount > 0 && shareAmount < amount
     /** Eigener Anteil an einem Betrag (CHF-Anteil wird im Verhältnis zum Betrag pro Zahlung umgerechnet) */
     fun own(a: Long): Long = when {
@@ -282,6 +300,7 @@ data class Setting(
 
 object SettingKeys {
     const val SALARY = "salary"          // Netto-Monatslohn in Rappen
+    const val SALARY_EARLIER = "salaryEarlier" // Frühere Monatslöhne (AmountSteps), leer = galt schon immer
     const val SALARY_AVG = "salaryAverage" // "1" = Projektion mit Durchschnitt der letzten 3 Lohnbuchungen
     const val SALARY_13 = "salary13"     // "1" = 13. Monatslohn
     const val SALARY_13_AMOUNT = "salary13Amount" // Betrag des 13. Monatslohns in Rappen ("" = wie der Monatslohn; ohne PK-Abzug meist mehr)

@@ -54,7 +54,7 @@ class BackupRoundTripTest {
         source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 0, sats = 5_000_000, date = 19_000, isOpening = true))
         source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 5_000, sats = 40_000, date = 20_003, isSale = true))
         source.btcMonthPrices().upsert(BtcMonthPrice("2026-12", 8_000_000_00, 1L))
-        source.fixedCosts().insert(FixedCost(name = "Miete", amount = 185_000, intervalMonths = 1, categoryId = food.id, dueDay = 22, nextDue = 20_010, endMonth = "2028-06", standingOrder = true))
+        source.fixedCosts().insert(FixedCost(name = "Miete", amount = 185_000, intervalMonths = 1, categoryId = food.id, dueDay = 22, nextDue = 20_010, endMonth = "2028-06", standingOrder = true, earlier = "2027-01:180000:100:"))
         source.settings().insertAll(listOf(Setting("salary", "520000"), Setting("savingsTarget", "pct:20")))
         source.goals().insert(SavingsGoal(name = "Ferien", target = 300_000, saved = 120_000, targetMonth = "2027-07"))
         source.favorites().insert(Favorite(kind = BookingKind.EXPENSE, categoryId = food.id, amount = 450, note = "Kaffee"))

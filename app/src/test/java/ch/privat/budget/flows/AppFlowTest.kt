@@ -338,6 +338,17 @@ class AppFlowTest {
             waitFor("0.00 / 380.00") // bezahlt / total
             waitFor("Termin fehlt")
         }
+        step("Neuer Betrag einer Fixkost gilt erst ab seinem Monat") {
+            val next = java.time.YearMonth.now().plusMonths(1)
+            val f = vm().plan.value.fixedCosts.first { it.name == "Krankenkasse" }
+            vm().setFixedAmount(f.id, 41_500, next)
+            tab("Vermögen")
+            click("Mein Plan")
+            waitFor("Ab " + ch.privat.budget.util.Dates.month(next) + ": 415.00", substring = true)
+            waitFor("-380.00")
+            clickIcon("Zurück")
+            vm().saveFixedCost(f.id, f.name, f.amount, f.intervalMonths, f.categoryId, null)
+        }
         step("Suche findet Notiz") {
             tab("Buchungen")
             clickIcon("Suchen und filtern")
