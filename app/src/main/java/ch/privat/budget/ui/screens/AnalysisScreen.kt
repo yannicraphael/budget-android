@@ -39,9 +39,9 @@ import java.time.YearMonth
 fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOpenCategory: (Long, YearMonth) -> Unit, onOpenPart: (YearMonth, String) -> Unit, onBack: () -> Unit) {
     val pay = state.pay
     var monthText by rememberSaveable { mutableStateOf(startMonth?.toString()) }
-    val month = monthText?.let { YearMonth.parse(it) } ?: state.currentPeriod
+    val month = monthText?.let { YearMonth.parse(it) }?.coerceAtMost(state.currentPeriod) ?: state.currentPeriod
     val first = state.entries.minOfOrNull { pay.of(it.date) } ?: state.currentPeriod
-    val last = maxOf(state.currentPeriod, state.entries.maxOfOrNull { pay.of(it.date) } ?: state.currentPeriod)
+    val last = state.currentPeriod
     var pickMonth by remember { mutableStateOf(false) }
     if (pickMonth) MonthPickerSheet(first, last, month, onPick = { monthText = it.toString() }) { pickMonth = false }
 

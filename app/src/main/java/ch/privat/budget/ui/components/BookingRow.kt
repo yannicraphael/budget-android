@@ -26,10 +26,11 @@ import ch.privat.budget.util.Btc
 
 /**
  * Eine Buchung in einer Liste (Audit 3, A2: dieselbe Zeile überall).
- * Symbol der Kategorie, Notiz als Titel (sonst Kategorie), darunter Kategorie · BTC-Menge · Zusatz, rechts der Betrag.
+ * Symbol der Kategorie, Notiz als Titel (sonst Kategorie), darunter Zusatz (Datum) · BTC-Menge · Kategorie, rechts der Betrag.
+ * Das Datum steht zuerst, damit ein langer Kategoriename es nicht abschneidet (Audit 6).
  */
 @Composable
-fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, markUpcoming: Boolean = false, onClick: () -> Unit) {
+fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, markUpcoming: Boolean = false, showCategory: Boolean = true, onClick: () -> Unit) {
     val hide = LocalHideAmounts.current
     val income = e.type == EntryType.INCOME || e.sale || e.incoming
     val btc = e.type == EntryType.BTC
@@ -42,13 +43,13 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
     }
     val note = e.note.trim()
     val title = note.ifEmpty { e.title }
-    // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie, sonst wird das Datum abgeschnitten (Audit 5)
+    // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie: die Zeile wäre zu lang (Audit 5)
     val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()
     val sub = listOfNotNull(
-        if (note.isNotEmpty() && !upcoming) e.title else null,
+        extra,
         if (upcoming) "Vorerfasst" else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
-        extra,
+        if (showCategory && note.isNotEmpty() && !upcoming) e.title else null,
     ).joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),

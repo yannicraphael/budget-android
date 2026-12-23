@@ -30,7 +30,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -155,12 +154,12 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 RowDivider()
                 StartRow(
                     "Startsaldo Lohnkonto",
-                    "Vor SpendSense: " + ch.privat.budget.util.Money.format(state.account?.openingBalance ?: 0),
+                    "Vor SpendSense: " + ch.privat.budget.ui.money(state.account?.openingBalance ?: 0),
                 ) { editOpening = true }
                 RowDivider()
                 StartRow(
                     "Bitcoin von vor SpendSense",
-                    state.btcOpening?.let { ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
+                    state.btcOpening?.let { if (ch.privat.budget.ui.LocalHideAmounts.current) "•••• BTC" else ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
                 ) { editBtcOpening = true }
             }
 
@@ -216,6 +215,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 }
             }
 
+            androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
             ReminderCard()
 
             SectionLabel("Datensicherung")
@@ -238,7 +238,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                         onClick = { exportLauncher.launch("SpendSense-Sicherung-${LocalDate.now()}.json") },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Daten sichern") }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { confirmImport = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Sicherung wiederherstellen") }

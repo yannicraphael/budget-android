@@ -19,7 +19,7 @@ class MonthReviewTest {
         )
         val r = MonthReview.compute(items, YearMonth.of(2026, 11))!!
         assertEquals(464_000L, r.saved)
-        assertEquals(92, r.rate)
+        assertEquals(93, r.rate) // 92.8 % gerundet wie unter Monat
         assertEquals(96, r.prevRate)
         assertEquals(1, r.changes.size) // Kaffee unter CHF 20 Veränderung
         assertEquals("Restaurant", r.changes[0].name)

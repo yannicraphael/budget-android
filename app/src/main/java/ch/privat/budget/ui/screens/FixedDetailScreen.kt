@@ -104,7 +104,7 @@ fun FixedDetailScreen(
                 if (payments.isEmpty()) Text("Noch keine Zahlung gebucht", style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
                 payments.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
-                    BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
+                    BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false) { onOpen(e) }
                 }
             }
             Spacer(Modifier.height(32.dp))

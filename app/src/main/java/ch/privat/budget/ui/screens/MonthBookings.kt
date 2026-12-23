@@ -196,10 +196,11 @@ fun CategoryScreen(
     val pay = state.pay
     val now = state.currentPeriod
     var monthText by rememberSaveable { mutableStateOf(startMonth?.toString()) }
-    val month = monthText?.let { YearMonth.parse(it) } ?: now
+    val month = monthText?.let { YearMonth.parse(it) }?.coerceAtMost(now) ?: now
     val firstData = state.entries.minOfOrNull { pay.of(it.date) }
     val first = firstData ?: now
-    val last = maxOf(now, state.entries.maxOfOrNull { pay.of(it.date) } ?: now)
+    // Kommende Monate nicht durchblättern (Audit 6): Vorerfasstes steht beim laufenden Monat in einem eigenen Block
+    val last = now
     var pickMonth by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -213,7 +214,9 @@ fun CategoryScreen(
     val fixedByMonth = remember(state.entries, plan.fixedCosts, pay, categoryId, month) {
         if (!hasFixed) emptyMap() else (months.map { it.first } + month).distinct().associateWith { paidFixedByCategory(fixedItemsOf(state, plan, it))[categoryId] ?: 0L }
     }
-    val inMonth = state.entries.filter { it.inExpenseCategory && it.expenseCategoryId == categoryId && pay.of(it.date) == month }
+    val ofCategory = state.entries.filter { it.inExpenseCategory && it.expenseCategoryId == categoryId }
+    val inMonth = ofCategory.filter { pay.of(it.date) == month }
+    val later = if (month == now) ofCategory.filter { pay.of(it.date) > now }.sortedWith(compareBy<Entry> { it.date }.thenBy { it.id }) else emptyList()
     val spent = inMonth.sumOf { it.savingsExpense }
     val fixedPaid = fixedByMonth[month] ?: 0
     val budget = cat?.monthlyBudget?.takeIf { it > 0 }
@@ -267,8 +270,19 @@ fun CategoryScreen(
                 inMonth.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
                     ch.privat.budget.ui.components.SwipeBookingRow(
-                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, onDelete = onDelete, onDuplicate = onDuplicate,
+                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,
                     ) { onOpen(e) }
+                }
+            }
+            if (later.isNotEmpty()) {
+                SectionLabel("Vorerfasst ab " + Dates.month(now.plusMonths(1)).substringBefore(" "))
+                AppCard {
+                    later.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        ch.privat.budget.ui.components.SwipeBookingRow(
+                            e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,
+                        ) { onOpen(e) }
+                    }
                 }
             }
 

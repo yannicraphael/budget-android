@@ -35,8 +35,9 @@ import ch.privat.budget.ui.money
 import ch.privat.budget.util.Dates
 import java.time.LocalDate
 
-/** Geteilte Ausgaben, deren Rückzahlung noch fehlt (älteste zuerst) */
-internal fun openRepayments(entries: List<Entry>): List<Entry> = entries.filter { it.openRefund > 0 }.sortedWith(compareBy({ it.date }, { it.id }))
+/** Geteilte Ausgaben, deren Rückzahlung noch fehlt (älteste zuerst). Vorerfasstes zählt erst ab dem Zahltag (Audit 6). */
+internal fun openRepayments(entries: List<Entry>, today: LocalDate = LocalDate.now()): List<Entry> =
+    entries.filter { it.openRefund > 0 && it.date <= today.toEpochDay() }.sortedWith(compareBy({ it.date }, { it.id }))
 
 /**
  * Offene Rückzahlungen (Yannic 23.12.2026): auswählen, was zusammen zurückkam, «Erhalten» öffnet die fertige Einnahme.

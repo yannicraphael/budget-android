@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,7 +79,7 @@ fun SavingsAccountScreen(
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text("Einzahlen", softWrap = false) }
-                        OutlinedButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text("Abheben", softWrap = false) }
+                        SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text("Abheben", softWrap = false) }
                     }
                 }
             }

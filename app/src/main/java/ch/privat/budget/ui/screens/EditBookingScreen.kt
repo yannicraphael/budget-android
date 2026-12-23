@@ -434,7 +434,7 @@ fun EditBookingScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (livePrice != null && amount != null) {
-                    TextButton(onClick = { satsText = Btc.format(Btc.satsFor(amount, livePrice.rappenPerBtc), withUnit = false) }) {
+                    TextButton(onClick = { satsText = Btc.format(Btc.satsFor(amount, livePrice.rappenPerBtc), withUnit = false) }, contentPadding = flushPadding) {
                         Text("Mit aktuellem Kurs schätzen (" + Money.format(livePrice.rappenPerBtc) + ")")
                     }
                 }
@@ -456,7 +456,7 @@ fun EditBookingScreen(
                 ) {
                     visibleCategories.forEach { c -> CategoryChip(c, categoryId == c.id) { categoryId = if (categoryId == c.id) null else c.id } }
                 }
-                if (visibleCategories.size > 4) TextButton(onClick = { showAll = !showAll }) {
+                if (visibleCategories.size > 4) TextButton(onClick = { showAll = !showAll }, contentPadding = flushPadding) {
                     Text(if (showAll) "Weniger anzeigen" else "Alle anzeigen")
                 }
                 if (categoryError) Text("Bitte eine Kategorie wählen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -625,10 +625,10 @@ fun EditBookingScreen(
             }
 
             if (plain && amount != null) {
-                TextButton(onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) }) { Text("Als Favorit merken") }
+                TextButton(onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) }, contentPadding = flushPadding) { Text("Als Favorit merken") }
             }
             if (!isNew && plain && bookingId != null) {
-                TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }) { Text("Duplizieren (heute)") }
+                TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }, contentPadding = flushPadding) { Text("Duplizieren (heute)") }
             }
             if (!isNew) {
                 // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
@@ -638,7 +638,7 @@ fun EditBookingScreen(
                         else if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
                         onClose()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = flushPadding,
                 ) { Text(if (isTransfer) "Übertrag löschen" else if (isBtc && sale) "Verkauf löschen" else if (isBtc) "Kauf löschen" else "Buchung löschen") }
             }
             Spacer(Modifier.height(8.dp))
@@ -680,6 +680,8 @@ fun EditBookingScreen(
                         fromDue = null
                         amountText = ""; note = ""; categoryId = null
                         shared = false; shareChf = false; shareText = "50"; payGoal = null
+                        // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
+                        refundFor = longArrayOf(); absorbRest = false; refundCategoryId = null; receiving = false; presetCategory = null
                         triedSave = false; saving = false
                         base = values()
                         amountFocus.requestFocus()
@@ -726,6 +728,9 @@ fun EditBookingScreen(
         )
     }
 }
+
+/** Textknöpfe im Formular stehen auf derselben Linie wie die Felder */
+private val flushPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 8.dp)
 
 @Composable
 private fun ShareLine(label: String, amount: Long) {

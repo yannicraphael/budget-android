@@ -32,6 +32,14 @@ class BookingSearchTest {
         assertFalse(onBookingsPage(jan, dec, dec))
     }
 
+    @Test fun vorerfasstesIstNochKeineOffeneRueckzahlung() {
+        val today = java.time.LocalDate.of(2026, 12, 23)
+        val paid = Entry(2, EntryType.EXPENSE, 50_000, today.toEpochDay(), "Wohnen", "Strom", own = 25_000)
+        val later = paid.copy(id = 3, date = today.plusDays(1).toEpochDay())
+        assertEquals(listOf(2L), openRepayments(listOf(later, paid), today).map { it.id })
+        assertEquals(2, openRepayments(listOf(later, paid), today.plusDays(1)).size)
+    }
+
     @Test fun amount() {
         assertTrue(matchesQuery(e, "45"))
         assertTrue(matchesQuery(e, "45.5"))

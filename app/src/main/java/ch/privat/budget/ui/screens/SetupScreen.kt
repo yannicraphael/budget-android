@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -92,7 +91,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
             3 -> {
                 if (btcAmount.isNotBlank()) {
                     val sats = Btc.parse(btcAmount) ?: return false.also { error = "Bitte die Menge so eingeben: 0.05" }
-                    val chf = if (btcInvested.isBlank()) 0L else Money.parse(btcInvested) ?: return false.also { error = "Bitte einen gültigen Betrag eingeben" }
+                    val chf = if (btcInvested.isBlank()) 0L else Money.parse(btcInvested) ?: return false.also { error = "Ungültiger Betrag" }
                     vm.saveBtcOpening(sats, chf)
                 }
                 btcDay?.let { vm.setBtcReminder(it) }
@@ -171,7 +170,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         Title("Automatisch sichern")
                         Body("Die App sichert beim Öffnen in diesen Ordner, höchstens einmal pro Woche.")
                         if (auto.folder != null) Text("Ordner: " + (auto.folderName ?: "gewählt"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        SecondaryButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text(if (auto.folder == null) "Ordner wählen" else "Anderen Ordner wählen")
                         }
                         Body("Fixkosten später unter Vermögen → Mein Plan.")
@@ -183,7 +182,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
             Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (step == 0) {
                     Button(onClick = { next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Neu beginnen") }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) { Text("Sicherung wiederherstellen") }
