@@ -198,7 +198,7 @@ fun PlanScreen(
                     "Übrige Ausgaben",
                     when {
                         plan.variableOverride != null -> "Deine Reserve pro Monat"
-                        plan.variableEstimate != null -> "Summe deiner Budgets pro Monat"
+                        plan.variableEstimate != null -> if (plan.expectedUsed) "Budgets mit «Rechne mit», pro Monat" else "Summe deiner Budgets pro Monat"
                         else -> "Budgets festlegen oder Reserve eintragen"
                     },
                     "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false),

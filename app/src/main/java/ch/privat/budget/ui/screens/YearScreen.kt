@@ -239,7 +239,7 @@ fun YearScreen(
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                         )
                         Text(
-                            "Wenn du alle Budgets ausschöpfst. Mein Plan öffnen ›",
+                            "Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen ›",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -267,7 +267,7 @@ fun YearScreen(
             }
             // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
             HowItWorks(
-                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). " +
+                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch, was von den Budgets übrig ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). " +
                     "Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. " +
                     "Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen.",
             )
@@ -356,7 +356,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+") }
             m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(n, -a, "+") else DetailLine(n + if (sched) "" else " (verteilt)", a, "-") }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
-            if (!current || m.planVariable > 0) DetailLine(if (current) "Rest in den Budgets" else "Übrige Ausgaben", m.planVariable - m.planYearly, "-")
+            if (!current || m.planVariable > 0) DetailLine("Übrige Ausgaben", m.planVariable - m.planYearly, "-")
             if (m.planYearly > 0) DetailLine("Jahresbudgets", m.planYearly, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc)
             if (toSavings != 0L) DetailLine(if (toSavings > 0) "Aufs Sparkonto" else "Vom Sparkonto", kotlin.math.abs(toSavings))

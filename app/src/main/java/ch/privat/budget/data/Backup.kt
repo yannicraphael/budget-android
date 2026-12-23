@@ -33,6 +33,7 @@ object Backup {
                 .put("budgetYearly", it.budgetYearly)
                 .put("icon", it.icon ?: JSONObject.NULL)
                 .put("isRefund", it.isRefund)
+                .put("budgetExpected", it.budgetExpected ?: JSONObject.NULL)
         }))
         root.put("bookings", JSONArray(db.bookings().all().map {
             JSONObject().put("id", it.id).put("accountId", it.accountId).put("categoryId", it.categoryId ?: JSONObject.NULL)
@@ -100,6 +101,7 @@ object Backup {
                 sortOrder = it.optInt("sortOrder", 0), archived = it.optBoolean("archived", false),
                 monthlyBudget = if (!it.has("monthlyBudget") || it.isNull("monthlyBudget")) null else it.getLong("monthlyBudget"),
                 budgetYearly = it.optBoolean("budgetYearly", false),
+                budgetExpected = if (!it.has("budgetExpected") || it.isNull("budgetExpected")) null else it.getLong("budgetExpected"),
                 icon = if (it.isNull("icon")) null else it.optString("icon").ifEmpty { null },
                 // Ältere Sicherungen: wie bisher am Namen erkannt
                 isRefund = if (it.has("isRefund")) it.optBoolean("isRefund", false)
