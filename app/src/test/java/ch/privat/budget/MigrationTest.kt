@@ -163,4 +163,14 @@ class MigrationTest {
         assertEquals(1L, count(db, "SELECT COUNT(*) FROM fixed_costs WHERE standingOrder = 0 AND dueDay = 22"))
         db.close()
     }
+
+    @Test
+    fun budgetsFromVersion18CountFully() {
+        createOld("v18.db", 18) { d ->
+            d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived, monthlyBudget, budgetYearly) VALUES (1, 'Ferien', 'EXPENSE', 0, 0, 600000, 1)")
+        }
+        val db = openCurrent("v18.db")
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM categories WHERE monthlyBudget = 600000 AND budgetYearly = 1 AND budgetExpected IS NULL"))
+        db.close()
+    }
 }

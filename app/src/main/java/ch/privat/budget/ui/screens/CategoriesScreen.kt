@@ -114,11 +114,12 @@ fun CategoriesScreen(
             category = e,
             kind = e?.kind ?: kind,
             onDismiss = { creating = false; editing = null },
-            onSave = { name, budget, yearly, icon, refund -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund) },
+            onSave = { name, budget, yearly, icon, refund, expected -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected) },
             onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
             // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
             available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.let { c -> if (c.budgetYearly) (c.budgetPerMonth - (fixedByCat[c.id] ?: 0)).coerceAtLeast(0) else c.budgetPerMonth } ?: 0) },
             fixedPerMonth = e?.let { fixedByCat[it.id] } ?: 0,
+            spentHelp = { yearly -> e?.let { vm.spentHelp(it.id, yearly) }.orEmpty() },
         )
     }
     suggestion?.let { (list, months) ->
@@ -314,12 +315,20 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                             )
                         }
                     }
-                    if (kind == BookingKind.EXPENSE) {
+                    if (kind == BookingKind.EXPENSE) Column(horizontalAlignment = Alignment.End) {
                         Text(
                             c.monthlyBudget?.let { Money.format(it) + if (c.budgetYearly) " / Jahr" else " / Monat" } ?: "kein Budget",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        c.budgetExpected?.takeIf { (c.monthlyBudget ?: 0) > 0 }?.let {
+                            Text(
+                                "Rechne mit " + ch.privat.budget.ui.moneyWhole(it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                softWrap = false,
+                            )
+                        }
                     } else if (c.isRefund) {
                         Text(
                             "Rückerstattung",
@@ -339,17 +348,29 @@ internal fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, Long?, Boolean, String?, Boolean) -> Unit,
+    onSave: (String, Long?, Boolean, String?, Boolean, Long?) -> Unit,
     onToggleHidden: (() -> Unit)?,
     /** Budgetplan: noch zu verteilen ohne das bisherige Budget dieser Kategorie (null = kein Lohn in Mein Plan) */
     available: Long? = null,
     /** Fixkosten pro Monat in dieser Kategorie */
     fixedPerMonth: Long = 0,
+    /** Bisher ausgegeben, als Schätzhilfe (pro Jahr oder pro Monat) */
+    spentHelp: (Boolean) -> List<Pair<String, Long>> = { emptyList() },
 ) {
     var name by remember { mutableStateOf(category?.name ?: "") }
     var budgetText by remember { mutableStateOf(category?.monthlyBudget?.let { Money.format(it, withCurrency = false) } ?: "") }
     val budget = if (budgetText.isBlank()) null else Money.parse(budgetText)?.takeIf { it >= 0 }
     val budgetInvalid = budgetText.isNotBlank() && budget == null
+    // «Rechne mit»: das Budget bleibt das Maximum, die Planung rechnet mit diesem Betrag
+    var expectedText by remember { mutableStateOf(category?.budgetExpected?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val hasBudget = kind == BookingKind.EXPENSE && (budget ?: 0) > 0
+    val expected = if (!hasBudget || expectedText.isBlank()) null else Money.parse(expectedText)?.takeIf { it >= 0 }
+    val expectedError = when {
+        !hasBudget || expectedText.isBlank() -> null
+        expected == null -> "Ungültiger Betrag"
+        expected > (budget ?: 0) -> "Höher als das Budget"
+        else -> null
+    }
     // Rückerstattung (Yannic 23.12.2026): Schalter statt Regel am Namen; bei neuen Kategorien schlägt der Name ihn vor
     var refundChoice by remember { mutableStateOf(category?.isRefund) }
     val refund = kind == BookingKind.INCOME && (refundChoice ?: ch.privat.budget.util.Refund.isRefundCategory(name))
@@ -417,6 +438,28 @@ internal fun CategoryDialog(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
+                    if (hasBudget) {
+                        val spent = remember(yearly) { spentHelp(yearly) }
+                        OutlinedTextField(
+                            value = expectedText,
+                            onValueChange = { expectedText = it },
+                            label = { Text(if (yearly) "Rechne mit CHF pro Jahr (freiwillig)" else "Rechne mit CHF pro Monat (freiwillig)") },
+                            singleLine = true,
+                            isError = expectedError != null,
+                            supportingText = { Text(expectedError ?: "Für die Planung. Leer: ganzes Budget") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        )
+                        if (spent.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                            Text("Bisher ausgegeben", style = MaterialTheme.typography.labelMedium, color = muted)
+                            spent.forEach { (label, amount) ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+                                    Text(ch.privat.budget.ui.money(amount), style = MaterialTheme.typography.bodySmall, color = muted)
+                                }
+                            }
+                        }
+                    }
                 }
                 val current = ch.privat.budget.ui.CategoryIcons.forCategory(name, iconKey)
                 Row(
@@ -448,8 +491,8 @@ internal fun CategoryDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && !budgetInvalid,
-                onClick = { onSave(name, budget, yearly, iconKey, refund); onDismiss() },
+                enabled = name.isNotBlank() && !budgetInvalid && expectedError == null,
+                onClick = { onSave(name, budget, yearly, iconKey, refund, expected); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },

@@ -41,7 +41,7 @@ class BackupRoundTripTest {
         source.accounts().setOpeningBalance(account.id, 250_000)
         val cats = source.categories().all()
         val food = cats.first { it.name == "Lebensmittel" }
-        source.categories().insert(food.copy(id = 0, name = "Haustier", monthlyBudget = 5_000))
+        source.categories().insert(food.copy(id = 0, name = "Haustier", monthlyBudget = 5_000, budgetExpected = 3_000))
         source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 8_740, date = 20_000, note = "Coop"))
         source.bookings().insert(Booking(accountId = account.id, categoryId = null, kind = BookingKind.INCOME, amount = 520_000, date = 20_001))
         val refundCat = cats.first { it.name == "Rückerstattung" }

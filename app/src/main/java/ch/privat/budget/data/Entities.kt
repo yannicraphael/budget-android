@@ -45,9 +45,17 @@ data class Category(
     val icon: String? = null,
     /** Einnahmekategorie zählt als Rückerstattung (DB-Version 16, vorher am Namen erkannt): mindert die Ausgaben statt die Einnahmen zu erhöhen */
     @androidx.room.ColumnInfo(defaultValue = "0") val isRefund: Boolean = false,
+    /**
+     * «Rechne mit» (DB-Version 19, Yannic 23.12.2026): Das Budget ist ein Maximum, die Planung rechnet mit diesem Betrag.
+     * Gleiche Einheit wie das Budget (Monat oder Jahr), null = ganzes Budget, 0 = reine Obergrenze.
+     */
+    val budgetExpected: Long? = null,
 ) {
-    /** Budget-Anteil pro Monat für Planung und Prognosen */
+    /** Budget-Anteil pro Monat (Maximum), für das Verteilen im Budgetplan */
     val budgetPerMonth: Long get() = (monthlyBudget ?: 0).let { if (budgetYearly) it / 12 else it }
+    /** Womit Jahresübersicht, Projektion und Monatsprognose rechnen, in der Einheit des Budgets */
+    val budgetForPlan: Long get() = (monthlyBudget ?: 0).let { minOf(it, budgetExpected ?: it) }
+    val planPerMonth: Long get() = budgetForPlan.let { if (budgetYearly) it / 12 else it }
 }
 
 @Entity(

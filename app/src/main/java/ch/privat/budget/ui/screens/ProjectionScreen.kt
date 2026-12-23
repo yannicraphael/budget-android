@@ -852,7 +852,7 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
         text = {
             Column {
                 Text(
-                    "Alles ausser Fixkosten. Leer lassen: Summe der Budgets" +
+                    "Alles ausser Fixkosten. Leer lassen: Summe der Budgets, bei Budgets mit «Rechne mit» dieser Betrag" +
                         (plan.variableEstimate?.let { " (" + ch.privat.budget.ui.money(it) + ")" } ?: "") + ".",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
