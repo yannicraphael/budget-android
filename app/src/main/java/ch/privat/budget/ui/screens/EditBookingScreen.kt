@@ -124,6 +124,13 @@ fun EditBookingScreen(
     var receiving by rememberSaveable { mutableStateOf(false) }
     // Vorbelegte Kategorie steht zuvorderst, sonst wäre die Auswahl in der Zeile nicht sichtbar
     var presetCategory by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Aus Sparziel bezahlen (Yannic 23.12.2026)
+    val goals by vm.goals.collectAsStateWithLifecycle()
+    val goalHistory by vm.goalHistory.collectAsStateWithLifecycle()
+    var payGoal by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Beim Bearbeiten: was diese Buchung schon aus dem Ziel genommen hat, ist wieder verfügbar
+    var oldGoal by rememberSaveable { mutableStateOf<Long?>(null) }
+    var oldGoalAmount by rememberSaveable { mutableStateOf(0L) }
     var refundCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     fun loadShare(pct: Int?, chf: Long?) {
         shared = pct != null || chf != null
@@ -152,6 +159,9 @@ fun EditBookingScreen(
                 note = b.note
                 loadShare(b.sharePct, b.shareAmount)
                 refundCategoryId = b.refundCategoryId
+                payGoal = b.goalId
+                oldGoal = b.goalId
+                oldGoalAmount = b.goalAmount ?: 0
                 ownLinks = vm.repaymentsOf(b.id)
                 refundFor = ownLinks.keys.toLongArray()
             }
@@ -167,6 +177,12 @@ fun EditBookingScreen(
             }
             loaded = true
         } else if (isNew && kind == EntryType.TRANSFER) {
+            amountFocus.requestFocus()
+        } else if (isNew && vm.prefillGoal != null) {
+            // «Bezahlen» bei einem Sparziel
+            payGoal = vm.prefillGoal
+            vm.prefillGoal = null
+            goals.firstOrNull { it.id == payGoal }?.let { note = it.name }
             amountFocus.requestFocus()
         } else if (isNew && vm.prefillRefund != null) {
             // «Erhalten» unter Offene Rückzahlungen: Betrag und Ausgaben vorbelegt, Kategorie die zuletzt benutzte Rückerstattung
@@ -201,7 +217,7 @@ fun EditBookingScreen(
 
     // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
     var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest")
+    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal")
     LaunchedEffect(loaded) {
         // Ein Bild später: dann hat das Laden oben die Felder gefüllt
         if (loaded && base == null) { androidx.compose.runtime.withFrameNanos { }; base = values() }
@@ -228,6 +244,15 @@ fun EditBookingScreen(
     val sharing = shared && kind == BookingKind.EXPENSE
     val ownShare = if (sharing && amount != null) ch.privat.budget.util.Share.own(amount, sharePct, shareRappen) else null
     val shareOk = !sharing || amount == null || ownShare != null
+    // Ziele, aus denen sich bezahlen lässt: Id, Name, verfügbar
+    val payable = goals.filter { it.saved > 0 || it.id == oldGoal }.map { Triple(it.id, it.name, it.saved + if (it.id == oldGoal) oldGoalAmount else 0) }.let { l ->
+        val old = oldGoal
+        if (old == null || l.any { it.first == old }) l
+        else l + Triple(old, goalHistory.closed.firstOrNull { it.id == old }?.name ?: "Sparziel", oldGoalAmount)
+    }
+    val paying = payable.firstOrNull { it.first == payGoal }?.takeIf { kind == BookingKind.EXPENSE }
+    // Nur der eigene Anteil kommt aus dem Ziel, höchstens was dort liegt
+    val fromGoal = if (paying != null && amount != null) minOf(ownShare ?: amount, paying.third) else 0L
     // Geteilte Ausgaben, die noch offen sind (beim Bearbeiten zählt die eigene Zuordnung wieder als offen)
     val openShared = remember(state.entries, ownLinks) {
         state.entries.filter { it.type == EntryType.EXPENSE && it.own != null }
@@ -468,6 +493,32 @@ fun EditBookingScreen(
                 }
             }
 
+            if (kind == BookingKind.EXPENSE && payable.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .toggleable(paying != null, role = androidx.compose.ui.semantics.Role.Switch) { feedback.toggle(it); payGoal = if (it) payable.first().first else null },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text("Aus Sparziel bezahlen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = paying != null, onCheckedChange = null)
+                }
+                if (paying != null) {
+                    if (payable.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        payable.forEach { (id, name, _) ->
+                            FilterChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) })
+                        }
+                    }
+                    Column {
+                        ShareLine("Verfügbar in «" + paying.second + "»", paying.third)
+                        if (amount != null) {
+                            ShareLine("Aus dem Sparziel", fromGoal)
+                            val rest = (ownShare ?: amount) - fromGoal
+                            if (rest > 0) ShareLine("Zählt als Ausgabe", rest)
+                        }
+                    }
+                }
+            }
+
             // Rückerstattung: offene Rückzahlungen abhaken oder eine Kategorie entlasten
             if (kind == BookingKind.INCOME && (refunding || refundFor.isNotEmpty())) {
                 if (openShared.isNotEmpty()) {
@@ -619,6 +670,7 @@ fun EditBookingScreen(
                         refundCategoryId = if (refunding && refundFor.isEmpty()) refundCategoryId else null,
                         refundFor = if (kind == BookingKind.INCOME) refundFor.toSet() else emptySet(),
                         absorbRest = absorbRest && restOpen > 0,
+                        goalId = paying?.first, goalAmount = fromGoal,
                     )
                     fromDue?.let {
                         if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
@@ -627,7 +679,7 @@ fun EditBookingScreen(
                     if (next) {
                         fromDue = null
                         amountText = ""; note = ""; categoryId = null
-                        shared = false; shareChf = false; shareText = "50"
+                        shared = false; shareChf = false; shareText = "50"; payGoal = null
                         triedSave = false; saving = false
                         base = values()
                         amountFocus.requestFocus()

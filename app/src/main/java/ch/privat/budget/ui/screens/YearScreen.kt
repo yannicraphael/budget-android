@@ -109,7 +109,8 @@ fun YearScreen(
     val savings = remember(state.savings, state.savingsBalance, state.transfers, plan.savingsTarget, goals, state.currentPeriod) {
         if (state.savings == null) null else YearPlan.Savings(
             balance = state.savingsBalance,
-            transfers = state.transfers.map { it.date to -it.signed },
+            transfers = state.transfers.filter { it.forBooking == null }.map { it.date to -it.signed },
+            payments = state.transfers.filter { it.forBooking != null }.map { it.date to -it.signed },
             target = plan.savingsTarget,
             goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
         )

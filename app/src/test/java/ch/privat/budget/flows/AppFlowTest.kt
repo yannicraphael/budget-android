@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import ch.privat.budget.MainActivity
@@ -571,6 +572,46 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().state.value.thisMonth.expenses == before + 30_000 }
             assertTrue("Nichts mehr offen", vm().state.value.entries.none { it.openRefund > 0 })
             assertTrue("Kontostand", vm().state.value.balance == balance - 30_000)
+        }
+        step("Aus Sparziel bezahlen: Geld kommt vom Sparkonto, der Monat bleibt gleich") {
+            vm().saveGoal(null, "Kamera", 30_000, 0, java.time.YearMonth.now())
+            rule.waitUntil(10_000) { vm().goals.value.any { it.name == "Kamera" && it.saved == 30_000L } }
+            val goal = vm().goals.value.first { it.name == "Kamera" }
+            val s = vm().state.value
+            val misc = s.allCategories.first { it.name == "Diverses" && it.kind == "EXPENSE" }
+            // 350 bezahlt, 300 davon aus dem Ziel: nur 50 zählen als Ausgabe
+            vm().saveBooking(null, "EXPENSE", 35_000, java.time.LocalDate.now(), misc.id, "Kamera Test", goalId = goal.id, goalAmount = 30_000)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance - 30_000 && vm().state.value.balance == s.balance - 5_000 }
+            assertEquals(s.thisMonth.expenses + 5_000, vm().state.value.thisMonth.expenses)
+            rule.waitUntil(10_000) { vm().goalHistory.value.closed.any { it.name == "Kamera" } }
+            tab("Vermögen")
+            waitFor("1 eingelöst")
+            // Direkt auslösen: die kurze Meldung unten liegt hier über der Zeile
+            rule.onAllNodes(hasText("1 eingelöst") and hasClickAction()).onFirst()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            waitFor("Bezahlt 300.00")
+            // Kleinerer Betrag: der Übertrag geht mit, das Ziel ist wieder offen
+            val paid = vm().state.value.entries.first { it.note == "Kamera Test" }
+            vm().saveBooking(paid.id, "EXPENSE", 10_000, java.time.LocalDate.now(), misc.id, "Kamera Test", goalId = goal.id, goalAmount = 10_000)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance - 10_000 && vm().state.value.balance == s.balance }
+            waitFor("Davon bezahlt CHF 100.00")
+            scanLayout("Sparziele mit Zahlung")
+            // Löschen und Rückgängig nehmen den Übertrag mit
+            vm().deleteBooking(paid.id)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance && vm().state.value.balance == s.balance }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance - 10_000 && vm().state.value.balance == s.balance }
+            // Das Formular über «Bezahlen»
+            vm().prefillGoal = goal.id
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Aus Sparziel bezahlen")
+            waitFor("Verfügbar in «Kamera»")
+            scanLayout("Aus Sparziel bezahlen")
+            clickIcon("Abbrechen")
+            waitGone("Neue Buchung")
+            vm().deleteGoal(goal.id)
+            rule.waitUntil(10_000) { vm().goals.value.none { it.id == goal.id } }
         }
         step("Unterschied beim Abgleichen wird als Ausgabe gebucht") {
             val s = vm().state.value

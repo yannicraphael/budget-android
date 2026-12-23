@@ -59,7 +59,13 @@ fun GoalsSection(
     period: YearMonth = YearMonth.now(),
     /** Sparkonto vorhanden: «zurückgelegt» kommt vom Kontostand, Einzahlen/Entnehmen sind Überträge */
     savingsMode: Boolean = false,
+    /** Schon aus den Zielen bezahlt (Ziel -> Rappen) und eingelöste Ziele; [goals] tragen den noch nötigen Betrag als target */
+    spent: Map<Long, Long> = emptyMap(),
+    closed: List<SavingsGoal> = emptyList(),
+    onPay: (Long) -> Unit = {},
+    onClose: (Long, Boolean) -> Unit = { _, _ -> },
 ) {
+    var showClosed by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SavingsGoal?>(null) }
     var creating by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Pair<SavingsGoal, Boolean>?>(null) } // Ziel, true = einzahlen
@@ -68,7 +74,7 @@ fun GoalsSection(
         SectionLabel("Sparziele", Modifier.weight(1f))
         TextButton(onClick = { creating = true }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Neues Ziel") }
     }
-    if (goals.isEmpty()) {
+    if (goals.isEmpty() && closed.isEmpty()) {
         AppCard(onClick = { creating = true }) {
             Column(Modifier.padding(16.dp)) {
                 Text("Noch kein Sparziel", style = MaterialTheme.typography.titleMedium)
@@ -84,7 +90,29 @@ fun GoalsSection(
         AppCard {
             goals.forEachIndexed { i, g ->
                 if (i > 0) RowDivider()
-                GoalRow(g, period, onEdit = { editing = g }, onIn = { moving = g to true }, onOut = { moving = g to false })
+                val paid = spent[g.id] ?: 0
+                GoalRow(
+                    g, paid, period, onEdit = { editing = g.copy(target = g.target + paid) },
+                    onIn = { moving = g to true }, onPay = { onPay(g.id) }, onOut = { moving = g to false },
+                )
+            }
+            if (closed.isNotEmpty()) {
+                if (goals.isNotEmpty()) RowDivider()
+                Row(
+                    Modifier.fillMaxWidth().clickable { showClosed = !showClosed }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${closed.size} eingelöst", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(if (showClosed) "Schliessen" else "Anzeigen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                if (showClosed) closed.forEach { g ->
+                    RowDivider()
+                    Row(Modifier.fillMaxWidth().clickable { editing = g }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Bezahlt " + money(spent[g.id] ?: 0, withCurrency = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
@@ -96,6 +124,7 @@ fun GoalsSection(
             onDismiss = { creating = false; editing = null },
             onSave = onSave,
             onDelete = onDelete,
+            onClose = onClose,
         )
     }
     moving?.let { (g, isIn) ->
@@ -104,9 +133,11 @@ fun GoalsSection(
 }
 
 @Composable
-private fun GoalRow(g: SavingsGoal, period: YearMonth, onEdit: () -> Unit, onIn: () -> Unit, onOut: () -> Unit) {
+private fun GoalRow(g: SavingsGoal, paid: Long, period: YearMonth, onEdit: () -> Unit, onIn: () -> Unit, onPay: () -> Unit, onOut: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val ratio = if (g.target > 0) (g.saved.toFloat() / g.target).coerceIn(0f, 1f) else 0f
+    // Bezahltes war auch schon gespart: Balken und Zahlen zeigen das ganze Ziel
+    val whole = g.target + paid
+    val ratio = if (whole > 0) ((g.saved + paid).toFloat() / whole).coerceIn(0f, 1f) else 0f
     val reached = g.saved >= g.target
     Column(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,7 +145,7 @@ private fun GoalRow(g: SavingsGoal, period: YearMonth, onEdit: () -> Unit, onIn:
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(8.dp))
             Text(
-                money(g.saved, withCurrency = false) + " / " + money(g.target, withCurrency = false),
+                money(g.saved + paid, withCurrency = false) + " / " + money(whole, withCurrency = false),
                 style = MaterialTheme.typography.bodyMedium, color = muted,
             )
         }
@@ -141,8 +172,10 @@ private fun GoalRow(g: SavingsGoal, period: YearMonth, onEdit: () -> Unit, onIn:
             style = MaterialTheme.typography.bodySmall,
             color = if (reached) Positive else muted,
         )
+        if (paid > 0) Text("Davon bezahlt " + money(paid), style = MaterialTheme.typography.bodySmall, color = muted)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onIn) { Text("Einzahlen", fontWeight = FontWeight.SemiBold) }
+            if (g.saved > 0) TextButton(onClick = onPay) { Text("Bezahlen", fontWeight = FontWeight.SemiBold) }
             if (g.saved > 0) TextButton(onClick = onOut) { Text("Entnehmen", color = muted) }
         }
     }
@@ -155,6 +188,7 @@ internal fun GoalDialog(
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
     onDelete: (Long) -> Unit,
     savingsMode: Boolean = false,
+    onClose: (Long, Boolean) -> Unit = { _, _ -> },
 ) {
     var name by remember { mutableStateOf(current?.name ?: "") }
     var targetText by remember { mutableStateOf(current?.let { Money.format(it.target, withCurrency = false) } ?: "") }
@@ -202,6 +236,9 @@ internal fun GoalDialog(
                     TextButton(onClick = { month = null }) { Text("Ohne Termin", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 if (current != null) {
+                    TextButton(onClick = { onClose(current.id, current.closedAt == null); onDismiss() }) {
+                        Text(if (current.closedAt == null) "Ziel abschliessen" else "Ziel wieder öffnen")
+                    }
                     TextButton(onClick = { onDelete(current.id); onDismiss() }) {
                         Text("Ziel löschen", color = MaterialTheme.colorScheme.error)
                     }

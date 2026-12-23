@@ -25,4 +25,13 @@ class SavingsAccountTest {
     @Test fun negativeBalanceGivesNothing() {
         assertEquals(0L, SavingsAccount.allocate(listOf(ferien), -5_000).single().saved)
     }
+
+    @Test fun paidGoalNeedsLessAndClosesWhenFullyPaid() {
+        // 800 der 3'000 bezahlt: es braucht noch 2'200; ganz bezahlt oder abgeschlossen: eingelöst
+        assertEquals(220_000L, SavingsAccount.open(listOf(ferien), mapOf(1L to 80_000L)).single().target)
+        assertEquals(emptyList<SavingsGoal>(), SavingsAccount.open(listOf(ferien), mapOf(1L to 300_000L)))
+        assertEquals(listOf(velo), SavingsAccount.open(listOf(ferien.copy(closedAt = 1), velo), emptyMap()))
+        // Das Geld auf dem Sparkonto geht an die übrigen Ziele
+        assertEquals(50_000L, SavingsAccount.allocate(SavingsAccount.open(listOf(ferien, velo), mapOf(1L to 300_000L)), 50_000).single().saved)
+    }
 }

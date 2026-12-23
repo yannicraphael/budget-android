@@ -251,4 +251,20 @@ class YearPlanTest {
         assertEquals(80_000L, b[YearMonth.of(2027, 1)]!!.toSavings)
         assertEquals(160_000L, b[YearMonth.of(2027, 1)]!!.savings)
     }
+
+    @Test fun zahlungAusSparzielSenktNurDasSparkonto() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
+        fun run(day: LocalDate?): Map<YearMonth, YearPlan.Balance> {
+            val pay = if (day == null) emptyList() else listOf(YearPlan.Booking(day.toEpochDay(), false, 60_000, id = 77, counted = 10_000, fromGoal = 50_000))
+            return YearPlan.balances(heute, listOf(lohn) + pay, plan, lohnTag, cashToday = 450_000, btcToday = 0, untilYear = 2027,
+                savings = YearPlan.Savings(200_000, target = SavingsTarget.Target(false, 80_000), payments = pay.map { it.date to -it.fromGoal }))
+        }
+        val ohne = run(null)
+        // Vorerfasst im laufenden und in einem kommenden Lohnmonat: vom Lohnkonto geht nur der eigene Rest weg
+        listOf(heute.plusDays(1) to YearMonth.of(2026, 12), LocalDate.of(2027, 1, 25) to YearMonth.of(2027, 1)).forEach { (d, m) ->
+            val b = run(d)[m]!!
+            assertEquals(ohne[m]!!.savings - 50_000, b.savings)
+            assertEquals(ohne[m]!!.cash - 10_000, b.cash)
+        }
+    }
 }
