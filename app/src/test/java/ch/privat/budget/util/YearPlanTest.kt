@@ -83,7 +83,7 @@ class YearPlanTest {
             YearPlan.Booking(LocalDate.of(2027, 3, 15).toEpochDay(), false, 800_000, id = 4, note = "Steuern"),
         )
         val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4,
-            fixed = listOf(rent), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
+            fixed = listOf(rent.copy(nextDue = LocalDate.of(2027, 3, 1).toEpochDay())), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
         val pay = PayPeriods(listOf(LocalDate.of(2027, 1, 22)), 22)
         val months = YearPlan.compute(2027, today, bookings, plan, pay)
         val jan = months[0]
@@ -281,7 +281,7 @@ class YearPlanTest {
     }
 
     @Test fun vorerfassteFixkostBrauchtDasBudgetNichtAuf() {
-        val miete = rent.copy(categoryId = 2)
+        val miete = rent.copy(categoryId = 2, nextDue = LocalDate.of(2027, 3, 1).toEpochDay())
         val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = listOf(miete), variable = 30_000, btcPerMonth = 0,
             salaryCategoryId = 9, budgets = mapOf(2L to 30_000L))
         val b = listOf(YearPlan.Booking(LocalDate.of(2027, 3, 1).toEpochDay(), false, 150_000, id = 1, categoryId = 2, note = "Miete"))
@@ -296,5 +296,43 @@ class YearPlanTest {
         fun mar(vararg b: YearPlan.Booking) = YearPlan.balances(today, b.toList(), plan, PayPeriods.CALENDAR, 0, 0, 2027)[YearMonth.of(2027, 3)]!!
         val buy = YearPlan.Booking(LocalDate.of(2027, 3, 5).toEpochDay(), false, 10_000, btc = true, id = 1)
         assertEquals(mar(), mar(buy))
+    }
+
+    // Jahresübersicht geprüft (Yannic 23.12.2026)
+
+    private val haushalt = FixedCost(id = 12, name = "Haushaltskonto", amount = 50_000, intervalMonths = 1, categoryId = 4,
+        dueDay = 22, nextDue = LocalDate.of(2027, 1, 22).toEpochDay())
+    private fun planWith(vararg f: FixedCost) = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = f.toList(),
+        variable = 0, btcPerMonth = 0, salaryCategoryId = 9)
+
+    @Test fun zahlungAmTagVorDemLohnZaehltNurEinmal() {
+        // Termin am 22. Januar (Januar-Lohn), schon per 21. Januar vorerfasst (noch Dezember-Lohn)
+        val b = listOf(lohn, YearPlan.Booking(LocalDate.of(2027, 1, 21).toEpochDay(), false, 50_000, id = 2, categoryId = 4))
+        val y = YearPlan.compute(2027, heute, b, planWith(haushalt), lohnTag)
+        assertEquals(0L, y[0].planFixed)
+        assertEquals(50_000L, y[1].planFixed)
+        // Dasselbe im laufenden Monat: am 21. gebucht, Termin am 22. ist erledigt
+        val gestern = listOf(lohn, YearPlan.Booking(LocalDate.of(2026, 12, 21).toEpochDay(), false, 50_000, id = 2, categoryId = 4))
+        val dez = haushalt.copy(nextDue = LocalDate.of(2026, 12, 22).toEpochDay())
+        assertEquals(0L, YearPlan.compute(2026, heute, gestern, planWith(dez), lohnTag)[11].planFixed)
+        assertEquals(50_000L, YearPlan.compute(2026, heute, listOf(lohn), planWith(dez), lohnTag)[11].planFixed)
+    }
+
+    @Test fun vorerfassteGeteilteFixkostNurMitEigenemAnteil() {
+        val miete = rent.copy(categoryId = 7, sharePct = 65)
+        val feb = YearPlan.Booking(LocalDate.of(2027, 2, 1).toEpochDay(), false, 150_000, id = 2, categoryId = 7, note = "Miete")
+        fun jan(vararg b: YearPlan.Booking) = YearPlan.compute(2027, heute, listOf(lohn) + b, planWith(miete), lohnTag)[0].planExpenses
+        assertEquals(97_500L, jan())
+        assertEquals(97_500L, jan(feb))
+        // Rückzahlung ebenfalls schon vorerfasst: nicht doppelt
+        val back = YearPlan.Booking(LocalDate.of(2027, 2, 3).toEpochDay(), false, -52_500, id = 3, categoryId = 8)
+        assertEquals(97_500L, jan(feb, back))
+    }
+
+    @Test fun ueberfaelligeFixkostGehtNochAb() {
+        val offen = rent.copy(categoryId = 7, nextDue = LocalDate.of(2026, 12, 1).toEpochDay())
+        fun fixed(vararg b: YearPlan.Booking) = YearPlan.compute(2026, heute, listOf(lohn) + b, planWith(offen), lohnTag)[11].planFixed
+        assertEquals(300_000L, fixed())   // 1. Dezember verpasst, 1. Januar kommt noch
+        assertEquals(150_000L, fixed(YearPlan.Booking(LocalDate.of(2026, 12, 2).toEpochDay(), false, 150_000, id = 2, categoryId = 7)))
     }
 }

@@ -56,7 +56,11 @@ object FixedMonth {
      * Höchstens 10 Tage zu früh oder 5 Tage zu spät, bei abweichendem Betrag (±25 %) höchstens 5 Tage daneben.
      * Die letzte schon abgehakte Zahlung zählt mit, damit ihre Buchung nicht eine andere Fixkost der gleichen Kategorie abhakt.
      */
-    fun booked(fixed: List<FixedCost>, expenses: List<Booking>, until: LocalDate): Set<Pair<Long, YearMonth>> {
+    fun booked(fixed: List<FixedCost>, expenses: List<Booking>, until: LocalDate): Set<Pair<Long, YearMonth>> =
+        bookedOn(fixed, expenses, until).keys
+
+    /** Wie [booked], dazu der Tag der zugeordneten Buchung */
+    fun bookedOn(fixed: List<FixedCost>, expenses: List<Booking>, until: LocalDate): Map<Pair<Long, YearMonth>, LocalDate> {
         data class Payment(val cost: FixedCost, val amount: Long, val date: LocalDate, val month: YearMonth)
         val payments = fixed.flatMap { f ->
             val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
@@ -69,17 +73,24 @@ object FixedMonth {
             }
         }.sortedBy { it.date }
         val open = expenses.toMutableList()
-        val out = mutableSetOf<Pair<Long, YearMonth>>()
+        val out = mutableMapOf<Pair<Long, YearMonth>, LocalDate>()
         for (level in Match.entries) payments.forEach { p ->
             val key = p.cost.id to p.month
             if (key in out) return@forEach
             open.filter { b ->
                 val days = b.date.toEpochDay() - p.date.toEpochDay()
                 days in (if (level.loose) -5L else -10L)..5L && fits(p.cost, p.amount, b, level)
-            }.minByOrNull { kotlin.math.abs(it.date.toEpochDay() - p.date.toEpochDay()) }?.let { open.remove(it); out += key }
+            }.minByOrNull { kotlin.math.abs(it.date.toEpochDay() - p.date.toEpochDay()) }?.let { open.remove(it); out[key] = it.date }
         }
         return out
     }
+
+    /**
+     * Zahlungen, die rund um den Lohntag schon in einem anderen Lohnmonat als [from, to] gebucht sind (Termin am 22., gebucht am 21.):
+     * dort zählen sie, hier dürfen sie nicht nochmals als offen gelten (Yannic 23.12.2026).
+     */
+    fun bookedElsewhere(fixed: List<FixedCost>, from: LocalDate, to: LocalDate, expenses: List<Booking>): Set<Pair<Long, YearMonth>> =
+        bookedOn(fixed, expenses, to).filterValues { it.isBefore(from) || it.isAfter(to) }.keys
 
     /** Fällige Zahlung: Fixkost mit dem Betrag ihres Monats */
     private data class Due(val cost: FixedCost, val amount: Long, val date: LocalDate?, val month: YearMonth)

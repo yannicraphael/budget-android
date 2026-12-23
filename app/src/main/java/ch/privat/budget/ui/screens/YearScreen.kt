@@ -115,9 +115,13 @@ fun YearScreen(
             goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
         )
     }
-    val balances = remember(year, bookings, p, pay, state.balance, state.btcValue, state.btcInvested, savings) {
+    val balances = remember(year, bookings, p, pay, state.balance, state.btcAppRest, state.btcValue, state.btcInvested, savings) {
         if (p == null) emptyMap()
-        else YearPlan.balances(today, bookings, p, pay, state.balance, state.btcValue ?: state.btcInvested, year, savings)
+        else {
+            // Bitpanda-Rest aus früheren Monaten liegt nicht mehr auf dem Lohnkonto; der Rest dieses Monats steckt im Sparplan
+            val older = if (plan.btcMonthly == null) 0L else (state.btcAppRest - (currentRest(state, plan)?.btc ?: 0)).coerceAtLeast(0)
+            YearPlan.balances(today, bookings, p, pay, state.balance - older, (state.btcValue ?: state.btcInvested) + older, year, savings)
+        }
     }
     val shortMonth = months.firstOrNull { (balances[it.month]?.cash ?: 0) < 0 }?.month
     val doubled = remember(state.entries, state.categories, plan.fixedCosts, pay) { ch.privat.budget.ui.doubledBudgets(state, plan.fixedCosts) }

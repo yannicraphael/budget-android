@@ -83,10 +83,12 @@ object YearPlan {
         val preItems: List<Pair<String, Long>> = emptyList(),
         /** Laufender Monat: offene Rückzahlungen, die noch aufs Lohnkonto kommen */
         val refundCash: Long = 0,
+        /** Kommende Monate: vorerfasste Rückerstattungen (in [preItems] enthalten) mindern die Ausgaben, statt die Einnahmen zu erhöhen */
+        val preRefund: Long = 0,
     ) {
         val saved: Long get() = income - expenses
-        val preIncome: Long get() = preItems.filter { it.second > 0 }.sumOf { it.second }
-        val preExpenses: Long get() = -preItems.filter { it.second < 0 }.sumOf { it.second }
+        val preIncome: Long get() = preItems.filter { it.second > 0 }.sumOf { it.second } - preRefund
+        val preExpenses: Long get() = -preItems.filter { it.second < 0 }.sumOf { it.second } - preRefund
         val planExpenses: Long get() = planFixed + planVariable + preExpenses
         val planSaved: Long get() = planIncome + preIncome - planExpenses
         /**
@@ -180,7 +182,9 @@ object YearPlan {
         )
         // B53: geteilte Fixkosten nur mit dem eigenen Anteil; bei bezahlten fehlt noch die Rückzahlung,
         // ausser sie ist schon gebucht (Rückerstattungen sind Ausgaben mit negativem Betrag)
-        val fixedOpen = items.filter { it.status == FixedMonth.Status.OPEN }
+        val elsewhere = bookedElsewhere(plan.fixed, from, to, bookings)
+        val fixedOpen = overdue(plan.fixed, from, bookings) + items
+            .filter { it.status == FixedMonth.Status.OPEN && (it.cost.id to it.month) !in elsewhere }
             .map { Triple(it.cost.name, it.cost.own(it.amount), FixedSchedule.scheduled(it.cost)) }
         val expected = items.filter { it.status != FixedMonth.Status.OPEN && it.cost.shared && it.own == null }.sumOf { it.amount - it.cost.own(it.amount) }
         val refunded = -exp.filter { it.amount < 0 && !it.relief }.sumOf { it.counted }
@@ -197,6 +201,22 @@ object YearPlan {
             btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
             refundCash = bookings.filter { it.date <= to.toEpochDay() }.sumOf { it.openRefund ?: 0 },
         )
+    }
+
+    private fun bookedElsewhere(fixed: List<FixedCost>, from: LocalDate, to: LocalDate, bookings: List<Booking>): Set<Pair<Long, YearMonth>> =
+        FixedMonth.bookedElsewhere(fixed, from, to, bookings.filter { !it.income && !it.btc }.map { it.matching })
+
+    /** Überfällige Fixkosten: Termin vor [from], noch nicht gebucht (wie bei «Fällig» und «Frei bis zum Lohn»). Sie gehen noch vom Konto ab. */
+    private fun overdue(fixed: List<FixedCost>, from: LocalDate, bookings: List<Booking>): List<Triple<String, Long, Boolean>> {
+        val booked = FixedMonth.booked(fixed, bookings.filter { !it.income && !it.btc }.map { it.matching }, from)
+        return fixed.flatMap { f ->
+            val day = f.dueDay ?: return@flatMap emptyList()
+            val next = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@flatMap emptyList()
+            generateSequence(next) { Recurring.nextDue(it, day, f.intervalMonths) }
+                .takeWhile { f.payDate(it).isBefore(from) && f.activeIn(YearMonth.from(it)) }.take(24)
+                .map { YearMonth.from(it) }.filter { (f.id to it) !in booked }
+                .map { cm -> f.at(cm).let { Triple(f.name, it.own(it.amount), true) } }.toList()
+        }
     }
 
     /**
@@ -370,11 +390,16 @@ object YearPlan {
             val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.counted else -it.counted) }.filter { it.second != 0L }
             // Laufender Monat: nur noch, was offen ist
             val openRest = if (plan != null && kind == Kind.CURRENT) rest(plan, m, pay.start(m), pay.end(m), today, bookings) else null
+            // Geteilte Fixkost ohne Anteil vorerfasst: der fremde Teil kommt zurück (B53, wie im laufenden Monat)
+            val refund = (matchedItems.filter { it.cost.shared && it.own == null }.sumOf { it.amount - it.cost.own(it.amount) } +
+                pre.filter { !it.income && it.amount < 0 && !it.relief }.sumOf { it.counted }).coerceAtLeast(0)
+            val elsewhere = if (plan == null || kind != Kind.FUTURE) emptySet() else bookedElsewhere(plan.fixed, pay.start(m), pay.end(m), bookings)
             val items = if (openRest != null) openRest.fixedItems else if (plan == null || kind == Kind.PAST) emptyList() else plan.fixed
                 .filter { it.id !in matched }
-                .map { Triple(it.name, FixedSchedule.amountInPeriod(it, m, pay, own = true), FixedSchedule.scheduled(it)) }
+                .map { Triple(it.name, FixedSchedule.amountInPeriod(it, m, pay, own = true, skip = elsewhere), FixedSchedule.scheduled(it)) }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
+                .let { if (refund > 0) it + Triple(REFUND_LABEL, -refund, true) else it }
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()
                 else openIncome(plan, m, if (plan.salaryCategoryId == null) emptyList() else pre)
             val planIncome = incomeItems.sumOf { it.second }
@@ -391,6 +416,7 @@ object YearPlan {
                 incomeItems = incomeItems,
                 preItems = preItems,
                 refundCash = openRest?.refundCash ?: 0,
+                preRefund = -pre.filter { !it.income && it.counted < 0 }.sumOf { it.counted },
             )
         }
     }

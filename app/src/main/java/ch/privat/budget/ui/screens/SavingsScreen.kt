@@ -392,12 +392,15 @@ fun SavingsScreen(
 }
 
 /** Fixkosten eines Lohnmonats mit Stand (bezahlt, vorerfasst, offen) */
-internal fun fixedItemsOf(state: UiState, plan: ch.privat.budget.ui.PlanState, month: YearMonth): List<ch.privat.budget.util.FixedMonth.Item> =
-    ch.privat.budget.util.FixedMonth.items(
-        plan.fixedCosts, month, state.pay.start(month), state.pay.end(month),
-        state.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed },
-        LocalDate.now(),
-    )
+internal fun fixedItemsOf(state: UiState, plan: ch.privat.budget.ui.PlanState, month: YearMonth): List<ch.privat.budget.util.FixedMonth.Item> {
+    val from = state.pay.start(month)
+    val to = state.pay.end(month)
+    val expenses = state.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }
+    // Kurz vor oder nach dem Lohntag im Nachbarmonat gebucht: hier nicht mehr offen
+    val elsewhere = ch.privat.budget.util.FixedMonth.bookedElsewhere(plan.fixedCosts, from, to, expenses)
+    return ch.privat.budget.util.FixedMonth.items(plan.fixedCosts, month, from, to, expenses, LocalDate.now())
+        .filterNot { it.status == ch.privat.budget.util.FixedMonth.Status.OPEN && (it.cost.id to it.month) in elsewhere }
+}
 
 /** Gebuchte oder vorerfasste Fixkosten pro Kategorie */
 internal fun paidFixedByCategory(items: List<ch.privat.budget.util.FixedMonth.Item>): Map<Long, Long> =
