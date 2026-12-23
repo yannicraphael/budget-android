@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.theme.Gold
@@ -80,13 +82,15 @@ fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long) -> Unit) {
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        val pct = (c.amount * 100.0 / total).roundToInt()
-                        Text(if (pct == 0) "< 1 %" else "$pct %", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 10.dp))
-                        Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false)
+                        Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                    // Prozente neben dem Balken, damit lange Namen Platz haben
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val pct = (c.amount * 100.0 / total).roundToInt()
+                    Box(Modifier.weight(1f).height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
                         Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                    }
+                    Text(if (pct == 0) "< 1 %" else "$pct %", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 44.dp))
                     }
                 }
                 Icon(
@@ -208,40 +212,40 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
         val minV = Math.floorDiv(lo, step) * step
         val maxV = maxOf(Math.floorDiv(hi + step - 1, step) * step, minV + step)
         val lineText = "Verlauf des Gesamtvermögens. " + Dates.month(month) + ": " + ch.privat.budget.ui.money(value)
+        val steps = generateSequence(minV) { it + step }.takeWhile { it <= maxV }.toList()
+        val axis = steps.map { measurer.measure(Money.formatWhole(it, withCurrency = false), labelStyle) }
+        val density = LocalDensity.current
+        val gutter = with(density) { if (hide) 0f else axis.maxOf { it.size.width } + 8.dp.toPx() }
+        val right = with(density) { 6.dp.toPx() } // Platz für den Punkt des letzten Monats
         fun pick(x: Float, width: Float) {
-            val i = (x / (width / (points.size - 1))).roundToInt().coerceIn(0, points.lastIndex)
+            val i = ((x - gutter) / ((width - gutter - right) / (points.size - 1))).roundToInt().coerceIn(0, points.lastIndex)
             if (i != selected) selected = i
         }
         Canvas(
             Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = lineText }
-                .pointerInput(points.size) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
-                .pointerInput(points.size) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } }
+                .pointerInput(points.size, gutter) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
+                .pointerInput(points.size, gutter) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } }
         ) {
-            val stepX = size.width / (points.size - 1)
-            val head = 16.dp.toPx() // Platz für die oberste Beschriftung
-            val foot = 6.dp.toPx()
+            val stepX = (size.width - gutter - right) / (points.size - 1)
+            val head = 8.dp.toPx() // halbe Höhe der obersten Beschriftung
+            val foot = 8.dp.toPx()
             fun y(v: Long) = size.height - foot - (size.height - head - foot) * (v - minV) / (maxV - minV)
-            val steps = generateSequence(minV) { it + step }.takeWhile { it <= maxV }.toList()
-            steps.forEach { v -> drawLine(grid, Offset(0f, y(v)), Offset(size.width, y(v)), 0.5.dp.toPx()) }
+            steps.forEachIndexed { i, v ->
+                drawLine(grid, Offset(gutter, y(v)), Offset(size.width, y(v)), 0.5.dp.toPx())
+                if (!hide) drawText(axis[i], topLeft = Offset(gutter - 8.dp.toPx() - axis[i].size.width, y(v) - axis[i].size.height / 2f))
+            }
             val path = Path()
             points.forEachIndexed { i, (_, v) ->
-                val p = Offset(i * stepX, y(v))
+                val p = Offset(gutter + i * stepX, y(v))
                 if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
             }
             drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            val sx = i0 * stepX
+            val sx = gutter + i0 * stepX
             drawLine(line.copy(alpha = 0.35f), Offset(sx, 0f), Offset(sx, size.height), 1.dp.toPx())
             drawCircle(surface, 6.dp.toPx(), Offset(sx, y(value)))
             drawCircle(line, 4.5.dp.toPx(), Offset(sx, y(value)))
-            // Beschriftung zuletzt, damit die Kurve sie nicht verdeckt; keine, wenn Beträge verborgen sind
-            if (!hide) steps.forEach { v ->
-                val t = measurer.measure(Money.formatWhole(v, withCurrency = false), labelStyle)
-                val top = y(v) - t.size.height - 1.dp.toPx()
-                drawRect(surface.copy(alpha = 0.85f), Offset(0f, top), Size(t.size.width + 4.dp.toPx(), t.size.height.toFloat()))
-                drawText(t, topLeft = Offset(0f, top))
-            }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = with(density) { gutter.toDp() }, top = 6.dp)) {
             Text(Dates.month(points.first().first), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
             Text(Dates.month(points.last().first), style = MaterialTheme.typography.bodySmall, color = muted)
         }
