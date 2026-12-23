@@ -1724,6 +1724,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val saveTarget = ch.privat.budget.util.SavingsTarget.check(
                 ch.privat.budget.util.SavingsTarget.parse(set[SettingKeys.SAVE_TARGET]), inPeriod.sumOf { it.savingsIncome }, setAside,
             )?.target ?: 0
+            // Was unter Monat einen Haken hat, geht hier nicht nochmals ab; was «Fällig» verlangt, schon
+            val expenses = st.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }
+            val dueIds = dueList.filter { it.kind == DueKind.FIXED }.mapNotNull { it.fixedCostId }.toSet()
+            val fixedBooked = ch.privat.budget.util.FixedMonth.settled(
+                booked = ch.privat.budget.util.FixedMonth.booked(fixed, expenses, now.plusDays(45)),
+                items = ch.privat.budget.util.FixedMonth.items(fixed, period, st.pay.start(period), st.pay.end(period), expenses, now),
+                due = fixed.filter { it.id in dueIds }.mapNotNull { f -> f.nextDue?.let { f.id to YearMonth.from(LocalDate.ofEpochDay(it)) } }.toSet(),
+            )
             ch.privat.budget.util.FreeToSpend.compute(
                 today = now, balance = st.bankBalance, salaryDay = day, fixed = fixed,
                 // Mit Dauerauftrag kommen die Wochenkäufe aus dem Guthaben der Kauf-App, nicht mehr vom Lohnkonto
@@ -1738,9 +1746,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     .map { e -> LocalDate.ofEpochDay(e.date) to -e.signed - (st.transfers.firstOrNull { e.type == EntryType.EXPENSE && it.forBooking == e.id }?.amount ?: 0) }
                     .filter { it.second > 0 },
                 refundDue = refundDue(st, fixed, now, planned = salaryOpen == null),
-                fixedBooked = ch.privat.budget.util.FixedMonth.booked(
-                    fixed, st.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }, now.plusDays(45),
-                ),
+                fixedBooked = fixedBooked,
                 btcBuys = st.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) },
                 salaryOpen = salaryOpen,
                 saveTarget = saveTarget, setAside = setAside,

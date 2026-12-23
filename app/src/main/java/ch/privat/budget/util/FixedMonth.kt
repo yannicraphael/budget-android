@@ -98,6 +98,14 @@ object FixedMonth {
     fun bookedElsewhere(fixed: List<FixedCost>, from: LocalDate, to: LocalDate, expenses: List<Booking>): Set<Pair<Long, YearMonth>> =
         bookedOn(fixed, expenses, to).filterValues { it.isBefore(from) || it.isAfter(to) }.keys
 
+    /**
+     * Erledigte Zahlungen für «Frei bis zum Lohn»: [booked], dazu alles, was die Liste unter Monat als bezahlt oder vorerfasst zeigt
+     * ([items] des laufenden Lohnmonats). Sonst steht eine Zahlung weit neben ihrem Termin dort mit Haken und hier als offen (Yannic 23.12.2026).
+     * [due] = was «Fällig» gerade verlangt (Fixkost, Monat des Termins): das bleibt offen, bis es gebucht oder übersprungen ist.
+     */
+    fun settled(booked: Set<Pair<Long, YearMonth>>, items: List<Item>, due: Set<Pair<Long, YearMonth>>): Set<Pair<Long, YearMonth>> =
+        booked + (items.filter { it.status != Status.OPEN }.mapNotNull { i -> i.month?.let { i.cost.id to it } } - due)
+
     /** Fällige Zahlung: Fixkost mit dem Betrag ihres Monats */
     private data class Due(val cost: FixedCost, val amount: Long, val date: LocalDate?, val month: YearMonth)
 

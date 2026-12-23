@@ -114,4 +114,29 @@ class FixedMonthTest {
         val offen = FixedMonth.booked(listOf(a.copy(nextDue = LocalDate.of(2027, 1, 1).toEpochDay()), b), gebucht, d)
         assertEquals(setOf(1L to YearMonth.of(2026, 12)), offen)
     }
+
+    /** Yannic 23.12.2026: Abo unter Monat abgehakt, bei «Frei bis zum Lohn» aber noch als offen abgezogen */
+    @Test
+    fun bezahltUnterMonatIstAuchBeiFreiErledigt() {
+        val now = LocalDate.of(2026, 12, 23)
+        val payday = LocalDate.of(2027, 1, 22)
+        val dec = YearMonth.of(2026, 12)
+        val paid = listOf(FixedMonth.Booking(1, LocalDate.of(2026, 12, 22), 950, 6, ""))
+        fun free(cost: FixedCost, due: Set<Pair<Long, YearMonth>> = emptySet()): FreeToSpend.Result {
+            val items = FixedMonth.items(listOf(cost), dec, LocalDate.of(2026, 12, 22), payday.minusDays(1), paid, now)
+            assertEquals(FixedMonth.Status.PAID, items.single().status)
+            return FreeToSpend.compute(
+                today = now, balance = 100_000, salaryDay = 22, fixed = listOf(cost), btcWeekday = null, btcDone = null, btcAmount = null, reserved = 0,
+                fixedBooked = FixedMonth.settled(FixedMonth.booked(listOf(cost), paid, now.plusDays(45)), items, due),
+            )
+        }
+        // Termin am 21. (einen Tag später gebucht) und Termin am 8. (weit weg von der Buchung)
+        for (day in listOf(21, 8)) {
+            val abo = FixedCost(id = 7, name = "Abo", amount = 1_000, intervalMonths = 1, categoryId = 6, dueDay = day, nextDue = LocalDate.of(2027, 1, day).toEpochDay())
+            assertEquals("Termin am $day.", 0, free(abo).fixedCount)
+            assertEquals(100_000L, free(abo).free)
+            // Verlangt «Fällig» die Zahlung, bleibt sie offen
+            assertEquals(1, free(abo, setOf(7L to YearMonth.of(2027, 1))).fixedCount)
+        }
+    }
 }
