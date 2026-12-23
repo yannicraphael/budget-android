@@ -127,7 +127,7 @@ fun EditBookingScreen(
         if (shared) shareText = chf?.let { Money.format(it, withCurrency = false) } ?: "$pct"
     }
     // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
-    val fromDue = remember { if (isNew) vm.prefill else null }
+    var fromDue by remember { mutableStateOf(if (isNew) vm.prefill else null) }
 
     LaunchedEffect(bookingId, btcId, transferId) {
         if (transferId != null && !loaded) {
@@ -584,9 +584,9 @@ fun EditBookingScreen(
             }
             Spacer(Modifier.height(8.dp))
         }
-        Button(
-            onClick = {
-                if (saving) return@Button
+        // «Speichern und nächste» (Yannic 23.12.2026): mehrere Belege nacheinander, Art und Datum bleiben
+        val save: (Boolean) -> Unit = save@{ next ->
+                if (saving) return@save
                 triedSave = true
                 if (isTransfer) {
                     if (amount != null) {
@@ -616,11 +616,24 @@ fun EditBookingScreen(
                         if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
                         vm.handleDue(it, book = false)
                     }
-                    onClose()
+                    if (next) {
+                        fromDue = null
+                        amountText = ""; note = ""; categoryId = null
+                        shared = false; shareChf = false; shareText = "50"
+                        triedSave = false; saving = false
+                        base = values()
+                        amountFocus.requestFocus()
+                    } else onClose()
                 } else feedback.reject()
-            },
-            modifier = Modifier.fillMaxWidth().padding(20.dp).height(52.dp),
+        }
+        Button(
+            onClick = { save(false) },
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (isNew && plain) 0.dp else 20.dp).height(52.dp),
         ) { Text("Speichern") }
+        if (isNew && plain) TextButton(
+            onClick = { save(true) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp).height(48.dp),
+        ) { Text("Speichern und nächste") }
     }
 
     if (showDate) {

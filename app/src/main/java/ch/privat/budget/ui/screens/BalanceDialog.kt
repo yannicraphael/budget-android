@@ -3,9 +3,15 @@ package ch.privat.budget.ui.screens
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,7 +19,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import ch.privat.budget.util.Money
 
 @Composable
@@ -53,10 +63,12 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
 
 /**
  * Kontostand abgleichen: Man kennt meist den heutigen Stand aus der Bank-App, nicht den von vor SpendSense.
- * Die App rechnet daraus den Startsaldo zurück (heutiger Stand minus alle Buchungen).
+ * Der Unterschied wird als Buchung von heute erfasst (vergessene Ausgabe), damit «Gespart» stimmt, oder am Startsaldo angepasst
+ * (Yannic 23.12.2026: vorher immer Startsaldo, so erschien Vergessenes in keinem Monat).
  */
 @Composable
-fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit, btcAppRest: Long = 0) {
+fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit, btcAppRest: Long = 0, onBook: (Long) -> Unit = {}) {
+    var book by remember { mutableStateOf(true) }
     var text by remember { mutableStateOf("") }
     val parsed = Money.parse(text)
     // Bitcoin per Dauerauftrag: der noch nicht gekaufte Rest liegt schon in der Kauf-App, fehlt also auf der Bank
@@ -71,7 +83,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     (if (btcAppRest > 0) "SpendSense zeigt " + Money.format(balance) + ". Davon liegen " + Money.format(btcAppRest) +
                         " schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also " + Money.format(bank) + " sein. "
                     else "SpendSense zeigt " + Money.format(balance) + ". ") +
-                        "Stand laut Bank-App heute. Deine Buchungen bleiben unverändert.",
+                        "Stand laut Bank-App heute.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -90,14 +102,31 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                         }
                     },
                 )
+                if (diff != null && diff != 0L) DifferenceChoice(diff, book) { book = it }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = parsed != null && diff != 0L,
-                onClick = { onSaveOpening(opening + (diff ?: 0)); onDismiss() },
+                onClick = { if (book) onBook(diff ?: 0) else onSaveOpening(opening + (diff ?: 0)); onDismiss() },
             ) { Text("Übernehmen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+}
+
+/** Was mit dem Unterschied zur Bank passiert: als Buchung von heute oder am Startsaldo */
+@Composable
+internal fun DifferenceChoice(diff: Long, book: Boolean, onChange: (Boolean) -> Unit) {
+    Column {
+        listOf(true to if (diff < 0) "Als Ausgabe buchen" else "Als Einnahme buchen", false to "Startsaldo anpassen").forEach { (v, label) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(book == v, role = Role.RadioButton) { onChange(v) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = book == v, onClick = null)
+                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+    }
 }

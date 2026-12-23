@@ -1119,6 +1119,29 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.accounts().setOpeningBalance(acc.id, rappen) }
     }
 
+    /**
+     * Unterschied beim Abgleichen als Buchung von heute (positiv = Einnahme), Kategorie «Diverses». [savings]: Unterschied auf dem Sparkonto
+     * (z. B. Zinsen): dieselbe Buchung plus Übertrag, das Lohnkonto bleibt gleich.
+     */
+    fun bookDifference(diff: Long, savings: Boolean = false) {
+        if (diff == 0L) return
+        viewModelScope.launch {
+            val accountId = accountId() ?: return@launch
+            val kind = if (diff > 0) BookingKind.INCOME else BookingKind.EXPENSE
+            val amount = kotlin.math.abs(diff)
+            val cats = db.categories().all().filter { it.kind == kind && !it.isRefund }
+            val category = cats.firstOrNull { it.name == "Diverses" } ?: cats.firstOrNull { !it.archived }
+            val today = LocalDate.now()
+            val note = if (savings) "Abgleich Sparkonto" else "Abgleich"
+            val transfer = if (savings) insertTransfer(toSavings = diff > 0, amount = amount, date = today, note = note) ?: return@launch else null
+            val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
+            _snack.value = Snack(ch.privat.budget.util.Money.format(amount) + if (diff > 0) " als Einnahme gebucht" else " als Ausgabe gebucht", undo = {
+                db.bookings().delete(id)
+                transfer?.let { db.transfers().delete(it) }
+            })
+        }
+    }
+
     // ---------- Sparkonto (Yannic 19.12.2026) ----------
 
     /**

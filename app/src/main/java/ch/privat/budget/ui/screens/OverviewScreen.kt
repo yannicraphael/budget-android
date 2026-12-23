@@ -97,6 +97,7 @@ fun OverviewScreen(
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
     onOpenRepayments: () -> Unit = {},
+    onBookDifference: (Long) -> Unit = {},
 ) {
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
@@ -344,7 +345,7 @@ fun OverviewScreen(
         }
     }
 
-    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest)
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest, onBook = onBookDifference)
     goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }, onSave = { a -> onSaveGoalDue(d, a) }, toSavings = state.savings != null) }
 
 }
