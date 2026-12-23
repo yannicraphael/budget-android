@@ -8,6 +8,20 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 class FixedMonthTest {
+    @Test
+    fun geteilteFixkostZeigtDenEigenenAnteil() {
+        val rent = FixedCost(id = 1, name = "Miete", amount = 200_000, intervalMonths = 1, categoryId = 1, sharePct = 65, dueDay = 2, nextDue = LocalDate.of(2026, 12, 2).toEpochDay())
+        val today = LocalDate.of(2026, 12, 14)
+        fun item(l: List<FixedMonth.Booking>) = FixedMonth.items(listOf(rent), YearMonth.of(2026, 12), l, today).single()
+        val open = item(emptyList())
+        assertEquals(130_000L, open.mine)
+        assertEquals(200_000L, open.amount)
+        // Gebucht mit anderem Anteil: der Anteil der Buchung gilt; ohne Anteil der aus Mein Plan
+        val b = FixedMonth.Booking(1, LocalDate.of(2026, 12, 2), 200_000, 1, "")
+        assertEquals(100_000L, item(listOf(b.copy(own = 100_000, share = 100_000))).mine)
+        assertEquals(130_000L, item(listOf(b)).mine)
+    }
+
     private val dec = YearMonth.of(2026, 12)
     private val today = LocalDate.of(2026, 12, 13)
 

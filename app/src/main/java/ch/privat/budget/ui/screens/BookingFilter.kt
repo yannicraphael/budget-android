@@ -71,6 +71,9 @@ internal enum class PeriodPreset(val label: String) {
     }
 }
 
+/** Beträge, unter denen eine Buchung gefunden wird: bezahlt und, wenn geteilt, der eigene Anteil */
+internal val Entry.amounts: List<Long> get() = if (own != null) listOf(amount, -ownSigned) else listOf(amount)
+
 /**
  * Filter der Buchungssuche (Audit 18.12.2026, Variante B): Art, Zeitraum von–bis, mehrere Kategorien, Betrag von–bis.
  * Der Suchtext liegt daneben (`matchesQuery`).
@@ -89,8 +92,7 @@ internal data class BookingFilter(
             (categoryIds.isEmpty() || e.categoryId in categoryIds) &&
             (from == null || e.date >= from.toEpochDay()) &&
             (to == null || e.date <= to.toEpochDay()) &&
-            (minAmount == null || e.amount >= minAmount) &&
-            (maxAmount == null || e.amount <= maxAmount)
+            e.amounts.any { (minAmount == null || it >= minAmount) && (maxAmount == null || it <= maxAmount) }
 
     /** Zahl der gesetzten Filter (Art, Zeitraum, Kategorien, Betrag je einer) */
     val activeCount: Int

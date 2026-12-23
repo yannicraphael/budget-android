@@ -2,6 +2,7 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,5 +22,27 @@ class BookingSearchTest {
         assertTrue(matchesQuery(e, "45.5"))
         assertTrue(matchesQuery(e, "45,50"))
         assertFalse(matchesQuery(e, "46"))
+    }
+
+    @Test fun geteilteZahlungMitBeidenBetraegen() {
+        val flight = Entry(2, EntryType.EXPENSE, 50_000, 0, "Ferien & Reisen", "Flug", own = 25_000)
+        assertTrue(matchesQuery(flight, "500"))
+        assertTrue(matchesQuery(flight, "250"))
+        assertTrue(BookingFilter(maxAmount = 30_000).matches(flight))
+        assertTrue(BookingFilter(minAmount = 40_000).matches(flight))
+        assertFalse(BookingFilter(minAmount = 30_000, maxAmount = 40_000).matches(flight))
+    }
+
+    @Test fun summenMitDemEigenenAnteil() {
+        val flight = Entry(2, EntryType.EXPENSE, 50_000, 0, "Ferien & Reisen", "Flug", own = 25_000, repaid = 25_000)
+        assertEquals(-25_000L, flight.ownSigned)
+        assertEquals(-50_000L, flight.signed)
+        // Teil aus einem Sparziel bleibt in der Liste sichtbar
+        assertEquals(-25_000L, flight.copy(goalId = 1, goalAmount = 10_000).ownSigned)
+        // Rückzahlung zählt nicht als Einnahme, ein Überschuss schon
+        val back = Entry(3, EntryType.INCOME, 30_000, 0, "Rückerstattung", "", isRefund = true, linked = 25_000)
+        assertEquals(5_000L, back.ownSigned)
+        // Ohne Teilung bleibt alles beim Kontobetrag
+        assertEquals(-4_550L, e.ownSigned)
     }
 }

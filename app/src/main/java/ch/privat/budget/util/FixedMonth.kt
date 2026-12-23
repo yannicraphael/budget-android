@@ -18,6 +18,8 @@ object FixedMonth {
         val id: Long, val date: LocalDate, val amount: Long, val categoryId: Long?, val note: String,
         /** Eigener Anteil, wenn die Buchung selbst geteilt ist (DB-Version 16), sonst null */
         val own: Long? = null,
+        /** Eigener Anteil einer geteilten Buchung zum Anzeigen, samt dem Teil aus einem Sparziel */
+        val share: Long? = null,
     )
 
     /** [planned] = Betrag laut Mein Plan; [amount] = tatsächlich gebucht, wenn bezahlt (F29: Krankenkasse im Januar teurer) */
@@ -26,7 +28,11 @@ object FixedMonth {
         val bookingId: Long? = null, val own: Long? = null,
         /** Kalendermonat der Zahlung: ab ihm gilt ein übernommener Betrag */
         val month: YearMonth? = null,
+        /** Anteil der geteilten Buchung zum Anzeigen (null = Anteil laut Mein Plan) */
+        val share: Long? = null,
     ) {
+        /** Mein Anteil für die Liste; ohne Teilung der ganze Betrag */
+        val mine: Long get() = share ?: cost.own(amount)
         /** Was als Ausgabe zählt: der eigene Anteil der Buchung, sonst der ganze Betrag */
         val counted: Long get() = own ?: amount
         val done: Boolean get() = status == Status.PAID
@@ -137,7 +143,7 @@ object FixedMonth {
             val match = matches[i]
             if (match != null) {
                 // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
-                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own, month = month)
+                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own, month = month, share = match.share)
             } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN, month = month)
         }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
