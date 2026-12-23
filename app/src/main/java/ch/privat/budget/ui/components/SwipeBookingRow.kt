@@ -12,8 +12,16 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -22,10 +30,14 @@ import ch.privat.budget.data.Category
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
+import kotlinx.coroutines.delay
 
 /**
  * Buchung mit Wischen (Audit 3, B4): nach links = Löschen, nach rechts = heute nochmals.
  * Beides mit «Rückgängig» (kommt aus dem ViewModel). Bitcoin-Einträge nur Löschen.
+ *
+ * Der Wisch-Zustand gehört fest zu dieser Buchung (Fehler, von Yannic gefunden 23.12.2026): ohne eigenen Schlüssel rutschte er beim
+ * Löschen auf die nächste Zeile, und beim Zurückkehren in die Liste stellte Compose «weggewischt» wieder her und löschte nochmals.
  */
 @Composable
 fun SwipeBookingRow(
@@ -36,19 +48,31 @@ fun SwipeBookingRow(
     onDelete: (Entry) -> Unit,
     onDuplicate: (Entry) -> Unit,
     onClick: () -> Unit,
-) {
+) = key(e.type, e.id) {
     val feedback = rememberFeedback()
     val canDuplicate = e.type != EntryType.BTC && e.type != EntryType.TRANSFER
     val state = rememberSwipeToDismissBoxState()
-    LaunchedEffect(state.currentValue) {
-        when (state.currentValue) {
-            SwipeToDismissBoxValue.EndToStart -> { feedback.confirm(); onDelete(e) }
-            SwipeToDismissBoxValue.StartToEnd -> { feedback.confirm(); onDuplicate(e); state.snapTo(SwipeToDismissBoxValue.Settled) }
-            SwipeToDismissBoxValue.Settled -> Unit
+    // Schon gelöscht, die Liste zieht gleich nach: bis dahin leer zeigen
+    var removed by remember { mutableStateOf(false) }
+    val delete by rememberUpdatedState(onDelete)
+    val duplicate by rememberUpdatedState(onDuplicate)
+    val entry by rememberUpdatedState(e)
+    LaunchedEffect(state) {
+        // Ein wiederhergestellter Zustand (Scrollen, «Rückgängig», Drehen) ist kein Wischen
+        if (state.currentValue != SwipeToDismissBoxValue.Settled) state.snapTo(SwipeToDismissBoxValue.Settled)
+        // Erst wenn der Finger weg und die Bewegung fertig ist: vorher würde das Zurücksetzen gegen die laufende Geste arbeiten
+        snapshotFlow { state.settledValue }.collect { v ->
+            if (v == SwipeToDismissBoxValue.Settled || removed) return@collect
+            feedback.confirm()
+            if (v == SwipeToDismissBoxValue.EndToStart) { removed = true; delete(entry) } else duplicate(entry)
+            state.snapTo(SwipeToDismissBoxValue.Settled)
         }
     }
+    // Falls das Löschen nicht klappt, kommt die Zeile zurück
+    if (removed) LaunchedEffect(Unit) { delay(3_000); removed = false }
     SwipeToDismissBox(
         state = state,
+        gesturesEnabled = !removed,
         enableDismissFromStartToEnd = canDuplicate,
         modifier = Modifier.semantics {
             customActions = listOfNotNull(
@@ -71,7 +95,7 @@ fun SwipeBookingRow(
             }
         },
     ) {
-        androidx.compose.foundation.layout.Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
+        androidx.compose.foundation.layout.Box(Modifier.alpha(if (removed) 0f else 1f).background(MaterialTheme.colorScheme.surface)) {
             BookingRow(e, categories, extra, markUpcoming, onClick)
         }
     }
