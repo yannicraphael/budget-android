@@ -654,7 +654,7 @@ private fun FixedMonthCard(
                         Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             when {
-                                it.changed -> (if (it.done) "Bezahlt " else "Vorerfasst ") + ch.privat.budget.ui.money(it.amount, withCurrency = false) +
+                                asks(it) -> (if (it.done) "Bezahlt " else "Vorerfasst ") + ch.privat.budget.ui.money(it.amount, withCurrency = false) +
                                     " statt " + ch.privat.budget.ui.money(it.planned, withCurrency = false)
                                 it.done -> "Bezahlt am " + it.date!!.format(fmt)
                                 it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> "Vorerfasst für " + it.date!!.format(fmt)

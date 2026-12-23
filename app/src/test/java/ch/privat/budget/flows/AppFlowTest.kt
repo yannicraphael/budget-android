@@ -345,6 +345,9 @@ class AppFlowTest {
             waitFor("Bezahlt 390.00 statt 380.00")
             click("Nein")
             waitGone("Betrag übernehmen")
+            // Danach steht das Datum wie bei den anderen Fixkosten
+            waitGone("Bezahlt 390.00 statt 380.00")
+            waitFor("Bezahlt am ", substring = true)
             // Der Plan bleibt unverändert
             org.junit.Assert.assertEquals(38_000L, vm().plan.value.fixedCosts.first { it.name == "Krankenkasse" }.amount)
             vm().deleteBooking(vm().state.value.entries.first { it.note == "Abweichung" }.id)
