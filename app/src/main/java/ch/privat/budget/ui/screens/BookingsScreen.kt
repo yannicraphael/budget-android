@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -76,6 +77,18 @@ internal fun matchesQuery(e: Entry, query: String): Boolean {
     return digits.any { it.isDigit() } && e.amounts.any { Money.format(it, withCurrency = false).replace("'", "").startsWith(digits) }
 }
 
+/** Letzte Seite unter Buchungen: der laufende Monat, mit Vorerfasstem in späteren Monaten eine Seite mehr */
+internal fun lastBookingsPage(ledger: List<Entry>, thisMonth: YearMonth): YearMonth {
+    val end = thisMonth.atEndOfMonth().toEpochDay()
+    return if (ledger.any { it.date > end }) thisMonth.plusMonths(1) else thisMonth
+}
+
+/** Steht die Buchung auf der Seite [page]? Die Seite nach dem laufenden Monat enthält alles Spätere. */
+internal fun onBookingsPage(e: Entry, page: YearMonth, thisMonth: YearMonth): Boolean {
+    val ym = YearMonth.from(LocalDate.ofEpochDay(e.date))
+    return if (page > thisMonth) ym > thisMonth else ym == page
+}
+
 @Composable
 fun BookingsScreen(
     state: UiState,
@@ -85,6 +98,10 @@ fun BookingsScreen(
     onSearchStarted: () -> Unit = {},
     /** Nur Einnahmen, Ausgaben oder Bitcoin des Kalendermonats ([BookingsPart]) */
     onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
+    /** Dasselbe für alles Vorerfasste ab einem Monat */
+    onOpenPartFrom: (YearMonth, String) -> Unit = { _, _ -> },
+    /** Monat in der Jahresübersicht (Geplantes und Vorerfasstes); null ohne Mein Plan */
+    onOpenYearMonth: ((YearMonth) -> Unit)? = null,
     onOpen: (Entry) -> Unit,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -98,9 +115,10 @@ fun BookingsScreen(
     val today = LocalDate.now()
     val todayDay = today.toEpochDay()
     val thisMonth = YearMonth.from(today)
-    // Monate von der ersten Buchung bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Vorerfasstes im Monat seines Datums)
+    // Monate von der ersten Buchung bis heute, danach eine einzige Seite «Ab <nächster Monat>» mit allem Vorerfassten
+    // (Yannic 23.12.2026: zwischen heute und einer Zahlung im September lagen lauter leere Monate)
     val firstMonth = state.ledger.minOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtMost(thisMonth) ?: thisMonth
-    val lastMonth = state.ledger.maxOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtLeast(thisMonth) ?: thisMonth
+    val lastMonth = lastBookingsPage(state.ledger, thisMonth)
     var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
     val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
@@ -114,7 +132,7 @@ fun BookingsScreen(
     // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
     val future = month > thisMonth
     // Überträge aufs/vom Sparkonto sind weder Einnahme noch Ausgabe: stehen in der Liste, zählen aber nicht mit
-    val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
+    val inMonth = state.entries.filter { onBookingsPage(it, month, thisMonth) && (future || it.date <= todayDay) }
     // Rückerstattungen mindern wie unter Monat die Ausgaben, statt als Einnahme zu zählen (Yannic 23.12.2026)
     val exp = inMonth.sumOf { it.listExpense }
 
@@ -130,6 +148,7 @@ fun BookingsScreen(
     }
     val resultValue = if (filter.type == TypeFilter.EXPENSE || filter.type == TypeFilter.BTC) -resultSum else resultSum
 
+    val openPart: (String) -> Unit = { p -> if (future) onOpenPartFrom(month, p) else onOpenPart(month, p) }
     var pickMonth by androidx.compose.runtime.remember { mutableStateOf(false) }
     if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { monthText = it.toString() }) { pickMonth = false }
     // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
@@ -151,7 +170,7 @@ fun BookingsScreen(
             switcher = if (filterActive) null else {
                 {
                     MonthSwitcher(
-                        Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
+                        (if (future) "Ab " else "") + Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
 modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         onPick = if (firstMonth < lastMonth) ({ pickMonth = true }) else null,
                     )
@@ -170,21 +189,22 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 val inc = inMonth.sumOf { it.savingsIncome }
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.ownSigned }
                 Spacer(Modifier.height(6.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.EXPENSE) }) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { openPart(BookingsPart.EXPENSE) }) {
                     Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(4.dp))
                     HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 }
-                val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, p) }.padding(vertical = 8.dp) }
+                val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { openPart(p) }.padding(vertical = 8.dp) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false, modifier = part(BookingsPart.INCOME))
+                    // Bei allem Kommenden ist «+0.00 Einnahmen» der Normalfall und sagt nichts
+                    if (!future || inc != 0L) Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false, modifier = part(BookingsPart.INCOME))
                     if (btc != 0L) Text( ch.privat.budget.ui.amountText(hide, btc, withCurrency = false) + " in Bitcoin", style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false, modifier = part(BookingsPart.BTC))
                 }
             }
         }
     }
 
-    val shown = if (searchOpen) results else state.ledger.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+    val shown = if (searchOpen) results else state.ledger.filter { onBookingsPage(it, month, thisMonth) }
     // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
     val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC && !it.isTransfer }
         .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.ownSigned } } else emptyMap()
@@ -193,7 +213,36 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
     // In der Monatsansicht gehört der obere Rand des Blatts (runde Ecken) samt Abstand schon zum Kopf
     val firstTop = if (searchOpen) 16.dp else 0.dp
     val rows: LazyListScope.() -> Unit = {
-        if (upcoming.isNotEmpty()) {
+        if (future && !searchOpen) {
+            // Alles Vorerfasste nach Monaten, nur Monate mit Inhalt
+            upcoming.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.entries.forEachIndexed { n, (ym, list) ->
+                item(key = "f$ym") {
+                    val sum = list.filter { it.type != EntryType.BTC && !it.isTransfer }.sumOf { it.ownSigned }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = if (n == 0) 0.dp else 16.dp)
+                            .then(if (onOpenYearMonth != null) Modifier.clickable(onClickLabel = "In der Jahresübersicht zeigen") { onOpenYearMonth(ym) } else Modifier)
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
+                        if (onOpenYearMonth != null) Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                        Spacer(Modifier.weight(1f))
+                        if (sum != 0L) Text((if (sum > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(sum), withCurrency = false),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+                item(key = "g$ym") {
+                    Column(Modifier.fillMaxWidth()) {
+                        list.forEachIndexed { i, e ->
+                            if (i > 0) RowDivider()
+                            // Das Jahr steht schon im Monatstitel
+                            val date = LocalDate.ofEpochDay(e.date)
+                            ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(date, today = date), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                        }
+                    }
+                }
+            }
+        } else if (upcoming.isNotEmpty()) {
             item(key = "pre") {
                 Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = firstTop, bottom = 6.dp))

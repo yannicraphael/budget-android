@@ -449,13 +449,13 @@ class AppFlowTest {
             val due = java.time.LocalDate.now().plusDays(20)
             vm().saveBooking(null, "EXPENSE", 99_000, due, food.id, "Steuern Test")
             tab("Buchungen")
-            // Vorerfasstes steht im Monat seines Datums
+            // Vorerfasstes steht im laufenden Monat oben, Späteres auf der Seite «Ab <nächster Monat>»
             if (java.time.YearMonth.from(due) != java.time.YearMonth.now()) {
                 rule.onAllNodes(hasContentDescription("Nächster Monat")).onFirst().performClick()
                 rule.waitForIdle()
             }
             waitFor("Steuern Test", substring = true)
-            waitFor("Vorerfasst")
+            waitFor("orerfasst", substring = true)
             assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
             assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
             // Nicht unter «Letzte Bewegungen» auf der Übersicht
@@ -523,6 +523,28 @@ class AppFlowTest {
             vm().setOneOff(null, null)
             rule.waitUntil(10_000) { vm().plan.value.scenarioOneOff == null }
             waitGone("Wie heute")
+        }
+        step("Alles Kommende auf einer Seite, Monatstitel öffnet die Jahresübersicht") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            val next = YearMonth.now().plusMonths(1)
+            // Ende Monat, damit Kalendermonat und Lohnmonat gleich heissen
+            val later = YearMonth.now().plusMonths(5)
+            vm().saveBooking(null, "EXPENSE", 12_300, later.atDay(26), categoryId("Lebensmittel"), "Später Test")
+            rule.waitUntil(10_000) { vm().state.value.ledger.any { it.note == "Später Test" } }
+            tab("Buchungen")
+            if (!exists("Ab " + Dates.month(next))) clickIcon("Nächster Monat")
+            waitFor("Ab " + Dates.month(next))
+            waitFor("Später Test")
+            // Danach kommt keine weitere Seite
+            rule.onAllNodes(hasContentDescription("Nächster Monat") and hasClickAction()).onFirst().assertIsNotEnabled()
+            scanLayout("Buchungen, alles Kommende")
+            click(Dates.month(later))
+            waitFor("Jahresübersicht")
+            waitFor("Später Test")
+            clickIcon("Zurück")
+            waitFor("Ab " + Dates.month(next))
+            vm().deleteBooking(vm().state.value.ledger.first { it.note == "Später Test" }.id)
+            waitGone("Später Test")
         }
         step("Anlass zählt Buchungen mit seinem Namen in der Notiz") {
             if (!exists("Übersicht")) clickIcon("Zurück")
