@@ -343,6 +343,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPlan = { navController.navigate("plan") },
                     onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                     onOpenCategory = { id -> navController.navigate("category/$id") },
+                    onOpenAnalysis = { m -> navController.navigate("analysis?m=$m") },
                     goals = goals,
                     onSaveGoal = vm::saveGoal,
                     onAddToGoal = vm::addToGoal,
@@ -437,6 +438,16 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDelete = vm::deleteFixedCost,
                     askDate = back.arguments?.getBoolean("askDate") ?: false,
                 )
+            }
+            composable(
+                "analysis?m={m}",
+                arguments = listOf(navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                ch.privat.budget.ui.screens.AnalysisScreen(
+                    state, plan,
+                    startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
+                    onOpenCategory = { id -> navController.navigate("category/$id") },
+                ) { navController.popBackStack() }
             }
             composable("year") {
                 ch.privat.budget.ui.screens.YearScreen(

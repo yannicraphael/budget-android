@@ -5,8 +5,8 @@ package ch.privat.budget.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +39,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.util.Dates
@@ -54,46 +61,42 @@ fun chartPalette(): List<Color> = if (ch.privat.budget.ui.theme.LocalDarkTheme.c
     listOf(Color(0xFF14213D), Gold, Color(0xFF4C6A92), Color(0xFFB08D57), Color(0xFF8FA9C9), Color(0xFF2B3A5C), Color(0xFFC9D0DC))
 }
 
-/** Ring: Ausgaben nach Kategorie. Die grössten 6 einzeln, der Rest als "Übrige". */
-@Composable
-fun ExpenseDonut(items: List<Pair<String, Long>>) {
-    val palette = chartPalette()
-    val sorted = items.filter { it.second > 0 }.sortedByDescending { it.second }
-    val shown = if (sorted.size > 7) sorted.take(6) + ("Übrige" to sorted.drop(6).sumOf { it.second }) else sorted
-    val total = shown.sumOf { it.second }.coerceAtLeast(1)
-    val track = MaterialTheme.colorScheme.surfaceVariant
+/** Eine Kategorie in der Auswertung */
+class CategorySum(val id: Long?, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val amount: Long)
 
-    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-            val donutParts = mutableListOf<String>()
-            for ((n, v) in shown) donutParts.add(n + " " + ch.privat.budget.ui.money(v, withCurrency = false))
-            val donutText = "Ausgaben nach Kategorie: " + donutParts.joinToString(", ")
-            Canvas(Modifier.size(180.dp).semantics { contentDescription = donutText }) {
-                val stroke = 28.dp.toPx()
-                val d = size.minDimension - stroke
-                val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
-                drawArc(track, 0f, 360f, false, topLeft, Size(d, d), style = Stroke(stroke))
-                var start = -90f
-                shown.forEachIndexed { i, (_, v) ->
-                    val sweep = 360f * v / total
-                    drawArc(palette[i % palette.size], start, (sweep - 1.5f).coerceAtLeast(0.5f), false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Butt))
-                    start += sweep
+/** Ausgaben nach Kategorie als Rangliste: der Balken vergleicht mit der grössten Kategorie, die Prozente gelten vom Ganzen. */
+@Composable
+fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long) -> Unit) {
+    val sorted = items.filter { it.amount > 0 }.sortedByDescending { it.amount }
+    val total = sorted.sumOf { it.amount }.coerceAtLeast(1)
+    val biggest = sorted.firstOrNull()?.amount ?: 1L
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        sorted.forEachIndexed { i, c ->
+            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().then(if (c.id != null) Modifier.clickable { onOpen(c.id) } else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CategoryIconBox(c.icon, selected = false)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    // Prozente neben dem Balken, damit lange Namen Platz haben
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val pct = (c.amount * 100.0 / total).roundToInt()
+                    Box(Modifier.weight(1f).height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                        Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                    }
+                    Text(if (pct == 0) "< 1 %" else "$pct %", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 44.dp))
+                    }
                 }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Ausgaben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(ch.privat.budget.ui.money(total, withCurrency = false), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        shown.forEachIndexed { i, (name, v) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(palette[i % palette.size], CircleShape))
-                Spacer(Modifier.width(10.dp))
-                Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text("${(v * 100.0 / total).roundToInt()} %", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(12.dp))
-                Text(ch.privat.budget.ui.money(v, withCurrency = false), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+                Icon(
+                    ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
+                    tint = if (c.id != null) muted else Color.Transparent, modifier = Modifier.padding(start = 10.dp).size(14.dp),
+                )
             }
         }
     }
@@ -103,14 +106,19 @@ data class MonthBar(val month: YearMonth, val income: Long, val expenses: Long) 
     val saved: Long get() = income - expenses
 }
 
-/** Säulen: Einnahmen und Ausgaben je Monat. Antippen zeigt die Zahlen des Monats. */
+/** Säulen: Einnahmen und Ausgaben je Monat, mit Betragslinien. Antippen zeigt die Zahlen des Monats. */
 @Composable
-fun MonthBars(bars: List<MonthBar>) {
+fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth? = null) {
     if (bars.isEmpty()) return
     val incomeColor = chartPalette()[0]
     val expenseColor = chartPalette()[2]
     val grid = MaterialTheme.colorScheme.outlineVariant
-    var selected by remember(bars.size) { mutableIntStateOf(bars.lastIndex) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val strong = MaterialTheme.colorScheme.onSurface
+    val hide = ch.privat.budget.ui.LocalHideAmounts.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = muted)
+    var selected by remember(bars.size, start) { mutableIntStateOf(bars.indexOfFirst { it.month == start }.takeIf { it >= 0 } ?: bars.lastIndex) }
     val maxV = max(1L, bars.maxOf { max(it.income, it.expenses) })
 
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
@@ -121,7 +129,7 @@ fun MonthBars(bars: List<MonthBar>) {
             Legend(expenseColor, "Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false))
         }
         Text(
-            "Gespart " + ch.privat.budget.ui.money(sel.saved),
+            (if (sel.month == current) "Bisher gespart " else "Gespart ") + ch.privat.budget.ui.money(sel.saved),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (sel.saved >= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
@@ -129,42 +137,52 @@ fun MonthBars(bars: List<MonthBar>) {
         Spacer(Modifier.height(12.dp))
         val barsText = "Einnahmen und Ausgaben der letzten Monate. " + Dates.month(sel.month) + ": Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false) +
             ", Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false)
+        val step = niceStep(maxV / 3)
+        val top = Math.floorDiv(maxV + step - 1, step) * step
+        val steps = (0..(top / step).toInt()).map { it * step }
+        val axis = steps.map { measurer.measure(Money.formatWhole(it, withCurrency = false), labelStyle) }
+        val gutter = with(LocalDensity.current) { if (hide) 0f else axis.maxOf { it.size.width } + 8.dp.toPx() }
         Canvas(
-            Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = barsText }.pointerInput(bars.size) {
-                detectTapGestures { o -> selected = (o.x / (size.width / bars.size)).toInt().coerceIn(0, bars.lastIndex) }
+            Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = barsText }.pointerInput(bars.size, gutter) {
+                detectTapGestures { o -> selected = ((o.x - gutter) / ((size.width - gutter) / bars.size)).toInt().coerceIn(0, bars.lastIndex) }
             }
         ) {
-            val slot = size.width / bars.size
-            val barW = minOf(slot * 0.32f, 14.dp.toPx())
-            drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            bars.forEachIndexed { i, b ->
-                val x = i * slot + slot / 2
-                val alpha = if (i == selected) 1f else 0.45f
-                val hi = size.height * b.income / maxV
-                val he = size.height * b.expenses / maxV
-                drawRect(incomeColor.copy(alpha = alpha), Offset(x - barW - 1f, size.height - hi), Size(barW, hi))
-                drawRect(expenseColor.copy(alpha = alpha), Offset(x + 1f, size.height - he), Size(barW, he))
+            val bottom = size.height - 20.dp.toPx() // Platz für die Monatsnamen
+            val head = 8.dp.toPx() // halbe Höhe der obersten Beschriftung
+            fun y(v: Long) = bottom - (bottom - head) * v.coerceAtLeast(0) / top
+            steps.forEachIndexed { i, v ->
+                drawLine(grid, Offset(gutter, y(v)), Offset(size.width, y(v)), if (v == 0L) 1.dp.toPx() else 0.5.dp.toPx())
+                if (!hide) drawText(axis[i], topLeft = Offset(gutter - 8.dp.toPx() - axis[i].size.width, y(v) - axis[i].size.height / 2f))
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            val slot = (size.width - gutter) / bars.size
+            val barW = minOf(slot * 0.32f, 14.dp.toPx())
+            val names = bars.mapIndexed { i, b ->
+                measurer.measure(Dates.month(b.month).take(3), if (i == selected) labelStyle.copy(color = strong, fontWeight = FontWeight.SemiBold) else labelStyle)
+            }
+            // Bei grosser Schrift haben nicht alle Namen Platz: dann jeder zweite, der gewählte Monat immer
+            val every = if (names.maxOf { it.size.width } + 2.dp.toPx() <= slot) 1 else 2
             bars.forEachIndexed { i, b ->
-                Text(
-                    Dates.month(b.month).take(1),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (i == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clickable { selected = i },
-                )
+                val x = gutter + i * slot + slot / 2
+                val alpha = if (i == selected) 1f else 0.45f
+                drawRect(incomeColor.copy(alpha = alpha), Offset(x - barW - 1f, y(b.income)), Size(barW, bottom - y(b.income)))
+                drawRect(expenseColor.copy(alpha = alpha), Offset(x + 1f, y(b.expenses)), Size(barW, bottom - y(b.expenses)))
+                val show = if (every == 1) true else i == selected || ((i - selected) % 2 == 0)
+                if (show) drawText(names[i], topLeft = Offset((x - names[i].size.width / 2f).coerceIn(0f, size.width - names[i].size.width), bottom + 5.dp.toPx()))
             }
         }
     }
 }
 
-/** Linie: Gesamtvermögen pro Monat */
+/** Linie: Gesamtvermögen pro Monat. Antippen oder waagrecht Wischen zeigt den Stand eines Monats, wie in der Sparprojektion. */
 @Composable
 fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
     val line = chartPalette()[0]
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val surface = MaterialTheme.colorScheme.surface
+    val hide = ch.privat.budget.ui.LocalHideAmounts.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = muted)
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         if (points.size < 2) {
             Text(
@@ -172,39 +190,64 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
                 else "Gesamtvermögen " + Dates.month(points[0].first) + ": " + ch.privat.budget.ui.money(points[0].second) +
                     ". Kurve ab nächstem Monat.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = muted,
             )
             return@Column
         }
-        val last = points.last().second
-        val first = points.first().second
-        val diff = last - first
-        Text(ch.privat.budget.ui.money(last), style = MaterialTheme.typography.titleLarge)
-        Text(
+        var selected by remember(points.size) { mutableIntStateOf(points.lastIndex) }
+        val i0 = selected.coerceIn(0, points.lastIndex)
+        val (month, value) = points[i0]
+        val diff = value - points.first().second
+        Text(if (i0 == points.lastIndex) Dates.month(month) else "Ende " + Dates.month(month), style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(ch.privat.budget.ui.money(value), style = MaterialTheme.typography.titleLarge)
+        if (i0 > 0) Text(
             (if (diff >= 0) "+" else "") + ch.privat.budget.ui.money(diff) + " seit " + Dates.month(points.first().first),
             style = MaterialTheme.typography.bodySmall,
             color = if (diff >= 0) ch.privat.budget.ui.theme.Positive else MaterialTheme.colorScheme.error,
-        )
+        ) else Text("Beginn der Kurve", style = MaterialTheme.typography.bodySmall, color = muted)
         Spacer(Modifier.height(12.dp))
-        val minV = points.minOf { it.second }
-        val maxV = points.maxOf { it.second }
-        val range = (maxV - minV).coerceAtLeast(1)
-        val lineText = "Verlauf des Gesamtvermögens seit " + Dates.month(points.first().first) + ": von " + ch.privat.budget.ui.money(first, withCurrency = false) + " auf " + ch.privat.budget.ui.money(last, withCurrency = false)
-        Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = lineText }) {
-            val stepX = size.width / (points.size - 1)
-            fun y(v: Long) = size.height - (size.height * 0.9f * (v - minV) / range) - size.height * 0.05f
-            drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+        val lo = points.minOf { it.second }
+        val hi = points.maxOf { it.second }
+        val step = niceStep(((hi - lo) / 3).coerceAtLeast(1))
+        val minV = Math.floorDiv(lo, step) * step
+        val maxV = maxOf(Math.floorDiv(hi + step - 1, step) * step, minV + step)
+        val lineText = "Verlauf des Gesamtvermögens. " + Dates.month(month) + ": " + ch.privat.budget.ui.money(value)
+        val steps = generateSequence(minV) { it + step }.takeWhile { it <= maxV }.toList()
+        val axis = steps.map { measurer.measure(Money.formatWhole(it, withCurrency = false), labelStyle) }
+        val density = LocalDensity.current
+        val gutter = with(density) { if (hide) 0f else axis.maxOf { it.size.width } + 8.dp.toPx() }
+        val right = with(density) { 6.dp.toPx() } // Platz für den Punkt des letzten Monats
+        fun pick(x: Float, width: Float) {
+            val i = ((x - gutter) / ((width - gutter - right) / (points.size - 1))).roundToInt().coerceIn(0, points.lastIndex)
+            if (i != selected) selected = i
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = lineText }
+                .pointerInput(points.size, gutter) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
+                .pointerInput(points.size, gutter) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } }
+        ) {
+            val stepX = (size.width - gutter - right) / (points.size - 1)
+            val head = 8.dp.toPx() // halbe Höhe der obersten Beschriftung
+            val foot = 8.dp.toPx()
+            fun y(v: Long) = size.height - foot - (size.height - head - foot) * (v - minV) / (maxV - minV)
+            steps.forEachIndexed { i, v ->
+                drawLine(grid, Offset(gutter, y(v)), Offset(size.width, y(v)), 0.5.dp.toPx())
+                if (!hide) drawText(axis[i], topLeft = Offset(gutter - 8.dp.toPx() - axis[i].size.width, y(v) - axis[i].size.height / 2f))
+            }
             val path = Path()
             points.forEachIndexed { i, (_, v) ->
-                val p = Offset(i * stepX, y(v))
+                val p = Offset(gutter + i * stepX, y(v))
                 if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
             }
             drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(line, 5.dp.toPx(), Offset((points.size - 1) * stepX, y(last)))
+            val sx = gutter + i0 * stepX
+            drawLine(line.copy(alpha = 0.35f), Offset(sx, 0f), Offset(sx, size.height), 1.dp.toPx())
+            drawCircle(surface, 6.dp.toPx(), Offset(sx, y(value)))
+            drawCircle(line, 4.5.dp.toPx(), Offset(sx, y(value)))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            Text(Dates.month(points.first().first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Text(Dates.month(points.last().first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(start = with(density) { gutter.toDp() }, top = 6.dp)) {
+            Text(Dates.month(points.first().first), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+            Text(Dates.month(points.last().first), style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
 }

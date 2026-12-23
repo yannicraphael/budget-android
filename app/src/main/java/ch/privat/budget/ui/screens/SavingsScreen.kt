@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,6 +69,8 @@ fun SavingsScreen(
     onOpenPlan: () -> Unit = {},
     onOpenMonth: (YearMonth) -> Unit = {},
     onOpenCategory: (Long) -> Unit = {},
+    /** Seite «Auswertung» für diesen Lohnmonat */
+    onOpenAnalysis: (YearMonth) -> Unit = {},
     goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
@@ -108,11 +111,7 @@ fun SavingsScreen(
     // Kategorien mit Fixkosten ohne eigenes Budget: der geplante Betrag aus «Mein Plan» gilt als Budget (B50)
     // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
     // sie stehen als Abhakliste in einer eigenen Karte, ihre Kategorien fehlen darum unter «Ausgaben ohne Budget».
-    val fixedItems = ch.privat.budget.util.FixedMonth.items(
-        plan.fixedCosts, month, pay.start(month), pay.end(month),
-        state.entries.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
-        LocalDate.now(),
-    )
+    val fixedItems = fixedItemsOf(state, plan, month)
     val today = LocalDate.now()
     val monthElapsed = if (month == state.currentPeriod) ch.privat.budget.util.BudgetStatus.elapsed(today, pay.start(month), pay.end(month)) else null
     val yearElapsed = if (month == state.currentPeriod) ch.privat.budget.util.BudgetStatus.elapsed(today, LocalDate.of(budgetYearOf(month, state), 1, 1), LocalDate.of(budgetYearOf(month, state), 12, 31)) else null
@@ -126,13 +125,7 @@ fun SavingsScreen(
         it.type == EntryType.EXPENSE && it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == budgetYear
     }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
     val (yearBudgets, monthBudgets) = budgeted.partition { it.budgetYearly }
-    // Was über die Fixkosten der Kategorie hinausgeht, bleibt unter «Ausgaben ohne Budget» sichtbar
-    val fixedByCat = fixedItems.filter { it.cost.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }.groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
-    val unbudgeted = spentByCategory
-        .filter { (id, _) -> budgeted.none { it.id == id } }
-        .map { (id, sum) -> Triple(id, expenseCats.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", sum - (fixedByCat[id] ?: 0)) }
-        .filter { it.third > 0 }
-        .sortedByDescending { it.third }
+    val fixedByCat = paidFixedByCategory(fixedItems)
     // Budgetplan: ein Monatsbudget in einer Kategorie mit Fixkosten gilt für das, was über die Fixkosten hinausgeht
     fun budgetSpent(c: ch.privat.budget.data.Category): Long =
         ch.privat.budget.util.BudgetPlan.beyondFixed(spentByCategory[c.id] ?: 0, fixedByCat[c.id] ?: 0)
@@ -268,6 +261,7 @@ fun SavingsScreen(
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
+                OverBudgetLine(monthBudgets.size, monthBudgets.filter { budgetSpent(it) > budgetOf(it) }.map { it.name })
                 if (monthBudgets.size > 1) {
                     BudgetRow("Alle Monatsbudgets", monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -280,6 +274,7 @@ fun SavingsScreen(
         if (yearBudgets.isNotEmpty()) {
             budgetHeader("Jahresbudgets $budgetYear", monthBudgets.isEmpty())
             budgetCard {
+                OverBudgetLine(yearBudgets.size, yearBudgets.filter { (spentInYear[it.id] ?: 0) > budgetOf(it) }.map { it.name })
                 if (yearBudgets.size > 1) {
                     BudgetRow("Alle Jahresbudgets", yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true, elapsed = yearElapsed)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -288,6 +283,12 @@ fun SavingsScreen(
                     BudgetRow(c.name, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true, elapsed = yearElapsed) { onOpenCategory(c.id) }
                 }
             }
+        }
+
+        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
+        else {
+            SectionLabel("Planen")
+            AppCard { PlanLink("Mein Plan", "Lohn, Fixkosten und Sparziel", null, onClick = onOpenPlan) }
         }
 
         // Anlässe (E5): Ferien, Umzug, Fest über alle Kategorien, erkannt am Namen in der Notiz
@@ -322,49 +323,10 @@ fun SavingsScreen(
         }
         if (newOccasion) OccasionSheet(null, onDismiss = { newOccasion = false }, onSave = onSaveOccasion)
 
-        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
-        else {
-            SectionLabel("Planen")
-            AppCard { PlanLink("Mein Plan", "Lohn, Fixkosten und Sparziel", null, onClick = onOpenPlan) }
-        }
-
-        if (unbudgeted.isNotEmpty()) {
-            SectionLabel("Ausgaben ohne Budget")
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = CardShape,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    unbudgeted.forEachIndexed { i, (id, name, sum) ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(
-                            Modifier.fillMaxWidth().then(if (id != null) Modifier.clickable { onOpenCategory(id) } else Modifier).padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Text(ch.privat.budget.ui.money(sum), style = MaterialTheme.typography.bodyLarge)
-                            if (id != null) androidx.compose.material3.Icon(
-                                ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(14.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        // ---------- Diagramme ----------
-        val byCategory = inMonth.filter { it.type == EntryType.EXPENSE }
-            .groupBy { it.title }.map { (name, l) -> name to l.sumOf { it.amount } }
-        if (byCategory.isNotEmpty()) {
-            SectionLabel("Ausgaben nach Kategorie")
-            ChartCard { ExpenseDonut(byCategory) }
-        }
-
-        val bars = remember(state.entries, pay) { lastMonths(state, 12) }
-        if (bars.any { it.income > 0 || it.expenses > 0 }) {
-            SectionLabel("Letzte 12 Monate")
-            ChartCard { MonthBars(bars) }
+        // Diagramme und Ausgaben ohne Budget stehen auf einer eigenen Seite (Audit 5): Monat bleibt kurz
+        if (state.entries.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            AppCard { PlanLink("Auswertung", "Kategorien und letzte 12 Monate", null) { onOpenAnalysis(month) } }
         }
         }
     }
@@ -419,6 +381,31 @@ fun SavingsScreen(
     }
 }
 
+/** Fixkosten eines Lohnmonats mit Stand (bezahlt, vorerfasst, offen) */
+internal fun fixedItemsOf(state: UiState, plan: ch.privat.budget.ui.PlanState, month: YearMonth): List<ch.privat.budget.util.FixedMonth.Item> =
+    ch.privat.budget.util.FixedMonth.items(
+        plan.fixedCosts, month, state.pay.start(month), state.pay.end(month),
+        state.entries.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+        LocalDate.now(),
+    )
+
+/** Gebuchte oder vorerfasste Fixkosten pro Kategorie */
+internal fun paidFixedByCategory(items: List<ch.privat.budget.util.FixedMonth.Item>): Map<Long, Long> =
+    items.filter { it.cost.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }
+        .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
+
+/** Überschrittene Budgets zuoberst; bei ein oder zwei Budgets sieht man es ohnehin sofort */
+@Composable
+private fun OverBudgetLine(count: Int, over: List<String>) {
+    if (count < 3 || over.isEmpty()) return
+    Text(
+        (if (over.size == 1) "1 Budget überschritten" else "${over.size} Budgets überschritten") + (if (over.size <= 2) ": " + over.joinToString(", ") else ""),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+    )
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
 @Composable
 private fun PlanLink(title: String, subtitle: String?, value: String?, warning: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -437,7 +424,7 @@ private fun PlanLink(title: String, subtitle: String?, value: String?, warning: 
 }
 
 @Composable
-private fun ChartCard(content: @Composable () -> Unit) {
+internal fun ChartCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = CardShape,
@@ -446,7 +433,7 @@ private fun ChartCard(content: @Composable () -> Unit) {
 }
 
 /** Einnahmen/Ausgaben der letzten n Monate (inkl. aktuellem), ab dem ersten Monat mit Daten */
-private fun lastMonths(state: UiState, n: Int): List<MonthBar> {
+internal fun lastMonths(state: UiState, n: Int): List<MonthBar> {
     val now = state.currentPeriod
     val firstData = state.entries.minOfOrNull { state.pay.of(it.date) } ?: now
     val start = maxOf(now.minusMonths((n - 1).toLong()), firstData)
@@ -464,7 +451,8 @@ private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<
     val opening = (state.account?.openingBalance ?: 0) + (state.savings?.openingBalance ?: 0)
     val openingBtc = state.btcOpening
     return prices.keys.sorted().map { m ->
-        val end = m.atEndOfMonth().toEpochDay()
+        // Laufender Monat bis heute: Vorerfasstes zählt erst an seinem Datum, wie im Gesamtvermögen
+        val end = minOf(m.atEndOfMonth(), LocalDate.now()).toEpochDay()
         val upTo = state.entries.filter { it.date <= end }
         val balance = opening + upTo.sumOf { it.signed }
         val sats = upTo.filter { it.type == EntryType.BTC }.sumOf { it.signedSats } + (openingBtc?.sats ?: 0)
@@ -626,19 +614,20 @@ private fun FixedMonthCard(
                 )
             }
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            items.forEach { it ->
+            // Erledigtes ist zugeklappt; ein geänderter Betrag bleibt sichtbar, bis er übernommen ist
+            val settled = items.filter { it.done && !it.changed }.takeIf { it.size > 1 }.orEmpty()
+            var showSettled by rememberSaveable(month.toString()) { mutableStateOf(false) }
+            val rows = items.filter { it !in settled } + (if (settled.isNotEmpty()) listOf(null) else emptyList()) + (if (showSettled) settled else emptyList())
+            rows.forEach { it ->
+                if (it == null) {
+                    SettledRow(settled.size, settled.sumOf { s -> s.amount }, showSettled) { showSettled = !showSettled }
+                    return@forEach
+                }
                 Row(
                     Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (it.done) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .then(if (it.done) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (it.done) androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Check, contentDescription = "bezahlt", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
-                    }
+                    CheckMark(it.done)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -678,6 +667,38 @@ private fun FixedMonthCard(
                 }
             }
         }
+    }
+}
+
+/** Kreis der Abhakliste, gefüllt = bezahlt */
+@Composable
+private fun CheckMark(done: Boolean) {
+    Box(
+        Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (done) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .then(if (done) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Check, contentDescription = "bezahlt", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
+    }
+}
+
+/** «4 bezahlt», Antippen klappt die bezahlten Fixkosten auf */
+@Composable
+private fun SettledRow(count: Int, sum: Long, open: Boolean, onToggle: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Zuklappen" else "Aufklappen", onClick = onToggle).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CheckMark(true)
+        Spacer(Modifier.width(14.dp))
+        Text("$count bezahlt", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text("-" + ch.privat.budget.ui.money(sum, withCurrency = false), style = MaterialTheme.typography.bodyLarge, color = muted)
+        androidx.compose.material3.Icon(
+            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = muted,
+            modifier = Modifier.padding(start = 8.dp).size(16.dp).rotate(if (open) -90f else 90f),
+        )
     }
 }
 
