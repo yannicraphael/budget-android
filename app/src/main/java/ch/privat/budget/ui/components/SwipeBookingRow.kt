@@ -60,7 +60,8 @@ fun SwipeBookingRow(
     LaunchedEffect(state) {
         // Ein wiederhergestellter Zustand (Scrollen, «Rückgängig», Drehen) ist kein Wischen
         if (state.currentValue != SwipeToDismissBoxValue.Settled) state.snapTo(SwipeToDismissBoxValue.Settled)
-        snapshotFlow { state.currentValue }.collect { v ->
+        // Erst wenn der Finger weg und die Bewegung fertig ist: vorher würde das Zurücksetzen gegen die laufende Geste arbeiten
+        snapshotFlow { state.settledValue }.collect { v ->
             if (v == SwipeToDismissBoxValue.Settled || removed) return@collect
             feedback.confirm()
             if (v == SwipeToDismissBoxValue.EndToStart) { removed = true; delete(entry) } else duplicate(entry)
