@@ -348,7 +348,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year?y=$it") },
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") }, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
+            composable(Tab.Bookings.route) { BookingsScreen(state, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
+                onOpenPartFrom = { m, part -> navController.navigate("month?m=$m&t=$part&later=1") },
+                onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             composable(Tab.Month.route) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
@@ -511,7 +513,10 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPart = ::openPart,
                 ) { navController.popBackStack() }
             }
-            composable("year?y={y}", arguments = listOf(navArgument("y") { type = NavType.IntType; defaultValue = 0 })) { entry ->
+            composable("year?y={y}&m={m}", arguments = listOf(
+                navArgument("y") { type = NavType.IntType; defaultValue = 0 },
+                navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
+            )) { entry ->
                 ch.privat.budget.ui.screens.YearScreen(
                     state, plan, goals,
                     onOpenPlan = { navController.navigate("plan") },
@@ -520,12 +525,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPart = ::openPart,
                     onOpenFixed = ::openFixed,
                     startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 },
+                    startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
                 ) { navController.popBackStack() }
             }
             composable(
-                "month?m={m}&cat={cat}&p={p}&t={t}",
+                "month?m={m}&cat={cat}&p={p}&t={t}&later={later}",
                 arguments = listOf(
                     navArgument("t") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("later") { type = NavType.IntType; defaultValue = 0 },
                     navArgument("p") { type = NavType.IntType; defaultValue = 0 },
                     navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("cat") { type = NavType.LongType; defaultValue = -1L },
@@ -539,6 +546,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onBack = { navController.popBackStack() },
                     payPeriod = entry.arguments?.getInt("p") == 1,
                     part = entry.arguments?.getString("t"),
+                    andLater = entry.arguments?.getInt("later") == 1,
                     onDelete = ::deleteEntry,
                     onDuplicate = ::duplicateEntry,
                 )

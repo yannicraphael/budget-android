@@ -109,20 +109,26 @@ object BookingsPart {
 fun FilteredBookingsScreen(
     state: UiState, month: YearMonth?, categoryId: Long?, onOpen: (Entry) -> Unit, onBack: () -> Unit, payPeriod: Boolean = false,
     onDelete: (Entry) -> Unit = {}, onDuplicate: (Entry) -> Unit = {}, part: String? = null,
+    /** true = alles ab [month] (Seite «Ab …» unter Buchungen) */
+    andLater: Boolean = false,
 ) {
     val cat = state.allCategories.firstOrNull { it.id == categoryId }
     // Wie der Kopf der Buchungen: im laufenden Kalendermonat nur bis heute
     val until = if (part != null && !payPeriod && month == YearMonth.now()) LocalDate.now().toEpochDay() else Long.MAX_VALUE
     // Aus Sparen: Lohnmonat (vom Lohn bis zum Tag vor dem nächsten Lohn), sonst Kalendermonat
     val byPay = payPeriod && state.pay.active
+    val inMonth = { e: Entry ->
+        val m = if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))
+        month == null || m == month || (andLater && m > month)
+    }
     val shown = state.entries.filter { e ->
-        BookingsPart.matches(part, e) && e.date <= until && (month == null || (if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))) == month) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId)
+        BookingsPart.matches(part, e) && e.date <= until && inMonth(e) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId)
     }
     Column(Modifier.fillMaxSize()) {
         AppTopBar(
             title = {
                 Text(
-                    listOfNotNull(BookingsPart.title(part), cat?.name, month?.let { Dates.month(it) }).joinToString(", "),
+                    listOfNotNull(BookingsPart.title(part), cat?.name, month?.let { (if (andLater) "ab " else "") + Dates.month(it) }).joinToString(", "),
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             },

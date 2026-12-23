@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,12 +27,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,14 +98,24 @@ fun YearScreen(
     onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
     onOpenFixed: (Long) -> Unit = {},
     startYear: Int? = null,
+    /** Dieser Monat ist beim Öffnen aufgeklappt und im Bild (aus «Ab …» unter Buchungen) */
+    startMonth: YearMonth? = null,
     onBack: () -> Unit,
 ) {
     val today = LocalDate.now()
     // F28: Jahr des laufenden Lohnmonats (vom 1. bis 21. Januar läuft noch der Dezember)
-    var year by rememberSaveable { mutableIntStateOf(startYear ?: state.currentPeriod.year) }
+    var year by rememberSaveable { mutableIntStateOf(startMonth?.year ?: startYear ?: state.currentPeriod.year) }
+    val startRow = remember { BringIntoViewRequester() }
+    if (startMonth != null) {
+        var shown by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            // Erst nach dem ersten Bild ist die Zeile ausgemessen; nach «Zurück» bleibt die Stelle, wo man war
+            if (!shown) { withFrameNanos { }; withFrameNanos { }; startRow.bringIntoView(); shown = true }
+        }
+    }
     // Monate von Lohn zu Lohn, wie unter Sparen (Yannics Wunsch)
     val pay = state.pay
-    var open by rememberSaveable { mutableStateOf<String?>(state.currentPeriod.toString()) }
+    var open by rememberSaveable { mutableStateOf<String?>((startMonth ?: state.currentPeriod).toString()) }
     val bookings = remember(state.entries) { ch.privat.budget.ui.yearBookings(state.entries) }
     val p = yearPlanOf(state, plan)
     val months = remember(year, bookings, p, pay) { YearPlan.compute(year, today, bookings, p, pay) }
@@ -263,10 +277,10 @@ fun YearScreen(
                 val from = months.indexOfFirst { it.kind != YearPlan.Kind.PAST || it.income != 0L || it.expenses != 0L || it.btc != 0L }.coerceAtLeast(0)
                 months.drop(from).forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
-                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0,
+                    Box(if (m.month == startMonth) Modifier.bringIntoViewRequester(startRow) else Modifier) { MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0,
                         links = DetailLinks({ onOpenPart(m.month, it) }, { name -> plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } } }, onOpenPlan, onOpenCategories), onOpenMonth = { onOpenMonth(m.month) }) {
                         open = if (open == m.month.toString()) null else m.month.toString()
-                    }
+                    } }
                 }
             }
             // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)

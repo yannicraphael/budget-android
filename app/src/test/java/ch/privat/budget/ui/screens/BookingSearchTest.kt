@@ -17,6 +17,21 @@ class BookingSearchTest {
         assertFalse(matchesQuery(e, "Kino"))
     }
 
+    @Test fun alleSpaeterenMonateAufEinerSeite() {
+        val dec = java.time.YearMonth.of(2026, 12)
+        fun on(y: Int, m: Int, d: Int) = e.copy(date = java.time.LocalDate.of(y, m, d).toEpochDay())
+        val jan = on(2027, 1, 1); val sept = on(2027, 9, 30); val now = on(2026, 12, 31)
+        assertEquals(dec, lastBookingsPage(listOf(now), dec))
+        assertEquals(dec, lastBookingsPage(emptyList(), dec))
+        assertEquals(dec.plusMonths(1), lastBookingsPage(listOf(now, sept), dec))
+        val page = dec.plusMonths(1)
+        assertTrue(onBookingsPage(jan, page, dec))
+        assertTrue(onBookingsPage(sept, page, dec))
+        assertFalse(onBookingsPage(now, page, dec))
+        assertTrue(onBookingsPage(now, dec, dec))
+        assertFalse(onBookingsPage(jan, dec, dec))
+    }
+
     @Test fun amount() {
         assertTrue(matchesQuery(e, "45"))
         assertTrue(matchesQuery(e, "45.5"))
