@@ -61,7 +61,7 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            // Rückzahlung einer geteilten Zahlung: zählt nicht als Einnahme, darum auch nicht grün
+            // Rückzahlung einer geteilten Zahlung
             if (e.linked > 0) Text(
                 if (e.linked < e.amount) "Davon Rückzahlung " + amountText(hide, e.linked, withCurrency = false) else "Rückzahlung",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
@@ -77,7 +77,8 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
             (if (income) "+" else "-") + amountText(hide, shown, withCurrency = false),
             if (shown != e.amount) amountText(hide, e.amount, withCurrency = false) else null,
             color = when {
-                e.linked > 0 && e.linked == e.amount -> MaterialTheme.colorScheme.onSurfaceVariant
+                // Rückerstattungen sind keine Einnahme: grau statt grün, ob verknüpft oder nicht (Yannic 23.12.2026)
+                e.isRefund || (e.linked > 0 && e.linked == e.amount) -> MaterialTheme.colorScheme.onSurfaceVariant
                 income -> Positive
                 else -> MaterialTheme.colorScheme.onSurface
             },

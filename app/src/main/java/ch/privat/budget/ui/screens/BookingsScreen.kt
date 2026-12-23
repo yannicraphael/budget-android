@@ -113,12 +113,13 @@ fun BookingsScreen(
     val future = month > thisMonth
     // Überträge aufs/vom Sparkonto sind weder Einnahme noch Ausgabe: stehen in der Liste, zählen aber nicht mit
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
-    val exp = -inMonth.filter { it.type != EntryType.BTC && it.ownSigned < 0 }.sumOf { it.ownSigned }
+    // Rückerstattungen mindern wie unter Monat die Ausgaben, statt als Einnahme zu zählen (Yannic 23.12.2026)
+    val exp = inMonth.sumOf { it.listExpense }
 
     // Suchergebnisse über alle Monate
     val results: List<Entry> = if (searchOpen) state.ledger.filter { filter.matches(it) && matchesQuery(it, query) } else emptyList()
     // Überträge erscheinen in den Treffern, zählen aber wie in der Monatsansicht nicht zur Summe
-    val resultSum = results.filter { !it.isTransfer }.sumOf { it.ownSigned }
+    val resultSum = if (filter.type == TypeFilter.INCOME) results.sumOf { it.savingsIncome } else results.filter { !it.isTransfer }.sumOf { it.ownSigned }
     val resultLabel = when (filter.type) {
         TypeFilter.EXPENSE -> "Ausgaben"
         TypeFilter.INCOME -> "Einnahmen"
@@ -164,7 +165,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     resultValue, style = MaterialTheme.typography.displaySmall, color = Color.White,
                 )
             } else {
-                val inc = inMonth.filter { it.type != EntryType.BTC && it.ownSigned > 0 }.sumOf { it.ownSigned }
+                val inc = inMonth.sumOf { it.savingsIncome }
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.ownSigned }
                 Spacer(Modifier.height(6.dp))
                 Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)

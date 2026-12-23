@@ -97,6 +97,8 @@ data class Entry(
         EntryType.INCOME -> amount - linked
         else -> signed
     }
+    /** Ausgabe in den Summen unter Buchungen: wie [savingsExpense], aber samt dem Teil aus einem Sparziel. Rückerstattungen mindern sie. */
+    val listExpense: Long get() = savingsExpense + fromGoal
     /** Einnahme fürs Sparen (ohne Rückerstattungen und Rückzahlungen) */
     val savingsIncome: Long get() = if (type == EntryType.INCOME && !isRefund) amount - linked else 0
     /** Ausgabe fürs Sparen: bei geteilten Zahlungen nur der eigene Anteil, ohne den Teil aus einem Sparziel (Rückerstattungen negativ) */

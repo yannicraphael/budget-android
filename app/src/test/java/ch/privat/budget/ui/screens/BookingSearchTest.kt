@@ -42,6 +42,12 @@ class BookingSearchTest {
         // Rückzahlung zählt nicht als Einnahme, ein Überschuss schon
         val back = Entry(3, EntryType.INCOME, 30_000, 0, "Rückerstattung", "", isRefund = true, linked = 25_000)
         assertEquals(5_000L, back.ownSigned)
+        // Rückerstattung ohne Verknüpfung: mindert die Ausgaben, keine Einnahme
+        val refund = Entry(4, EntryType.INCOME, 20_000, 0, "Rückerstattung", "", isRefund = true)
+        assertEquals(5_000L, listOf(flight, refund).sumOf { it.listExpense })
+        assertEquals(0L, listOf(flight, refund).sumOf { it.savingsIncome })
+        // Verknüpft: der fremde Teil hat nie gezählt
+        assertEquals(25_000L, listOf(flight, refund.copy(amount = 25_000, linked = 25_000)).sumOf { it.listExpense })
         // Ohne Teilung bleibt alles beim Kontobetrag
         assertEquals(-4_550L, e.ownSigned)
     }
