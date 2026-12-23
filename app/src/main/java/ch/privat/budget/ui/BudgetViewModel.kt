@@ -404,6 +404,20 @@ internal fun yearBudgetMap(categories: List<Category>, fixed: List<FixedCost>): 
     categories.filter { c -> c.kind == BookingKind.EXPENSE && c.budgetYearly && c.budgetPerMonth > 0 && fixed.none { it.categoryId == c.id && it.activeIn(YearMonth.now()) } }
         .associate { it.id to (it.monthlyBudget ?: 0) }
 
+/**
+ * Durchschnittslohn der letzten bis 3 Monate (B22). Steckt im Monat des 13. Monatslohns auch dieser in der Lohn-Kategorie, wird er abgezogen,
+ * egal ob einzeln oder zusammen mit dem Lohn gebucht. Erkannt am Betrag: deutlich mehr als ein üblicher Lohn.
+ */
+internal fun averageSalary(byMonth: Map<YearMonth, Long>, salary: Long?, salary13: Boolean, month13: Int, salary13Amount: Long?): Long? {
+    val others = byMonth.filterKeys { it.monthValue != month13 }.toSortedMap().values.toList().takeLast(3)
+    val usual = salary ?: others.takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
+    return byMonth.toSortedMap().map { (m, sum) ->
+        val extra = salary13Amount ?: (sum / 2)
+        val has13 = salary13 && m.monthValue == month13 && usual != null && sum - usual > extra / 2
+        if (has13) sum - extra else sum
+    }.takeLast(3).takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
+}
+
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
 /** Buchungen und Bitcoin-Einträge des Lohnkontos als eine Liste, neueste zuerst (auch für die Erinnerungen im Hintergrund) */
 internal fun buildEntries(
@@ -595,10 +609,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val lohnCat = salaryCategoryId(map, st.allCategories)
         val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
             .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
-            // Wurde der 13. Monatslohn als Lohn gebucht, zählt in seinem Monat nur der halbe Betrag (sonst doppelt in der Projektion)
-            .mapValues { (m, l) -> l.sumOf { it.savingsIncome }.let { if (salary13 && m.monthValue == month13 && l.size >= 2) (if (salary13Amount != null) it - salary13Amount else it / 2) else it } }
-            .toSortedMap().values.toList().takeLast(3)
-            .takeIf { it.isNotEmpty() }?.let { it.sum() / it.size }
+            .mapValues { (_, l) -> l.sumOf { it.savingsIncome } }
+            .let { averageSalary(it, salaryLatest, salary13, month13, salary13Amount) }
         // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne den Monat des 13. Monatslohns (der kann dort gebucht sein)
         val bonusCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name.startsWith("Bonus") }?.id
             ?.takeIf { it != lohnCat }
