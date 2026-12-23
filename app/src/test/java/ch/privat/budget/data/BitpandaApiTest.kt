@@ -34,13 +34,34 @@ class BitpandaApiTest {
         assertNull(BitpandaApi.toChf(q.copy(currency = "USD"), 0.95))
     }
 
-    @Test fun nurSchluesselFuerMarktdaten() {
+    private fun portfolio(amount: String, chf: String, currency: String = "c") = api(
+        "currencies" to """{"data":[{"id":"e","symbol":"EUR"},{"id":"c","symbol":"CHF"},{"id":"u","symbol":"USD"}]}""",
+        "portfolio?asset_id=coin&equivalent_currency_id=c" to
+            """{"data":[{"asset_id":"x","balance":{"value":"1"},"currency_balance":{"value":"5","currency_id":"c"}},
+                {"asset_id":"coin","balance":{"value":"$amount"},"currency_balance":{"value":"$chf","currency_id":"$currency"}}]}""",
+        "portfolio?asset_id=coin&equivalent_currency_id=u" to
+            """{"data":[{"asset_id":"coin","balance":{"value":"$amount"},"currency_balance":{"value":"200.00","currency_id":"u"}}]}""",
+    ).portfolioRate("k", "coin")
+
+    @Test fun kursAusDemEigenenBestand() {
+        val r = portfolio("0.002", "160.00")!!
+        assertEquals(80_000.0, r.first, 0.001)
+        assertEquals(100_000.0, r.second!!, 0.001)
+        // Nichts bei Bitpanda, zu wenig für einen genauen Kurs oder falsche Währung: Ersatzweg
+        assertNull(portfolio("0", "0.00"))
+        assertNull(portfolio("0.00001", "0.80"))
+        assertNull(portfolio("0.002", "160.00", currency = "e"))
+    }
+
+    @Test fun nurLesendeSchluessel() {
         fun info(scopes: String) = api("api-keys/current" to """{"data":{"scopes":[$scopes],"expires_at":"2027-12-01T12:00:00Z"}}""").keyInfo("k")
         val good = info("\"trading\"")
         assertTrue(good.canReadPrices && good.tooMuch.isEmpty())
         assertEquals(LocalDate.of(2027, 12, 1), good.expires)
         assertEquals(listOf("trading-write"), info("\"trading\",\"trading-write\"").tooMuch)
-        assertEquals(listOf("balance"), info("\"trading\",\"balance\"").tooMuch)
+        val both = info("\"trading\",\"balance\"")
+        assertTrue(both.canReadPrices && both.canReadBalance && both.tooMuch.isEmpty())
+        assertEquals(listOf("transaction"), info("\"trading\",\"transaction\"").tooMuch)
         assertFalse(info("\"earn\"").canReadPrices)
     }
 

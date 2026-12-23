@@ -7,7 +7,9 @@ import java.time.ZoneId
 
 /**
  * Bitcoin-Kurs über die neue Bitpanda-Schnittstelle (Yannic 23.12.2026). Die alte ohne Schlüssel endet am 31.1.2027.
- * Der persönliche Schlüssel darf nur Marktdaten lesen (Berechtigung «trading»), Schlüssel mit mehr Rechten lehnt die App ab.
+ * Der persönliche Schlüssel darf nur lesen: Marktdaten («trading») und Guthaben («balance»), mehr Rechte lehnt die App ab.
+ * Mit «balance» kommt der Kurs aus dem Wert des eigenen Bestands, den Bitpanda selbst in CHF und USD umrechnet
+ * (Yannic: der Wert soll zu Bitpanda passen). Die reine Kursabfrage gibt es nur in EUR.
  * [get] ruft eine Adresse mit dem Schlüssel ab und wirft [HttpError], wenn der Server ablehnt.
  */
 class BitpandaApi(private val get: (url: String, key: String) -> String) {
@@ -15,7 +17,8 @@ class BitpandaApi(private val get: (url: String, key: String) -> String) {
 
     data class KeyInfo(val scopes: List<String>, val expires: LocalDate?) {
         val canReadPrices: Boolean get() = "trading" in scopes
-        /** Rechte, die der Schlüssel nicht braucht: handeln, Guthaben, Umsätze, Karten, Earn */
+        val canReadBalance: Boolean get() = "balance" in scopes
+        /** Rechte, die der Schlüssel nicht braucht: handeln, Umsätze, Karten, Earn */
         val tooMuch: List<String> get() = scopes.filter { s -> s.endsWith("write") || FORBIDDEN.any { s.startsWith(it) } }
     }
 
@@ -37,6 +40,27 @@ class BitpandaApi(private val get: (url: String, key: String) -> String) {
             .first { it.optString("symbol") == "BTC" && it.optString("type") == "cryptocoin" }.getString("id")
     }
 
+    /**
+     * Bitcoin-Kurs in CHF und USD aus dem Wert des eigenen Bestands (Wert geteilt durch Menge), umgerechnet von Bitpanda.
+     * null, wenn (fast) keine Bitcoin bei Bitpanda liegen oder CHF fehlt. Der Bestand wird nicht gespeichert.
+     */
+    fun portfolioRate(key: String, assetId: String): Pair<Double, Double?>? {
+        val list = JSONObject(get("$BASE/currencies", key)).getJSONArray("data")
+        val ids = (0 until list.length()).map { list.getJSONObject(it) }.associate { it.getString("symbol") to it.getString("id") }
+        val chf = ids["CHF"]?.let { rateIn(key, assetId, it) } ?: return null
+        return chf to runCatching { ids["USD"]?.let { rateIn(key, assetId, it) } }.getOrNull()
+    }
+
+    private fun rateIn(key: String, assetId: String, currencyId: String): Double? {
+        val a = JSONObject(get("$BASE/portfolio?asset_id=$assetId&equivalent_currency_id=$currencyId", key)).getJSONArray("data")
+        val own = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("asset_id") == assetId }
+        // Nur rechnen, wenn Bitpanda wirklich in der verlangten Währung antwortet
+        if (own.isEmpty() || own.any { it.getJSONObject("currency_balance").getString("currency_id") != currencyId }) return null
+        val value = own.sumOf { it.getJSONObject("currency_balance").getString("value").toDouble() }
+        val amount = own.sumOf { it.getJSONObject("balance").getString("value").toDouble() }
+        return if (value >= MIN_VALUE && amount > 0) value / amount else null
+    }
+
     fun quote(key: String, assetId: String): Quote {
         val d = JSONObject(get("$BASE/tickers/$assetId", key)).getJSONObject("data")
         val currencyId = d.getString("currency_id")
@@ -50,7 +74,9 @@ class BitpandaApi(private val get: (url: String, key: String) -> String) {
     companion object {
         const val HOST = "api.public.bitpanda.com"
         private const val BASE = "https://$HOST/v1"
-        private val FORBIDDEN = listOf("balance", "transaction", "earn", "card")
+        private val FORBIDDEN = listOf("transaction", "earn", "card")
+        /** Darunter wäre der Kurs wegen der gerundeten Rappen zu ungenau */
+        private const val MIN_VALUE = 10.0
 
         /** Kurs in Franken; [chfPerEur] = Euro-Kurs, null wenn er fehlt */
         fun toChf(q: Quote, chfPerEur: Double?): Double? = when (q.currency) {
