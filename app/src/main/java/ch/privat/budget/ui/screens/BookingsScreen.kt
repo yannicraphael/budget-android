@@ -333,7 +333,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onQuery,
-        placeholder = { Text("Notiz, Kategorie oder Betrag") },
+        placeholder = { Text("Bezeichnung oder Betrag") },
         singleLine = true,
         leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

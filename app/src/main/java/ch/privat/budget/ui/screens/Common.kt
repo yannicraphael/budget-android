@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormConfirm
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -241,7 +242,7 @@ fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selecte
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Schliessen") } },
+        confirmButton = { FormConfirm(onClick = onDismiss) { Text("Schliessen") } },
     )
 }
 

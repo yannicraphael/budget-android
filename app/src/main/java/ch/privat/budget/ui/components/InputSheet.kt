@@ -1,6 +1,7 @@
 package ch.privat.budget.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -48,7 +50,12 @@ fun InputSheet(
         Column(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp),
-        ) { SheetBody(title, text, dismissButton, confirmButton) }
+        ) {
+            // Felder im weissen Fenster sind grau, auf den grauen Seiten weiss
+            CompositionLocalProvider(LocalFieldColor provides MaterialTheme.colorScheme.surfaceVariant) {
+                SheetBody(title, text, dismissButton, confirmButton)
+            }
+        }
     }
 }
 
@@ -66,9 +73,10 @@ private fun SheetBody(
             ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
         }
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (dismissButton != null) dismissButton()
-            confirmButton()
+        // Beide Knöpfe füllen die Zeile (wie unten auf den Erfassungsseiten), der bestätigende etwas breiter
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (dismissButton != null) Box(Modifier.weight(1f), propagateMinConstraints = true) { dismissButton() }
+            Box(Modifier.weight(1.4f), propagateMinConstraints = true) { confirmButton() }
         }
     }
 }

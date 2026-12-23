@@ -1,5 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.layout.Column
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +42,7 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                FormField(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("Betrag in CHF") },
@@ -52,12 +54,12 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
             }
         },
         confirmButton = {
-            TextButton(
+            FormConfirm(
                 enabled = text.isBlank() || parsed != null,
                 onClick = { onSave(parsed ?: 0L); onDismiss() },
             ) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -87,7 +89,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                FormField(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("Kontostand heute in CHF") },
@@ -106,12 +108,12 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
             }
         },
         confirmButton = {
-            TextButton(
+            FormConfirm(
                 enabled = parsed != null && diff != 0L,
                 onClick = { if (book) onBook(diff ?: 0) else onSaveOpening(opening + (diff ?: 0)); onDismiss() },
             ) { Text("Übernehmen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 

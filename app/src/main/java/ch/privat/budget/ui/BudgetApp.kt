@@ -197,13 +197,15 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
 
     // Alle vier Bereiche haben einen nachtblauen Kopf (Audit 2): dort helle Symbole in der Statusleiste
     val onOverview = onMainTab
+    // Auch die Erfassungsseiten (Buchung, Fixkost) haben ihn
+    val onForm = current?.route?.let { it.startsWith("edit") || it.startsWith("fixedEdit") } == true
     val dark = ch.privat.budget.ui.theme.LocalDarkTheme.current
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             val c = WindowCompat.getInsetsController(window, view)
-            c.isAppearanceLightStatusBars = (!onOverview || setupActive) && !locked && !dark
+            c.isAppearanceLightStatusBars = (!(onOverview || onForm) || setupActive) && !locked && !dark
             c.isAppearanceLightNavigationBars = !dark
         }
     }
@@ -241,7 +243,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         snackbarHost = {
             androidx.compose.material3.SnackbarHost(
                 snackHost,
-                Modifier.padding(bottom = if (current?.route?.startsWith("edit") == true) 88.dp else 0.dp),
+                Modifier.padding(bottom = if (onForm) 88.dp else 0.dp),
             )
         },
         floatingActionButton = {

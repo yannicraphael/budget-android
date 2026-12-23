@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -134,7 +134,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         Title("Dein Lohn")
                         Body("Netto. Schwankt er, den ungefähren Durchschnitt.")
                         MoneyField(salary, "Monatslohn netto in CHF") { salary = it }
-                        OutlinedTextField(
+                        FormField(
                             value = salaryDay, onValueChange = { salaryDay = it.filter(Char::isDigit).take(2) },
                             label = { Text("Lohntag im Monat (freiwillig)") },
                             supportingText = { Text("Am Wochenende: Freitag davor.") },
@@ -149,7 +149,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                     3 -> {
                         Title("Bitcoin")
                         Body("Bestand heute. Wird nicht vom Lohnkonto abgezogen.")
-                        OutlinedTextField(
+                        FormField(
                             value = btcAmount, onValueChange = { btcAmount = it },
                             label = { Text("Bestand in BTC, z. B. 0.05") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -208,7 +208,7 @@ private fun Title(text: String) = Text(text, style = MaterialTheme.typography.he
 private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun MoneyField(value: String, label: String, onChange: (String) -> Unit) = OutlinedTextField(
+private fun MoneyField(value: String, label: String, onChange: (String) -> Unit) = FormField(
     value = value, onValueChange = onChange, label = { Text(label) },
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     singleLine = true, modifier = Modifier.fillMaxWidth(),

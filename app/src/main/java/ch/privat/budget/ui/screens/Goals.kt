@@ -1,5 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.clickable
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -247,13 +249,13 @@ internal fun GoalDialog(
         title = { Text(if (current == null) "Neues Sparziel" else "Sparziel bearbeiten") },
         text = {
             Column {
-                OutlinedTextField(
+                FormField(
                     value = name, onValueChange = { name = it }, label = { Text("Wofür, z. B. Ferien") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                FormField(
                     value = targetText, onValueChange = { targetText = it }, label = { Text("Zielbetrag in CHF") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -261,7 +263,7 @@ internal fun GoalDialog(
                 // Mit Sparkonto kommt «zurückgelegt» vom Kontostand (Yannic 19.12.2026)
                 if (!savingsMode) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    FormField(
                         value = savedText, onValueChange = { savedText = it }, label = { Text("Schon zurückgelegt (freiwillig)") },
                         singleLine = true, modifier = Modifier.fillMaxWidth(), isError = saved == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -292,12 +294,12 @@ internal fun GoalDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            FormConfirm(
                 enabled = name.isNotBlank() && target != null && saved != null,
                 onClick = { onSave(current?.id, name, target ?: 0, saved ?: 0, month); onDismiss() },
             ) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -319,7 +321,7 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
         },
         text = {
             Column {
-                OutlinedTextField(
+                FormField(
                     value = text, onValueChange = { text = it }, label = { Text("Betrag in CHF") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     isError = text.isNotBlank() && amount == null,
@@ -336,8 +338,8 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
             }
         },
         confirmButton = {
-            TextButton(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (isIn) "Einzahlen" else "Entnehmen") }
+            FormConfirm(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (isIn) "Einzahlen" else "Entnehmen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }

@@ -140,6 +140,12 @@ class AppFlowTest {
 
     private fun tab(name: String) = click(name)
 
+    /** Kategorie beim Erfassen wählen, wenn nötig über «Alle» */
+    private fun category(name: String) {
+        if (rule.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().isEmpty()) click("Alle")
+        click(name)
+    }
+
     /** Neue Buchung über den goldenen «+»-Knopf (auf allen Hauptseiten) */
     private fun booking(amount: String, category: String, note: String = "", income: Boolean = false) {
         tab("Übersicht")
@@ -147,8 +153,8 @@ class AppFlowTest {
         waitFor("Neue Buchung")
         if (income) click("Einnahme")
         type("Betrag in CHF", amount)
-        click(category)
-        if (note.isNotEmpty()) type("Notiz (freiwillig)", note)
+        category(category)
+        type("Bezeichnung", note.ifEmpty { category })
         click("Speichern")
         waitGone("Neue Buchung")
     }
@@ -390,7 +396,7 @@ class AppFlowTest {
         step("Suche findet Notiz") {
             tab("Buchungen")
             clickIcon("Suchen und filtern")
-            type("Notiz, Kategorie", "Testnotiz")
+            type("Bezeichnung oder Betrag", "Testnotiz")
             waitFor("1 Buchung", substring = true)
             clickIcon("Suche schliessen")
         }
@@ -401,7 +407,7 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "12")
-            type("Notiz (freiwillig)", "C")
+            type("Bezeichnung", "C")
             // Vorschlag zeigt Notiz und Kategorie der letzten Verwendung
             click("Coop · Lebensmittel")
             click("Speichern")
@@ -470,12 +476,16 @@ class AppFlowTest {
             type("Betrag in CHF", "3")
             click("Speichern")
             // Ohne Kategorie wird nicht gespeichert
-            waitFor("Bitte eine Kategorie wählen")
+            waitFor("Kategorie fehlt")
             waitFor("Neue Buchung")
             click("Gestern")
             click("Heute")
             scanLayout("Erfassen")
-            click("Diverses")
+            category("Diverses")
+            // Auch die Bezeichnung ist Pflicht
+            click("Speichern")
+            waitFor("Bezeichnung fehlt")
+            type("Bezeichnung", "Kiosk")
             click("Speichern")
             waitGone("Neue Buchung")
         }
@@ -563,7 +573,7 @@ class AppFlowTest {
             type("Betrag in CHF", "40")
             // Beim Erfassen schlägt die App den laufenden Anlass für die Notiz vor
             click("Anlass: Sardinien")
-            click("Diverses")
+            category("Diverses")
             click("Speichern")
             waitGone("Neue Buchung")
             tab("Monat")
@@ -723,8 +733,9 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "4")
-            click("Diverses")
-            click("Speichern und nächste")
+            type("Bezeichnung", "Beleg Test")
+            category("Diverses")
+            click("Und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
             waitFor("Neue Buchung")
             clickIcon("Abbrechen")
@@ -735,7 +746,7 @@ class AppFlowTest {
             vm().prefillRefund = setOf(vm().state.value.entries.first { it.note == "Teilen Test" }.id)
             clickIcon("Buchung erfassen")
             waitFor("Rückzahlung für")
-            click("Speichern und nächste")
+            click("Und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.openRefund > 0 } }
             waitGone("Rückzahlung für")
             clickIcon("Abbrechen")

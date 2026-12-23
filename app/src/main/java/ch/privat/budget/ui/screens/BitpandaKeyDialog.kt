@@ -1,12 +1,14 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +48,7 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                 } else {
                     Text("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur «trading» und «balance» wählen, ohne «write».", style = MaterialTheme.typography.bodyMedium, color = muted)
                     val error = (result as? KeyCheck.Failed)?.message
-                    OutlinedTextField(
+                    FormField(
                         value = key,
                         onValueChange = { key = it; result = null },
                         label = { Text(if (isSet) "Neuer Schlüssel" else "Schlüssel") },
@@ -65,13 +67,13 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
             }
         },
         confirmButton = {
-            if (ok != null) TextButton(onClick = onDismiss) { Text("Fertig") }
-            else TextButton(
+            if (ok != null) FormConfirm(onClick = onDismiss) { Text("Fertig") }
+            else FormConfirm(
                 enabled = key.isNotBlank() && !checking,
                 onClick = { checking = true; scope.launch { result = onCheck(key); checking = false } },
             ) { Text(if (checking) "Wird geprüft …" else "Prüfen") }
         },
-        dismissButton = { if (ok == null) TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = if (ok != null) null else { { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } } },
     )
 }
 

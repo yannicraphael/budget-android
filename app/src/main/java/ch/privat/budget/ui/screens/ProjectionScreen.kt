@@ -2,6 +2,17 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.CategoryPicker
+import ch.privat.budget.ui.components.ShareInput
+import ch.privat.budget.ui.components.HeaderAmountField
+import ch.privat.budget.ui.components.FormSwitch
+import ch.privat.budget.ui.components.FormRow
+import ch.privat.budget.ui.components.FormPage
+import ch.privat.budget.ui.components.FormCard
+import ch.privat.budget.ui.components.FormSegments
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -35,7 +46,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -339,12 +349,12 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
             }
         },
         confirmButton = {
-            TextButton(enabled = !invalid, onClick = {
+            FormConfirm(enabled = !invalid, onClick = {
                 if (monthlyMode) onSave(plan.btcWeekly.takeIf { plan.btcWeeklyOwn }, parsedMonth, first) else onSave(parsed, null, null)
                 onDismiss()
             }) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -393,9 +403,9 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
             }
         },
         confirmButton = {
-            TextButton(enabled = !invalid, onClick = { onSave(on, parsed, month); onDismiss() }) { Text("Speichern") }
+            FormConfirm(enabled = !invalid, onClick = { onSave(on, parsed, month); onDismiss() }) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -468,12 +478,12 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
                 }
             },
             confirmButton = {
-                TextButton(
+                FormConfirm(
                     enabled = text.isBlank() || parsed != null,
                     onClick = { onSet(raise.toDouble(), parsed); editBtc = false },
                 ) { Text("Übernehmen") }
             },
-            dismissButton = { TextButton(onClick = { editBtc = false }) { Text("Abbrechen") } },
+            dismissButton = { FormDismiss(onClick = { editBtc = false }) { Text("Abbrechen") } },
         )
     }
 }
@@ -505,9 +515,9 @@ internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
             }
         },
         confirmButton = {
-            TextButton(enabled = parsed != null, onClick = { onSave(parsed, month); onDismiss() }) { Text("Übernehmen") }
+            FormConfirm(enabled = parsed != null, onClick = { onSave(parsed, month); onDismiss() }) { Text("Übernehmen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -561,9 +571,9 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
             }
         },
         confirmButton = {
-            TextButton(enabled = parsed != null, onClick = { onSet(parsed); onDismiss() }) { Text("Übernehmen") }
+            FormConfirm(enabled = parsed != null, onClick = { onSet(parsed); onDismiss() }) { Text("Übernehmen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -700,14 +710,14 @@ internal fun niceStep(raw: Long): Long {
 @Composable
 internal fun AmountField(text: String, onChange: (String) -> Unit, label: String) {
     val parsed = Money.parse(text)
-    OutlinedTextField(
+    FormField(
         value = text,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
         isError = text.isNotBlank() && parsed == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        supportingText = { if (text.isNotBlank() && parsed == null) Text("Ungültiger Betrag") },
+        supportingText = if (text.isNotBlank() && parsed == null) { { Text("Ungültiger Betrag") } } else null,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -783,7 +793,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 }
                 // Yannic: der 13. hat keinen PK-Abzug, ist also nicht einfach gleich hoch wie der Monatslohn
                 if (thirteenth) {
-                    OutlinedTextField(
+                    FormField(
                         value = text13,
                         onValueChange = { text13 = it },
                         label = { Text("Betrag 13. Monatslohn") },
@@ -814,7 +824,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                     Switch(checked = useAvg, onCheckedChange = { useAvg = it })
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                FormField(
                     value = dayText,
                     onValueChange = { dayText = it.filter(Char::isDigit).take(2) },
                     label = { Text("Lohntag im Monat (freiwillig)") },
@@ -829,11 +839,11 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
             }
         },
         confirmButton = {
-            TextButton(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = {
+            FormConfirm(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = {
                 val steps = if (!askFrom) plan.salaryEarlier else ch.privat.budget.util.AmountSteps.change(plan.salaryEarlier, latestStep, from)
                 onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null, month13, ch.privat.budget.util.AmountSteps.encode(steps)); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -856,12 +866,12 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
             }
         },
         confirmButton = {
-            TextButton(
+            FormConfirm(
                 enabled = text.isBlank() || parsed != null,
                 onClick = { onSave(if (text.isBlank()) null else parsed); onDismiss() },
             ) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -896,7 +906,8 @@ internal fun FixedCostScreen(
                 ?: current?.sharePct?.takeIf { it in 1..99 }?.toString() ?: ""
         )
     }
-    val amount = Money.parse(text)?.takeIf { it > 0 }
+    var sharing by remember { mutableStateOf(shareText.isNotBlank()) }
+    val amount = ch.privat.budget.util.AmountExpr.eval(text)?.takeIf { it > 0 }
     val share = shareText.trim().toIntOrNull()
     val shareRappen = Money.parse(shareText)
     val shareOk = shareText.isBlank() ||
@@ -922,109 +933,84 @@ internal fun FixedCostScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (dirty) confirmDiscard = true else onBack() }
     androidx.activity.compose.BackHandler(enabled = dirty) { confirmDiscard = true }
-    val canSave = name.isNotBlank() && amount != null && shareOk
-    Column(Modifier.fillMaxSize().imePadding()) {
-        AppTopBar(title = { Text(if (current == null) "Neue Fixkost" else "Fixkost", style = MaterialTheme.typography.titleMedium) }, onBack = back)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it }, label = { Text("Bezeichnung, z. B. Miete") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
-                Spacer(Modifier.height(8.dp))
-                AmountField(text, { text = it }, "Betrag pro Zahlung in CHF")
-                // B53: geteilte Kosten (Yannic bezahlt alles, der Rest kommt zurück)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = shareText,
-                        onValueChange = { v -> shareText = if (shareChf) v.filter { c -> c.isDigit() || c == '.' || c == ',' || c == '\'' }.take(12) else v.filter { c -> c.isDigit() }.take(3) },
-                        label = { Text("Mein Anteil", softWrap = false) },
-                        suffix = { Text(if (shareChf) "CHF" else "%") },
-                        singleLine = true, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = if (shareChf) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number),
-                        isError = !shareOk,
-                    )
-                    FilterChip(selected = !shareChf, onClick = { if (shareChf) { shareChf = false; shareText = "" } }, label = { Text("%") })
-                    FilterChip(selected = shareChf, onClick = { if (!shareChf) { shareChf = true; shareText = "" } }, label = { Text("CHF") })
-                }
-                Spacer(Modifier.height(8.dp))
-                if (askFrom && current != null) {
-                    ValidFrom(from, planned ?: nextPayment, before = { m -> current.at(m.minusMonths(1)).amount }) { from = it }
-                    Spacer(Modifier.height(8.dp))
-                }
-                Text("Wie oft?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    intervals.forEach { (m, label) ->
-                        FilterChip(selected = interval == m, onClick = { interval = m }, label = { Text(label) })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Kategorie: verhindert, dass die Kosten doppelt zählen.",
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = categoryId == null, onClick = { categoryId = null }, label = { Text("Keine") })
-                    categories.forEach { c ->
-                        FilterChip(selected = categoryId == c.id, onClick = { categoryId = c.id }, label = { Text(c.name) })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Nächste Zahlung: legt den Monat fest und erscheint am Zahltag unter «Fällig».",
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(verticalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { pickDate = true }) {
-                        Text(nextDue?.let { "Nächste Zahlung: " + it.format(shortDate) } ?: "Nächste Zahlung wählen")
-                    }
-                    if (nextDue != null) TextButton(onClick = { nextDue = null }) {
-                        Text("Ohne Termin", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                // Zahlungsart: Daueraufträge rücken am Wochenende auf den Freitag davor, Kartenzahlungen nicht
-                nextDue?.let { due ->
-                    Text("Wie wird bezahlt?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !standingOrder, onClick = { standingOrder = false }, label = { Text("Karte / Lastschrift") })
-                        FilterChip(selected = standingOrder, onClick = { standingOrder = true }, label = { Text("Dauerauftrag") })
-                    }
-                    val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
-                    Text(
-                        if (!standingOrder) "Immer genau am Tag, auch am Wochenende."
-                        else if (shifted != due) "Fällt der Tag aufs Wochenende, wird am Freitag davor bezahlt. Diesmal: " + shifted.format(shortDate) + "."
-                        else "Fällt der Tag aufs Wochenende, wird am Freitag davor bezahlt.",
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Befristet, z. B. ein Kredit (freiwillig)",
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(verticalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { pickEnd = true }) {
-                        Text(endMonth?.let { "Letzte Zahlung: " + Dates.month(it) } ?: "Letzte Zahlung wählen")
-                    }
-                    if (endMonth != null) TextButton(onClick = { endMonth = null }) {
-                        Text("Unbefristet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (current != null) {
-                    Spacer(Modifier.height(8.dp))
-                    // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
-                    TextButton(onClick = { onDelete(current); onBack() }) {
-                        Text("Fixkost löschen", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
+    var tried by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
+    FormPage(
+        title = if (current == null) "Neue Fixkost" else "Fixkost",
+        onClose = back,
+        header = {
+            HeaderAmountField(
+                text = text, onTextChange = { text = it }, label = "Betrag pro Zahlung in CHF",
+                error = if (tried && amount == null) "Betrag fehlt" else null,
+                focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
+                onDone = { focusManager.clearFocus() },
+            )
+        },
+        footer = {
+            FormConfirm(
+                onClick = {
+                    tried = true
+                    if (name.isNotBlank() && amount != null && shareOk) {
+                        feedback.confirm()
+                        onSave(current?.id, name, amount, interval, categoryId, nextDue, endMonth, standingOrder, newPct, newShare, earlier); onBack()
+                    } else feedback.reject()
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text("Speichern") }
+        },
+    ) {
+        if (askFrom && current != null) FormCard {
+            ValidFrom(from, planned ?: nextPayment, before = { m -> current.at(m.minusMonths(1)).amount }) { from = it }
         }
-        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        androidx.compose.material3.Button(
-            enabled = canSave,
-            onClick = { onSave(current?.id, name, amount ?: 0, interval, categoryId, nextDue, endMonth, standingOrder, newPct, newShare, earlier); onBack() },
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
-        ) { Text("Speichern") }
+        FormField(
+            value = name, onValueChange = { name = it }, label = { Text("Bezeichnung") }, placeholder = { Text("z. B. Miete") },
+            singleLine = true, isError = tried && name.isBlank(),
+            supportingText = if (tried && name.isBlank()) { { Text("Bezeichnung fehlt") } } else null,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        CategoryPicker(categories, categoryId) { categoryId = it }
+        FormCard("Rhythmus") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                intervals.forEach { (m, label) ->
+                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(label.replaceFirstChar { it.uppercase() }, softWrap = false) })
+                }
+            }
+        }
+        FormCard {
+            FormRow("Nächste Zahlung", nextDue?.format(shortDate) ?: "Wählen") { pickDate = true }
+            // Zahlungsart: Daueraufträge rücken am Wochenende auf den Freitag davor, Kartenzahlungen nicht
+            nextDue?.let { due ->
+                FormSegments(listOf(false to "Karte / Lastschrift", true to "Dauerauftrag"), standingOrder) { standingOrder = it }
+                val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
+                Text(
+                    if (!standingOrder) "Immer genau am Tag, auch am Wochenende."
+                    else "Am Wochenende: Freitag davor." + if (shifted != due) " Diesmal " + shifted.format(shortDate) + "." else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { nextDue = null }, contentPadding = flushPadding) { Text("Ohne Termin") }
+            }
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            FormRow("Letzte Zahlung", endMonth?.let { Dates.month(it) } ?: "Unbefristet") { pickEnd = true }
+            if (endMonth != null) TextButton(onClick = { endMonth = null }, contentPadding = flushPadding) { Text("Unbefristet") }
+        }
+        // B53: geteilte Kosten (Yannic bezahlt alles, der Rest kommt zurück)
+        FormCard {
+            FormSwitch("Kosten teilen", sharing, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { on ->
+                sharing = on
+                shareText = if (on) "50" else ""
+                if (on) shareChf = false
+            }
+            if (sharing) ShareInput(shareText, shareChf, error = !shareOk, onText = { shareText = it }, onChf = { chf ->
+                shareText = if (chf && amount != null && share != null && share in 1..100) Money.format(ch.privat.budget.util.Share.own(amount, share, null) ?: amount, withCurrency = false)
+                else if (chf) "" else "50"
+                shareChf = chf
+            })
+        }
+        // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
+        if (current != null) FormCard {
+            TextButton(onClick = { onDelete(current); onBack() }, contentPadding = flushPadding) { Text("Fixkost löschen", color = MaterialTheme.colorScheme.error) }
+        }
     }
     if (confirmDiscard) {
         androidx.compose.material3.AlertDialog(

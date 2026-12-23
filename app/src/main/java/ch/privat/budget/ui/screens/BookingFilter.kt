@@ -1,5 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -191,10 +193,10 @@ internal fun BookingFilterSheet(
         onDismissRequest = onDismiss,
         title = { Text("Filter") },
         dismissButton = {
-            TextButton(onClick = { f = BookingFilter(); minText = ""; maxText = "" }) { Text("Zurücksetzen") }
+            FormDismiss(onClick = { f = BookingFilter(); minText = ""; maxText = "" }) { Text("Zurücksetzen") }
         },
         confirmButton = {
-            androidx.compose.material3.Button(onClick = { onApply(draft) }) {
+            FormConfirm(onClick = { onApply(draft) }) {
                 Text(if (n == 1) "1 Buchung anzeigen" else "$n Buchungen anzeigen")
             }
         },
@@ -234,8 +236,8 @@ internal fun BookingFilterSheet(
                 }
                 Section("Betrag") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(minText, { minText = it }, label = { Text("Ab CHF") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(maxText, { maxText = it }, label = { Text("Bis CHF") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        FormField(minText, { minText = it }, label = { Text("Ab CHF") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        FormField(maxText, { maxText = it }, label = { Text("Bis CHF") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     }
                 }
             }

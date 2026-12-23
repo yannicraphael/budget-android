@@ -1,12 +1,14 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,7 +49,7 @@ fun BtcOpeningDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                FormField(
                     value = satsText,
                     onValueChange = { satsText = it },
                     label = { Text("Menge in BTC") },
@@ -55,7 +57,7 @@ fun BtcOpeningDialog(
                     isError = satsText.isNotBlank() && sats == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                OutlinedTextField(
+                FormField(
                     value = chfText,
                     onValueChange = { chfText = it },
                     label = { Text("Dafür bezahlt in CHF (freiwillig)") },
@@ -73,23 +75,17 @@ fun BtcOpeningDialog(
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
+                if (current != null) TextButton(onClick = { onSave(0, 0); onDismiss() }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = canSave, onClick = {
+            FormConfirm(enabled = canSave, onClick = {
                 if (sats != null) onSave(sats, chf ?: fallback ?: 0)
                 onDismiss()
             }) { Text("Speichern") }
         },
         dismissButton = {
-            Column {
-                if (current != null) {
-                    TextButton(onClick = { onSave(0, 0); onDismiss() }) {
-                        Text("Entfernen", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-            }
+            FormDismiss(onClick = onDismiss) { Text("Abbrechen") }
         },
     )
 }
