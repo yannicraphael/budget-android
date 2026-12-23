@@ -44,6 +44,12 @@ class BackupRoundTripTest {
         source.categories().insert(food.copy(id = 0, name = "Haustier", monthlyBudget = 5_000))
         source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 8_740, date = 20_000, note = "Coop"))
         source.bookings().insert(Booking(accountId = account.id, categoryId = null, kind = BookingKind.INCOME, amount = 520_000, date = 20_001))
+        val refundCat = cats.first { it.name == "Rückerstattung" }
+        assertEquals(true, refundCat.isRefund)
+        val flight = source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 50_000, date = 20_000, note = "Flug", sharePct = 50))
+        source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 9_000, date = 20_000, shareAmount = 0))
+        val back = source.bookings().insert(Booking(accountId = account.id, categoryId = refundCat.id, kind = BookingKind.INCOME, amount = 20_000, date = 20_005, refundCategoryId = food.id))
+        source.repayments().insertAll(listOf(ch.privat.budget.data.Repayment(refundBookingId = back, expenseBookingId = flight, amount = 20_000)))
         source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 10_200, sats = 100_000, date = 20_002, note = "Freitag"))
         source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 0, sats = 5_000_000, date = 19_000, isOpening = true))
         source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 5_000, sats = 40_000, date = 20_003, isSale = true))
@@ -60,7 +66,8 @@ class BackupRoundTripTest {
 
         val target = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         val summary = Backup.import(target, first)
-        assertEquals(2, summary.bookings)
+        assertEquals(5, summary.bookings)
+        assertEquals(1, target.repayments().all().size)
         assertEquals(3, summary.btc)
         val second = Backup.export(target, "test")
         target.close()

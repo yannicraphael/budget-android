@@ -61,7 +61,8 @@ object DueList {
                 var n = Recurring.nextDue(d, f.dueDay, f.intervalMonths)
                 while (!f.payDate(n).isAfter(now) && more < 12 && f.activeIn(YearMonth.from(n))) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
                 // Daueraufträge am Wochenende: Erinnerung und Buchungsdatum am Freitag davor
-                items += DueItem(DueKind.FIXED, f.name, f.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more)
+                items += DueItem(DueKind.FIXED, f.name, f.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more,
+                    sharePct = f.sharePct.takeIf { f.shared && f.shareAmount == null }, shareAmount = f.shareAmount.takeIf { f.shared })
             }
         }
         val weekday = settings[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()

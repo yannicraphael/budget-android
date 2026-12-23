@@ -14,10 +14,19 @@ object FixedMonth {
     enum class Status { PAID, PLANNED, OPEN }
 
     /** Buchung, wie sie für den Abgleich gebraucht wird */
-    data class Booking(val id: Long, val date: LocalDate, val amount: Long, val categoryId: Long?, val note: String)
+    data class Booking(
+        val id: Long, val date: LocalDate, val amount: Long, val categoryId: Long?, val note: String,
+        /** Eigener Anteil, wenn die Buchung selbst geteilt ist (DB-Version 16), sonst null */
+        val own: Long? = null,
+    )
 
     /** [planned] = Betrag laut Mein Plan; [amount] = tatsächlich gebucht, wenn bezahlt (F29: Krankenkasse im Januar teurer) */
-    data class Item(val cost: FixedCost, val amount: Long, val date: LocalDate?, val status: Status, val planned: Long = amount) {
+    data class Item(val cost: FixedCost, val amount: Long, val date: LocalDate?, val status: Status, val planned: Long = amount,
+        /** Zugeordnete Buchung und ihr eigener Anteil (null = Buchung ohne Anteil) */
+        val bookingId: Long? = null, val own: Long? = null,
+    ) {
+        /** Was als Ausgabe zählt: der eigene Anteil der Buchung, sonst der ganze Betrag */
+        val counted: Long get() = own ?: amount
         val done: Boolean get() = status == Status.PAID
         /** Bezahlt, aber mit anderem Betrag als im Plan */
         val changed: Boolean get() = status != Status.OPEN && amount != planned
@@ -70,7 +79,7 @@ object FixedMonth {
             val match = strict[i] ?: loose[i]
             if (match != null) {
                 // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
-                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount)
+                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own)
             } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN)
         }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }

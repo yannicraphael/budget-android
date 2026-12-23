@@ -331,6 +331,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     savingsTarget = plan.savingsTarget,
                     onSetOpeningBalance = vm::setOpeningBalance,
                     onOpenSavingsAccount = { navController.navigate("savings") },
+                    onOpenRepayments = { navController.navigate("repayments") },
                 )
             }
             composable(Tab.Bookings.route) { BookingsScreen(state, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
@@ -394,6 +395,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDelete = ::deleteEntry,
                     onSetBalance = { feedback.confirm(); vm.setSavingsBalance(it) },
                 )
+            }
+            composable("repayments") {
+                ch.privat.budget.ui.screens.RepaymentsScreen(state, onReceive = { vm.prefillRefund = it; openNew() }) { navController.popBackStack() }
             }
             composable("projection") {
                 ProjectionScreen(

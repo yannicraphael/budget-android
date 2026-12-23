@@ -51,9 +51,9 @@ internal fun categoryByMonth(
     entries: List<Entry>, categoryId: Long, now: YearMonth, n: Int = 12,
     periodOf: (Long) -> YearMonth = { YearMonth.from(LocalDate.ofEpochDay(it)) },
 ): List<Pair<YearMonth, Long>> {
-    val sums = entries.filter { it.categoryId == categoryId }
+    val sums = entries.filter { it.inExpenseCategory && it.expenseCategoryId == categoryId }
         .groupBy { periodOf(it.date) }
-        .mapValues { (_, l) -> l.sumOf { it.amount } }
+        .mapValues { (_, l) -> l.sumOf { it.savingsExpense } }
     return (n - 1 downTo 0).map { k -> now.minusMonths(k.toLong()).let { it to (sums[it] ?: 0L) } }
 }
 
@@ -77,7 +77,7 @@ fun FilteredBookingsScreen(
     // Aus Sparen: Lohnmonat (vom Lohn bis zum Tag vor dem nächsten Lohn), sonst Kalendermonat
     val byPay = payPeriod && state.pay.active
     val shown = state.entries.filter { e ->
-        (month == null || (if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))) == month) && (categoryId == null || e.categoryId == categoryId)
+        (month == null || (if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))) == month) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId)
     }
     Column(Modifier.fillMaxSize()) {
         AppTopBar(
@@ -95,8 +95,10 @@ fun FilteredBookingsScreen(
         }
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                val income = shown.filter { it.signed > 0 }.sumOf { it.signed }
-                val out = -shown.filter { it.signed < 0 }.sumOf { it.signed }
+                // Wie unter Monat: bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben
+                val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
+                val income = shown.sumOf { it.savingsIncome } + btc.coerceAtLeast(0)
+                val out = shown.sumOf { it.savingsExpense } + (-btc).coerceAtLeast(0)
                 Text(
                     listOfNotNull(
                         if (byPay && month != null) state.pay.label(month) else null,
@@ -168,7 +170,7 @@ fun CategoryYearScreen(state: UiState, categoryId: Long, onOpenMonth: (YearMonth
                     val w = slot * 0.6f
                     drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                     months.forEachIndexed { i, (m, v) ->
-                        val h = size.height * v / maxV
+                        val h = size.height * v.coerceAtLeast(0) / maxV
                         if (h > 0) drawRoundRect(
                             if (m == now) navy else navy.copy(alpha = 0.45f),
                             topLeft = Offset(i * slot + (slot - w) / 2, size.height - h), size = Size(w, h),

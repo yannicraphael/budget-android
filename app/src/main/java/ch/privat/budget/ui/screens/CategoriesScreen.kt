@@ -7,6 +7,7 @@ import ch.privat.budget.ui.components.InputSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -113,7 +114,7 @@ fun CategoriesScreen(
             category = e,
             kind = e?.kind ?: kind,
             onDismiss = { creating = false; editing = null },
-            onSave = { name, budget, yearly, icon -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon) },
+            onSave = { name, budget, yearly, icon, refund -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund) },
             onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
             // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
             available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.let { c -> if (c.budgetYearly) (c.budgetPerMonth - (fixedByCat[c.id] ?: 0)).coerceAtLeast(0) else c.budgetPerMonth } ?: 0) },
@@ -319,9 +320,9 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else if (ch.privat.budget.util.Refund.isRefundCategory(c.name)) {
+                    } else if (c.isRefund) {
                         Text(
-                            "Rückzahlung",
+                            "Rückerstattung",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             softWrap = false,
@@ -338,7 +339,7 @@ internal fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, Long?, Boolean, String?) -> Unit,
+    onSave: (String, Long?, Boolean, String?, Boolean) -> Unit,
     onToggleHidden: (() -> Unit)?,
     /** Budgetplan: noch zu verteilen ohne das bisherige Budget dieser Kategorie (null = kein Lohn in Mein Plan) */
     available: Long? = null,
@@ -349,6 +350,9 @@ internal fun CategoryDialog(
     var budgetText by remember { mutableStateOf(category?.monthlyBudget?.let { Money.format(it, withCurrency = false) } ?: "") }
     val budget = if (budgetText.isBlank()) null else Money.parse(budgetText)?.takeIf { it >= 0 }
     val budgetInvalid = budgetText.isNotBlank() && budget == null
+    // Rückerstattung (Yannic 23.12.2026): Schalter statt Regel am Namen; bei neuen Kategorien schlägt der Name ihn vor
+    var refundChoice by remember { mutableStateOf(category?.isRefund) }
+    val refund = kind == BookingKind.INCOME && (refundChoice ?: ch.privat.budget.util.Refund.isRefundCategory(name))
     var yearly by remember { mutableStateOf(category?.budgetYearly ?: false) }
     // Symbol (nur auf der Buchungsseite sichtbar): gewähltes oder aus dem Namen erraten
     var iconKey by remember { mutableStateOf(category?.icon) }
@@ -364,15 +368,18 @@ internal fun CategoryDialog(
                     label = { Text("Name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    supportingText = if (kind != BookingKind.EXPENSE) {
-                        {
-                            Text(
-                                if (ch.privat.budget.util.Refund.isRefundCategory(name)) "Zählt als Rückzahlung: mindert deine Ausgaben"
-                                else "Namen mit «Rückerstattung» oder «Anteil …» zählen als Rückzahlung"
-                            )
-                        }
-                    } else null,
                 )
+                if (kind == BookingKind.INCOME) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .toggleable(refund, role = androidx.compose.ui.semantics.Role.Switch) { refundChoice = it }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Rückerstattung", style = MaterialTheme.typography.bodyLarge)
+                        Text("Mindert Ausgaben statt Einnahme", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = refund, onCheckedChange = null)
+                }
                 if (kind == BookingKind.EXPENSE) {
                     // Monats- oder Jahresbudget (Yannics Wunsch): Jahr für Unregelmässiges wie Ferien oder Kleider
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -442,7 +449,7 @@ internal fun CategoryDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && !budgetInvalid,
-                onClick = { onSave(name, budget, yearly, iconKey); onDismiss() },
+                onClick = { onSave(name, budget, yearly, iconKey, refund); onDismiss() },
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },

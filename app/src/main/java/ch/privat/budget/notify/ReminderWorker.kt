@@ -56,7 +56,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val own = db.bookings().observeAll().first().filter { it.accountId == account?.id }
         val btc = db.btc().all()
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
-        val entries = buildEntries(own, ownBtc)
+        val entries = buildEntries(own, ownBtc, db.repayments().all(), today)
         val categories = db.categories().all()
         val settings = db.settings().all().associate { it.key to it.value }
         val lastBtc = btc.filter { !it.isOpening && !it.isSale }.maxWithOrNull(compareBy({ it.date }, { it.id }))?.chfAmount

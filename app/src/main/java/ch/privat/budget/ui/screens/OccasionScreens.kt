@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
+import ch.privat.budget.ui.occasionAmount
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.components.InputSheet
 import ch.privat.budget.ui.money
@@ -147,7 +148,7 @@ fun OccasionScreen(
         }
         val items = ch.privat.budget.ui.occasionItems(state.entries)
         val shown = state.entries.filter { e ->
-            Occasions.matches(occasion, Occasions.Item(LocalDate.ofEpochDay(e.date), e.signed, e.note, btc = e.type == ch.privat.budget.ui.EntryType.BTC))
+            Occasions.matches(occasion, Occasions.Item(LocalDate.ofEpochDay(e.date), e.occasionAmount, e.note, btc = e.type == ch.privat.budget.ui.EntryType.BTC))
         }.sortedByDescending { it.date }
         val spent = Occasions.spent(occasion, items)
         LazyColumn(Modifier.fillMaxSize()) {

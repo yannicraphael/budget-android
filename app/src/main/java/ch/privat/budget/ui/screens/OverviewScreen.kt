@@ -96,6 +96,7 @@ fun OverviewScreen(
     expectedSaved: Long? = null,
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
+    onOpenRepayments: () -> Unit = {},
 ) {
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
@@ -294,6 +295,19 @@ fun OverviewScreen(
                                 Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(fmt(state.savingsBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                        }
+                    }
+                    // Geteilte Zahlungen: was noch zurückkommt (nicht im Vermögen enthalten)
+                    val openBack = openRepayments(state.entries)
+                    if (openBack.isNotEmpty()) {
+                        RowDivider()
+                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenRepayments).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Rückzahlungen", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                Text(if (openBack.size == 1) "1 offen" else "${openBack.size} offen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(fmt(openBack.sumOf { it.openRefund }, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                         }
                     }

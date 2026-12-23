@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class, BtcMonthPrice::class, FixedCost::class, Setting::class, SavingsGoal::class, Favorite::class, Transfer::class],
-    version = 15,
+    entities = [Account::class, Category::class, Booking::class, BtcPurchase::class, BtcMonthPrice::class, FixedCost::class, Setting::class, SavingsGoal::class, Favorite::class, Transfer::class, Repayment::class],
+    version = 16,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun goals(): SavingsGoalDao
     abstract fun favorites(): FavoriteDao
     abstract fun transfers(): TransferDao
+    abstract fun repayments(): RepaymentDao
 
     companion object {
         // Neue Versionen: hier Migrationen ergänzen (MIGRATION_1_2 usw.). Nie Daten löschen.
@@ -156,7 +157,32 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_date` ON `transfers` (`date`)")
             }
         }
-        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+        /**
+         * Version 15 -> 16: Mein Anteil bei einzelnen Zahlungen, Rückzahlungen dazu, Rückerstattung als Schalter der Einnahmekategorie.
+         * Kategorien, die bisher am Namen erkannt wurden, bekommen den Schalter; bestehende Buchungen bleiben unverändert.
+         */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `bookings` ADD COLUMN `sharePct` INTEGER")
+                db.execSQL("ALTER TABLE `bookings` ADD COLUMN `shareAmount` INTEGER")
+                db.execSQL("ALTER TABLE `bookings` ADD COLUMN `refundCategoryId` INTEGER")
+                db.execSQL("ALTER TABLE `categories` ADD COLUMN `isRefund` INTEGER NOT NULL DEFAULT 0")
+                val refund = mutableListOf<Long>()
+                db.query("SELECT id, name FROM categories WHERE kind = 'INCOME'").use { c ->
+                    while (c.moveToNext()) if (ch.privat.budget.util.Refund.isRefundCategory(c.getString(1))) refund += c.getLong(0)
+                }
+                refund.forEach { db.execSQL("UPDATE categories SET isRefund = 1 WHERE id = $it") }
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `repayments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`refundBookingId` INTEGER NOT NULL, `expenseBookingId` INTEGER NOT NULL, `amount` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`refundBookingId`) REFERENCES `bookings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`expenseBookingId`) REFERENCES `bookings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_repayments_refundBookingId` ON `repayments` (`refundBookingId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_repayments_expenseBookingId` ON `repayments` (`expenseBookingId`)")
+            }
+        }
+        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "spendsense.db")
@@ -181,8 +207,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun insertCategory(db: SupportSQLiteDatabase, name: String, kind: String, order: Int) {
             db.execSQL(
-                "INSERT INTO categories (name, kind, sortOrder, archived) VALUES (?, ?, ?, 0)",
-                arrayOf<Any>(name, kind, order),
+                "INSERT INTO categories (name, kind, sortOrder, archived, isRefund) VALUES (?, ?, ?, 0, ?)",
+                arrayOf<Any>(name, kind, order, if (kind == BookingKind.INCOME && ch.privat.budget.util.Refund.isRefundCategory(name)) 1 else 0),
             )
         }
     }

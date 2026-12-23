@@ -43,6 +43,8 @@ data class Category(
     @androidx.room.ColumnInfo(defaultValue = "0") val budgetYearly: Boolean = false,
     /** Gewähltes Symbol (DB-Version 13, Schlüssel aus ui/CategoryIcons), null = aus dem Namen erraten. Nur auf der Buchungsseite sichtbar. */
     val icon: String? = null,
+    /** Einnahmekategorie zählt als Rückerstattung (DB-Version 16, vorher am Namen erkannt): mindert die Ausgaben statt die Einnahmen zu erhöhen */
+    @androidx.room.ColumnInfo(defaultValue = "0") val isRefund: Boolean = false,
 ) {
     /** Budget-Anteil pro Monat für Planung und Prognosen */
     val budgetPerMonth: Long get() = (monthlyBudget ?: 0).let { if (budgetYearly) it / 12 else it }
@@ -68,6 +70,12 @@ data class Booking(
     val date: Long,
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    /** Geteilte Ausgabe (DB-Version 16): Mein Anteil in Prozent (0 bis 99), null = nicht geteilt oder Anteil in CHF */
+    val sharePct: Int? = null,
+    /** Geteilte Ausgabe: Mein Anteil als fester Betrag in Rappen (0 = alles für jemand anderen bezahlt), geht vor Prozent */
+    val shareAmount: Long? = null,
+    /** Rückerstattung: Ausgabenkategorie, die sie entlastet (z. B. Kleidung nach einer Rücksendung), null = keine bestimmte */
+    val refundCategoryId: Long? = null,
 ) {
     /** Betrag mit Vorzeichen: Einnahmen positiv, Ausgaben negativ */
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
@@ -83,9 +91,33 @@ data class BookingWithCategory(
     val date: Long,
     val note: String,
     val categoryName: String?,
+    val sharePct: Int? = null,
+    val shareAmount: Long? = null,
+    val refundCategoryId: Long? = null,
+    /** Kategorie zählt als Rückerstattung */
+    val categoryRefund: Boolean = false,
 ) {
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
 }
+
+/**
+ * Rückzahlung für eine geteilte Ausgabe (DB-Version 16): Teil der Einnahme [refundBookingId], der den fremden Anteil
+ * an der Ausgabe [expenseBookingId] zurückzahlt. Eine Überweisung kann mehrere Ausgaben abdecken und eine Ausgabe in Teilen zurückkommen.
+ */
+@Entity(
+    tableName = "repayments",
+    foreignKeys = [
+        ForeignKey(entity = Booking::class, parentColumns = ["id"], childColumns = ["refundBookingId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Booking::class, parentColumns = ["id"], childColumns = ["expenseBookingId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("refundBookingId"), Index("expenseBookingId")],
+)
+data class Repayment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val refundBookingId: Long,
+    val expenseBookingId: Long,
+    val amount: Long,
+)
 
 /** Ein Bitcoin-Kauf: Geld geht vom Konto (accountId) in den Bitcoin-Bestand. */
 @Entity(
