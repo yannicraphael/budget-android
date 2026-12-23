@@ -458,6 +458,11 @@ class AppFlowTest {
             waitFor("Vorerfasst")
             assertTrue("Saldo darf sich nicht ändern", vm().state.value.balance == before)
             assertTrue("Vorerfasst muss gemerkt sein", vm().state.value.upcoming == -99_000L)
+            // Nicht unter «Letzte Bewegungen» auf der Übersicht
+            tab("Übersicht")
+            waitFor("Letzte Bewegungen")
+            waitGone("Steuern Test")
+            tab("Buchungen")
         }
         step("Erfassen: Kategorie ist Pflicht, Datum per Chip") {
             clickIcon("Buchung erfassen")

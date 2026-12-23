@@ -338,15 +338,17 @@ fun OverviewScreen(
                 Spacer(Modifier.height(12.dp))
                 BitcoinSummary(state, onOpenBitcoin)
 
-                if (state.ledger.isNotEmpty()) {
+                // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
+                val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
+                if (recent.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         SectionLabel("Letzte Bewegungen", Modifier.weight(1f))
                         TextButton(onClick = onShowAll, modifier = Modifier.padding(end = 12.dp)) { Text("Alle") }
                     }
                     AppCard {
-                        state.ledger.take(5).forEachIndexed { i, e ->
+                        recent.forEachIndexed { i, e ->
                             if (i > 0) RowDivider()
-                            ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
+                            ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date))) { onOpen(e) }
                         }
                     }
                 }
