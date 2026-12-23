@@ -180,7 +180,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
                 }
             }
             if (p.btc > 0) PlanLine("Bitcoin-Sparplan", p.btc, "-")
-            if (p.saving > 0) PlanLine("Monats-Sparziel", p.saving, "-")
+            if (p.saving > 0) PlanLine(if (p.btc > 0) "Rest vom Sparziel" else "Monats-Sparziel", p.saving, "-")
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
             PlanLine("Verteilbar", p.distributable, "", bold = true)
             if (p.budgetsYearly > 0) {
@@ -192,7 +192,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
             HowItWorks(
                 "Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
                     "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. " +
-                    "Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
+                    "Bitcoin zählt als Teil des Sparziels. Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
                 Modifier.weight(1f),
             )
         }

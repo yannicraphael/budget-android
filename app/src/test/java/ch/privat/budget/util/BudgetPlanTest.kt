@@ -18,8 +18,9 @@ class BudgetPlanTest {
         val p = BudgetPlan.compute(600_000, 0, 0, listOf(rent, tax, ended), m, 50_000, SavingsTarget.Target(true, 10), 100_000, 50_000)!!
         // Miete mit eigenem Anteil 65 %, Steuern ein Zwölftel, abgelaufener Kredit zählt nicht
         assertEquals(130_000 + 10_000, p.fixedTotal)
-        assertEquals(60_000, p.saving)
-        assertEquals(600_000 - 140_000 - 50_000 - 60_000, p.distributable)
+        // Sparziel 600, davon 500 über Bitcoin: es fehlen noch 100
+        assertEquals(10_000, p.saving)
+        assertEquals(600_000 - 140_000 - 60_000, p.distributable)
         assertEquals(p.distributable - 150_000, p.rest)
         assertEquals(100_000, p.budgetsMonthly)
         assertEquals(50_000, p.budgetsYearly)
@@ -47,6 +48,13 @@ class BudgetPlanTest {
     fun sparzielInFranken() {
         val p = BudgetPlan.compute(500_000, 0, 0, emptyList(), m, 0, SavingsTarget.Target(false, 80_000), 0)!!
         assertEquals(420_000, p.distributable)
+    }
+
+    @Test
+    fun bitcoinUeberDemSparziel_ziehtNurBitcoinAb() {
+        val p = BudgetPlan.compute(500_000, 0, 0, emptyList(), m, 90_000, SavingsTarget.Target(false, 80_000), 0)!!
+        assertEquals(0, p.saving)
+        assertEquals(410_000, p.distributable)
     }
 
     @Test
