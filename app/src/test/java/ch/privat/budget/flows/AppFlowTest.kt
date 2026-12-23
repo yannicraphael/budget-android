@@ -339,6 +339,17 @@ class AppFlowTest {
             waitFor("0.00 / 380.00") // bezahlt / total
             waitFor("Termin fehlt")
         }
+        step("Abweichenden Betrag einer Fixkost ablehnen") {
+            booking("390", "Krankenkasse & Gesundheit", "Abweichung")
+            tab("Monat")
+            waitFor("Bezahlt 390.00 statt 380.00")
+            click("Nein")
+            waitGone("Betrag übernehmen")
+            // Der Plan bleibt unverändert
+            org.junit.Assert.assertEquals(38_000L, vm().plan.value.fixedCosts.first { it.name == "Krankenkasse" }.amount)
+            vm().deleteBooking(vm().state.value.entries.first { it.note == "Abweichung" }.id)
+            waitFor("0.00 / 380.00")
+        }
         step("Neuer Betrag einer Fixkost gilt erst ab seinem Monat") {
             val next = java.time.YearMonth.now().plusMonths(1)
             val f = vm().plan.value.fixedCosts.first { it.name == "Krankenkasse" }

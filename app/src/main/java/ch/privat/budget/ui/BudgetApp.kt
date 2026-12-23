@@ -69,6 +69,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     val autoBackup by vm.autoBackup.collectAsStateWithLifecycle()
     val monthPrices by vm.monthPrices.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
+    val settings by vm.settingsMap.collectAsStateWithLifecycle()
     val budgetPlan by vm.budgetPlan.collectAsStateWithLifecycle()
     val hideAmounts by vm.hideAmounts.collectAsStateWithLifecycle()
     val due by vm.due.collectAsStateWithLifecycle()
@@ -353,6 +354,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onAddToGoal = vm::addToGoal,
                     onDeleteGoal = vm::deleteGoal,
                     onAdoptFixedAmount = vm::setFixedAmount,
+                    onKeepFixedAmount = { id, amount, m -> feedback.confirm(); vm.keepFixedAmount(id, amount, m) },
+                    settings = settings,
                     onOpenFixed = { id -> navController.navigate("fixed/$id") },
                     dueFixed = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED },
                     onBookDue = { d -> feedback.confirm(); vm.handleDue(d, book = true, undoable = true) },
