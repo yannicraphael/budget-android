@@ -260,15 +260,15 @@ fun YearScreen(
                 val from = months.indexOfFirst { it.kind != YearPlan.Kind.PAST || it.income != 0L || it.expenses != 0L || it.btc != 0L }.coerceAtLeast(0)
                 months.drop(from).forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
-                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, onOpenMonth = { onOpenMonth(m.month) }) {
+                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0, onOpenMonth = { onOpenMonth(m.month) }) {
                         open = if (open == m.month.toString()) null else m.month.toString()
                     }
                 }
             }
             // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
             HowItWorks(
-                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). " +
-                    "Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Reicht das Lohnkonto nicht, kommt das Fehlende vom Sparkonto. " +
+                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). " +
+                    "Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. " +
                     "Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen.",
             )
             Spacer(Modifier.height(32.dp))
@@ -277,7 +277,7 @@ fun YearScreen(
 }
 
 @Composable
-private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long = 0, onOpenMonth: () -> Unit, onClick: () -> Unit) {
+private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long = 0, behind: Long = 0, onOpenMonth: () -> Unit, onClick: () -> Unit) {
     val current = m.kind == YearPlan.Kind.CURRENT
     val future = m.kind == YearPlan.Kind.FUTURE
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -314,13 +314,13 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                 }
             }
             if (current) Text(if (planned) "heute, mit Offenem" else "heute, bisher gebucht", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, toSavings, onOpenMonth)
+            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, toSavings, behind, onOpenMonth)
         }
     }
 }
 
 @Composable
-private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long, onOpenMonth: () -> Unit) {
+private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long, behind: Long, onOpenMonth: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = 48.dp, top = 8.dp)) {
         if (period != null) {
@@ -356,9 +356,12 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+") }
             m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(n, -a, "+") else DetailLine(n + if (sched) "" else " (verteilt)", a, "-") }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
-            if (!current || m.planVariable > 0) DetailLine(if (current) "Rest in den Budgets" else "Übrige Ausgaben", m.planVariable, "-")
+            if (!current || m.planVariable > 0) DetailLine(if (current) "Rest in den Budgets" else "Übrige Ausgaben", m.planVariable - m.planYearly, "-")
+            if (m.planYearly > 0) DetailLine("Jahresbudgets", m.planYearly, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc)
             if (toSavings != 0L) DetailLine(if (toSavings > 0) "Aufs Sparkonto" else "Vom Sparkonto", kotlin.math.abs(toSavings))
+            // Unter einem Franken ist nur Rundung
+            if (behind >= 100) DetailLine("Fehlt zum Sparziel", behind)
             if (current && toSavings == 0L && m.planIncome == 0L && m.planFixed == 0L && m.planVariable == 0L && m.planBtc == 0L)
                 Text("Alles erledigt", style = MaterialTheme.typography.bodySmall, color = muted)
             if (m.preItems.isNotEmpty()) {

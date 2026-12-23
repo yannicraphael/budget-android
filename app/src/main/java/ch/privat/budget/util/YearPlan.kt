@@ -85,6 +85,8 @@ object YearPlan {
         val refundCash: Long = 0,
         /** Kommende Monate: vorerfasste Rückerstattungen (in [preItems] enthalten) mindern die Ausgaben, statt die Einnahmen zu erhöhen */
         val preRefund: Long = 0,
+        /** Kommende Monate: Teil von [planVariable], der aus den Jahresbudgets kommt */
+        val planYearly: Long = 0,
     ) {
         val saved: Long get() = income - expenses
         val preIncome: Long get() = preItems.filter { it.second > 0 }.sumOf { it.second } - preRefund
@@ -260,19 +262,30 @@ object YearPlan {
 
     /**
      * Übrige Ausgaben in einem kommenden Monat (Yannic 23.12.2026: Budgets zählten zu stark mit, das Lohnkonto rutschte ins Minus):
-     * Was in einer Budget-Kategorie schon vorerfasst ist, braucht das Budget auf und kommt nicht zusätzlich dazu;
-     * ein Jahresbudget zählt nur noch mit dem, was im Jahr übrig ist, verteilt auf die restlichen Monate.
+     * Was in einer Budget-Kategorie schon vorerfasst ist, braucht das Budget auf und kommt nicht zusätzlich dazu.
+     * Jahresbudgets kommen separat dazu ([futureYearly]).
      */
-    private fun futureVariable(plan: Plan, m: YearMonth, now: YearMonth, preByCategory: Map<Long, Long>, bookings: List<Booking>): Long {
+    private fun futureVariable(plan: Plan, preByCategory: Map<Long, Long>): Long {
         var v = plan.variable
-        plan.budgets.forEach { (c, b) ->
-            val yearly = plan.yearBudgets[c]
-            v -= if (yearly == null) minOf(b, preByCategory[c] ?: 0) else {
-                val months = if (m.year == now.year) 13 - now.monthValue else 12
-                (b - (yearly - spentInYear(c, m.year, bookings)).coerceAtLeast(0) / months).coerceAtLeast(0)
-            }
-        }
+        plan.budgets.forEach { (c, b) -> v -= if (c in plan.yearBudgets) b else minOf(b, preByCategory[c] ?: 0) }
         return v.coerceAtLeast(0)
+    }
+
+    /**
+     * Rest der Jahresbudgets in einem kommenden Monat. Sie laufen über 13. Monatslohn und Bonus (Yannic 18.12.2026) und zählen darum
+     * in den Monaten, in denen dieses Geld kommt. Ein Zwölftel pro Monat frass das Sparziel auf und zapfte das Sparkonto an,
+     * bis der 13. Monatslohn kam (Yannic 23.12.2026). Was darüber hinausgeht, verteilt sich gleichmässig.
+     */
+    private fun futureYearly(plan: Plan, m: YearMonth, now: YearMonth, bookings: List<Booking>): Long {
+        val left = plan.yearBudgets.entries.sumOf { (c, y) -> (y - spentInYear(c, m.year, bookings)).coerceAtLeast(0) }
+        if (left <= 0) return 0
+        val months = (1..12).map { YearMonth.of(m.year, it) }.filter { it > now }
+        // Der laufende Monat trägt seinen Teil schon selbst ([budgetRest])
+        val total = if (m.year == now.year) left * months.size / (months.size + 1) else left
+        val extra = months.associateWith { x -> plannedIncome(plan, x).filter { it.first != "Lohn" }.sumOf { it.second } }
+        val extras = extra.values.sum()
+        val covered = minOf(total, extras)
+        return (if (extras > 0) Math.round(covered.toDouble() * extra.getValue(m) / extras) else 0) + (total - covered) / months.size
     }
 
     /** Bezahlte und bis [today] vorerfasste Fixkosten pro Kategorie, mit dem gebuchten Betrag */
@@ -280,8 +293,9 @@ object YearPlan {
         items.filter { it.status != FixedMonth.Status.OPEN && it.cost.categoryId != null && (it.date == null || !it.date.isAfter(today)) }
             .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
 
-    /** Stand am Monatsende: Lohnkonto, Sparkonto, alles zusammen mit Bitcoin; [toSavings] = im Monat aufs Sparkonto (negativ = von dort geholt) */
-    data class Balance(val cash: Long, val total: Long, val savings: Long = 0, val toSavings: Long = 0)
+    /** Stand am Monatsende: Lohnkonto, Sparkonto, alles zusammen mit Bitcoin; [toSavings] = im Monat aufs Sparkonto (negativ = von dort geholt),
+     * [behind] = so viel liegt der Plan am Monatsende hinter dem Sparziel zurück */
+    data class Balance(val cash: Long, val total: Long, val savings: Long = 0, val toSavings: Long = 0, val behind: Long = 0)
 
     /**
      * Sparkonto in der Planung (Yannic 23.12.2026): jeden Monat geht das Sparziel vom Lohnkonto aufs Sparkonto.
@@ -310,54 +324,66 @@ object YearPlan {
      * Voraussichtlicher Stand am Ende jedes Monats ab dem laufenden bis Ende [untilYear], aus denselben Zahlen wie die Jahresübersicht.
      * cashToday = Lohnkonto heute (ohne vorerfasste Buchungen), btcToday = Bitcoin-Wert heute.
      * Bitcoin-Käufe verlassen das Lohnkonto, bleiben aber Vermögen.
-     * Mit [savings] wandert das Sparziel jeden Monat aufs Sparkonto, aber nur, was das Lohnkonto hergibt; fehlt dort Geld
-     * (z. B. Monat mit einer grossen Jahresrechnung), kommt es vom Sparkonto. Ein Minus bleibt nur, wenn beide Konten leer sind.
+     * Mit [savings] wandert das Sparziel jeden Monat aufs Sparkonto, aber nur, was das Lohnkonto auch in den nächsten 12 Monaten entbehren kann
+     * (sonst ginge es hin und gleich wieder zurück). Reicht es nicht ganz, wird der Rest nachgeholt, sobald Geld da ist.
+     * Fehlt auf dem Lohnkonto Geld, kommt es vom Sparkonto. Ein Minus bleibt nur, wenn beide Konten leer sind.
      */
     fun balances(
         today: LocalDate, bookings: List<Booking>, plan: Plan, pay: PayPeriods,
         cashToday: Long, btcToday: Long, untilYear: Int, savings: Savings? = null,
     ): Map<YearMonth, Balance> {
+        /** Bewegungen eines Monats ohne die geplanten Überträge aufs Sparkonto */
+        class Flow(val month: YearMonth, val cash: Long, val btc: Long, val booked: Long, val wanted: Long)
         val now = pay.of(today)
+        // Ein Jahr weiter als angezeigt: der Blick nach vorn darf nicht vom gewählten Jahr abhängen
+        val flows = (now.year..untilYear + 1).flatMap { compute(it, today, bookings, plan, pay) }.filter { it.kind != Kind.PAST }.map { m ->
+            var cash = 0L
+            var btc = m.planBtc
+            if (m.kind == Kind.CURRENT) {
+                // Vorerfasste Buchungen bis Monatsende
+                val end = pay.end(m.month).toEpochDay()
+                bookings.filter { it.date > today.toEpochDay() && it.date <= end }.forEach {
+                    when {
+                        // Vorerfasste Rückzahlungen stecken schon in den offenen Rückzahlungen
+                        !it.btc -> cash += if (it.income) it.counted else if (it.amount < 0) -it.counted else -it.amount
+                        it.sale -> { cash += it.amount; btc -= it.amount }
+                        else -> { cash -= it.amount; btc += it.amount }
+                    }
+                }
+                cash += m.planIncome - m.planFixed - m.planVariable - m.planBtc + m.refundCash
+            } else {
+                cash += m.planIncome + m.preIncome - m.planExpenses - m.planBtc - m.btc -
+                    bookings.filter { it.fromGoal > 0 && pay.of(it.date) == m.month }.sumOf { it.fromGoal }
+                btc += m.btc
+            }
+            val booked = if (savings == null) 0 else
+                (savings.transfers + savings.payments).filter { it.first > today.toEpochDay() && pay.of(it.first) == m.month }.sumOf { it.second }
+            Flow(m.month, cash - booked, btc, booked, if (savings == null) 0 else wantedTransfer(savings, m, pay))
+        }
         val out = LinkedHashMap<YearMonth, Balance>()
         var cash = cashToday
         var btc = btcToday
         var saved = savings?.balance ?: 0
-        for (y in now.year..untilYear) {
-            for (m in compute(y, today, bookings, plan, pay)) {
-                when (m.kind) {
-                    Kind.PAST -> continue
-                    Kind.CURRENT -> {
-                        // Vorerfasste Buchungen bis Monatsende
-                        val end = pay.end(m.month).toEpochDay()
-                        bookings.filter { it.date > today.toEpochDay() && it.date <= end }.forEach {
-                            when {
-                                // Vorerfasste Rückzahlungen stecken schon in den offenen Rückzahlungen
-                                !it.btc -> cash += if (it.income) it.counted else if (it.amount < 0) -it.counted else -it.amount
-                                it.sale -> { cash += it.amount; btc -= it.amount }
-                                else -> { cash -= it.amount; btc += it.amount }
-                            }
-                        }
-                        cash += m.planIncome - m.planFixed - m.planVariable - m.planBtc + m.refundCash
-                    }
-                    Kind.FUTURE -> {
-                        cash += m.planIncome + m.preIncome - m.planExpenses - m.planBtc - m.btc -
-                            bookings.filter { it.fromGoal > 0 && pay.of(it.date) == m.month }.sumOf { it.fromGoal }
-                        btc += m.btc
-                    }
+        var behind = 0L
+        flows.forEachIndexed { i, f ->
+            cash += f.cash
+            btc += f.btc
+            saved += f.booked
+            var move = 0L
+            if (savings != null) {
+                behind += f.wanted
+                move = if (cash < 0) -minOf(-cash, saved.coerceAtLeast(0)) else {
+                    // Tiefster Stand des Lohnkontos in den nächsten 12 Monaten: so viel ist wirklich übrig
+                    var ahead = cash
+                    var lowest = cash
+                    for (k in i + 1..minOf(i + 12, flows.lastIndex)) { ahead += flows[k].cash; lowest = minOf(lowest, ahead) }
+                    minOf(behind, lowest.coerceAtLeast(0))
                 }
-                btc += m.planBtc
-                var moved = 0L
-                if (savings != null) {
-                    val booked = (savings.transfers + savings.payments).filter { it.first > today.toEpochDay() && pay.of(it.first) == m.month }.sumOf { it.second }
-                    cash -= booked
-                    saved += booked
-                    val move = if (cash >= 0) minOf(wantedTransfer(savings, m, pay), cash) else -minOf(-cash, saved.coerceAtLeast(0))
-                    cash -= move
-                    saved += move
-                    moved = booked + move
-                }
-                out[m.month] = Balance(cash, cash + saved + btc, saved, moved)
+                behind -= move
+                cash -= move
+                saved += move
             }
+            if (f.month.year <= untilYear) out[f.month] = Balance(cash, cash + saved + btc, saved, f.booked + move, behind)
         }
         return out
     }
@@ -403,6 +429,7 @@ object YearPlan {
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()
                 else openIncome(plan, m, if (plan.salaryCategoryId == null) emptyList() else pre)
             val planIncome = incomeItems.sumOf { it.second }
+            val planYearly = if (plan == null || kind != Kind.FUTURE) 0 else futureYearly(plan, m, now, bookings)
             Month(
                 month = m, kind = kind,
                 income = l.filter { it.income && !it.btc }.sumOf { it.counted },
@@ -410,11 +437,12 @@ object YearPlan {
                 btc = l.filter { it.btc && !it.sale }.sumOf { it.amount } - l.filter { it.btc && it.sale }.sumOf { it.amount },
                 planIncome = planIncome,
                 planFixed = items.sumOf { it.second },
-                planVariable = openRest?.variable ?: if (plan == null || kind == Kind.PAST) 0 else futureVariable(plan, m, now, preByCategory, bookings),
+                planVariable = openRest?.variable ?: if (plan == null || kind == Kind.PAST) 0 else futureVariable(plan, preByCategory) + planYearly,
                 planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else (plan.btcPerMonth - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
                 fixedItems = items,
                 incomeItems = incomeItems,
                 preItems = preItems,
+                planYearly = planYearly,
                 refundCash = openRest?.refundCash ?: 0,
                 preRefund = -pre.filter { !it.income && it.counted < 0 }.sumOf { it.counted },
             )
