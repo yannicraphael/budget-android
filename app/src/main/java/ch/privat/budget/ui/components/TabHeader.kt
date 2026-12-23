@@ -10,17 +10,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,20 +35,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.layout
 import ch.privat.budget.ui.theme.Brand
+import ch.privat.budget.ui.theme.Radius
 import ch.privat.budget.ui.theme.SheetTopShape
 
 /**
  * Nachtblauer Kopf der vier Hauptbereiche (Brief Audit 2, Abschnitt 4).
- * Titelzeile mit Knöpfen rechts; ausgeklappt Monatswahl und Hauptzahl, eingeklappt eine einzige Zeile.
+ * Titelzeile mit Knöpfen rechts, darunter Monatswahl und Hauptzahl.
  * [onSwipe] (−1 = zurück, +1 = weiter) wechselt per Wischen auf dem Kopf, z. B. den Monat.
  */
 @Composable
 fun TabHeader(
     title: String,
-    collapsed: Boolean,
     actions: @Composable RowScope.() -> Unit = {},
     switcher: (@Composable () -> Unit)? = null,
-    collapsedContent: @Composable RowScope.() -> Unit = {},
     onSwipe: ((Int) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -67,7 +66,7 @@ fun TabHeader(
     }
     Column(
         Modifier.fillMaxWidth().then(swipeModifier).statusBarsPadding()
-            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = if (collapsed) 12.dp else 28.dp),
+            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 28.dp),
     ) {
         // Gleiche Höhe mit und ohne Knöpfe: der Titel sitzt in allen Bereichen an derselben Stelle (Audit 5)
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,18 +76,14 @@ fun TabHeader(
             )
             actions()
         }
-        if (collapsed) {
-            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically, content = collapsedContent)
-        } else {
-            switcher?.invoke()
-            content()
-        }
+        switcher?.invoke()
+        content()
     }
 }
 
 /**
  * Gerüst der Hauptbereiche: nachtblauer Grund, Kopf und darunter das helle Blatt mit runden Ecken oben.
- * Der Inhalt des Blatts (meist eine LazyColumn mit [rememberCollapsed]) folgt in [content].
+ * Der Kopf bleibt stehen, der Inhalt des Blatts folgt in [content].
  */
 @Composable
 fun TabScaffold(
@@ -107,21 +102,36 @@ fun TabScaffold(
 }
 
 /**
- * Kopf eingeklappt, sobald die Liste ein Stück gescrollt ist; wieder ausgeklappt erst ganz oben
- * (Hysterese, damit er nicht flackert). Kurze Listen klappen nie ein.
+ * Wie [ScrollTabPage], aber für lange Listen: Der Kopf ist der erste Eintrag der Liste und scrollt mit.
+ * In der Statusleiste bleibt ein nachtblauer Streifen, damit Uhr und Symbole über der Liste lesbar sind.
  */
 @Composable
-fun rememberCollapsed(listState: LazyListState, minItems: Int = 8): Boolean {
-    var collapsed by remember { mutableStateOf(false) }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex * 100000 + listState.firstVisibleItemScrollOffset }
-            .collect { pos ->
-                val total = listState.layoutInfo.totalItemsCount
-                if (!collapsed && pos > 300 && total >= minItems) collapsed = true
-                else if (collapsed && pos == 0) collapsed = false
+fun ScrollTabList(
+    listState: LazyListState,
+    sheetColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.background,
+    header: @Composable () -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(sheetColor)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
+            item(key = "header") {
+                // Der erste Abschnitt beginnt 20 dp unter dem Blattrand, die runden Ecken sind höher: der Kopf ragt um den Rest unter ihn
+                val overlap = Radius.sheet - 20.dp
+                Column(
+                    Modifier.layout { m, c ->
+                        val p = m.measure(c)
+                        layout(p.width, p.height - overlap.roundToPx()) { p.place(0, 0) }
+                    }.fillMaxWidth().background(Brand.colors.header),
+                ) {
+                    header()
+                    // Oberer Rand des Blatts mit runden Ecken, der Rest ist der Hintergrund der Liste
+                    Spacer(Modifier.fillMaxWidth().height(Radius.sheet).background(sheetColor, SheetTopShape))
+                }
             }
+            content()
+        }
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brand.colors.header))
     }
-    return collapsed
 }
 
 /**

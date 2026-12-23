@@ -6,19 +6,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.GoldInk
 import ch.privat.budget.ui.theme.Navy
-import ch.privat.budget.ui.theme.NavyLine
 import ch.privat.budget.ui.theme.OnNavyMuted
 import ch.privat.budget.ui.theme.PositiveOnNavy
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
@@ -58,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.components.TabHeader
 import ch.privat.budget.ui.components.headerSwitcherWidth
 import ch.privat.budget.ui.components.TabScaffold
-import ch.privat.budget.ui.components.rememberCollapsed
+import ch.privat.budget.ui.components.ScrollTabList
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
@@ -105,9 +102,8 @@ fun BookingsScreen(
     var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
     val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
-    // Kopf klappt beim Scrollen zusammen: nur noch Monat und Ausgaben
+    // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val collapsed = rememberCollapsed(listState)
     val goMonth: (Int) -> Unit = { d ->
         val next = month.plusMonths(d.toLong())
         if (next in firstMonth..lastMonth) monthText = next.toString()
@@ -133,10 +129,9 @@ fun BookingsScreen(
     var pickMonth by androidx.compose.runtime.remember { mutableStateOf(false) }
     if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { monthText = it.toString() }) { pickMonth = false }
     // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
-    TabScaffold(header = {
+    val header: @Composable () -> Unit = {
         TabHeader(
             title = if (searchOpen) "Suchen" else "Buchungen",
-            collapsed = collapsed && !filterActive,
             onSwipe = if (filterActive) null else goMonth,
             actions = {
                 if (state.entries.isNotEmpty()) IconButton(onClick = {
@@ -147,17 +142,6 @@ fun BookingsScreen(
                     searchOpen = !searchOpen
                 }) {
                     Icon(if (searchOpen) AppIcons.Close else AppIcons.Search, contentDescription = if (searchOpen) "Suche schliessen" else "Suchen und filtern", tint = Color.White)
-                }
-            },
-            collapsedContent = {
-                // Eingeklappt: Pfeile, Monat und Ausgaben in einer Zeile
-                IconButton(onClick = { goMonth(-1) }, enabled = month > firstMonth, modifier = Modifier.offset(x = (-12).dp)) {
-                    Icon(AppIcons.Chevron, contentDescription = "Vormonat", tint = if (month > firstMonth) Color.White else NavyLine, modifier = Modifier.graphicsLayer(rotationZ = 180f))
-                }
-                Text(Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Color.White, modifier = Modifier.weight(1f).offset(x = (-12).dp))
-                Text(ch.privat.budget.ui.amountText(hide, exp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
-                IconButton(onClick = { goMonth(1) }, enabled = month < lastMonth, modifier = Modifier.offset(x = 12.dp)) {
-                    Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (month < lastMonth) Color.White else NavyLine)
                 }
             },
             switcher = if (filterActive) null else {
@@ -192,96 +176,95 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 }
             }
         }
-    }, sheetColor = MaterialTheme.colorScheme.surface) {
+    }
+
+    val shown = if (searchOpen) results else state.ledger.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+    // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
+    val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC && !it.isTransfer }
+        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.signed } } else emptyMap()
+    val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
+    val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
+    // In der Monatsansicht gehört der obere Rand des Blatts (runde Ecken) samt Abstand schon zum Kopf
+    val firstTop = if (searchOpen) 16.dp else 0.dp
+    val rows: LazyListScope.() -> Unit = {
+        if (upcoming.isNotEmpty()) {
+            item(key = "pre") {
+                Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = firstTop, bottom = 6.dp))
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CardShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .dashedBorder(MaterialTheme.colorScheme.outline, 14.dp),
+                ) {
+                    upcoming.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                    }
+                }
+            }
+        }
+        if (byDay.isEmpty() && upcoming.isEmpty()) item(key = "empty") {
+            Text("Keine Buchungen im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = firstTop + 8.dp, bottom = 24.dp))
+        }
+        var lastMonth: YearMonth? = null
+        byDay.forEach { (day, list) ->
+            // Bei der Suche über alle Monate: Monatstrenner, damit man sieht, wann etwas war (Audit 2)
+            val ym = YearMonth.from(LocalDate.ofEpochDay(day))
+            if (searchOpen && ym != lastMonth) item(key = "m$ym") {
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                    val ms = monthSums[ym] ?: 0L
+                    if (ms != 0L) Text((if (ms > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(ms), withCurrency = false),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            lastMonth = ym
+            val first = upcoming.isEmpty() && day == byDay.keys.first()
+            item(key = "d$day") {
+                val date = LocalDate.ofEpochDay(day)
+                val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.signed }
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (first) firstTop else 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(Dates.dayHeader(date, today), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (daySum != 0L) Text((if (daySum > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(daySum), withCurrency = false),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            item(key = "l$day") {
+                // Ohne Karte direkt auf dem Blatt, wie ein Kontoauszug (Audit 4)
+                Column(Modifier.fillMaxWidth()) {
+                    list.forEachIndexed { i, e ->
+                        if (i > 0) RowDivider()
+                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(96.dp)) }
+    }
+
+    if (searchOpen || (state.loaded && state.ledger.isEmpty())) {
+        // Suche: Kopf und Suchfeld bleiben stehen, nur die Treffer scrollen
+        TabScaffold(header = header, sheetColor = MaterialTheme.colorScheme.surface) {
             if (state.loaded && state.ledger.isEmpty()) {
-                EmptyState(
-                    title = "Noch keine Buchungen",
-                    text = "Erfassen mit «+»",
-                )
+                EmptyState(title = "Noch keine Buchungen", text = "Erfassen mit «+»")
                 return@TabScaffold
             }
-            if (searchOpen) {
-                SearchField(query) { query = it }
-                ActiveFilterChips(state, filter, today, { filter = it }, { filterSheet = true })
-            }
+            SearchField(query) { query = it }
+            ActiveFilterChips(state, filter, today, { filter = it }, { filterSheet = true })
             if (filterSheet) BookingFilterSheet(
                 state, filter, today, countFor = { f -> state.ledger.count { f.matches(it) && matchesQuery(it, query) } },
                 onApply = { filter = it; filterSheet = false }, onDismiss = { filterSheet = false },
             )
-
-            val shown: List<Entry>
-            if (searchOpen) {
-                shown = results
-                if (shown.isEmpty()) {
-                    EmptyState(title = "Nichts gefunden", text = "Ändere den Suchtext oder die Filter.")
-                    return@TabScaffold
-                }
-            } else {
-                shown = state.ledger.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
+            if (shown.isEmpty()) {
+                EmptyState(title = "Nichts gefunden", text = "Ändere den Suchtext oder die Filter.")
+                return@TabScaffold
             }
-            // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
-            val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC && !it.isTransfer }
-                .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.signed } } else emptyMap()
-            val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
-            val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
-            LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                if (upcoming.isNotEmpty()) {
-                    item(key = "pre") {
-                        Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp))
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CardShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .dashedBorder(MaterialTheme.colorScheme.outline, 14.dp),
-                        ) {
-                            upcoming.forEachIndexed { i, e ->
-                                if (i > 0) RowDivider()
-                                ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
-                            }
-                        }
-                    }
-                }
-                if (byDay.isEmpty() && upcoming.isEmpty()) item(key = "empty") {
-                    Text("Keine Buchungen im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
-                }
-                var lastMonth: YearMonth? = null
-                byDay.forEach { (day, list) ->
-                    // Bei der Suche über alle Monate: Monatstrenner, damit man sieht, wann etwas war (Audit 2)
-                    val ym = YearMonth.from(LocalDate.ofEpochDay(day))
-                    if (searchOpen && ym != lastMonth) item(key = "m$ym") {
-                        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-                            val ms = monthSums[ym] ?: 0L
-                            if (ms != 0L) Text((if (ms > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(ms), withCurrency = false),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
-                    lastMonth = ym
-                    item(key = "d$day") {
-                        val date = LocalDate.ofEpochDay(day)
-                        val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.signed }
-                        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(Dates.dayHeader(date, today), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
-                            if (daySum != 0L) Text((if (daySum > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(daySum), withCurrency = false),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
-                    item(key = "l$day") {
-                        // Ohne Karte direkt auf dem Blatt, wie ein Kontoauszug (Audit 4)
-                        Column(Modifier.fillMaxWidth()) {
-                            list.forEachIndexed { i, e ->
-                                if (i > 0) RowDivider()
-                                ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
-                            }
-                        }
-                    }
-                }
-                item { Spacer(Modifier.height(96.dp)) }
-            }
-    }
+            LazyColumn(Modifier.fillMaxSize(), content = rows)
+        }
+    } else ScrollTabList(listState, sheetColor = MaterialTheme.colorScheme.surface, header = header, content = rows)
 }
 
 /** Suchfeld (hinter der Lupe). Die Filter stehen im Filter-Blatt, gesetzte als Chips darunter. */
