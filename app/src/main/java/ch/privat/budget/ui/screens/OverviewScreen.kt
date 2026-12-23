@@ -98,7 +98,15 @@ fun OverviewScreen(
     onOpenSavingsAccount: () -> Unit = {},
     onOpenRepayments: () -> Unit = {},
     onBookDifference: (Long) -> Unit = {},
+    onOpenFixed: (Long) -> Unit = {},
+    onOpenBitcoin: () -> Unit = {},
+    /** Kategorie-Seite für diesen Lohnmonat (null = laufender) */
+    onOpenCategory: (Long, java.time.YearMonth?) -> Unit = { _, _ -> },
+    onOpenYear: (Int) -> Unit = {},
 ) {
+    // Die Rückblicke kennen nur den Namen der Kategorie
+    fun categoryAction(name: String, month: java.time.YearMonth?): (() -> Unit)? =
+        state.allCategories.firstOrNull { it.name == name && it.kind == ch.privat.budget.data.BookingKind.EXPENSE }?.let { c -> { onOpenCategory(c.id, month) } }
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
     var showFreeDetails by remember { mutableStateOf(false) }
@@ -212,10 +220,11 @@ fun OverviewScreen(
             ) {
                 // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen als erste Karte
                 if (free != null && showFreeDetails) {
-                    SectionLabel("Rechnung bis zum Lohn")
-                    AppCard {
-                        FreeDetails(free, fixedWithoutDate) { showFreeDetails = false }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        SectionLabel("Rechnung bis zum Lohn", Modifier.weight(1f))
+                        TextButton(onClick = { showFreeDetails = false }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Schliessen") }
                     }
+                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments) }
                 }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
@@ -266,12 +275,12 @@ fun OverviewScreen(
 
                 yearReview?.let { r ->
                     SectionLabel("Rückblick " + r.year)
-                    YearReviewCard(r) { onDismissYearReview(r.year) }
+                    YearReviewCard(r, categoryAction = { categoryAction(it, null) }, onOpenYear = { onOpenYear(r.year) }, onOpenBitcoin = onOpenBitcoin) { onDismissYearReview(r.year) }
                 }
 
                 review?.let { r ->
                     SectionLabel("Rückblick " + Dates.month(r.month).substringBefore(" "))
-                    ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }) { onDismissReview(r.month) }
+                    ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }, categoryAction = { categoryAction(it, r.month) }) { onDismissReview(r.month) }
                 }
 
                 SectionLabel("Konten")
@@ -316,17 +325,18 @@ fun OverviewScreen(
                     // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
                     if (state.btcAppRest > 0) {
                         RowDivider()
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenBitcoin).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Bitpanda", style = MaterialTheme.typography.titleMedium, maxLines = 1)
                                 Text("Kontostand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(fmt(state.btcAppRest, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
+                            Text(fmt(state.btcAppRest, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                BitcoinSummary(state, onOpenWealth)
+                BitcoinSummary(state, onOpenBitcoin)
 
                 if (state.ledger.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -401,9 +411,9 @@ private const val DUE_VISIBLE = 3
 
 private val timeFmt = DateTimeFormatter.ofPattern("d.M. HH:mm")
 
-/** Kurzfassung auf der Übersicht: Menge, Wert und Veränderung. Details und Kurs stehen unter Vermögen. */
+/** Kurzfassung auf der Übersicht und unter Vermögen: Menge, Wert und Veränderung. Details, Kurs und Käufe stehen auf der Bitcoin-Seite. */
 @Composable
-private fun BitcoinSummary(state: UiState, onOpen: () -> Unit) {
+internal fun BitcoinSummary(state: UiState, onOpen: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(onClick = onOpen) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -473,6 +483,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 DetailRow("Investiert", fmt(state.btcInvested))
                 if (avg != null) DetailRow("Ø Kaufkurs", fmt(avg))
+                if (state.btcAppRest > 0) DetailRow("Guthaben bei Bitpanda", fmt(state.btcAppRest))
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     // Prozent steht schon oben neben dem Wert
@@ -650,7 +661,9 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
 
 /** Jahresrückblick (B35), im Januar */
 @Composable
-private fun YearReviewCard(r: ch.privat.budget.util.YearReview.Result, onDismiss: () -> Unit) {
+private fun YearReviewCard(
+    r: ch.privat.budget.util.YearReview.Result, categoryAction: (String) -> (() -> Unit)?, onOpenYear: () -> Unit, onOpenBitcoin: () -> Unit, onDismiss: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
@@ -669,13 +682,13 @@ private fun YearReviewCard(r: ch.privat.budget.util.YearReview.Result, onDismiss
             )
             if (parts.isNotEmpty()) Text(parts.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = muted)
             Spacer(Modifier.height(10.dp))
-            YearLine("Einnahmen", "+" + fmt(r.income, withCurrency = false))
-            YearLine("Ausgaben", "-" + fmt(r.expenses, withCurrency = false))
-            if (r.btc > 0) YearLine("Davon in Bitcoin angelegt", fmt(r.btc, withCurrency = false))
+            YearLine("Einnahmen", "+" + fmt(r.income, withCurrency = false), onOpenYear)
+            YearLine("Ausgaben", "-" + fmt(r.expenses, withCurrency = false), onOpenYear)
+            if (r.btc > 0) YearLine("Davon in Bitcoin angelegt", fmt(r.btc, withCurrency = false), onOpenBitcoin)
             if (r.top.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text("Grösste Ausgaben", style = MaterialTheme.typography.bodySmall, color = muted)
-                r.top.forEach { (n, a) -> YearLine(n, fmt(a, withCurrency = false)) }
+                r.top.forEach { (n, a) -> YearLine(n, fmt(a, withCurrency = false), categoryAction(n)) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -685,50 +698,56 @@ private fun YearReviewCard(r: ch.privat.budget.util.YearReview.Result, onDismiss
 }
 
 @Composable
-private fun YearLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+private fun YearLine(label: String, value: String, onClick: (() -> Unit)?, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = color)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = if (onClick != null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
+            modifier = Modifier.padding(start = 6.dp).size(14.dp))
     }
 }
 
 private val paydayShortFmt = DateTimeFormatter.ofPattern("d. MMM", java.util.Locale.forLanguageTag("de-CH"))
 
-/** «Frei bis zum Lohn» mit aufklappbarer Herleitung (B25) */
+/** Rechnung zu «Frei bis zum Lohn» (B25); Zeilen mit mehreren Posten klappen auf, jeder Posten lässt sich öffnen */
 @Composable
-private fun FreeDetails(f: ch.privat.budget.util.FreeToSpend.Result, missingDates: Int = 0, onClose: () -> Unit) {
+private fun FreeDetails(
+    f: ch.privat.budget.util.FreeToSpend.Result, state: UiState, missingDates: Int,
+    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Rechnung schliessen", onClick = onClose).padding(16.dp)) {
-        FreeLine("Kontostand heute", kotlin.math.abs(f.balance), if (f.balance >= 0) "" else "-")
-        if (f.fixedCount > 0) FreeLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed)
-        if (f.btcCount > 0) FreeLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc)
-        if (f.reserved > 0) FreeLine("Für Sparziele reserviert", f.reserved)
-        if (f.saveMissing > 0) FreeLine("Monats-Sparziel, noch offen", f.saveMissing)
-        if (f.plannedCount > 0) FreeLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned)
-        if (f.refund > 0) FreeLine("Rückzahlung erwartet", f.refund, "+")
-        if (f.shortfall > 0) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                (if (f.reserved > 0) "Unter deinen Rücklagen: " else "Fehlen bis zum Lohn: ") + fmt(f.shortfall),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-            )
-        }
+    val note = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        CalcLine("Kontostand heute", kotlin.math.abs(f.balance), if (f.balance >= 0) "" else "-", onClick = onOpenAccount)
+        if (f.fixedCount > 0) CalcLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed, items = f.fixedItems.map { i ->
+            CalcItem(i.name, i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
+        })
+        if (f.btcCount > 0) CalcLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc, items = f.btcItems.map { CalcItem(it.name, it.amount, it.date) })
+        if (f.reserved > 0) CalcLine("Für Sparziele reserviert", f.reserved, onClick = onOpenWealth)
+        if (f.saveMissing > 0) CalcLine("Monats-Sparziel, noch offen", f.saveMissing, onClick = onOpenPlan)
+        if (f.plannedCount > 0) CalcLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned, items = f.plannedItems.map { i ->
+            val entry = state.ledger.firstOrNull { it.type == i.type && it.id == i.id }
+            CalcItem(i.name, i.amount, i.date, entry?.let { e -> { onOpen(e) } })
+        })
+        if (f.refund > 0) CalcLine("Rückzahlung erwartet", f.refund, "+", onClick = if (openRepayments(state.entries).isNotEmpty()) onOpenRepayments else null)
+        if (f.shortfall > 0) Text(
+            (if (f.reserved > 0) "Unter deinen Rücklagen: " else "Fehlen bis zum Lohn: ") + fmt(f.shortfall),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = note,
+        )
         if (f.salaryPending) {
-            Spacer(Modifier.height(4.dp))
-            Text("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet.", style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
-            Spacer(Modifier.height(4.dp))
-            Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Bis zum Lohn nichts geplant.", style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         }
-        if (missingDates > 0) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (missingDates == 1) "1 Fixkost hat keinen Termin und fehlt hier." else "$missingDates Fixkosten haben keinen Termin und fehlen hier.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-            )
-        }
+        if (missingDates > 0) Text(
+            if (missingDates == 1) "1 Fixkost hat keinen Termin und fehlt hier." else "$missingDates Fixkosten haben keinen Termin und fehlen hier.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onOpenPlan).then(note),
+        )
     }
 }
 
@@ -739,6 +758,7 @@ private fun ReviewCard(
     target: ch.privat.budget.util.SavingsTarget.Target?,
     balance: Long,
     onAdjustBalance: () -> Unit,
+    categoryAction: (String) -> (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -776,16 +796,10 @@ private fun ReviewCard(
                 Spacer(Modifier.height(10.dp))
                 Text("Grösste Veränderungen gegenüber $prevName", style = MaterialTheme.typography.bodySmall, color = muted)
                 r.changes.forEach { c ->
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Text(c.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            (if (c.delta > 0) "+" else "-") + fmt(kotlin.math.abs(c.delta), withCurrency = false),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (c.delta > 0) MaterialTheme.colorScheme.error else Positive,
-                        )
-                    }
+                    YearLine(
+                        c.name, (if (c.delta > 0) "+" else "-") + fmt(kotlin.math.abs(c.delta), withCurrency = false), categoryAction(c.name),
+                        color = if (c.delta > 0) MaterialTheme.colorScheme.error else Positive,
+                    )
                 }
             }
         }
@@ -802,26 +816,6 @@ private fun ReviewCard(
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onDismiss) { Text("Stimmt") }
         }
-    }
-}
-
-@Composable
-private fun FreeLine(label: String, amount: Long, sign: String = "-") {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Text(sign + fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
-    }
-}
-
-/** Eine Zeile «Bezeichnung … Wert» in einer Karte */
-@Composable
-private fun DetailRow(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
     }
 }
 

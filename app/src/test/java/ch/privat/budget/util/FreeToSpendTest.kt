@@ -25,6 +25,10 @@ class FreeToSpendTest {
         assertEquals(LocalDate.of(2026, 12, 22), r.payday)
         assertEquals(150_000L, r.fixed)
         assertEquals(1, r.btcCount) // Freitag 18.
+        // Die Posten ergeben zusammen die Summe (aufklappbare Rechnung)
+        assertEquals(r.fixed, r.fixedItems.sumOf { it.amount })
+        assertEquals(listOf(rent.id), r.fixedItems.map { it.id })
+        assertEquals(LocalDate.of(2026, 12, 18), r.btcItems.single().date)
         assertEquals(300_000L - 150_000 - 10_200 - 20_000, r.free)
         assertEquals(10L, r.days)
     }
@@ -41,10 +45,11 @@ class FreeToSpendTest {
         val today = LocalDate.of(2026, 12, 13)
         val r = FreeToSpend.compute(
             today, 500_000, 22, emptyList(), null, null, null, 0,
-            planned = listOf(LocalDate.of(2026, 12, 18) to 120_000, LocalDate.of(2026, 12, 31) to 300_000),
+            planned = listOf(FreeToSpend.Line("Steuern", LocalDate.of(2026, 12, 18), 120_000), FreeToSpend.Line("Ferien", LocalDate.of(2026, 12, 31), 300_000)),
         )
         // Lohn am 22.: nur die Zahlung vom 18. zählt, die vom 31. kommt nach dem Lohn
         assertEquals(1, r.plannedCount)
+        assertEquals(listOf("Steuern"), r.plannedItems.map { it.name })
         assertEquals(380_000L, r.free)
     }
 

@@ -29,6 +29,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -262,5 +264,84 @@ fun HowItWorks(text: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             )
         }
+    }
+}
+
+/** Einzelner Posten hinter einer Zeile der Rechnung */
+data class CalcItem(val label: String, val amount: Long, val date: java.time.LocalDate? = null, val onClick: (() -> Unit)? = null)
+
+private val calcDate = java.time.format.DateTimeFormatter.ofPattern("d. MMM", java.util.Locale.forLanguageTag("de-CH"))
+
+/**
+ * Zeile einer aufgeschlüsselten Rechnung (Audit Unterseiten, Yannic 23.12.2026): mit [items] klappt sie die einzelnen Posten auf,
+ * sonst führt [onClick] zur passenden Seite.
+ */
+@Composable
+fun CalcLine(
+    label: String, amount: Long, sign: String = "-", items: List<CalcItem> = emptyList(), bold: Boolean = false,
+    /** Schätzung: ganze Franken */
+    whole: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(label) { androidx.compose.runtime.mutableStateOf(false) }
+    @Composable
+    fun text(a: Long) = if (whole) ch.privat.budget.ui.moneyWhole(a, withCurrency = false) else ch.privat.budget.ui.money(a, withCurrency = false)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val color = if (bold) MaterialTheme.colorScheme.onSurface else muted
+    val weight = if (bold) androidx.compose.ui.text.font.FontWeight.SemiBold else null
+    val action: (() -> Unit)? = if (items.isNotEmpty()) ({ open = !open }) else onClick
+    Row(
+        Modifier.fillMaxWidth().then(if (action != null) Modifier.clickable(onClick = action) else Modifier).heightIn(min = 40.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = weight, modifier = Modifier.weight(1f))
+        Text(sign + text(amount), style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = weight, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+        CalcChevron(if (items.isEmpty()) 0f else if (open) -90f else 90f, action != null)
+    }
+    if (items.isNotEmpty()) androidx.compose.animation.AnimatedVisibility(open) {
+        Column {
+            items.forEach { i ->
+                Row(
+                    Modifier.fillMaxWidth().then(if (i.onClick != null) Modifier.clickable(onClick = i.onClick) else Modifier).heightIn(min = 40.dp).padding(start = 28.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(i.label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (i.date != null) Text(i.date.format(calcDate), style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+                    Text(text(i.amount), style = MaterialTheme.typography.bodySmall, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp))
+                    CalcChevron(0f, i.onClick != null)
+                }
+            }
+        }
+    }
+}
+
+/** Pfeil am Zeilenende; ohne Aktion bleibt sein Platz leer, damit die Beträge untereinander stehen */
+@Composable
+private fun CalcChevron(rotation: Float, shown: Boolean) {
+    Icon(
+        AppIcons.Chevron, contentDescription = null,
+        tint = if (shown) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier.padding(start = 6.dp).size(14.dp).rotate(rotation),
+    )
+}
+
+/** Eine Zeile «Bezeichnung … Wert» in einer Karte; mit [onClick] und Pfeil, wenn etwas dahinter liegt */
+@Composable
+internal fun DetailRow(
+    label: String, value: String, valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    /** Kurze Beschriftung, langer Wert (z. B. Kategoriename): dann bricht der Wert um, nicht die Beschriftung */
+    longValue: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick).heightIn(min = 40.dp) else Modifier).padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = if (longValue) Modifier else Modifier.weight(1f))
+        Text(
+            value, style = MaterialTheme.typography.bodyMedium, color = valueColor, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = (if (longValue) Modifier.weight(1f) else Modifier).padding(start = 12.dp),
+        )
+        if (onClick != null) CalcChevron(0f, true)
     }
 }

@@ -185,7 +185,28 @@ class AppFlowTest {
         }
     }
 
+    /** Zahlen und Zeilen antippen: jede muss ihre Posten oder ihre Seite zeigen (Yannic 23.12.2026) */
+    private fun scanDetails(prefix: String) {
+        fun page(name: String, block: () -> Unit) = step(prefix + name) { if (!exists("Übersicht")) clickIcon("Zurück"); block(); scanLayout(prefix + name) }
+        page("Rechnung Frei") {
+            tab("Übersicht"); click("Frei bis zum Lohn"); waitFor("Rechnung bis zum Lohn"); waitFor("Kontostand heute")
+            scanLayout(prefix + "Rechnung Frei offen"); click("Schliessen"); waitGone("Rechnung bis zum Lohn")
+        }
+        page("Rechnung Gespart") {
+            tab("Monat"); click("Gespart im ", substring = true); waitFor("Rechnung zu «Gespart»")
+            scanLayout(prefix + "Rechnung Gespart offen"); click("Schliessen"); waitGone("Rechnung zu «Gespart»")
+        }
+        page("Nur Einnahmen") { tab("Monat"); click("Einnahmen"); waitFor("Einnahmen, ", substring = true) }
+        page("Kategorie") { tab("Monat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
+        page("Fixkost") { tab("Monat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
+        page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); waitFor("Kurs 100'000.00") }
+        page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Entnehmen") }
+        page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
+        if (!exists("Übersicht")) clickIcon("Zurück")
+    }
+
     private fun scanAllScreens(prefix: String) {
+            scanDetails(prefix)
             // Der vorige Schritt endet in der Sparprojektion (Unterseite ohne Tabs)
             if (!exists("Übersicht")) clickIcon("Zurück")
             tab("Übersicht"); waitFor("Frei bis zum Lohn", substring = true); scanLayout(prefix + "Übersicht")
@@ -358,6 +379,8 @@ class AppFlowTest {
             val f = vm().plan.value.fixedCosts.first { it.name == "Krankenkasse" }
             vm().setFixedAmount(f.id, 41_500, next)
             tab("Vermögen")
+            // Der Hinweis «Gelöscht» vom vorherigen Schritt liegt sonst über «Mein Plan»
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
             click("Mein Plan")
             waitFor("Ab " + ch.privat.budget.util.Dates.month(next) + ": 415.00", substring = true)
             waitFor("-380.00")
@@ -592,7 +615,12 @@ class AppFlowTest {
             tab("Übersicht")
             click("Rückzahlungen")
             waitFor("Offene Rückzahlungen")
+            // Der Text öffnet die Zahlung, das Kästchen wählt sie aus
             click("Flug Test")
+            waitFor("Buchung bearbeiten")
+            clickIcon("Abbrechen")
+            waitFor("Offene Rückzahlungen")
+            rule.onAllNodes(androidx.compose.ui.test.isToggleable()).onFirst().performClick()
             waitFor("CHF 250.00 erhalten")
             scanLayout("Offene Rückzahlungen")
             click("CHF 250.00 erhalten")

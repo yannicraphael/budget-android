@@ -51,6 +51,7 @@ fun SavingsAccountScreen(
     onDelete: (Entry) -> Unit,
     onSetBalance: (Long) -> Unit,
     onBookDifference: (Long) -> Unit = {},
+    onOpenGoal: (Long) -> Unit = {},
 ) {
     var adjust by remember { mutableStateOf(false) }
     val today = LocalDate.now().toEpochDay()
@@ -76,17 +77,21 @@ fun SavingsAccountScreen(
                         "Vorerfasst " + (if (pre > 0) "+" else "-") + money(kotlin.math.abs(pre), withCurrency = false),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (goals.isNotEmpty()) {
-                        val free = ch.privat.budget.util.SavingsAccount.unassigned(goals, state.savingsBalance)
-                        val inGoals = state.savingsBalance.coerceAtLeast(0) - free
-                        Spacer(Modifier.height(8.dp))
-                        Text("Für Sparziele " + money(inGoals), style = MaterialTheme.typography.bodyMedium)
-                        if (free > 0) Text("Ohne Ziel " + money(free), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text("Einzahlen", softWrap = false) }
                         OutlinedButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text("Abheben", softWrap = false) }
+                    }
+                }
+            }
+            // Welche Ziele das Guthaben füllt, der Reihe nach (frühester Termin zuerst)
+            if (goals.isNotEmpty()) item {
+                val free = ch.privat.budget.util.SavingsAccount.unassigned(goals, state.savingsBalance)
+                SectionLabel("Verteilt auf die Sparziele")
+                AppCard {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        goals.forEach { g -> DetailRow(g.name, money(g.saved, withCurrency = false)) { onOpenGoal(g.id) } }
+                        if (free > 0) DetailRow("Ohne Ziel", money(free, withCurrency = false))
                     }
                 }
             }

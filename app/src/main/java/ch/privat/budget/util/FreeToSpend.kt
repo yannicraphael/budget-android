@@ -15,6 +15,9 @@ import java.time.temporal.ChronoUnit
  * was darunter liegt, steht als [Result.shortfall] («unter deinen Rücklagen»).
  */
 object FreeToSpend {
+    /** Ein einzelner Posten der Rechnung. [id] = Fixkost bzw. Buchung (mit ihrem [type]), damit er sich öffnen lässt */
+    data class Line(val name: String, val date: LocalDate, val amount: Long, val id: Long? = null, val type: String = "")
+
     data class Result(
         val payday: LocalDate,
         val fixed: Long,
@@ -41,6 +44,10 @@ object FreeToSpend {
         val salaryPending: Boolean = false,
         /** Kontostand, von dem aus gerechnet wurde */
         val balance: Long = 0,
+        /** Die Posten hinter [fixed], [btc] und [planned], nach Datum */
+        val fixedItems: List<Line> = emptyList(),
+        val btcItems: List<Line> = emptyList(),
+        val plannedItems: List<Line> = emptyList(),
     ) {
         val perDay: Long get() = if (free > 0) free / days else 0
     }
@@ -61,8 +68,8 @@ object FreeToSpend {
         btcDone: LocalDate?,
         btcAmount: Long?,
         reserved: Long,
-        /** Vorerfasste Abgänge: Datum und Betrag (positiv). Sie zählen noch nicht im Saldo von heute. */
-        planned: List<Pair<LocalDate, Long>> = emptyList(),
+        /** Vorerfasste Abgänge (Betrag positiv). Sie zählen noch nicht im Saldo von heute. */
+        planned: List<Line> = emptyList(),
         /** B53: noch ausstehende Rückzahlung für bezahlte geteilte Fixkosten (kommt wenige Tage nach dem Lohn) */
         refundDue: Long = 0,
         /**
@@ -80,42 +87,43 @@ object FreeToSpend {
     ): Result {
         val open = salaryOpen?.takeIf { !it.isAfter(today) }
         val payday = open ?: nextPayday(today, salaryDay)
-        var fixedSum = 0L
-        var fixedCount = 0
+        val fixedItems = mutableListOf<Line>()
         fixed.forEach { f ->
             val day = f.dueDay ?: return@forEach
             var d = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@forEach
             var guard = 0
             while (f.payDate(d).isBefore(payday) && f.activeIn(YearMonth.from(d)) && guard < 24) {
                 // Geteilte Fixkosten nur mit dem eigenen Anteil (Yannic: die Rückzahlung kommt nur wenige Tage später)
-                if ((f.id to YearMonth.from(d)) !in fixedBooked) { fixedSum += f.at(YearMonth.from(d)).let { it.own(it.amount) }; fixedCount++ }
+                if ((f.id to YearMonth.from(d)) !in fixedBooked) fixedItems += Line(f.name, f.payDate(d), f.at(YearMonth.from(d)).let { it.own(it.amount) }, f.id)
                 guard++
                 d = Recurring.nextDue(d, day, f.intervalMonths)
             }
         }
-        var btcCount = 0
+        val btcItems = mutableListOf<Line>()
         if (btcWeekday != null && btcAmount != null && btcAmount > 0) {
             val wd = DayOfWeek.of(btcWeekday)
             // Offene Kauftage: nach dem letzten erledigten (höchstens 4 Wochen zurück) bis vor dem Lohn
             var d = (btcDone?.plusDays(1) ?: today).coerceAtLeast(today.minusWeeks(4))
             while (d.isBefore(payday)) {
-                if (d.dayOfWeek == wd && btcBuys.none { kotlin.math.abs(ChronoUnit.DAYS.between(it, d)) <= 3 }) btcCount++
+                if (d.dayOfWeek == wd && btcBuys.none { kotlin.math.abs(ChronoUnit.DAYS.between(it, d)) <= 3 }) btcItems += Line("Bitcoin-Kauf", d, btcAmount)
                 d = d.plusDays(1)
             }
         }
-        val btcSum = btcCount * (btcAmount ?: 0)
-        val plannedIn = planned.filter { (d, _) -> d.isAfter(today) && d.isBefore(payday) }
-        val plannedSum = plannedIn.sumOf { it.second }
+        val fixedSum = fixedItems.sumOf { it.amount }
+        val btcSum = btcItems.sumOf { it.amount }
+        val plannedIn = planned.filter { it.date.isAfter(today) && it.date.isBefore(payday) }
+        val plannedSum = plannedIn.sumOf { it.amount }
         val days = ChronoUnit.DAYS.between(today, payday).coerceAtLeast(1)
         // Wartet der Lohn noch, gehört das Sparziel zum nächsten Lohnmonat: noch nicht abziehen
         val missing = if (open != null) 0L else (saveTarget - setAside).coerceAtLeast(0)
         val raw = balance - fixedSum - btcSum - reserved - plannedSum - missing + refundDue.coerceAtLeast(0)
         return Result(
-            payday = payday, fixed = fixedSum, fixedCount = fixedCount, btc = btcSum, btcCount = btcCount,
+            payday = payday, fixed = fixedSum, fixedCount = fixedItems.size, btc = btcSum, btcCount = btcItems.size,
             reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refundDue.coerceAtLeast(0),
             saveTarget = if (open != null) 0 else saveTarget, saveMissing = missing,
             free = raw.coerceAtLeast(0), shortfall = (-raw).coerceAtLeast(0), days = days,
             salaryPending = open != null, balance = balance,
+            fixedItems = fixedItems.sortedBy { it.date }, btcItems = btcItems, plannedItems = plannedIn.sortedBy { it.date },
         )
     }
 

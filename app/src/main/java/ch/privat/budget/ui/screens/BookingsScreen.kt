@@ -83,6 +83,8 @@ fun BookingsScreen(
     onDuplicate: (Entry) -> Unit = {},
     startSearch: Boolean = false,
     onSearchStarted: () -> Unit = {},
+    /** Nur Einnahmen, Ausgaben oder Bitcoin des Kalendermonats ([BookingsPart]) */
+    onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
     onOpen: (Entry) -> Unit,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -168,13 +170,15 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 val inc = inMonth.sumOf { it.savingsIncome }
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.ownSigned }
                 Spacer(Modifier.height(6.dp))
-                Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-                Spacer(Modifier.height(4.dp))
-                HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
-                Spacer(Modifier.height(8.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.EXPENSE) }) {
+                    Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Spacer(Modifier.height(4.dp))
+                    HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                }
+                val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, p) }.padding(vertical = 8.dp) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false)
-                    if (btc != 0L) Text( ch.privat.budget.ui.amountText(hide, btc, withCurrency = false) + " in Bitcoin", style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false)
+                    Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false, modifier = part(BookingsPart.INCOME))
+                    if (btc != 0L) Text( ch.privat.budget.ui.amountText(hide, btc, withCurrency = false) + " in Bitcoin", style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false, modifier = part(BookingsPart.BTC))
                 }
             }
         }

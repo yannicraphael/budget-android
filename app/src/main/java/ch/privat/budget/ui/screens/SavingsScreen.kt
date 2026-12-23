@@ -69,21 +69,22 @@ fun SavingsScreen(
     onOpenYear: () -> Unit = {},
     onOpenPlan: () -> Unit = {},
     onOpenMonth: (YearMonth) -> Unit = {},
-    onOpenCategory: (Long) -> Unit = {},
+    /** Kategorie-Seite für einen Lohnmonat */
+    onOpenCategory: (Long, YearMonth) -> Unit = { _, _ -> },
+    /** Buchungen eines Lohnmonats, nur eine Art ([BookingsPart]) */
+    onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
+    onOpenGoal: (Long) -> Unit = {},
+    onOpenBitcoin: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     /** Seite «Auswertung» für diesen Lohnmonat */
     onOpenAnalysis: (YearMonth) -> Unit = {},
     goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
-    onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
-    onDeleteGoal: (Long) -> Unit = {},
     goalHistory: ch.privat.budget.ui.BudgetViewModel.GoalHistory = ch.privat.budget.ui.BudgetViewModel.GoalHistory(),
-    onPayGoal: (Long) -> Unit = {},
-    onCloseGoal: (Long, Boolean) -> Unit = { _, _ -> },
     onAdoptFixedAmount: (Long, Long, YearMonth) -> Unit = { _, _, _ -> },
     /** Abweichenden Betrag nicht übernehmen */
     onKeepFixedAmount: (Long, Long, YearMonth) -> Unit = { _, _, _ -> },
     settings: Map<String, String> = emptyMap(),
-    onAddBtc: () -> Unit = {},
     onRefreshPrice: () -> Unit = {},
     refreshing: Boolean = false,
     /** Fixkost-Seite öffnen */
@@ -126,11 +127,8 @@ fun SavingsScreen(
     val budgeted = expenseCats.filter { budgetOf(it) > 0 && (!it.archived || (spentByCategory[it.id] ?: 0) > 0) }
     // Jahresbudgets (Yannics Wunsch): Ausgaben im Kalenderjahr des gewählten Monats, bis zum Ende dieses Lohnmonats
     // F28: im laufenden Lohnmonat gilt das Kalenderjahr von heute (ab 1. Januar das neue Jahr, auch vor dem Januar-Lohn)
-    val budgetYear = if (month == state.currentPeriod) LocalDate.now().year else month.year
-    val yearEnd = if (month == state.currentPeriod) LocalDate.now().toEpochDay() else pay.end(month).toEpochDay()
-    val spentInYear = state.entries.filter {
-        it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == budgetYear
-    }.spentByCategory()
+    val budgetYear = budgetYearOf(month, state)
+    val spentInYear = spentInBudgetYear(state, month)
     val (yearBudgets, monthBudgets) = budgeted.partition { it.budgetYearly }
     val fixedByCat = paidFixedByCategory(fixedItems)
     // Budgetplan: ein Monatsbudget in einer Kategorie mit Fixkosten gilt für das, was über die Fixkosten hinausgeht
@@ -153,6 +151,7 @@ fun SavingsScreen(
         val monthRest = if (month == state.currentPeriod) currentRest(state, plan) else null
         val expected = monthRest?.let { saved + it.income - it.fixed - it.variable }
         val expectedIncome = income + (monthRest?.income ?: 0)
+        var showCalc by rememberSaveable { mutableStateOf(false) }
         // Nachtblauer Kopf wie Übersicht und Buchungen (Audit 2): Monatswahl und «Gespart» stehen im Kopf
         ScrollTabPage(header = {
             TabHeader(
@@ -174,9 +173,18 @@ fun SavingsScreen(
                 },
             ) {
                 Spacer(Modifier.height(8.dp))
-                Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" ") + (if (expected != null) ", erwartet" else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
-                Spacer(Modifier.height(8.dp))
-                HeaderAmount(if (expected != null) ch.privat.budget.ui.moneyWhole(expected) else ch.privat.budget.ui.money(saved), expected ?: saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                // Antippen zeigt die Rechnung im Blatt, wie bei «Frei bis zum Lohn»
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { showCalc = !showCalc }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" ") + (if (expected != null) ", erwartet" else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
+                        androidx.compose.material3.Icon(
+                            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) "Rechnung schliessen" else "Rechnung zeigen",
+                            tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    HeaderAmount(if (expected != null) ch.privat.budget.ui.moneyWhole(expected) else ch.privat.budget.ui.money(saved), expected ?: saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                }
                 Spacer(Modifier.height(4.dp))
                 val shownRate = if (expected != null) (if (expectedIncome > 0) (expected * 100.0 / expectedIncome).roundToInt() else null) else rate
                 if (month <= state.currentPeriod) Text(
@@ -206,14 +214,15 @@ fun SavingsScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MiniStat("Einnahmen", income, Modifier.weight(1f))
-                    MiniStat("Ausgaben", expenses, Modifier.weight(1f))
-                    if (btc > 0) MiniStat("Bitcoin gekauft", btc, Modifier.weight(1f))
+                    MiniStat("Einnahmen", income, Modifier.weight(1f)) { onOpenPart(month, BookingsPart.INCOME) }
+                    MiniStat("Ausgaben", expenses, Modifier.weight(1f)) { onOpenPart(month, BookingsPart.EXPENSE) }
+                    if (btc > 0) MiniStat("Bitcoin gekauft", btc, Modifier.weight(1f)) { onOpenPart(month, BookingsPart.BTC) }
                 }
                 val fromGoals = inMonth.sumOf { it.fromGoal }
                 if (fromGoals > 0) {
                     Spacer(Modifier.height(8.dp))
-                    Text("Aus Sparzielen bezahlt " + ch.privat.budget.ui.money(fromGoals), style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = Color.White.copy(alpha = 0.8f))
+                    Text("Aus Sparzielen bezahlt " + ch.privat.budget.ui.money(fromGoals) + " ›", style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.GOAL) }.padding(vertical = 8.dp))
                 }
                 // B39: direkt zu den Buchungen dieses Monats
                 if (inMonth.isNotEmpty()) {
@@ -227,6 +236,19 @@ fun SavingsScreen(
                 }
             }
         }) {
+
+        if (showCalc) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(if (month > state.currentPeriod) "Rechnung" else "Rechnung zu «Gespart»", Modifier.weight(1f))
+                TextButton(onClick = { showCalc = false }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Schliessen") }
+            }
+            AppCard {
+                SavedDetails(
+                    state, plan, income, expenses, monthRest, expected ?: saved,
+                    onPart = { onOpenPart(month, it) }, onOpenFixed = onOpenFixed, onOpenCategory = { onOpenCategory(it, month) }, onOpenPlan = onOpenPlan,
+                )
+            }
+        }
 
         // Budgets: Monats- und Jahresbudgets je als eigener Block (Yannic: Jahresbudgets gingen im gemeinsamen Block unter)
         @Composable
@@ -272,26 +294,26 @@ fun SavingsScreen(
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                OverBudgetLine(monthBudgets.size, monthBudgets.filter { budgetSpent(it) > budgetOf(it) }.map { it.name })
+                OverBudgetLine(monthBudgets.size, monthBudgets.filter { budgetSpent(it) > budgetOf(it) }) { onOpenCategory(it, month) }
                 if (monthBudgets.size > 1) {
-                    BudgetRow("Alle Monatsbudgets", monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed)
+                    BudgetRow("Alle Monatsbudgets", monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed, onClick = onEditCategories)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 monthBudgets.forEach { c ->
-                    BudgetRow(c.name, budgetSpent(c), budgetOf(c), elapsed = monthElapsed) { onOpenCategory(c.id) }
+                    BudgetRow(c.name, budgetSpent(c), budgetOf(c), elapsed = monthElapsed) { onOpenCategory(c.id, month) }
                 }
             }
         }
         if (yearBudgets.isNotEmpty()) {
             budgetHeader("Jahresbudgets $budgetYear", monthBudgets.isEmpty())
             budgetCard {
-                OverBudgetLine(yearBudgets.size, yearBudgets.filter { (spentInYear[it.id] ?: 0) > budgetOf(it) }.map { it.name })
+                OverBudgetLine(yearBudgets.size, yearBudgets.filter { (spentInYear[it.id] ?: 0) > budgetOf(it) }) { onOpenCategory(it, month) }
                 if (yearBudgets.size > 1) {
-                    BudgetRow("Alle Jahresbudgets", yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true, elapsed = yearElapsed)
+                    BudgetRow("Alle Jahresbudgets", yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true, elapsed = yearElapsed, onClick = onEditCategories)
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 yearBudgets.forEach { c ->
-                    BudgetRow(c.name, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true, elapsed = yearElapsed) { onOpenCategory(c.id) }
+                    BudgetRow(c.name, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true, elapsed = yearElapsed) { onOpenCategory(c.id, month) }
                 }
             }
         }
@@ -351,11 +373,12 @@ fun SavingsScreen(
                 Spacer(Modifier.height(6.dp))
                 HeaderAmount(ch.privat.budget.ui.money(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 // Aufteilung des Vermögens (B47): wie stark hängt das Vermögen vom Bitcoin-Kurs ab?
-                WealthSplit(state)
+                WealthSplit(state, onOpenAccount, onOpenSavingsAccount, onOpenBitcoin)
             }
         }) {
         Spacer(Modifier.height(12.dp))
-        BitcoinCard(state, onAddBtc = onAddBtc, onRefresh = onRefreshPrice)
+        // Kurs, Gewinn und alle Käufe stehen auf der Bitcoin-Seite (Yannic 23.12.2026)
+        BitcoinSummary(state, onOpenBitcoin)
         SectionLabel("Verlauf")
         val worth = remember(state.entries, state.btcOpening, state.account, state.savings, monthPrices) { netWorthByMonth(state, monthPrices) }
         ChartCard { NetWorthLine(worth) }
@@ -366,8 +389,8 @@ fun SavingsScreen(
         AppCard { SavingsAccountRow(state, onOpen = onOpenSavingsAccount, onSetup = { setupSavings = true }) }
         if (setupSavings) SavingsSetupSheet(goals.sumOf { it.saved.coerceAtLeast(0) }, onDismiss = { setupSavings = false }, onSave = onSetupSavings)
 
-        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod, savingsMode = state.savings != null,
-            spent = goalHistory.spent, closed = goalHistory.closed, onPay = onPayGoal, onClose = onCloseGoal)
+        GoalsSection(goals, onSaveGoal, onOpenGoal, period = state.currentPeriod, savingsMode = state.savings != null,
+            spent = goalHistory.spent, closed = goalHistory.closed)
 
         // Planen (F14): Plan bearbeiten, Jahr ansehen, 5 Jahre vorausschauen
         SectionLabel("Planen")
@@ -411,13 +434,21 @@ internal fun paidFixedByCategory(items: List<ch.privat.budget.util.FixedMonth.It
 
 /** Überschrittene Budgets zuoberst; bei ein oder zwei Budgets sieht man es ohnehin sofort */
 @Composable
-private fun OverBudgetLine(count: Int, over: List<String>) {
+private fun OverBudgetLine(count: Int, over: List<ch.privat.budget.data.Category>, onOpenCategory: (Long) -> Unit) {
     if (count < 3 || over.isEmpty()) return
+    // Eines: direkt zur Kategorie; mehrere: Antippen zeigt, welche
+    var open by rememberSaveable { mutableStateOf(false) }
     Text(
-        (if (over.size == 1) "1 Budget überschritten" else "${over.size} Budgets überschritten") + (if (over.size <= 2) ": " + over.joinToString(", ") else ""),
+        (if (over.size == 1) "1 Budget überschritten" else "${over.size} Budgets überschritten") + (if (over.size <= 2) ": " + over.joinToString(", ") { it.name } else ""),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.padding(horizontal = 20.dp, vertical = 10.dp),
     )
+    if (open && over.size > 1) over.forEach { c ->
+        Text(
+            c.name + " ›", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().clickable { onOpenCategory(c.id) }.padding(start = 32.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
+        )
+    }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
@@ -476,15 +507,15 @@ private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<
 }
 
 @Composable
-private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier) {
-    Column(modifier) {
+private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Buchungen ansehen", onClick = onClick).padding(vertical = 4.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
         FitText(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
 }
 
 @Composable
-private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, elapsed: Float? = null, sub: String? = null, onClick: (() -> Unit)? = null) {
+internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, elapsed: Float? = null, sub: String? = null, onClick: (() -> Unit)? = null) {
     val ratio = if (budget > 0) spent.toFloat() / budget else 0f
     val status = ch.privat.budget.util.BudgetStatus.level(spent, budget, elapsed)
     // Rot erst über 100 %; sonst bleibt der Balken ruhig und die Zeitmarke zeigt, wo man stehen sollte
@@ -551,7 +582,7 @@ private fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = f
 
 /** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, nur wenn beides positiv ist. */
 @Composable
-private fun WealthSplit(state: UiState) {
+private fun WealthSplit(state: UiState, onOpenAccount: () -> Unit, onOpenSavings: () -> Unit, onOpenBitcoin: () -> Unit) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
     // Lohnkonto, Sparkonto (falls eingerichtet) und Bitcoin; nur positive Teile, mindestens zwei
     val parts = listOfNotNull(
@@ -567,14 +598,14 @@ private fun WealthSplit(state: UiState) {
             parts.forEach { (_, a, c) -> Box(Modifier.weight(a.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(c)) }
         }
         Spacer(Modifier.height(10.dp))
-        parts.forEachIndexed { i, (label, a, c) -> SplitRow(c, label, a, pcts[i]) }
+        parts.forEachIndexed { i, (label, a, c) -> SplitRow(c, label, a, pcts[i], if (label == "Bitcoin") onOpenBitcoin else if (label == "Sparkonto") onOpenSavings else onOpenAccount) }
     }
 }
 
 @Composable
-private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
+private fun SplitRow(color: Color, label: String, amount: Long, pct: Int, onClick: () -> Unit) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = brand.onHeaderMuted, modifier = Modifier.weight(1f))
@@ -731,4 +762,40 @@ private fun SettledRow(count: Int, sum: Long, open: Boolean, onToggle: () -> Uni
     }
 }
 
-private fun budgetYearOf(month: YearMonth, state: UiState): Int = if (month == state.currentPeriod) LocalDate.now().year else month.year
+/** Rechnung zu «Gespart»: Gebuchtes und im laufenden Monat, was noch offen ist. Die Zeilen ergeben zusammen genau die Hauptzahl. */
+@Composable
+private fun SavedDetails(
+    state: UiState, plan: ch.privat.budget.ui.PlanState, income: Long, expenses: Long, rest: ch.privat.budget.util.YearPlan.Rest?, result: Long,
+    onPart: (String) -> Unit, onOpenFixed: (Long) -> Unit, onOpenCategory: (Long) -> Unit, onOpenPlan: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        CalcLine(if (rest != null) "Einnahmen, gebucht" else "Einnahmen", income, "+") { onPart(BookingsPart.INCOME) }
+        rest?.incomeItems?.forEach { (name, amount) -> CalcLine(name + ", noch offen", amount, "+", onClick = onOpenPlan) }
+        // Rückerstattungen können die Ausgaben übersteigen
+        CalcLine(if (rest != null) "Ausgaben, gebucht" else "Ausgaben", kotlin.math.abs(expenses), if (expenses >= 0) "-" else "+") { onPart(BookingsPart.EXPENSE) }
+        if (rest != null) {
+            val (open, refund) = rest.fixedItems.partition { it.second >= 0 }
+            if (open.isNotEmpty()) CalcLine("Fixkosten, noch offen (" + open.size + ")", open.sumOf { it.second }, items = open.map { (name, amount, _) ->
+                CalcItem(name, amount, onClick = plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } })
+            })
+            refund.forEach { (name, amount, _) -> CalcLine(name, -amount, "+") }
+            if (rest.variable > 0) {
+                if (rest.variableItems.isEmpty()) CalcLine("Übrige Ausgaben, Rest", rest.variable, onClick = onOpenPlan)
+                else CalcLine("Rest in den Budgets (" + rest.variableItems.size + ")", rest.variable, items = rest.variableItems.map { (id, amount) ->
+                    CalcItem(state.allCategories.firstOrNull { it.id == id }?.name ?: "Ohne Kategorie", amount, onClick = { onOpenCategory(id) })
+                })
+            }
+        }
+        RowDivider(Modifier.padding(vertical = 4.dp))
+        CalcLine(if (rest != null) "Gespart, erwartet" else "Gespart", kotlin.math.abs(result), if (result >= 0) "" else "-", bold = true)
+    }
+}
+
+/** Ausgaben pro Kategorie im Kalenderjahr des Budgets, bis zum Ende des Lohnmonats (im laufenden bis heute) */
+internal fun spentInBudgetYear(state: UiState, month: YearMonth): Map<Long?, Long> {
+    val end = if (month == state.currentPeriod) LocalDate.now().toEpochDay() else state.pay.end(month).toEpochDay()
+    val year = budgetYearOf(month, state)
+    return state.entries.filter { it.date <= end && LocalDate.ofEpochDay(it.date).year == year }.spentByCategory()
+}
+
+internal fun budgetYearOf(month: YearMonth, state: UiState): Int = if (month == state.currentPeriod) LocalDate.now().year else month.year

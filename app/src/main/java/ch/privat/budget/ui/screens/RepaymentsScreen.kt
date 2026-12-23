@@ -1,6 +1,9 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +43,7 @@ internal fun openRepayments(entries: List<Entry>): List<Entry> = entries.filter 
  * Eine Überweisung kann mehrere Zahlungen abdecken, auch geteilte Fixkosten.
  */
 @Composable
-fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onBack: () -> Unit) {
+fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onOpen: (Entry) -> Unit = {}, onBack: () -> Unit) {
     val open = openRepayments(state.entries)
     var picked by rememberSaveable { mutableStateOf(longArrayOf()) }
     val chosen = open.filter { it.id in picked }
@@ -59,7 +62,7 @@ fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onBack: () 
                 open.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        RefundRow(e, e.openRefund, e.id in picked) { on -> picked = if (on) picked + e.id else picked.filter { it != e.id }.toLongArray() }
+                        RefundRow(e, e.openRefund, e.id in picked, onOpen = { onOpen(e) }) { on -> picked = if (on) picked + e.id else picked.filter { it != e.id }.toLongArray() }
                     }
                 }
             }
@@ -72,14 +75,15 @@ fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onBack: () 
     }
 }
 
-/** Eine geteilte Ausgabe mit dem offenen Betrag, zum Ankreuzen */
+/** Eine geteilte Ausgabe mit dem offenen Betrag, zum Ankreuzen; mit [onOpen] öffnet der Text die Zahlung, das Kästchen wählt aus */
 @Composable
-internal fun RefundRow(e: Entry, open: Long, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun RefundRow(e: Entry, open: Long, checked: Boolean, onOpen: (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).heightIn(min = 56.dp).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChange))
+            .heightIn(min = 56.dp).padding(vertical = if (onOpen != null) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = if (onOpen != null) onChange else null)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(e.note.trim().ifEmpty { e.title }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -88,5 +92,8 @@ internal fun RefundRow(e: Entry, open: Long, checked: Boolean, onChange: (Boolea
             )
         }
         Text(money(open, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false)
+        if (onOpen != null) Icon(
+            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp),
+        )
     }
 }

@@ -5,6 +5,8 @@ package ch.privat.budget.ui.screens
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,7 +79,8 @@ fun PlanScreen(
             // Was pro Monat übrig bleibt
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
+                    .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape)
+                    .then(if (!plan.ready) Modifier.clip(CardShape).clickable { editSalary = true } else Modifier).padding(24.dp),
             ) {
                 if (!plan.ready) {
                     Text("Dein Monat", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
