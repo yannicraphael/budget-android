@@ -154,7 +154,6 @@ fun SavingsScreen(
         ScrollTabPage(header = {
             TabHeader(
                 title = "Monat",
-                collapsed = false,
                 onSwipe = goMonth,
                 switcher = {
                     MonthSwitcher(
@@ -343,7 +342,7 @@ fun SavingsScreen(
     if (section == SavingsSection.WEALTH) {
         // Nach unten ziehen holt den Bitcoin-Kurs neu (Audit 3, B5)
         ScrollTabPage(refreshing = refreshing, onRefresh = onRefreshPrice, header = {
-            TabHeader(title = "Vermögen", collapsed = false) {
+            TabHeader(title = "Vermögen") {
                 Spacer(Modifier.height(12.dp))
                 Text("Gesamtvermögen", style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
