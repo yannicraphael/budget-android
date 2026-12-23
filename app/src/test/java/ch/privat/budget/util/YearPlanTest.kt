@@ -267,4 +267,34 @@ class YearPlanTest {
             assertEquals(ohne[m]!!.cash - 10_000, b.cash)
         }
     }
+
+    // Logik-Audit (Yannic 23.12.2026)
+
+    @Test fun nebeneinkunftDecktDenLohnNichtUndKleinerLohnIstGanzDa() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 0, btcPerMonth = 0, salaryCategoryId = 9)
+        val from = LocalDate.of(2027, 2, 22)
+        fun open(vararg b: YearPlan.Booking) = YearPlan.rest(plan, YearMonth.of(2027, 2), from, LocalDate.of(2027, 3, 21), from.plusDays(3), b.toList()).income
+        fun income(amount: Long, cat: Long) = YearPlan.Booking(from.toEpochDay(), true, amount, id = amount, categoryId = cat)
+        assertEquals(500_000L, open(income(20_000, 5)))          // Velo verkauft: der Lohn kommt trotzdem ganz
+        assertEquals(0L, open(income(490_000, 9)))               // etwas weniger Lohn als geplant: es fehlt nichts mehr
+        assertEquals(300_000L, open(income(200_000, 9)))         // Lohn in zwei Teilen
+    }
+
+    @Test fun vorerfassteFixkostBrauchtDasBudgetNichtAuf() {
+        val miete = rent.copy(categoryId = 2)
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = listOf(miete), variable = 30_000, btcPerMonth = 0,
+            salaryCategoryId = 9, budgets = mapOf(2L to 30_000L))
+        val b = listOf(YearPlan.Booking(LocalDate.of(2027, 3, 1).toEpochDay(), false, 150_000, id = 1, categoryId = 2, note = "Miete"))
+        val r = YearPlan.rest(plan, YearMonth.of(2027, 2), LocalDate.of(2027, 2, 22), LocalDate.of(2027, 3, 21), LocalDate.of(2027, 2, 24), b)
+        assertEquals(0L, r.fixed)
+        assertEquals(30_000L, r.variable)
+    }
+
+    @Test fun vorerfassterBitcoinKaufIstTeilDesSparplans() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 0, btcPerMonth = 40_000, salaryCategoryId = 9)
+        val today = LocalDate.of(2027, 2, 10)
+        fun mar(vararg b: YearPlan.Booking) = YearPlan.balances(today, b.toList(), plan, PayPeriods.CALENDAR, 0, 0, 2027)[YearMonth.of(2027, 3)]!!
+        val buy = YearPlan.Booking(LocalDate.of(2027, 3, 5).toEpochDay(), false, 10_000, btc = true, id = 1)
+        assertEquals(mar(), mar(buy))
+    }
 }

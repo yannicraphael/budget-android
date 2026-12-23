@@ -52,7 +52,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     private suspend fun compute(ctx: Context, prefs: ReminderPrefs, today: LocalDate): Reminder {
         val db = (ctx as BudgetApplication).database
-        val account = db.accounts().all().firstOrNull()
+        val account = db.accounts().first()
         val own = db.bookings().observeAll().first().filter { it.accountId == account?.id }
         val btc = db.btc().all()
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }

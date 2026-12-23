@@ -134,4 +134,15 @@ class DueListTest {
             entries = listOf(income(LocalDate.of(2026, 12, 22))), goals = listOf(goal))
         assertEquals(listOf(DueKind.FIXED, DueKind.GOAL), r.open.map { it.kind })
     }
+
+    /** Logik-Audit: die Buchung der einen Versicherung hakte die andere still ab */
+    @Test fun oneBookingTicksOffOnlyOneFixedCost() {
+        val d = LocalDate.of(2026, 12, 1)
+        fun cost(id: Long, name: String, amount: Long, next: LocalDate) =
+            FixedCost(id = id, name = name, amount = amount, intervalMonths = 1, categoryId = 2, dueDay = 1, nextDue = next.toEpochDay())
+        val r = run(d, settings = emptyMap(), fixed = listOf(cost(1, "Hausrat", 10_000, LocalDate.of(2027, 1, 1)), cost(2, "Auto", 10_500, d)),
+            entries = listOf(expense(d, 10_000, note = "Hausrat")))
+        assertEquals("Auto", r.open.single().title)
+        assertTrue(r.matched.isEmpty())
+    }
 }
