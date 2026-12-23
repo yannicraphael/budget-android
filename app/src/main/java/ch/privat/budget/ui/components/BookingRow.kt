@@ -60,6 +60,11 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            // Geteilte Zahlung: das Konto bucht den ganzen Betrag, als Ausgabe zählt der eigene Anteil
+            if (e.own != null) Text(
+                "Mein Anteil " + amountText(hide, e.savingsExpense, withCurrency = false), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
         }
         Text(
             (if (income) "+" else "-") + amountText(hide, e.amount, withCurrency = false),

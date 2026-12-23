@@ -50,6 +50,7 @@ fun SavingsAccountScreen(
     onOpen: (Entry) -> Unit,
     onDelete: (Entry) -> Unit,
     onSetBalance: (Long) -> Unit,
+    onBookDifference: (Long) -> Unit = {},
 ) {
     var adjust by remember { mutableStateOf(false) }
     val today = LocalDate.now().toEpochDay()
@@ -111,7 +112,7 @@ fun SavingsAccountScreen(
             item { Spacer(Modifier.height(32.dp)) }
         }
     }
-    if (adjust) SavingsBalanceSheet(state.savingsBalance, onDismiss = { adjust = false }) { onSetBalance(it) }
+    if (adjust) SavingsBalanceSheet(state.savingsBalance, onDismiss = { adjust = false }, onSave = onSetBalance, onBook = onBookDifference)
 }
 
 /** Sparkonto einrichten: Stand heute laut Bank, auf Wunsch die bisherigen Sparziel-Rücklagen vom Lohnkonto übertragen */
@@ -148,9 +149,10 @@ internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (L
     )
 }
 
-/** Stand des Sparkontos abgleichen (z. B. nach Zinsen): die App passt den Startsaldo an */
+/** Stand des Sparkontos abgleichen (z. B. nach Zinsen): Unterschied als Buchung von heute oder am Startsaldo */
 @Composable
-internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit, onBook: (Long) -> Unit = {}) {
+    var book by remember { mutableStateOf(true) }
     var text by remember { mutableStateOf(Money.format(current, withCurrency = false)) }
     val parsed = Money.parse(text)
     InputSheet(
@@ -161,9 +163,10 @@ internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (
                 Text("Laut SpendSense: " + Money.format(current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 AmountField(text, { text = it }, "Stand heute laut Bank")
+                if (parsed != null && parsed != current) DifferenceChoice(parsed - current, book) { book = it }
             }
         },
-        confirmButton = { TextButton(enabled = parsed != null, onClick = { onSave(parsed ?: current); onDismiss() }) { Text("Speichern") } },
+        confirmButton = { TextButton(enabled = parsed != null, onClick = { if (parsed != null && parsed != current) { if (book) onBook(parsed - current) else onSave(parsed) }; onDismiss() }) { Text("Speichern") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }

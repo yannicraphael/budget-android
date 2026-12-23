@@ -47,6 +47,7 @@ import ch.privat.budget.ui.components.headerSwitcherWidth
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.spentByCategory
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Navy
 import ch.privat.budget.ui.theme.Positive
@@ -106,7 +107,7 @@ fun SavingsScreen(
     val btc = inMonth.filter { it.isBtcBuy }.sumOf { it.amount }
     val saved = income - expenses
     val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null
-    val spentByCategory = inMonth.filter { it.type == EntryType.EXPENSE }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+    val spentByCategory = inMonth.spentByCategory()
     val expenseCats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
     // Kategorien mit Fixkosten ohne eigenes Budget: der geplante Betrag aus «Mein Plan» gilt als Budget (B50)
     // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
@@ -122,8 +123,8 @@ fun SavingsScreen(
     val budgetYear = if (month == state.currentPeriod) LocalDate.now().year else month.year
     val yearEnd = if (month == state.currentPeriod) LocalDate.now().toEpochDay() else pay.end(month).toEpochDay()
     val spentInYear = state.entries.filter {
-        it.type == EntryType.EXPENSE && it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == budgetYear
-    }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        it.date <= yearEnd && LocalDate.ofEpochDay(it.date).year == budgetYear
+    }.spentByCategory()
     val (yearBudgets, monthBudgets) = budgeted.partition { it.budgetYearly }
     val fixedByCat = paidFixedByCategory(fixedItems)
     // Budgetplan: ein Monatsbudget in einer Kategorie mit Fixkosten gilt für das, was über die Fixkosten hinausgeht
@@ -385,14 +386,14 @@ fun SavingsScreen(
 internal fun fixedItemsOf(state: UiState, plan: ch.privat.budget.ui.PlanState, month: YearMonth): List<ch.privat.budget.util.FixedMonth.Item> =
     ch.privat.budget.util.FixedMonth.items(
         plan.fixedCosts, month, state.pay.start(month), state.pay.end(month),
-        state.entries.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+        state.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed },
         LocalDate.now(),
     )
 
 /** Gebuchte oder vorerfasste Fixkosten pro Kategorie */
 internal fun paidFixedByCategory(items: List<ch.privat.budget.util.FixedMonth.Item>): Map<Long, Long> =
     items.filter { it.cost.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }
-        .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
 
 /** Überschrittene Budgets zuoberst; bei ein oder zwei Budgets sieht man es ohnehin sofort */
 @Composable

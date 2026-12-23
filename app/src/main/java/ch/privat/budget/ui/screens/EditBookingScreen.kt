@@ -9,7 +9,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
@@ -109,8 +112,26 @@ fun EditBookingScreen(
     // Schutz gegen Doppeltippen auf «Speichern»
     var saving by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
+    // Geteilte Ausgabe (Yannic 23.12.2026): Mein Anteil in % oder CHF, Standard die Hälfte
+    var shared by rememberSaveable { mutableStateOf(false) }
+    var shareChf by rememberSaveable { mutableStateOf(false) }
+    var shareText by rememberSaveable { mutableStateOf("50") }
+    // Rückerstattung: welche geteilten Ausgaben sie zurückzahlt, sonst welche Kategorie sie entlastet
+    var refundFor by rememberSaveable { mutableStateOf(longArrayOf()) }
+    var ownLinks by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
+    var absorbRest by rememberSaveable { mutableStateOf(false) }
+    // Über «Erhalten» geöffnet: Betrag und Kategorie stehen schon, Favoriten würden sie nur überschreiben
+    var receiving by rememberSaveable { mutableStateOf(false) }
+    // Vorbelegte Kategorie steht zuvorderst, sonst wäre die Auswahl in der Zeile nicht sichtbar
+    var presetCategory by rememberSaveable { mutableStateOf<Long?>(null) }
+    var refundCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    fun loadShare(pct: Int?, chf: Long?) {
+        shared = pct != null || chf != null
+        shareChf = chf != null
+        if (shared) shareText = chf?.let { Money.format(it, withCurrency = false) } ?: "$pct"
+    }
     // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
-    val fromDue = remember { if (isNew) vm.prefill else null }
+    var fromDue by remember { mutableStateOf(if (isNew) vm.prefill else null) }
 
     LaunchedEffect(bookingId, btcId, transferId) {
         if (transferId != null && !loaded) {
@@ -127,7 +148,12 @@ fun EditBookingScreen(
                 amountText = Money.format(b.amount, withCurrency = false)
                 dateEpoch = b.date
                 categoryId = b.categoryId
+                presetCategory = b.categoryId
                 note = b.note
+                loadShare(b.sharePct, b.shareAmount)
+                refundCategoryId = b.refundCategoryId
+                ownLinks = vm.repaymentsOf(b.id)
+                refundFor = ownLinks.keys.toLongArray()
             }
             loaded = true
         } else if (btcId != null && !loaded) {
@@ -142,6 +168,18 @@ fun EditBookingScreen(
             loaded = true
         } else if (isNew && kind == EntryType.TRANSFER) {
             amountFocus.requestFocus()
+        } else if (isNew && vm.prefillRefund != null) {
+            // «Erhalten» unter Offene Rückzahlungen: Betrag und Ausgaben vorbelegt, Kategorie die zuletzt benutzte Rückerstattung
+            val ids = vm.prefillRefund.orEmpty()
+            vm.prefillRefund = null
+            kind = BookingKind.INCOME
+            receiving = true
+            refundFor = ids.toLongArray()
+            val sum = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }.sumOf { it.openRefund }
+            if (sum > 0) amountText = Money.format(sum, withCurrency = false)
+            val refundCats = categories.filter { it.kind == BookingKind.INCOME && it.isRefund }.map { it.id }
+            categoryId = state.entries.firstOrNull { it.type == EntryType.INCOME && it.categoryId in refundCats }?.categoryId ?: refundCats.firstOrNull()
+            presetCategory = categoryId
         } else if (isNew && vm.prefill != null) {
             // Aus einem Dauerauftrag ("Ändern"): Werte vorbelegen
             vm.prefill?.let { p ->
@@ -149,7 +187,9 @@ fun EditBookingScreen(
                 if (p.amount > 0) amountText = Money.format(p.amount, withCurrency = false)
                 dateEpoch = p.date.toEpochDay()
                 categoryId = p.categoryId
+                presetCategory = p.categoryId
                 if (p.kind == ch.privat.budget.ui.DueKind.FIXED) note = p.title
+                loadShare(p.sharePct, p.shareAmount)
             }
             vm.prefill = null
             amountFocus.requestFocus()
@@ -161,7 +201,7 @@ fun EditBookingScreen(
 
     // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
     var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings")
+    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest")
     LaunchedEffect(loaded) {
         // Ein Bild später: dann hat das Laden oben die Felder gefüllt
         if (loaded && base == null) { androidx.compose.runtime.withFrameNanos { }; base = values() }
@@ -183,6 +223,19 @@ fun EditBookingScreen(
 
     // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
     val amount = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
+    val shareRappen = if (shareChf) Money.parse(shareText) else null
+    val sharePct = if (shareChf) null else shareText.trim().toIntOrNull()
+    val sharing = shared && kind == BookingKind.EXPENSE
+    val ownShare = if (sharing && amount != null) ch.privat.budget.util.Share.own(amount, sharePct, shareRappen) else null
+    val shareOk = !sharing || amount == null || ownShare != null
+    // Geteilte Ausgaben, die noch offen sind (beim Bearbeiten zählt die eigene Zuordnung wieder als offen)
+    val openShared = remember(state.entries, ownLinks) {
+        state.entries.filter { it.type == EntryType.EXPENSE && it.own != null }
+            .map { it to it.openRefund + (ownLinks[it.id] ?: 0) }.filter { it.second > 0 }
+    }
+    val refunding = kind == BookingKind.INCOME && (categories + state.allCategories).any { it.id == categoryId && it.isRefund }
+    val linkedOpen = openShared.filter { it.first.id in refundFor }.sumOf { it.second }
+    val restOpen = if (amount != null && refundFor.isNotEmpty()) linkedOpen - amount else 0
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
     val isTransfer = kind == EntryType.TRANSFER
@@ -196,7 +249,7 @@ fun EditBookingScreen(
     val tooMuch = isBtc && sale && sats != null && sats > available
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
-    val visibleCategories = remember(categories, kind, state.entries) {
+    val visibleCategories = remember(categories, kind, state.entries, presetCategory) {
         val ofKind = categories.filter { it.kind == kind }
         val recentIds = state.entries.asSequence()
             .filter { it.type == kind && it.categoryId != null }
@@ -206,7 +259,7 @@ fun EditBookingScreen(
             .take(4)
             .toList()
         val recent = recentIds.mapNotNull { id -> ofKind.firstOrNull { it.id == id } }
-        recent + ofKind.filter { it !in recent }
+        (listOfNotNull(ofKind.firstOrNull { it.id == presetCategory }) + recent + ofKind).distinct()
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -259,7 +312,7 @@ fun EditBookingScreen(
             }
 
             // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt
-            if (isNew && plain && favorites.isNotEmpty()) {
+            if (isNew && plain && !receiving && favorites.isNotEmpty()) {
                 Text("Favoriten", style = MaterialTheme.typography.titleSmall)
                 // Eine waagrechte Zeile (Audit 2, E1): viele Favoriten schieben das Formular nicht nach unten
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -384,6 +437,83 @@ fun EditBookingScreen(
                 if (categoryError) Text("Bitte eine Kategorie wählen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
 
+            // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF
+            if (kind == BookingKind.EXPENSE) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .toggleable(shared, role = androidx.compose.ui.semantics.Role.Switch) { feedback.toggle(it); shared = it },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text("Kosten teilen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = shared, onCheckedChange = null)
+                }
+                if (shared) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = shareText,
+                            onValueChange = { v -> shareText = if (shareChf) v.filter { c -> c.isDigit() || c in ".,'" }.take(12) else v.filter { c -> c.isDigit() }.take(2) },
+                            label = { Text("Mein Anteil", softWrap = false) },
+                            suffix = { Text(if (shareChf) "CHF" else "%") },
+                            singleLine = true, modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = if (shareChf) KeyboardType.Decimal else KeyboardType.Number),
+                            isError = !shareOk,
+                        )
+                        FilterChip(selected = !shareChf, onClick = { if (shareChf) { shareChf = false; shareText = "50" } }, label = { Text("%") })
+                        FilterChip(selected = shareChf, onClick = { if (!shareChf) { shareChf = true; shareText = ownShare?.let { Money.format(it, withCurrency = false) } ?: "" } }, label = { Text("CHF") })
+                    }
+                    if (amount != null && ownShare != null) Column {
+                        ShareLine("Mein Anteil", ownShare)
+                        ShareLine("Rückzahlung", amount - ownShare)
+                    } else if (!shareOk) Text("Anteil muss kleiner als der Betrag sein", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+
+            // Rückerstattung: offene Rückzahlungen abhaken oder eine Kategorie entlasten
+            if (kind == BookingKind.INCOME && (refunding || refundFor.isNotEmpty())) {
+                if (openShared.isNotEmpty()) {
+                    Text("Rückzahlung für", style = MaterialTheme.typography.titleSmall)
+                    Column {
+                        openShared.forEach { (e, open) ->
+                            RefundRow(e, open, e.id in refundFor) { on ->
+                                feedback.tick()
+                                refundFor = if (on) refundFor + e.id else refundFor.filter { it != e.id }.toLongArray()
+                            }
+                        }
+                    }
+                }
+                if (restOpen > 0) {
+                    Column {
+                        Text("Es fehlen " + Money.format(restOpen), style = MaterialTheme.typography.titleSmall)
+                        listOf(false to "Bleibt offen", true to "Rest übernehme ich").forEach { (v, label) ->
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(absorbRest == v, role = androidx.compose.ui.semantics.Role.RadioButton) { feedback.tick(); absorbRest = v },
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                androidx.compose.material3.RadioButton(selected = absorbRest == v, onClick = null)
+                                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                            }
+                        }
+                    }
+                }
+                // Ohne geteilte Ausgabe (z. B. Rücksendung): das Budget der gewählten Kategorie wird wieder frei
+                if (refunding && refundFor.isEmpty()) {
+                    val target = state.allCategories.firstOrNull { it.id == refundCategoryId }
+                    var pickTarget by remember { mutableStateOf(false) }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { pickTarget = !pickTarget },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text("Entlastet Kategorie", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text(target?.name ?: "Keine", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    }
+                    if (pickTarget) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        categories.filter { it.kind == BookingKind.EXPENSE }.forEach { c ->
+                            CategoryChip(c, refundCategoryId == c.id) { refundCategoryId = if (refundCategoryId == c.id) null else c.id; pickTarget = false }
+                        }
+                    }
+                }
+            }
+
             // Datum: meist heute, oft gestern, sonst Kalender
             val todayEpoch = LocalDate.now().toEpochDay()
             val otherDate = dateEpoch != todayEpoch && dateEpoch != todayEpoch - 1
@@ -462,9 +592,9 @@ fun EditBookingScreen(
             }
             Spacer(Modifier.height(8.dp))
         }
-        Button(
-            onClick = {
-                if (saving) return@Button
+        // «Speichern und nächste» (Yannic 23.12.2026): mehrere Belege nacheinander, Art und Datum bleiben
+        val save: (Boolean) -> Unit = save@{ next ->
+                if (saving) return@save
                 triedSave = true
                 if (isTransfer) {
                     if (amount != null) {
@@ -481,19 +611,37 @@ fun EditBookingScreen(
                         if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                         onClose()
                     } else feedback.reject()
-                } else if (amount != null && categoryOk) {
+                } else if (amount != null && categoryOk && shareOk) {
                     saving = true
                     feedback.confirm()
-                    vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note)
+                    vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note,
+                        sharePct = if (ownShare != null) sharePct else null, shareAmount = if (ownShare != null) shareRappen else null,
+                        refundCategoryId = if (refunding && refundFor.isEmpty()) refundCategoryId else null,
+                        refundFor = if (kind == BookingKind.INCOME) refundFor.toSet() else emptySet(),
+                        absorbRest = absorbRest && restOpen > 0,
+                    )
                     fromDue?.let {
                         if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
                         vm.handleDue(it, book = false)
                     }
-                    onClose()
+                    if (next) {
+                        fromDue = null
+                        amountText = ""; note = ""; categoryId = null
+                        shared = false; shareChf = false; shareText = "50"
+                        triedSave = false; saving = false
+                        base = values()
+                        amountFocus.requestFocus()
+                    } else onClose()
                 } else feedback.reject()
-            },
-            modifier = Modifier.fillMaxWidth().padding(20.dp).height(52.dp),
+        }
+        Button(
+            onClick = { save(false) },
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (isNew && plain) 0.dp else 20.dp).height(52.dp),
         ) { Text("Speichern") }
+        if (isNew && plain) TextButton(
+            onClick = { save(true) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp).height(48.dp),
+        ) { Text("Speichern und nächste") }
     }
 
     if (showDate) {
@@ -524,6 +672,14 @@ fun EditBookingScreen(
             confirmButton = { TextButton(onClick = { vm.deleteFavorite(f.id); removeFavorite = null }) { Text("Entfernen") } },
             dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text("Abbrechen") } },
         )
+    }
+}
+
+@Composable
+private fun ShareLine(label: String, amount: Long) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(Money.format(amount), style = MaterialTheme.typography.bodyMedium, softWrap = false)
     }
 }
 

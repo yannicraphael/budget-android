@@ -78,10 +78,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (p
 internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
     val p = yearPlanOf(state, plan) ?: return null
     val m = state.currentPeriod
-    val bookings = state.entries.map {
-        YearPlan.Booking(it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
-            id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
-    }
+    val bookings = ch.privat.budget.ui.yearBookings(state.entries)
     return YearPlan.rest(p, m, state.pay.start(m), state.pay.end(m), LocalDate.now(), bookings)
 }
 
@@ -102,14 +99,7 @@ fun YearScreen(
     // Monate von Lohn zu Lohn, wie unter Sparen (Yannics Wunsch)
     val pay = state.pay
     var open by rememberSaveable { mutableStateOf<String?>(state.currentPeriod.toString()) }
-    val bookings = remember(state.entries) {
-        state.entries.map {
-            YearPlan.Booking(
-                it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
-                id = it.id, categoryId = it.categoryId, label = it.title, note = it.note,
-            )
-        }
-    }
+    val bookings = remember(state.entries) { ch.privat.budget.ui.yearBookings(state.entries) }
     val p = yearPlanOf(state, plan)
     val months = remember(year, bookings, p, pay) { YearPlan.compute(year, today, bookings, p, pay) }
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus denselben Zahlen wie die Tabelle

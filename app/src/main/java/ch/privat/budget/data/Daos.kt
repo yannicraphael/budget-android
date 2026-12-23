@@ -93,7 +93,8 @@ interface CategoryDao {
 interface BookingDao {
     @Query(
         """
-        SELECT b.id, b.accountId, b.categoryId, b.kind, b.amount, b.date, b.note, c.name AS categoryName
+        SELECT b.id, b.accountId, b.categoryId, b.kind, b.amount, b.date, b.note, c.name AS categoryName,
+            b.sharePct, b.shareAmount, b.refundCategoryId, COALESCE(c.isRefund, 0) AS categoryRefund
         FROM bookings b LEFT JOIN categories c ON c.id = b.categoryId
         ORDER BY b.date DESC, b.id DESC
         """
@@ -120,6 +121,27 @@ interface BookingDao {
 
     @Query("DELETE FROM bookings WHERE id = :id")
     suspend fun delete(id: Long)
+}
+
+@Dao
+interface RepaymentDao {
+    @Query("SELECT * FROM repayments ORDER BY id")
+    fun observeAll(): Flow<List<Repayment>>
+
+    @Query("SELECT * FROM repayments ORDER BY id")
+    suspend fun all(): List<Repayment>
+
+    @Insert
+    suspend fun insertAll(items: List<Repayment>)
+
+    @Query("DELETE FROM repayments WHERE refundBookingId = :id")
+    suspend fun deleteForRefund(id: Long)
+
+    @Query("DELETE FROM repayments WHERE expenseBookingId = :id")
+    suspend fun deleteForExpense(id: Long)
+
+    @Query("DELETE FROM repayments")
+    suspend fun deleteAll()
 }
 
 @Dao

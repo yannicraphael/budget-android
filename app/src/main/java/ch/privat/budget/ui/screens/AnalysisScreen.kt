@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.CategoryIcons
-import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.PlanState
 import ch.privat.budget.ui.UiState
+import ch.privat.budget.ui.spentByCategory
 import ch.privat.budget.ui.money
 import ch.privat.budget.util.Dates
 import java.time.YearMonth
@@ -45,13 +45,13 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
     var pickMonth by remember { mutableStateOf(false) }
     if (pickMonth) MonthPickerSheet(first, last, month, onPick = { monthText = it.toString() }) { pickMonth = false }
 
-    val expenses = state.entries.filter { it.type == EntryType.EXPENSE && pay.of(it.date) == month }
+    val expenses = state.entries.filter { pay.of(it.date) == month }.spentByCategory()
     val cats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
-    val byCategory = expenses.groupBy { it.categoryId }.map { (id, l) ->
+    val byCategory = expenses.map { (id, sum) ->
         val cat = cats.firstOrNull { it.id == id }
         val name = cat?.name ?: "Ohne Kategorie"
-        CategorySum(id, name, CategoryIcons.forCategory(name, cat?.icon).vector, l.sumOf { it.amount })
-    }
+        CategorySum(id, name, CategoryIcons.forCategory(name, cat?.icon).vector, sum)
+    }.filter { it.amount > 0 }
     // Was über die Fixkosten der Kategorie hinausgeht und kein Budget hat
     val fixedByCat = paidFixedByCategory(fixedItemsOf(state, plan, month))
     val unbudgeted = byCategory

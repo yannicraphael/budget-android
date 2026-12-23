@@ -23,6 +23,8 @@ import ch.privat.budget.data.FixedCost
 import ch.privat.budget.data.Setting
 import ch.privat.budget.data.SettingKeys
 import ch.privat.budget.util.Projection
+import ch.privat.budget.util.Share
+import androidx.room.withTransaction
 import ch.privat.budget.util.YearPlan
 import ch.privat.budget.util.Recurring
 import java.time.DayOfWeek
@@ -60,23 +62,61 @@ data class Entry(
     val sale: Boolean = false,
     /** Übertrag vom Sparkonto aufs Lohnkonto (kommt aufs Lohnkonto) */
     val incoming: Boolean = false,
+    /** Geteilte Ausgabe (DB-Version 16): Mein Anteil in Rappen, null = nicht geteilt */
+    val own: Long? = null,
+    /** Ausgabe: zugeordnete Rückzahlungen (auch vorerfasste) und davon bis heute eingegangen */
+    val repaid: Long = 0,
+    val received: Long = 0,
+    /** Einnahme: Teil, der geteilte Ausgaben zurückzahlt (weder Einnahme noch weniger Ausgaben, der fremde Anteil hat nie gezählt) */
+    val linked: Long = 0,
+    /** Einnahme in einer Kategorie mit dem Schalter «Zählt als Rückerstattung» (B52): mindert die Ausgaben statt die Einnahmen zu erhöhen */
+    val isRefund: Boolean = false,
+    /** Rückerstattung: Ausgabenkategorie, die sie entlastet */
+    val refundCategoryId: Long? = null,
 ) {
     val signed: Long get() = if (type == EntryType.INCOME || sale || incoming) amount else -amount
     val isTransfer: Boolean get() = type == EntryType.TRANSFER
     /** Bitcoin-Menge mit Vorzeichen (Kauf +, Verkauf -) */
     val signedSats: Long get() = if (sale) -sats else sats
     val isBtcBuy: Boolean get() = type == EntryType.BTC && !sale
-    /** B52: Rückerstattung (Einnahme in einer Kategorie «Rückerstattung…» oder «Anteil…») mindert die Ausgaben statt die Einnahmen zu erhöhen */
-    val isRefund: Boolean get() = type == EntryType.INCOME && ch.privat.budget.util.Refund.isRefundCategory(title)
-    /** Einnahme fürs Sparen (ohne Rückerstattungen) */
-    val savingsIncome: Long get() = if (type == EntryType.INCOME && !isRefund) amount else 0
-    /** Ausgabe fürs Sparen (Rückerstattungen negativ) */
-    val savingsExpense: Long get() = when { type == EntryType.EXPENSE -> amount; isRefund -> -amount; else -> 0 }
+    /** Einnahme fürs Sparen (ohne Rückerstattungen und Rückzahlungen) */
+    val savingsIncome: Long get() = if (type == EntryType.INCOME && !isRefund) amount - linked else 0
+    /** Ausgabe fürs Sparen: bei geteilten Zahlungen nur der eigene Anteil (Rückerstattungen negativ) */
+    val savingsExpense: Long get() = when {
+        type == EntryType.EXPENSE -> ch.privat.budget.util.Share.cost(amount, own, repaid)
+        isRefund -> -(amount - linked)
+        else -> 0
+    }
+    /** Noch nicht zurückbezahlt (vorerfasste Rückzahlungen gelten als zugeordnet) */
+    val openRefund: Long get() = ch.privat.budget.util.Share.open(amount, own, repaid)
+    /** Zählt in einer Ausgabenkategorie: Ausgaben, dazu Rückerstattungen, die eine Kategorie entlasten */
+    val inExpenseCategory: Boolean get() = type == EntryType.EXPENSE || (isRefund && refundCategoryId != null)
+    val expenseCategoryId: Long? get() = if (isRefund) refundCategoryId else categoryId
+
+    internal val forFixed: ch.privat.budget.util.FixedMonth.Booking
+        get() = ch.privat.budget.util.FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (own != null) savingsExpense else null)
 }
+
+/** Ausgaben pro Kategorie (eigener Anteil, Rückerstattungen mit Kategorie abgezogen) */
+internal fun List<Entry>.spentByCategory(): Map<Long?, Long> =
+    filter { it.inExpenseCategory }.groupBy { it.expenseCategoryId }.mapValues { (_, l) -> l.sumOf { it.savingsExpense } }
+
+/** Buchungen für Jahresübersicht, Prognose und Projektion */
+internal fun yearBookings(entries: List<Entry>): List<YearPlan.Booking> = entries.map {
+    YearPlan.Booking(
+        it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
+        id = it.id, categoryId = if (it.isRefund) it.refundCategoryId ?: it.categoryId else it.categoryId, label = it.title, note = it.note,
+        counted = when (it.type) { EntryType.INCOME -> if (it.isRefund) it.savingsExpense else it.savingsIncome; EntryType.EXPENSE -> it.savingsExpense; else -> it.amount },
+        openRefund = if (it.own != null) ch.privat.budget.util.Share.open(it.amount, it.own, it.received) else null,
+    )
+}
+
+/** Betrag für einen Anlass: eigener Anteil als Ausgabe, Rückerstattungen als Einnahme; zugeordnete Rückzahlungen zählen nicht nochmals */
+internal val Entry.occasionAmount: Long get() = if (type == EntryType.INCOME) amount - linked else if (type == EntryType.EXPENSE) -savingsExpense else signed
 
 /** Buchungen für den Abgleich mit Anlässen (E5) */
 internal fun occasionItems(entries: List<Entry>): List<ch.privat.budget.util.Occasions.Item> =
-    entries.map { ch.privat.budget.util.Occasions.Item(LocalDate.ofEpochDay(it.date), it.signed, it.note, btc = it.type == EntryType.BTC) }
+    entries.map { ch.privat.budget.util.Occasions.Item(LocalDate.ofEpochDay(it.date), it.occasionAmount, it.note, btc = it.type == EntryType.BTC) }
 
 data class MonthSummary(val income: Long = 0, val expenses: Long = 0, val btc: Long = 0) {
     val saved: Long get() = income - expenses
@@ -162,6 +202,9 @@ data class DueItem(
     val goalId: Long? = null,
     /** B33: Lohnmonat, auf den sich der Vorschlag bezieht */
     val goalPeriod: YearMonth? = null,
+    /** Geteilte Fixkost: Mein Anteil für die Buchung */
+    val sharePct: Int? = null,
+    val shareAmount: Long? = null,
 ) {
     val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
 }
@@ -257,7 +300,7 @@ internal fun upcomingNotPlanned(
         l.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }.forEach { skip += it.id }
         val exp = l.filter { it.type == EntryType.EXPENSE }
         ch.privat.budget.util.FixedMonth.items(
-            fixed, m, exp.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) }, today,
+            fixed, m, exp.map { it.forFixed }, today,
         ).filter { it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }.forEach { item ->
             // Die Buchung, die FixedMonth der Fixkost zugeordnet hat (gleiches Datum, Betrag ±10 %)
             exp.firstOrNull { it.id !in skip && LocalDate.ofEpochDay(it.date) == item.date &&
@@ -271,9 +314,12 @@ internal fun upcomingNotPlanned(
         .groupBy { (m, e) -> e.categoryId!! to (if (e.categoryId in yearly) "${m.year}" else "$m") }
         .entries.sumOf { (k, l) ->
             val months = if (k.first !in yearly) 1 else if (l.first().first.year == now.year) 12 - now.monthValue else 12
-            minOf(budgets.getValue(k.first) * months, l.sumOf { it.second.amount })
+            minOf(budgets.getValue(k.first) * months, l.sumOf { it.second.savingsExpense })
         }
-    return future.filter { it.id !in skip }.sumOf { it.signed } + covered + btc
+    // Laufender Monat: voller Betrag, die offene Rückzahlung kommt mit dem Rest des Monats (YearPlan.Rest); später nur der eigene Anteil
+    return future.filter { it.id !in skip }.sumOf {
+        if (it.type == EntryType.EXPENSE && YearMonth.from(LocalDate.ofEpochDay(it.date)) <= now) it.signed else it.savingsIncome - it.savingsExpense
+    } + covered + btc
 }
 
 /**
@@ -308,9 +354,9 @@ internal fun doubledBudgets(st: UiState, fixed: List<FixedCost>): List<Category>
             val to = st.pay.end(m)
             val l = st.entries.filter { it.type == EntryType.EXPENSE && it.categoryId == c.id && it.date in from.toEpochDay()..to.toEpochDay() }
             val paid = ch.privat.budget.util.FixedMonth.items(
-                own, m, from, to, l.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) }, today,
-            ).filter { it.done }.sumOf { it.amount }
-            (l.sumOf { it.amount } - paid) * 10 <= c.budgetPerMonth
+                own, m, from, to, l.map { it.forFixed }, today,
+            ).filter { it.done }.sumOf { it.counted }
+            (l.sumOf { it.savingsExpense } - paid) * 10 <= c.budgetPerMonth
         }
     }
 }
@@ -322,10 +368,29 @@ internal fun yearBudgetMap(categories: List<Category>, fixed: List<FixedCost>): 
 
 /** Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie. */
 /** Buchungen und Bitcoin-Einträge des Lohnkontos als eine Liste, neueste zuerst (auch für die Erinnerungen im Hintergrund) */
-internal fun buildEntries(own: List<ch.privat.budget.data.BookingWithCategory>, ownBtc: List<ch.privat.budget.data.BtcPurchase>): List<Entry> = (
-    own.map { Entry(it.id, it.kind, it.amount, it.date, it.categoryName ?: if (it.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe", it.note, categoryId = it.categoryId) } +
-        ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
-    ).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+internal fun buildEntries(
+    own: List<ch.privat.budget.data.BookingWithCategory>, ownBtc: List<ch.privat.budget.data.BtcPurchase>,
+    repayments: List<ch.privat.budget.data.Repayment> = emptyList(), today: LocalDate = LocalDate.now(),
+): List<Entry> {
+    val byExpense = repayments.groupBy { it.expenseBookingId }
+    val byRefund = repayments.groupBy { it.refundBookingId }
+    val dates = own.associate { it.id to it.date }
+    val bookings = own.map { b ->
+        val expense = b.kind == BookingKind.EXPENSE
+        val back = if (expense) byExpense[b.id].orEmpty() else emptyList()
+        Entry(
+            b.id, b.kind, b.amount, b.date, b.categoryName ?: if (expense) "Ausgabe" else "Einnahme", b.note, categoryId = b.categoryId,
+            own = if (expense) ch.privat.budget.util.Share.own(b.amount, b.sharePct, b.shareAmount) else null,
+            repaid = back.sumOf { it.amount },
+            received = back.filter { (dates[it.refundBookingId] ?: 0) <= today.toEpochDay() }.sumOf { it.amount },
+            linked = if (expense) 0 else byRefund[b.id].orEmpty().sumOf { it.amount }.coerceAtMost(b.amount),
+            isRefund = !expense && b.categoryRefund,
+            refundCategoryId = if (!expense && b.categoryRefund) b.refundCategoryId else null,
+        )
+    }
+    val btc = ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
+    return (bookings + btc).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+}
 
 internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
     val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
@@ -334,6 +399,12 @@ internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Ca
         ?: income.firstOrNull { it.name.contains("lohn", ignoreCase = true) && !it.name.startsWith("Bonus") }?.id
         ?: income.firstOrNull()?.id
 }
+
+/** Vierter bis siebter Teil des App-Zustands (Kurs, Einstellungen, Überträge, Rückzahlungen) */
+private data class StateExtras(
+    val price: PriceState, val settings: Map<String, String>,
+    val transfers: List<ch.privat.budget.data.Transfer>, val repayments: List<ch.privat.budget.data.Repayment>,
+)
 
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val application = app as BudgetApplication
@@ -351,9 +422,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         db.bookings().observeAll(),
         db.categories().observeAllIncludingHidden(),
         db.btc().observeAll(),
-        combine(priceState, db.settings().observeAll(), db.transfers().observeAll()) { p, s, t -> Triple(p, s.associate { it.key to it.value }, t) },
-    ) { accounts, bookings, rawCategories, btc, priceAndSettings ->
-        val (price, settingsMap, rawTransfers) = priceAndSettings
+        combine(priceState, db.settings().observeAll(), db.transfers().observeAll(), db.repayments().observeAll()) { p, s, t, r -> StateExtras(p, s.associate { it.key to it.value }, t, r) },
+    ) { accounts, bookings, rawCategories, btc, extras ->
+        val (price, settingsMap, rawTransfers, repayments) = extras
         // Kategorien immer alphabetisch (Yannics Wunsch), Umlaute richtig einsortiert
         val collator = java.text.Collator.getInstance(java.util.Locale.GERMAN)
         val categories = rawCategories.sortedWith(
@@ -363,7 +434,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val savings = accounts.firstOrNull { it.type == AccountType.SAVINGS && it.id != account?.id }
         val own = bookings.filter { it.accountId == account?.id }
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
-        val entries = buildEntries(own, ownBtc)
+        val entries = buildEntries(own, ownBtc, repayments)
         val todayEpoch = LocalDate.now().toEpochDay()
         val pos = Btc.position(btc.map { Btc.Move(it.date, it.id, it.sats, it.chfAmount, it.isSale) })
         // Lohnmonat: vom gebuchten Lohn bis zum Tag vor dem nächsten Lohn
@@ -450,10 +521,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val today = LocalDate.now()
         // Übrige Ausgaben (Yannic): kein Durchschnitt und keine Hochrechnung, das verfälscht (z. B. Weihnachten).
         // Es zählt der eigene Betrag (Reserve), sonst die Summe der Budgets.
-        val yBookings = st.entries.map {
-            YearPlan.Booking(it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, btc = it.type == EntryType.BTC, sale = it.sale,
-                id = it.id, categoryId = it.categoryId, label = it.title, note = it.note)
-        }
+        val yBookings = yearBookings(st.entries)
         val avg: Long? = null
         // Budgetplan (18.12.2026): ein Budget in einer Kategorie mit Fixkosten gilt für das, was darüber hinausgeht, zählt also ganz
         val budgetMap = budgetMap(st.categories, fixed)
@@ -727,6 +795,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     Booking(
                         accountId = accountId, categoryId = item.categoryId, kind = item.type, amount = item.amount,
                         date = item.date.toEpochDay(), note = if (item.kind == DueKind.FIXED) item.title else "",
+                        // Geteilte Fixkost: die Buchung übernimmt den Anteil, die Rückzahlung erscheint als offen
+                        sharePct = item.sharePct, shareAmount = item.shareAmount,
                     )
                 )
             }
@@ -1049,6 +1119,29 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.accounts().setOpeningBalance(acc.id, rappen) }
     }
 
+    /**
+     * Unterschied beim Abgleichen als Buchung von heute (positiv = Einnahme), Kategorie «Diverses». [savings]: Unterschied auf dem Sparkonto
+     * (z. B. Zinsen): dieselbe Buchung plus Übertrag, das Lohnkonto bleibt gleich.
+     */
+    fun bookDifference(diff: Long, savings: Boolean = false) {
+        if (diff == 0L) return
+        viewModelScope.launch {
+            val accountId = accountId() ?: return@launch
+            val kind = if (diff > 0) BookingKind.INCOME else BookingKind.EXPENSE
+            val amount = kotlin.math.abs(diff)
+            val cats = db.categories().all().filter { it.kind == kind && !it.isRefund }
+            val category = cats.firstOrNull { it.name == "Diverses" } ?: cats.firstOrNull { !it.archived }
+            val today = LocalDate.now()
+            val note = if (savings) "Abgleich Sparkonto" else "Abgleich"
+            val transfer = if (savings) insertTransfer(toSavings = diff > 0, amount = amount, date = today, note = note) ?: return@launch else null
+            val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
+            _snack.value = Snack(ch.privat.budget.util.Money.format(amount) + if (diff > 0) " als Einnahme gebucht" else " als Ausgabe gebucht", undo = {
+                db.bookings().delete(id)
+                transfer?.let { db.transfers().delete(it) }
+            })
+        }
+    }
+
     // ---------- Sparkonto (Yannic 19.12.2026) ----------
 
     /**
@@ -1124,22 +1217,63 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun accountId(): Long? = state.value.account?.id ?: db.accounts().first()?.id
 
-    fun saveBooking(id: Long?, kind: String, amount: Long, date: LocalDate, categoryId: Long?, note: String) {
+    /**
+     * [sharePct]/[shareAmount]: Mein Anteil an einer geteilten Ausgabe. [refundFor]: geteilte Ausgaben, die diese Einnahme zurückzahlt
+     * (älteste zuerst gefüllt). [absorbRest]: kommt weniger zurück als offen, übernimmt Yannic den Rest (z. B. verrechnet).
+     */
+    fun saveBooking(
+        id: Long?, kind: String, amount: Long, date: LocalDate, categoryId: Long?, note: String,
+        sharePct: Int? = null, shareAmount: Long? = null, refundCategoryId: Long? = null,
+        refundFor: Set<Long> = emptySet(), absorbRest: Boolean = false,
+    ) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
-            if (kind == BookingKind.EXPENSE) budgetHint(categoryId, date, amount, id)
-            if (id == null) {
-                db.bookings().insert(
-                    Booking(accountId = accountId, categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim())
-                )
-            } else {
-                val old = db.bookings().get(id) ?: return@launch
-                db.bookings().update(
-                    old.copy(categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim())
-                )
+            val expense = kind == BookingKind.EXPENSE
+            if (expense) {
+                val repaid = state.value.entries.firstOrNull { it.type == EntryType.EXPENSE && it.id == id }?.repaid ?: 0
+                budgetHint(categoryId, date, Share.cost(amount, Share.own(amount, sharePct, shareAmount), repaid), id)
             }
+            var absorbed = emptyList<Booking>()
+            db.withTransaction {
+                val old = if (id == null) null else db.bookings().get(id) ?: return@withTransaction
+                val b = (old ?: Booking(accountId = accountId, categoryId = null, kind = kind, amount = amount, date = 0)).copy(
+                    categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim(),
+                    sharePct = if (expense && shareAmount == null) sharePct else null, shareAmount = if (expense) shareAmount else null,
+                    refundCategoryId = if (expense) null else refundCategoryId,
+                )
+                val bookingId = if (old == null) db.bookings().insert(b) else { db.bookings().update(b); old.id }
+                db.repayments().deleteForRefund(bookingId)
+                if (!expense) {
+                    db.repayments().deleteForExpense(bookingId)
+                    absorbed = linkRepayments(bookingId, amount, refundFor, absorbRest)
+                }
+            }
+            if (absorbed.isNotEmpty()) _snack.value = Snack("Rest übernommen, Rückzahlung erledigt", undo = { absorbed.forEach { db.bookings().update(it) } })
         }
     }
+
+    /** Verteilt eine Rückzahlung auf die gewählten Ausgaben. Gibt die Ausgaben (vorheriger Stand) zurück, deren Rest übernommen wurde. */
+    private suspend fun linkRepayments(refundId: Long, amount: Long, refundFor: Set<Long>, absorbRest: Boolean): List<Booking> {
+        if (refundFor.isEmpty()) return emptyList()
+        val repaid = db.repayments().all().groupBy { it.expenseBookingId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        val expenses = db.bookings().all().filter { it.id in refundFor && it.kind == BookingKind.EXPENSE }.sortedWith(compareBy({ it.date }, { it.id }))
+        fun open(b: Booking) = Share.open(b.amount, Share.own(b.amount, b.sharePct, b.shareAmount), repaid[b.id] ?: 0)
+        val parts = Share.allocate(amount, expenses.map { it.id to open(it) })
+        db.repayments().insertAll(parts.map { (e, a) -> ch.privat.budget.data.Repayment(refundBookingId = refundId, expenseBookingId = e, amount = a) })
+        if (!absorbRest) return emptyList()
+        val got = parts.toMap()
+        // Mein Anteil wächst um den Rest: Ausgabe und Kontostand passen wieder zusammen
+        return expenses.filter { open(it) > (got[it.id] ?: 0) }.onEach {
+            db.bookings().update(it.copy(sharePct = null, shareAmount = it.amount - (repaid[it.id] ?: 0) - (got[it.id] ?: 0)))
+        }
+    }
+
+    /** Ausgaben, die eine Einnahme zurückzahlt */
+    suspend fun repaymentsOf(refundId: Long): Map<Long, Long> =
+        db.repayments().all().filter { it.refundBookingId == refundId }.groupBy { it.expenseBookingId }.mapValues { (_, l) -> l.sumOf { it.amount } }
+
+    /** Vorauswahl für «Erhalten» unter Offene Rückzahlungen */
+    var prefillRefund: Set<Long>? = null
 
     /** Kopie einer Buchung mit dem heutigen Datum (wiederkehrende Einkäufe), mit «Rückgängig» */
     fun duplicateBooking(id: Long) {
@@ -1154,8 +1288,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteBooking(id: Long) {
         viewModelScope.launch {
             val old = db.bookings().get(id) ?: return@launch
+            // Zugeordnete Rückzahlungen verschwinden mit der Buchung und kommen mit «Rückgängig» wieder
+            val links = db.repayments().all().filter { it.refundBookingId == id || it.expenseBookingId == id }
             db.bookings().delete(id)
-            _snack.value = Snack("Buchung gelöscht", undo = { db.bookings().insert(old) })
+            _snack.value = Snack("Buchung gelöscht", undo = {
+                db.bookings().insert(old)
+                val ids = db.bookings().all().map { it.id }.toSet()
+                db.repayments().insertAll(links.filter { it.refundBookingId in ids && it.expenseBookingId in ids })
+            })
         }
     }
 
@@ -1179,9 +1319,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val m = st.pay.of(date)
         // Jahresbudget: alles im Kalenderjahr der Buchung
         val spent = st.entries.filter {
-            it.type == EntryType.EXPENSE && it.categoryId == cat.id && it.id != replacingId &&
+            it.inExpenseCategory && it.expenseCategoryId == cat.id && it.id != replacingId &&
                 (if (cat.budgetYearly) LocalDate.ofEpochDay(it.date).year == date.year else st.pay.of(it.date) == m)
-        }.sumOf { it.amount } + amount
+        }.sumOf { it.savingsExpense } + amount
         // Bezahlte Fixkosten in der Kategorie zählen nicht zum Budget (Budgetplan): nur bei Monatsbudgets
         val fixedPaid = if (cat.budgetYearly) 0L else fixedPaidInPeriod(st, plan.value.fixedCosts, m, LocalDate.now(), replacingId)[cat.id] ?: 0L
         val used = (spent - fixedPaid).coerceAtLeast(0)
@@ -1203,7 +1343,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val items = ch.privat.budget.util.FixedMonth.items(
             fixed, m, from, to,
             st.entries.filter { it.type == EntryType.EXPENSE && it.id != skipId && it.date in from.toEpochDay()..to.toEpochDay() }
-                .map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+                .map { it.forFixed },
             now,
         )
         return YearPlan.fixedPaidByCategory(items, now)
@@ -1238,17 +1378,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Kategorien und Budgets ----------
 
-    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false, icon: String? = null) {
+    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false, icon: String? = null, refund: Boolean = false) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty()) return@launch
             val b = if (kind == BookingKind.EXPENSE) budget?.takeIf { it > 0 } else null
             val y = b != null && yearly
             if (id == null) {
-                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y, icon = icon))
+                db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y, icon = icon, isRefund = refund && kind == BookingKind.INCOME))
             } else {
                 val old = db.categories().get(id) ?: return@launch
-                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y, icon = icon ?: old.icon))
+                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y, icon = icon ?: old.icon, isRefund = refund && old.kind == BookingKind.INCOME))
             }
         }
     }
@@ -1445,8 +1585,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val perMonth = months.map { m ->
             val from = st.pay.start(m).toEpochDay()
             val to = st.pay.end(m).toEpochDay()
-            val spent = st.entries.filter { it.type == EntryType.EXPENSE && it.categoryId != null && it.date in from..to }
-                .groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.amount } }
+            val spent = st.entries.filter { it.date in from..to }.spentByCategory()
+                .mapNotNull { (c, v) -> c?.let { it to v } }.toMap()
             val paid = fixedPaidInPeriod(st, fixed, m, now)
             spent.mapValues { (c, v) -> ch.privat.budget.util.BudgetPlan.beyondFixed(v, paid[c] ?: 0) }
         }
@@ -1475,6 +1615,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
      * Eine Überweisung für mehrere Fixkosten zusammen reicht: verglichen wird die Summe aller Rückerstattungen im Lohnmonat.
      */
     private fun refundDue(st: UiState, fixed: List<FixedCost>, now: LocalDate): Long {
+        // Mitgezählt werden nur Fixkosten (Yannic 23.12.2026): Rückzahlungen für einzelne Zahlungen erst, wenn das Geld da ist
         if (fixed.none { it.shared }) return 0
         val period = st.pay.of(now.toEpochDay())
         val from = st.pay.start(period)
@@ -1482,12 +1623,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val inPeriod = st.entries.filter { it.date in from.toEpochDay()..now.toEpochDay() }
         val items = ch.privat.budget.util.FixedMonth.items(
             fixed, period, from, to,
-            inPeriod.filter { it.type == EntryType.EXPENSE }.map { ch.privat.budget.util.FixedMonth.Booking(it.id, LocalDate.ofEpochDay(it.date), it.amount, it.categoryId, it.note) },
+            inPeriod.filter { it.type == EntryType.EXPENSE }.map { it.forFixed },
             now,
         )
-        val expected = items.filter { it.status == ch.privat.budget.util.FixedMonth.Status.PAID && it.cost.shared }.sumOf { it.amount - it.cost.own(it.amount) }
-        val refunded = inPeriod.filter { it.isRefund }.sumOf { it.amount }
-        return (expected - refunded).coerceAtLeast(0)
+        val paid = items.filter { it.status == ch.privat.budget.util.FixedMonth.Status.PAID }
+        // Buchungen mit eigenem Anteil wissen selbst, was noch offen ist
+        val known = paid.filter { it.own != null }.mapNotNull { it.bookingId }.toSet()
+        val open = inPeriod.filter { it.type == EntryType.EXPENSE && it.id in known }.sumOf { ch.privat.budget.util.Share.open(it.amount, it.own, it.received) }
+        // Frühere Buchungen ohne Anteil: verglichen mit den nicht zugeordneten Rückerstattungen des Lohnmonats
+        val expected = paid.filter { it.cost.shared && it.own == null }.sumOf { it.amount - it.cost.own(it.amount) }
+        val refunded = inPeriod.filter { it.isRefund }.sumOf { it.amount - it.linked }
+        return open + (expected - refunded).coerceAtLeast(0)
     }
 
     // ---------- Monatsrückblick (B26) ----------
@@ -1501,8 +1647,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     val yearReview: StateFlow<ch.privat.budget.util.YearReview.Result?> = combine(state, today, _yearReviewDismissed) { st, now, dismissed ->
         val year = now.year - 1
         if (now.monthValue != 1 || dismissed == year) return@combine null
-        val items = st.entries.map {
-            ch.privat.budget.util.YearReview.Item(it.date, if (it.type == EntryType.BTC) "BTC" else if (it.isRefund) EntryType.EXPENSE else it.type, if (it.type == EntryType.BTC) -it.signed else if (it.isRefund) -it.amount else it.amount, it.title)
+        val names = st.allCategories.associate { it.id to it.name }
+        val items = st.entries.map { e ->
+            when {
+                e.type == EntryType.BTC -> ch.privat.budget.util.YearReview.Item(e.date, "BTC", -e.signed, e.title)
+                e.type == EntryType.INCOME && !e.isRefund -> ch.privat.budget.util.YearReview.Item(e.date, EntryType.INCOME, e.savingsIncome, e.title)
+                else -> ch.privat.budget.util.YearReview.Item(e.date, EntryType.EXPENSE, e.savingsExpense, e.refundCategoryId?.let { names[it] } ?: e.title)
+            }
         }
         ch.privat.budget.util.YearReview.compute(items, year)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -1517,8 +1668,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val prev = cur.minusMonths(1)
         // Rückblick in den ersten 10 Tagen nach dem Lohn. Im Januar zuerst der Jahresrückblick: immer nur eine Rückblick-Karte auf einmal
         if (now.isAfter(st.pay.start(cur).plusDays(9)) || dismissed == prev.toString() || yr != null) return@combine null
-        val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map {
-            ch.privat.budget.util.MonthReview.Item(it.date, it.type == EntryType.INCOME && !it.isRefund, if (it.isRefund) -it.amount else it.amount, it.title)
+        val names = st.allCategories.associate { it.id to it.name }
+        val items = st.entries.filter { it.type == EntryType.INCOME || it.type == EntryType.EXPENSE }.map { e ->
+            val income = e.type == EntryType.INCOME && !e.isRefund
+            ch.privat.budget.util.MonthReview.Item(e.date, income, if (income) e.savingsIncome else e.savingsExpense, e.refundCategoryId?.let { names[it] } ?: e.title)
         }
         ch.privat.budget.util.MonthReview.compute(items, prev) { st.pay.of(it) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

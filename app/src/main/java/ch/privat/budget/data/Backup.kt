@@ -32,11 +32,18 @@ object Backup {
                 .put("monthlyBudget", it.monthlyBudget ?: JSONObject.NULL)
                 .put("budgetYearly", it.budgetYearly)
                 .put("icon", it.icon ?: JSONObject.NULL)
+                .put("isRefund", it.isRefund)
         }))
         root.put("bookings", JSONArray(db.bookings().all().map {
             JSONObject().put("id", it.id).put("accountId", it.accountId).put("categoryId", it.categoryId ?: JSONObject.NULL)
                 .put("kind", it.kind).put("amount", it.amount).put("date", it.date)
                 .put("note", it.note).put("createdAt", it.createdAt)
+                .put("sharePct", it.sharePct ?: JSONObject.NULL).put("shareAmount", it.shareAmount ?: JSONObject.NULL)
+                .put("refundCategoryId", it.refundCategoryId ?: JSONObject.NULL)
+        }))
+        // Ab DB-Version 16: Rückzahlungen zu geteilten Ausgaben
+        root.put("repayments", JSONArray(db.repayments().all().map {
+            JSONObject().put("id", it.id).put("refundBookingId", it.refundBookingId).put("expenseBookingId", it.expenseBookingId).put("amount", it.amount)
         }))
         root.put("btcPurchases", JSONArray(db.btc().all().map {
             JSONObject().put("id", it.id).put("accountId", it.accountId).put("chfAmount", it.chfAmount)
@@ -91,6 +98,9 @@ object Backup {
                 monthlyBudget = if (!it.has("monthlyBudget") || it.isNull("monthlyBudget")) null else it.getLong("monthlyBudget"),
                 budgetYearly = it.optBoolean("budgetYearly", false),
                 icon = if (it.isNull("icon")) null else it.optString("icon").ifEmpty { null },
+                // Ältere Sicherungen: wie bisher am Namen erkannt
+                isRefund = if (it.has("isRefund")) it.optBoolean("isRefund", false)
+                    else it.getString("kind") == BookingKind.INCOME && ch.privat.budget.util.Refund.isRefundCategory(it.getString("name")),
             )
         }
         val accountIds = accounts.map { it.id }.toSet()
@@ -101,8 +111,19 @@ object Backup {
                 categoryId = if (it.isNull("categoryId")) null else it.getLong("categoryId").takeIf { c -> c in categoryIds },
                 kind = it.getString("kind"), amount = it.getLong("amount"), date = it.getLong("date"),
                 note = it.optString("note", ""), createdAt = it.optLong("createdAt", System.currentTimeMillis()),
+                sharePct = if (it.isNull("sharePct")) null else it.getInt("sharePct"),
+                shareAmount = if (it.isNull("shareAmount")) null else it.getLong("shareAmount"),
+                refundCategoryId = if (it.isNull("refundCategoryId")) null else it.getLong("refundCategoryId").takeIf { c -> c in categoryIds },
             )
         }
+        // Ab DB-Version 16 (ältere Sicherungen haben keine Rückzahlungen)
+        val bookingIds = bookings.map { it.id }.toSet()
+        val repayments = root.optJSONArray("repayments").objects().map {
+            Repayment(
+                id = it.getLong("id"), refundBookingId = it.getLong("refundBookingId"), expenseBookingId = it.getLong("expenseBookingId"),
+                amount = it.getLong("amount"),
+            )
+        }.filter { it.refundBookingId in bookingIds && it.expenseBookingId in bookingIds }
         val btc = root.optJSONArray("btcPurchases").objects().map {
             BtcPurchase(
                 id = it.getLong("id"), accountId = it.getLong("accountId"), chfAmount = it.getLong("chfAmount"),
@@ -163,6 +184,7 @@ object Backup {
             db.goals().deleteAll()
             db.fixedCosts().deleteAll()
             db.settings().deleteAll()
+            db.repayments().deleteAll()
             db.bookings().deleteAll()
             db.btc().deleteAll()
             db.categories().deleteAll()
@@ -170,6 +192,7 @@ object Backup {
             db.accounts().insertAll(accounts)
             db.categories().insertAll(categories)
             db.bookings().insertAll(bookings)
+            db.repayments().insertAll(repayments)
             db.btc().insertAll(btc)
             db.btcMonthPrices().deleteAll()
             db.btcMonthPrices().insertAll(monthPrices)

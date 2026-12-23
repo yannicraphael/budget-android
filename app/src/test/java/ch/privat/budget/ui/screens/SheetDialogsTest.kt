@@ -47,7 +47,8 @@ class SheetDialogsTest {
         d("Neue Fixkost") {
             FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _ -> }, {}) },
+        d("Kategorie bearbeiten") { CategoryDialog(cat, "EXPENSE", {}, { _, _, _, _, _ -> }, {}) },
+        d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _ -> }, null) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
         d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _ -> }, {}) },

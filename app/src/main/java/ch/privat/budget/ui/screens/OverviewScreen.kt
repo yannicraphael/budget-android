@@ -96,6 +96,8 @@ fun OverviewScreen(
     expectedSaved: Long? = null,
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
+    onOpenRepayments: () -> Unit = {},
+    onBookDifference: (Long) -> Unit = {},
 ) {
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
@@ -297,6 +299,19 @@ fun OverviewScreen(
                             Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                         }
                     }
+                    // Geteilte Zahlungen: was noch zurückkommt (nicht im Vermögen enthalten)
+                    val openBack = openRepayments(state.entries)
+                    if (openBack.isNotEmpty()) {
+                        RowDivider()
+                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenRepayments).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Rückzahlungen", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                                Text(if (openBack.size == 1) "1 offen" else "${openBack.size} offen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(fmt(openBack.sumOf { it.openRefund }, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                        }
+                    }
                     // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
                     if (state.btcAppRest > 0) {
                         RowDivider()
@@ -330,7 +345,7 @@ fun OverviewScreen(
         }
     }
 
-    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest)
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest, onBook = onBookDifference)
     goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }, onSave = { a -> onSaveGoalDue(d, a) }, toSavings = state.savings != null) }
 
 }

@@ -69,7 +69,7 @@ class MigrationTest {
     @Test
     fun everyOldVersionMigratesToCurrent() {
         val current = schemaDir.listFiles()!!.mapNotNull { it.nameWithoutExtension.toIntOrNull() }.max()
-        for (v in 1 until current) {
+        for (v in 1..current) {
             val name = "leer-$v.db"
             createOld(name, v)
             val db = openCurrent(name)
@@ -132,6 +132,25 @@ class MigrationTest {
         assertEquals(1L, count(db, "SELECT COUNT(*) FROM btc_purchases WHERE isSale = 0"))
         assertEquals(0L, count(db, "SELECT COUNT(*) FROM savings_goals"))
         assertEquals(0L, count(db, "SELECT COUNT(*) FROM favorites"))
+        db.close()
+    }
+
+    @Test
+    fun refundCategoriesFromVersion15KeepTheirMeaning() {
+        createOld("v15.db", 15) { d ->
+            d.execSQL("INSERT INTO accounts VALUES (1, 'Lohnkonto', 'CHECKING', 0, 0, 0)")
+            d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived) VALUES (1, 'Rückerstattung', 'INCOME', 0, 0)")
+            d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived) VALUES (2, 'Anteil Anna', 'INCOME', 1, 0)")
+            d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived) VALUES (3, 'Lohn', 'INCOME', 2, 0)")
+            d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived) VALUES (4, 'Anteil Haus', 'EXPENSE', 0, 0)")
+            d.execSQL("INSERT INTO bookings VALUES (1, 1, 4, 'EXPENSE', 50000, 20000, 'Flug', 1700000000000)")
+        }
+        val db = openCurrent("v15.db")
+        assertEquals(2L, count(db, "SELECT COUNT(*) FROM categories WHERE isRefund = 1 AND id IN (1, 2)"))
+        assertEquals(2L, count(db, "SELECT COUNT(*) FROM categories WHERE isRefund = 0"))
+        // Bestehende Buchungen bleiben ungeteilt
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM bookings WHERE amount = 50000 AND sharePct IS NULL AND shareAmount IS NULL AND refundCategoryId IS NULL"))
+        assertEquals(0L, count(db, "SELECT COUNT(*) FROM repayments"))
         db.close()
     }
 

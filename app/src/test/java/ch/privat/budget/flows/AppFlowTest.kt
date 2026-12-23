@@ -531,6 +531,57 @@ class AppFlowTest {
             clickIcon("Zurück")
             waitFor("Frei bis zum Lohn")
         }
+        step("Geteilte Zahlung: nur mein Anteil zählt, Rückzahlung mit Verrechnen") {
+            val cats = vm().state.value.allCategories
+            val travel = cats.first { it.name == "Ferien & Reisen" }
+            val refund = cats.first { it.name == "Rückerstattung" }
+            assertTrue("Rückerstattung hat den Schalter", refund.isRefund)
+            val before = vm().state.value.thisMonth.expenses
+            val balance = vm().state.value.balance
+            vm().saveBooking(null, "EXPENSE", 50_000, java.time.LocalDate.now(), travel.id, "Flug Test", sharePct = 50)
+            rule.waitUntil(10_000) { vm().state.value.thisMonth.expenses == before + 25_000 }
+            assertTrue("Konto bucht den vollen Betrag", vm().state.value.balance == balance - 50_000)
+            tab("Übersicht")
+            click("Rückzahlungen")
+            waitFor("Offene Rückzahlungen")
+            click("Flug Test")
+            waitFor("CHF 250.00 erhalten")
+            scanLayout("Offene Rückzahlungen")
+            click("CHF 250.00 erhalten")
+            waitFor("Neue Buchung")
+            waitFor("Rückzahlung für")
+            scanLayout("Rückzahlung erfassen")
+            clickIcon("Abbrechen")
+            waitFor("Offene Rückzahlungen")
+            clickIcon("Zurück")
+            // Sie überweist nur 200, der Rest ist verrechnet
+            val flight = vm().state.value.entries.first { it.note == "Flug Test" }
+            vm().saveBooking(null, "INCOME", 20_000, java.time.LocalDate.now(), refund.id, "Rückzahlung Test", refundFor = setOf(flight.id), absorbRest = true)
+            rule.waitUntil(10_000) { vm().state.value.thisMonth.expenses == before + 30_000 }
+            assertTrue("Nichts mehr offen", vm().state.value.entries.none { it.openRefund > 0 })
+            assertTrue("Kontostand", vm().state.value.balance == balance - 30_000)
+        }
+        step("Unterschied beim Abgleichen wird als Ausgabe gebucht") {
+            val s = vm().state.value
+            vm().bookDifference(-8_000)
+            rule.waitUntil(10_000) { vm().state.value.balance == s.balance - 8_000 }
+            assertTrue("Zählt als Ausgabe des Monats", vm().state.value.thisMonth.expenses == s.thisMonth.expenses + 8_000)
+            // Zinsen auf dem Sparkonto: Einnahme, das Lohnkonto bleibt gleich
+            vm().bookDifference(1_250, savings = true)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
+        }
+        step("Speichern und nächste behält das Formular offen") {
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "4")
+            click("Diverses")
+            click("Speichern und nächste")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
+            waitFor("Neue Buchung")
+            clickIcon("Abbrechen")
+            waitGone("Neue Buchung")
+        }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit
         step("Layout auf dem S25 Ultra prüfen") {
