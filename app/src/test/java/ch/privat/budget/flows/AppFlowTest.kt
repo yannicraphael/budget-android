@@ -555,6 +555,8 @@ class AppFlowTest {
             assertTrue("Konto bucht den vollen Betrag", vm().state.value.balance == balance - 50_000)
             // Der eigene Anteil steht gross, der bezahlte Betrag klein darunter
             tab("Buchungen")
+            // Ein früherer Schritt hat den Januar mit Vorerfasstem geöffnet
+            if (!exists("Ausgaben bisher")) clickIcon("Vorheriger Monat")
             waitFor("-250.00")
             waitFor("von 500.00")
             scanLayout("Buchungen mit Anteil")
