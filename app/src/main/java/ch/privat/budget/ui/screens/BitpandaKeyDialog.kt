@@ -40,8 +40,8 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ok != null) {
                     Text("Schlüssel geprüft und gespeichert", style = MaterialTheme.typography.bodyMedium)
-                    KeyRow("Kurs mit Schlüssel", Money.formatWhole(ok.rappen))
-                    ok.old?.let { KeyRow("Kurs bisher", Money.formatWhole(it)) }
+                    KeyRow("Kurs mit Schlüssel", Money.format(ok.rappen))
+                    ok.old?.let { KeyRow("Kurs bisher", Money.format(it)) }
                     KeyRow("Umrechnung in CHF", if (ok.direct) "Bitpanda" else "CoinGecko")
                 } else {
                     Text("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur «trading» und «balance» wählen, ohne «write».", style = MaterialTheme.typography.bodyMedium, color = muted)
