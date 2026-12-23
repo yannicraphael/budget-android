@@ -63,7 +63,11 @@ object Projection {
          * Für das Vermögensziel rechnet die App über 5 Jahre hinaus; der Kurs bleibt danach beim angenommenen Wert.
          */
         val priceMonths: Int? = null,
-    )
+        /** Frühere Monatslöhne: [salary] gilt erst nach dem letzten Schritt */
+        val salaryEarlier: List<AmountSteps.Step> = emptyList(),
+    ) {
+        fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
+    }
 
     /** sats = Bitcoin-Menge (Satoshi); null, wenn kein Kurs bekannt ist und die Menge der Käufe darum offen bleibt. */
     data class Point(val month: YearMonth, val cash: Long, val btc: Long, val sats: Long? = null) {
@@ -84,8 +88,8 @@ object Projection {
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
             val raise = Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble())
-            val salary = Math.round(i.salary * raise)
-            val salary13 = Math.round((i.salary13Amount ?: i.salary) * raise)
+            val salary = Math.round(i.salaryIn(m) * raise)
+            val salary13 = Math.round((i.salary13Amount ?: i.salaryIn(m)) * raise)
             val income = salary + (if (i.salary13 && m.monthValue == i.month13) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
             val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
@@ -118,7 +122,7 @@ object Projection {
 
     /** Durchschnittlich gespart pro Monat (über ein Jahr gerechnet, inkl. Bitcoin-Käufe). */
     fun savedPerMonth(i: Input): Long =
-        i.salary + (if (i.salary13) (i.salary13Amount ?: i.salary) / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variablePerMonth
+        i.salaryIn(i.start) + (if (i.salary13) (i.salary13Amount ?: i.salaryIn(i.start)) / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variablePerMonth
 
     /**
      * Hochrechnung des laufenden Monats auf einen ganzen Monat (z. B. am 10. von 31 Tagen: Betrag × 31 / 10).

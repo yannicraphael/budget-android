@@ -51,7 +51,11 @@ object YearPlan {
          * und nie mehr, als im Jahr noch übrig ist (Yannic 23.12.2026: Budgets zählten zu stark mit).
          */
         val yearBudgets: Map<Long, Long> = emptyMap(),
-    )
+        /** Frühere Monatslöhne: [salary] gilt erst nach dem letzten Schritt */
+        val salaryEarlier: List<AmountSteps.Step> = emptyList(),
+    ) {
+        fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
+    }
 
     enum class Kind { PAST, CURRENT, FUTURE }
 
@@ -114,8 +118,8 @@ object YearPlan {
     }
 
     private fun plannedIncome(plan: Plan, m: YearMonth): List<Pair<String, Long>> = listOfNotNull(
-        ("Lohn" to plan.salary).takeIf { it.second > 0 },
-        ("13. Monatslohn" to (plan.salary13Amount ?: plan.salary)).takeIf { plan.salary13 && m.monthValue == plan.month13 && it.second > 0 },
+        ("Lohn" to plan.salaryIn(m)).takeIf { it.second > 0 },
+        ("13. Monatslohn" to (plan.salary13Amount ?: plan.salaryIn(m))).takeIf { plan.salary13 && m.monthValue == plan.month13 && it.second > 0 },
         ("Bonus" to plan.bonus).takeIf { m.monthValue == plan.bonusMonth && it.second > 0 },
     )
 
@@ -351,7 +355,7 @@ object YearPlan {
             val openRest = if (plan != null && kind == Kind.CURRENT) rest(plan, m, pay.start(m), pay.end(m), today, bookings) else null
             val items = if (openRest != null) openRest.fixedItems else if (plan == null || kind == Kind.PAST) emptyList() else plan.fixed
                 .filter { it.id !in matched }
-                .map { Triple(it.name, it.own(FixedSchedule.amountInPeriod(it, m, pay)), FixedSchedule.scheduled(it)) }
+                .map { Triple(it.name, FixedSchedule.amountInPeriod(it, m, pay, own = true), FixedSchedule.scheduled(it)) }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()

@@ -53,7 +53,7 @@ object BudgetPlan {
     ): Plan? {
         val s = salary?.takeIf { it > 0 } ?: return null
         val items = fixed.filter { it.activeIn(month) }
-            .map { Fixed(it.id, it.name, it.ownPerMonth, it.categoryId) }
+            .map { Fixed(it.id, it.name, it.at(month).ownPerMonth, it.categoryId) }
             .filter { it.perMonth > 0 }
             .sortedByDescending { it.perMonth }
         val extra13 = salary13Yearly.coerceAtLeast(0) / 12

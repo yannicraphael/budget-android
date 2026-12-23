@@ -64,7 +64,7 @@ private fun fr(rappen: Long): String {
 
 /** Plan für Jahresübersicht und Sparziel-Prognose; null ohne Lohn */
 internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (plan.ready) YearPlan.Plan(
-    salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
+    salary = plan.plannedSalary, salaryEarlier = plan.plannedSalaryEarlier, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
     fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
     salaryCategoryId = plan.salaryCategoryId,
     budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts),

@@ -76,7 +76,7 @@ fun SavingsScreen(
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
     onDeleteGoal: (Long) -> Unit = {},
-    onAdoptFixedAmount: (ch.privat.budget.data.FixedCost, Long) -> Unit = { _, _ -> },
+    onAdoptFixedAmount: (Long, Long, YearMonth) -> Unit = { _, _, _ -> },
     onAddBtc: () -> Unit = {},
     onRefreshPrice: () -> Unit = {},
     refreshing: Boolean = false,
@@ -577,7 +577,7 @@ private fun FixedMonthCard(
     items: List<ch.privat.budget.util.FixedMonth.Item>,
     onOpenPlan: () -> Unit,
     onOpenFixed: (Long) -> Unit,
-    onAdopt: (ch.privat.budget.data.FixedCost, Long) -> Unit,
+    onAdopt: (Long, Long, YearMonth) -> Unit,
     dueFixed: List<ch.privat.budget.ui.DueItem>,
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit,
 ) {
@@ -646,7 +646,7 @@ private fun FixedMonthCard(
                         )
                         // F29: neuen Betrag mit einem Tipp in «Mein Plan» übernehmen
                         if (it.changed) TextButton(
-                            onClick = { onAdopt(it.cost, it.amount) },
+                            onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
                         ) { Text("Betrag übernehmen") }
                     }

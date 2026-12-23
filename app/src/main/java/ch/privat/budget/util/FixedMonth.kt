@@ -24,6 +24,8 @@ object FixedMonth {
     data class Item(val cost: FixedCost, val amount: Long, val date: LocalDate?, val status: Status, val planned: Long = amount,
         /** Zugeordnete Buchung und ihr eigener Anteil (null = Buchung ohne Anteil) */
         val bookingId: Long? = null, val own: Long? = null,
+        /** Kalendermonat der Zahlung: ab ihm gilt ein übernommener Betrag */
+        val month: YearMonth? = null,
     ) {
         /** Was als Ausgabe zählt: der eigene Anteil der Buchung, sonst der ganze Betrag */
         val counted: Long get() = own ?: amount
@@ -31,6 +33,9 @@ object FixedMonth {
         /** Bezahlt, aber mit anderem Betrag als im Plan */
         val changed: Boolean get() = status != Status.OPEN && amount != planned
     }
+
+    /** Fällige Zahlung: Fixkost mit dem Betrag ihres Monats */
+    private data class Due(val cost: FixedCost, val amount: Long, val date: LocalDate?, val month: YearMonth)
 
     fun items(fixed: List<FixedCost>, m: YearMonth, expenses: List<Booking>, today: LocalDate): List<Item> =
         items(fixed, m, m.atDay(1), m.atEndOfMonth(), expenses, today)
@@ -47,13 +52,13 @@ object FixedMonth {
             val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
             if (next == null) {
                 val amount = FixedSchedule.amountIn(f, m)
-                if (amount > 0) listOf(Triple(f, amount, null as LocalDate?)) else emptyList()
+                if (amount > 0) listOf(Due(f.at(m), amount, null, m)) else emptyList()
             } else months.mapNotNull { cm ->
                 val amount = FixedSchedule.amountIn(f, cm, backward = true)
                 if (amount <= 0) return@mapNotNull null
                 val nominal = if (YearMonth.from(next) == cm) next else cm.atDay((f.dueDay ?: next.dayOfMonth).coerceIn(1, cm.lengthOfMonth()))
                 val date = f.payDate(nominal)
-                if (date.isBefore(from) || date.isAfter(to)) null else Triple(f, amount, date as LocalDate?)
+                if (date.isBefore(from) || date.isAfter(to)) null else Due(f.at(cm), amount, date, cm)
             }
         }
         // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
@@ -75,12 +80,12 @@ object FixedMonth {
             else inRange.firstOrNull { b -> b.categoryId == f.categoryId && kotlin.math.abs(b.amount - amount) * 4 <= amount }
                 ?.also { inRange.remove(it) }
         }
-        return due.mapIndexedNotNull { i, (f, amount, date) ->
+        return due.mapIndexedNotNull { i, (f, amount, date, month) ->
             val match = strict[i] ?: loose[i]
             if (match != null) {
                 // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
-                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own)
-            } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN)
+                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own, month = month)
+            } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN, month = month)
         }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
 }
