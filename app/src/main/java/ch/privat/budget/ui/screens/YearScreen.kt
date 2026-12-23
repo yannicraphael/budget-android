@@ -390,7 +390,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             if (m.preItems.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = muted)
-                m.preItems.forEach { (n, a) -> DetailLine(n, kotlin.math.abs(a), if (a > 0) "+" else "-", onOpenMonth) }
+                m.preItems.forEach { (n, a) -> DetailLine(n, kotlin.math.abs(a), if (a > 0) "+" else "-", onClick = onOpenMonth) }
             }
         }
     }
