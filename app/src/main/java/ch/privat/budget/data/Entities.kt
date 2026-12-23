@@ -76,6 +76,9 @@ data class Booking(
     val shareAmount: Long? = null,
     /** Rückerstattung: Ausgabenkategorie, die sie entlastet (z. B. Kleidung nach einer Rücksendung), null = keine bestimmte */
     val refundCategoryId: Long? = null,
+    /** Aus einem Sparziel bezahlt (DB-Version 18): Ziel und Teil des Betrags, der von dort kommt. Zählt nicht als Ausgabe des Monats, er war schon gespart. */
+    val goalId: Long? = null,
+    val goalAmount: Long? = null,
 ) {
     /** Betrag mit Vorzeichen: Einnahmen positiv, Ausgaben negativ */
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
@@ -96,6 +99,8 @@ data class BookingWithCategory(
     val refundCategoryId: Long? = null,
     /** Kategorie zählt als Rückerstattung */
     val categoryRefund: Boolean = false,
+    val goalId: Long? = null,
+    val goalAmount: Long? = null,
 ) {
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
 }
@@ -157,6 +162,8 @@ data class SavingsGoal(
     val targetMonth: String? = null,
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Von Hand abgeschlossen (DB-Version 18), null = offen. Ganz bezahlte Ziele gelten auch ohne dieses Feld als eingelöst. */
+    val closedAt: Long? = null,
 ) {
     val month: java.time.YearMonth? get() = targetMonth?.let { runCatching { java.time.YearMonth.parse(it) }.getOrNull() }
 }
@@ -183,6 +190,8 @@ data class Transfer(
     val date: Long,
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    /** Gehört zu einer Ausgabe, die aus einem Sparziel bezahlt ist (DB-Version 18); wird mit ihr geändert und gelöscht */
+    val bookingId: Long? = null,
 )
 
 /** Favorit (B30): häufige Buchung zum schnellen Erfassen. */

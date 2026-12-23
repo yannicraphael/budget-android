@@ -20,9 +20,11 @@ object YearPlan {
         val counted: Long = amount,
         /** Geteilte Ausgabe: noch nicht zurückbezahlt (null = nicht geteilt) */
         val openRefund: Long? = null,
+        /** Teil, der aus einem Sparziel bezahlt ist: verlässt das Lohnkonto, zählt aber nicht in [counted] */
+        val fromGoal: Long = 0,
     ) {
         internal val matching: FixedMonth.Booking
-            get() = FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (openRefund != null) counted else null)
+            get() = FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (openRefund != null || fromGoal > 0) counted else null)
     }
 
     data class Plan(
@@ -258,6 +260,8 @@ object YearPlan {
         val transfers: List<Pair<Long, Long>> = emptyList(),
         val target: SavingsTarget.Target? = null,
         val goals: List<Pair<Long, YearMonth>> = emptyList(),
+        /** Überträge zu Zahlungen aus einem Sparziel (negativ): bewegen das Geld, zählen aber nicht gegen das Sparziel des Monats */
+        val payments: List<Pair<Long, Long>> = emptyList(),
     )
 
     /** Was im Monat [m] aufs Sparkonto soll. Bitcoin-Käufe zählen wie bei «Frei bis zum Lohn» als weggelegt. */
@@ -302,12 +306,13 @@ object YearPlan {
                         }
                         cash += m.planIncome - m.planFixed - m.planVariable - m.planBtc + m.refundCash
                     }
-                    Kind.FUTURE -> cash += m.planIncome + m.preIncome - m.planExpenses - m.planBtc
+                    Kind.FUTURE -> cash += m.planIncome + m.preIncome - m.planExpenses - m.planBtc -
+                        bookings.filter { it.fromGoal > 0 && pay.of(it.date) == m.month }.sumOf { it.fromGoal }
                 }
                 btc += m.planBtc
                 var moved = 0L
                 if (savings != null) {
-                    val booked = savings.transfers.filter { it.first > today.toEpochDay() && pay.of(it.first) == m.month }.sumOf { it.second }
+                    val booked = (savings.transfers + savings.payments).filter { it.first > today.toEpochDay() && pay.of(it.first) == m.month }.sumOf { it.second }
                     cash -= booked
                     saved += booked
                     val move = if (cash >= 0) minOf(wantedTransfer(savings, m, pay), cash) else -minOf(-cash, saved.coerceAtLeast(0))

@@ -78,6 +78,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     val review by vm.review.collectAsStateWithLifecycle()
     val yearReview by vm.yearReview.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
+    val goalHistory by vm.goalHistory.collectAsStateWithLifecycle()
     val occasions by vm.occasions.collectAsStateWithLifecycle()
     val snack by vm.snack.collectAsStateWithLifecycle()
     val snackHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
@@ -149,7 +150,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     fun openEntry(e: Entry) = navController.navigate(
         when (e.type) {
             EntryType.BTC -> "edit?btc=${e.id}"
-            EntryType.TRANSFER -> "edit?transfer=${e.id}"
+            // Übertrag zu einer Zahlung aus einem Sparziel: die Zahlung öffnen, sonst passen die beiden nicht mehr zusammen
+            EntryType.TRANSFER -> if (e.forBooking != null) "edit?id=${e.forBooking}" else "edit?transfer=${e.id}"
             else -> "edit?id=${e.id}"
         }
     )
@@ -375,6 +377,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onSaveGoal = vm::saveGoal,
                     onAddToGoal = vm::addToGoal,
                     onDeleteGoal = vm::deleteGoal,
+                    goalHistory = goalHistory,
+                    onPayGoal = { vm.prefillGoal = it; openNew() },
+                    onCloseGoal = vm::closeGoal,
                     onAdoptFixedAmount = vm::setFixedAmount,
                     onAddBtc = { openNew(btc = true) },
                     onRefreshPrice = { vm.refreshPrice(force = true) },

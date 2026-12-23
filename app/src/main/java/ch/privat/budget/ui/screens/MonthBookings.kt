@@ -98,12 +98,14 @@ fun FilteredBookingsScreen(
                 // Wie unter Monat: bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben
                 val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
                 val income = shown.sumOf { it.savingsIncome } + btc.coerceAtLeast(0)
+                val fromGoals = shown.sumOf { it.fromGoal }
                 val out = shown.sumOf { it.savingsExpense } + (-btc).coerceAtLeast(0)
                 Text(
                     listOfNotNull(
                         if (byPay && month != null) state.pay.label(month) else null,
                         if (shown.size == 1) "1 Buchung" else "${shown.size} Buchungen",
                         listOfNotNull(if (income > 0) "Ein " + money(income) else null, if (out > 0) "Aus " + money(out) else null).joinToString("   ").ifEmpty { null },
+                        if (fromGoals > 0) "Aus Sparzielen bezahlt " + money(fromGoals) else null,
                     ).joinToString("\n"),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),

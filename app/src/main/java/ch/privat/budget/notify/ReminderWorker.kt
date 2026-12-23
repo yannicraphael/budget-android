@@ -60,7 +60,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val categories = db.categories().all()
         val settings = db.settings().all().associate { it.key to it.value }
         val lastBtc = btc.filter { !it.isOpening && !it.isSale }.maxWithOrNull(compareBy({ it.date }, { it.id }))?.chfAmount
-        val open = DueList.compute(settings, db.fixedCosts().all(), entries, categories, lastBtc, db.goals().all(), today).open
+        val open = DueList.compute(settings, db.fixedCosts().all(), entries, categories, lastBtc,
+            ch.privat.budget.util.SavingsAccount.open(db.goals().all(), ch.privat.budget.ui.goalSpent(entries)), today).open
         // Monatsrückblick: am Tag nach Beginn des neuen Lohnmonats, wenn der letzte Monat noch nicht als erledigt markiert ist
         val lohnCat = salaryCategoryId(settings, categories)
         val pay = PayPeriods(

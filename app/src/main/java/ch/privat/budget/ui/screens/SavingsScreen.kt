@@ -76,6 +76,9 @@ fun SavingsScreen(
     onSaveGoal: (Long?, String, Long, Long, YearMonth?) -> Unit = { _, _, _, _, _ -> },
     onAddToGoal: (Long, Long) -> Unit = { _, _ -> },
     onDeleteGoal: (Long) -> Unit = {},
+    goalHistory: ch.privat.budget.ui.BudgetViewModel.GoalHistory = ch.privat.budget.ui.BudgetViewModel.GoalHistory(),
+    onPayGoal: (Long) -> Unit = {},
+    onCloseGoal: (Long, Boolean) -> Unit = { _, _ -> },
     onAdoptFixedAmount: (Long, Long, YearMonth) -> Unit = { _, _, _ -> },
     onAddBtc: () -> Unit = {},
     onRefreshPrice: () -> Unit = {},
@@ -204,6 +207,11 @@ fun SavingsScreen(
                     MiniStat("Einnahmen", income, Modifier.weight(1f))
                     MiniStat("Ausgaben", expenses, Modifier.weight(1f))
                     if (btc > 0) MiniStat("Bitcoin gekauft", btc, Modifier.weight(1f))
+                }
+                val fromGoals = inMonth.sumOf { it.fromGoal }
+                if (fromGoals > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Aus Sparzielen bezahlt " + ch.privat.budget.ui.money(fromGoals), style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = Color.White.copy(alpha = 0.8f))
                 }
                 // B39: direkt zu den Buchungen dieses Monats
                 if (inMonth.isNotEmpty()) {
@@ -356,7 +364,8 @@ fun SavingsScreen(
         AppCard { SavingsAccountRow(state, onOpen = onOpenSavingsAccount, onSetup = { setupSavings = true }) }
         if (setupSavings) SavingsSetupSheet(goals.sumOf { it.saved.coerceAtLeast(0) }, onDismiss = { setupSavings = false }, onSave = onSetupSavings)
 
-        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod, savingsMode = state.savings != null)
+        GoalsSection(goals, onSaveGoal, onAddToGoal, onDeleteGoal, period = state.currentPeriod, savingsMode = state.savings != null,
+            spent = goalHistory.spent, closed = goalHistory.closed, onPay = onPayGoal, onClose = onCloseGoal)
 
         // Planen (F14): Plan bearbeiten, Jahr ansehen, 5 Jahre vorausschauen
         SectionLabel("Planen")

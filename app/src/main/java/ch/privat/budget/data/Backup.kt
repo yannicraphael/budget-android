@@ -40,6 +40,7 @@ object Backup {
                 .put("note", it.note).put("createdAt", it.createdAt)
                 .put("sharePct", it.sharePct ?: JSONObject.NULL).put("shareAmount", it.shareAmount ?: JSONObject.NULL)
                 .put("refundCategoryId", it.refundCategoryId ?: JSONObject.NULL)
+                .put("goalId", it.goalId ?: JSONObject.NULL).put("goalAmount", it.goalAmount ?: JSONObject.NULL)
         }))
         // Ab DB-Version 16: Rückzahlungen zu geteilten Ausgaben
         root.put("repayments", JSONArray(db.repayments().all().map {
@@ -63,11 +64,13 @@ object Backup {
         root.put("goals", JSONArray(db.goals().all().map {
             JSONObject().put("id", it.id).put("name", it.name).put("target", it.target).put("saved", it.saved)
                 .put("targetMonth", it.targetMonth ?: JSONObject.NULL).put("sortOrder", it.sortOrder).put("createdAt", it.createdAt)
+                .put("closedAt", it.closedAt ?: JSONObject.NULL)
         }))
         // Ab DB-Version 15: Überträge zwischen Lohn- und Sparkonto
         root.put("transfers", JSONArray(db.transfers().all().map {
             JSONObject().put("id", it.id).put("fromAccountId", it.fromAccountId).put("toAccountId", it.toAccountId)
                 .put("amount", it.amount).put("date", it.date).put("note", it.note).put("createdAt", it.createdAt)
+                .put("bookingId", it.bookingId ?: JSONObject.NULL)
         }))
         root.put("favorites", JSONArray(db.favorites().all().map {
             JSONObject().put("id", it.id).put("kind", it.kind).put("categoryId", it.categoryId ?: JSONObject.NULL)
@@ -114,6 +117,9 @@ object Backup {
                 sharePct = if (it.isNull("sharePct")) null else it.getInt("sharePct"),
                 shareAmount = if (it.isNull("shareAmount")) null else it.getLong("shareAmount"),
                 refundCategoryId = if (it.isNull("refundCategoryId")) null else it.getLong("refundCategoryId").takeIf { c -> c in categoryIds },
+                // Ab DB-Version 18 (ältere Sicherungen haben die Felder nicht)
+                goalId = if (it.isNull("goalId")) null else it.getLong("goalId"),
+                goalAmount = if (it.isNull("goalAmount")) null else it.getLong("goalAmount"),
             )
         }
         // Ab DB-Version 16 (ältere Sicherungen haben keine Rückzahlungen)
@@ -158,6 +164,7 @@ object Backup {
                 id = it.getLong("id"), name = it.getString("name"), target = it.getLong("target"), saved = it.optLong("saved", 0),
                 targetMonth = if (!it.has("targetMonth") || it.isNull("targetMonth")) null else it.getString("targetMonth"),
                 sortOrder = it.optInt("sortOrder", 0), createdAt = it.optLong("createdAt", System.currentTimeMillis()),
+                closedAt = if (it.isNull("closedAt")) null else it.getLong("closedAt"),
             )
         }
         val favorites = root.optJSONArray("favorites").objects().map {
@@ -173,6 +180,7 @@ object Backup {
                 id = it.getLong("id"), fromAccountId = it.getLong("fromAccountId"), toAccountId = it.getLong("toAccountId"),
                 amount = it.getLong("amount"), date = it.getLong("date"), note = it.optString("note", ""),
                 createdAt = it.optLong("createdAt", System.currentTimeMillis()),
+                bookingId = if (it.isNull("bookingId")) null else it.getLong("bookingId"),
             )
         }
         if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds } ||
