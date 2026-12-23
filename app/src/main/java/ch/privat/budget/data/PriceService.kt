@@ -38,7 +38,7 @@ class PriceService(context: Context) {
         val usd = HashMap<String, Long>()
         val sources = sequenceOf<Pair<String, () -> Pair<Double, Double?>?>>(
             // Mit und ohne Schlüssel ist es derselbe Kurs, darum nur eine Quelle für die Plausibilitätsprüfung
-            "Bitpanda" to { fromBitpanda() ?: fromBitpandaKey() }, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
+            "Bitpanda" to { fromPortfolio() ?: fromBitpanda() ?: fromBitpandaKey() }, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
         ).map { (name, f) ->
             f()?.let { (chf, u) ->
                 if (u != null && u > 0) usd[name] = (u * 100).roundToLong()
@@ -73,30 +73,32 @@ class PriceService(context: Context) {
     )
 
     fun removeKey() {
-        prefs.edit().remove("bpKey").remove("bpIv").remove("bpExpires").remove("bpRejected").remove("bpAsset").apply()
+        prefs.edit().remove("bpKey").remove("bpIv").remove("bpExpires").remove("bpRejected").remove("bpAsset").remove("bpBalance").apply()
     }
 
     sealed class KeyCheck {
-        /** Geprüft und gespeichert; [rappen] = Kurs mit dem Schlüssel, [old] = Kurs der bisherigen Schnittstelle zum Vergleich */
-        data class Ok(val rappen: Long, val old: Long?) : KeyCheck()
+        /** Geprüft und gespeichert; [rappen] = Kurs mit dem Schlüssel, [old] = Kurs der bisherigen Schnittstelle zum Vergleich; [direct] = von Bitpanda selbst in CHF umgerechnet */
+        data class Ok(val rappen: Long, val old: Long?, val direct: Boolean) : KeyCheck()
         data class Failed(val message: String) : KeyCheck()
     }
 
-    /** Schlüssel bei Bitpanda prüfen und nur speichern, wenn er Kurse lesen darf und sonst nichts */
+    /** Schlüssel bei Bitpanda prüfen und nur speichern, wenn er nur lesen darf, was die App braucht */
     suspend fun checkKey(input: String): KeyCheck = withContext(Dispatchers.IO) {
         val key = input.trim()
         if (key.isEmpty() || key.any { it <= ' ' || it > '~' }) return@withContext KeyCheck.Failed("Ungültiger Schlüssel")
         try {
             val info = bitpanda.keyInfo(key)
-            if (info.tooMuch.isNotEmpty()) return@withContext KeyCheck.Failed("Der Schlüssel darf zu viel. Erstelle einen nur mit «trading».")
+            if (info.tooMuch.isNotEmpty()) return@withContext KeyCheck.Failed("Der Schlüssel darf zu viel. Erstelle einen nur mit «trading» und «balance».")
             if (!info.canReadPrices) return@withContext KeyCheck.Failed("Dem Schlüssel fehlt die Berechtigung «trading».")
             val asset = bitpanda.bitcoinId(key)
-            val chf = BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
+            val direct = if (info.canReadBalance) bitpanda.portfolioRate(key, asset)?.first else null
+            val chf = direct ?: BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
                 ?: return@withContext KeyCheck.Failed("Der Euro-Kurs ist gerade nicht erreichbar. Versuche es später nochmals.")
             val (iv, data) = BackupKeyStore.wrap(key.toByteArray(), BackupKeyStore.BITPANDA)
             prefs.edit().putString("bpIv", iv).putString("bpKey", data).putString("bpAsset", asset)
-                .putLong("bpExpires", info.expires?.toEpochDay() ?: 0).putBoolean("bpRejected", false).apply()
-            KeyCheck.Ok((chf * 100).roundToLong(), fromBitpanda()?.let { (it.first * 100).roundToLong() })
+                .putLong("bpExpires", info.expires?.toEpochDay() ?: 0).putBoolean("bpRejected", false)
+                .putBoolean("bpBalance", info.canReadBalance).apply()
+            KeyCheck.Ok((chf * 100).roundToLong(), fromBitpanda()?.let { (it.first * 100).roundToLong() }, direct != null)
         } catch (e: BitpandaApi.HttpError) {
             KeyCheck.Failed(if (e.code == 401 || e.code == 403) "Bitpanda lehnt den Schlüssel ab" else "Bitpanda antwortet nicht richtig (Fehler ${e.code})")
         } catch (e: java.io.IOException) {
@@ -106,15 +108,25 @@ class PriceService(context: Context) {
         }
     }
 
-    private fun fromBitpandaKey(): Pair<Double, Double?>? {
+    /** Ganz über Bitpanda: Wert des eigenen Bestands in CHF und USD (Schlüssel mit «balance») */
+    private fun fromPortfolio(): Pair<Double, Double?>? =
+        if (!prefs.getBoolean("bpBalance", false)) null else withKey { key, asset -> bitpanda.portfolioRate(key, asset) }
+
+    /** Reine Kursabfrage in EUR, selbst umgerechnet: ohne «balance» oder ohne Bitcoin bei Bitpanda */
+    private fun fromBitpandaKey(): Pair<Double, Double?>? = withKey { key, asset ->
+        BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())?.let { chf ->
+            chf to prefs.getFloat("usdPerChf", 0f).toDouble().takeIf { it > 0 }?.let { chf * it }
+        }
+    }
+
+    private fun withKey(ask: (key: String, asset: String) -> Pair<Double, Double?>?): Pair<Double, Double?>? {
         val data = prefs.getString("bpKey", null) ?: return null
         val key = BackupKeyStore.unwrap(prefs.getString("bpIv", "") ?: "", data, BackupKeyStore.BITPANDA)?.toString(Charsets.UTF_8)
         if (key == null) { prefs.edit().putBoolean("bpRejected", true).apply(); return null }
         return try {
-            val asset = prefs.getString("bpAsset", null) ?: bitpanda.bitcoinId(key)
-            val chf = BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
+            val r = ask(key, prefs.getString("bpAsset", null) ?: bitpanda.bitcoinId(key))
             prefs.edit().putBoolean("bpRejected", false).apply()
-            chf?.let { c -> c to prefs.getFloat("usdPerChf", 0f).toDouble().takeIf { it > 0 }?.let { c * it } }
+            r
         } catch (e: BitpandaApi.HttpError) {
             if (e.code == 401) prefs.edit().putBoolean("bpRejected", true).apply()
             null

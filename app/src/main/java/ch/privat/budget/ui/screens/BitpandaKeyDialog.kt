@@ -24,7 +24,7 @@ import ch.privat.budget.ui.components.InputSheet
 import ch.privat.budget.util.Money
 import kotlinx.coroutines.launch
 
-/** Bitpanda-Schlüssel eintragen und prüfen. Gespeichert wird er nur, wenn er allein Marktdaten lesen darf. */
+/** Bitpanda-Schlüssel eintragen und prüfen. Gespeichert wird er nur, wenn er nur Marktdaten und Guthaben lesen darf. */
 @Composable
 fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onRemove: () -> Unit, onDismiss: () -> Unit) {
     var key by remember { mutableStateOf("") }
@@ -42,8 +42,9 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                     Text("Schlüssel geprüft und gespeichert", style = MaterialTheme.typography.bodyMedium)
                     KeyRow("Kurs mit Schlüssel", Money.formatWhole(ok.rappen))
                     ok.old?.let { KeyRow("Kurs bisher", Money.formatWhole(it)) }
+                    KeyRow("Umrechnung in CHF", if (ok.direct) "Bitpanda" else "CoinGecko")
                 } else {
-                    Text("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur die Berechtigung «trading» wählen.", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    Text("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur «trading» und «balance» wählen, ohne «write».", style = MaterialTheme.typography.bodyMedium, color = muted)
                     val error = (result as? KeyCheck.Failed)?.message
                     OutlinedTextField(
                         value = key,
