@@ -69,6 +69,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     var adjustBalance by remember { mutableStateOf(false) }
     var editOpening by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
+    val bitpandaKey by vm.bitpandaKey.collectAsStateWithLifecycle()
+    var editKey by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportTo(uri)
@@ -159,6 +161,18 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                     "Bitcoin von vor SpendSense",
                     state.btcOpening?.let { ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
                 ) { editBtcOpening = true }
+            }
+
+            SectionLabel("Bitcoin-Kurs")
+            AppCard {
+                StartRow(
+                    "Bitpanda-Schlüssel",
+                    bitpandaKey.hint() ?: when {
+                        !bitpandaKey.set -> "Nicht eingetragen"
+                        bitpandaKey.expires != null -> "Gültig bis " + bitpandaKey.expires!!.format(keyDateFmt)
+                        else -> "Eingetragen"
+                    },
+                ) { editKey = true }
             }
 
             SectionLabel("Erinnerungen")
@@ -292,7 +306,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SpendSense, Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Alle Daten bleiben auf diesem Handy. Internet nur für den Bitcoin-Kurs (Bitpanda, Ersatz CoinGecko und Kraken), ohne Daten von dir.",
+                        "Alle Daten bleiben auf diesem Handy. Internet nur für den Bitcoin-Kurs (Bitpanda, Ersatz CoinGecko und Kraken). Gesendet wird höchstens dein Bitpanda-Schlüssel, und nur an Bitpanda.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -314,6 +328,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         onDismiss = { editBtcOpening = false },
         onSave = vm::saveBtcOpening,
     )
+    if (editKey) BitpandaKeyDialog(bitpandaKey.set, onCheck = vm::checkBitpandaKey, onRemove = vm::removeBitpandaKey, onDismiss = { editKey = false })
     if (confirmImport) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
@@ -368,6 +383,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         )
     }
 }
+
+private val keyDateFmt = java.time.format.DateTimeFormatter.ofPattern("d. MMMM yyyy", java.util.Locale.GERMAN)
 
 @Composable
 private fun StartRow(title: String, subtitle: String, onClick: () -> Unit) {

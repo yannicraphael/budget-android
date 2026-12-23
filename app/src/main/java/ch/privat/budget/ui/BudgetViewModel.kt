@@ -136,6 +136,8 @@ data class PriceState(
     val price: PriceService.Price? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
+    /** Bitpanda-Schlüssel fehlerhaft oder bald abgelaufen */
+    val keyHint: String? = null,
 )
 
 data class UiState(
@@ -471,7 +473,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val application = app as BudgetApplication
     private val db = application.database
     private val prices = application.prices
-    private val priceState = MutableStateFlow(PriceState(price = prices.cached()))
+    private val priceState = MutableStateFlow(PriceState(price = prices.cached(), keyHint = prices.keyStatus().hint()))
 
     /** Monatskurse für die Vermögenskurve */
     val monthPrices: StateFlow<Map<YearMonth, Long>> = db.btcMonthPrices().observeAll()
@@ -1193,8 +1195,26 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     ch.privat.budget.data.BtcMonthPrice(YearMonth.now().toString(), fresh.rappenPerBtc, fresh.fetchedAt)
                 )
             }
-            priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null) }
+            priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null, keyHint = prices.keyStatus().hint()) }
+            _bitpandaKey.value = prices.keyStatus()
         }
+    }
+
+    private val _bitpandaKey = MutableStateFlow(prices.keyStatus())
+    val bitpandaKey: StateFlow<PriceService.KeyStatus> = _bitpandaKey
+
+    /** Schlüssel prüfen und speichern; der Kurs danach kommt aus der normalen Abfrage */
+    suspend fun checkBitpandaKey(key: String): PriceService.KeyCheck {
+        val r = prices.checkKey(key)
+        keyChanged()
+        return r
+    }
+
+    fun removeBitpandaKey() { prices.removeKey(); keyChanged() }
+
+    private fun keyChanged() {
+        _bitpandaKey.value = prices.keyStatus()
+        priceState.update { it.copy(keyHint = prices.keyStatus().hint()) }
     }
 
     fun setOpeningBalance(rappen: Long) {

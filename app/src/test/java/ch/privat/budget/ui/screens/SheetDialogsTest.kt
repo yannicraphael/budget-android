@@ -51,6 +51,7 @@ class SheetDialogsTest {
             FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
         d("Kategorie bearbeiten") { CategoryDialog(cat.copy(budgetExpected = 60_000), "EXPENSE", {}, { _, _, _, _, _, _ -> }, {}, spentHelp = { listOf("November" to 55_000L) }) },
+        d("Bitpanda-Schlüssel") { BitpandaKeyDialog(true, { ch.privat.budget.data.PriceService.KeyCheck.Failed("") }, {}, {}) },
         d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _, _ -> }, null) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },

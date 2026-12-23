@@ -16,13 +16,15 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object BackupKeyStore {
     private const val ALIAS = "spendsense_backup"
+    /** Eigener Schlüssel für den Bitpanda-Zugang, getrennt von der Sicherung */
+    const val BITPANDA = "spendsense_bitpanda"
 
-    private fun masterKey(): SecretKey {
+    private fun masterKey(alias: String): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -32,18 +34,18 @@ object BackupKeyStore {
     }
 
     /** Gibt (iv, eingepackter Schlüssel) als Base64 zurück. */
-    fun wrap(key: ByteArray): Pair<String, String> {
+    fun wrap(key: ByteArray, alias: String = ALIAS): Pair<String, String> {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, masterKey())
+        c.init(Cipher.ENCRYPT_MODE, masterKey(alias))
         val enc = Base64.getEncoder()
         return enc.encodeToString(c.iv) to enc.encodeToString(c.doFinal(key))
     }
 
     /** null, wenn der Schlüssel nicht mehr lesbar ist (z. B. nach Zurücksetzen der Displaysperre). */
-    fun unwrap(iv: String, data: String): ByteArray? = runCatching {
+    fun unwrap(iv: String, data: String, alias: String = ALIAS): ByteArray? = runCatching {
         val dec = Base64.getDecoder()
         val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, masterKey(), GCMParameterSpec(128, dec.decode(iv)))
+        c.init(Cipher.DECRYPT_MODE, masterKey(alias), GCMParameterSpec(128, dec.decode(iv)))
         c.doFinal(dec.decode(data))
     }.getOrNull()
 }

@@ -174,6 +174,7 @@ fun OverviewScreen(
                         HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + if (free.reserved > 0) " unter deinen Rücklagen" else " fehlen bis zum Lohn") { showFreeDetails = true }
                     fixedWithoutDate > 0 ->
                         HeaderWarning(if (fixedWithoutDate == 1) "1 Fixkost ohne Termin" else "$fixedWithoutDate Fixkosten ohne Termin", onOpenPlan)
+                    state.price.keyHint != null -> HeaderWarning(state.price.keyHint, onOpenSettings)
                 }
                 Spacer(Modifier.height(8.dp))
                 HeaderLink("Vermögen", fmt(state.netWorth), "Zu Vermögen", onOpenWealth)
@@ -489,6 +490,9 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
             }
         }
         RowDivider()
+        price.keyHint?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+        }
         // Yannic: oben die Kurse (CHF und USD) auf einer Zeile, darunter Zeit, Quelle und der Pfeil zum Aktualisieren
         val p = price.price
         if (p != null) Text(

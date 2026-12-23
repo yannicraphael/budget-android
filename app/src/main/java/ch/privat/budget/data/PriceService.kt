@@ -7,11 +7,12 @@ import ch.privat.budget.util.PriceCheck
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDate
 import kotlin.math.roundToLong
 
 /**
- * Holt den Bitcoin-Kurs in CHF. Es werden keinerlei persönliche Daten gesendet,
- * nur eine anonyme Kursabfrage. Läuft nie im Hintergrund, nur auf Anfrage der App.
+ * Holt den Bitcoin-Kurs in CHF. Es werden keine Buchungen oder Beträge gesendet, nur eine Kursabfrage.
+ * Mit eingetragenem Bitpanda-Schlüssel geht dieser an Bitpanda (und nur dorthin). Läuft nie im Hintergrund.
  */
 class PriceService(context: Context) {
     private val prefs = context.getSharedPreferences("btc_price", Context.MODE_PRIVATE)
@@ -36,7 +37,8 @@ class PriceService(context: Context) {
         // Weitere Quellen werden nur gefragt, wenn die erste fehlt oder unplausibel ist (F17).
         val usd = HashMap<String, Long>()
         val sources = sequenceOf<Pair<String, () -> Pair<Double, Double?>?>>(
-            "Bitpanda" to ::fromBitpanda, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
+            // Mit und ohne Schlüssel ist es derselbe Kurs, darum nur eine Quelle für die Plausibilitätsprüfung
+            "Bitpanda" to { fromBitpanda() ?: fromBitpandaKey() }, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
         ).map { (name, f) ->
             f()?.let { (chf, u) ->
                 if (u != null && u > 0) usd[name] = (u * 100).roundToLong()
@@ -57,24 +59,113 @@ class PriceService(context: Context) {
         btc.getString("CHF").toDouble() to btc.optString("USD").toDoubleOrNull()
     }.getOrNull()?.takeIf { it.first > 0 }
 
+    private val bitpanda = BitpandaApi { url, key -> get(url, key) }
+
+    /** Stand des Bitpanda-Schlüssels für Einstellungen und Hinweise; der Schlüssel selbst verlässt diese Klasse nie */
+    data class KeyStatus(val set: Boolean = false, val expires: LocalDate? = null, val rejected: Boolean = false) {
+        fun hint(today: LocalDate = LocalDate.now()): String? = BitpandaApi.hint(set, rejected, expires, today)
+    }
+
+    fun keyStatus() = KeyStatus(
+        set = prefs.contains("bpKey"),
+        expires = prefs.getLong("bpExpires", 0).takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) },
+        rejected = prefs.getBoolean("bpRejected", false),
+    )
+
+    fun removeKey() {
+        prefs.edit().remove("bpKey").remove("bpIv").remove("bpExpires").remove("bpRejected").remove("bpAsset").apply()
+    }
+
+    sealed class KeyCheck {
+        /** Geprüft und gespeichert; [rappen] = Kurs mit dem Schlüssel, [old] = Kurs der bisherigen Schnittstelle zum Vergleich */
+        data class Ok(val rappen: Long, val old: Long?) : KeyCheck()
+        data class Failed(val message: String) : KeyCheck()
+    }
+
+    /** Schlüssel bei Bitpanda prüfen und nur speichern, wenn er Kurse lesen darf und sonst nichts */
+    suspend fun checkKey(input: String): KeyCheck = withContext(Dispatchers.IO) {
+        val key = input.trim()
+        if (key.isEmpty() || key.any { it <= ' ' || it > '~' }) return@withContext KeyCheck.Failed("Ungültiger Schlüssel")
+        try {
+            val info = bitpanda.keyInfo(key)
+            if (info.tooMuch.isNotEmpty()) return@withContext KeyCheck.Failed("Der Schlüssel darf zu viel. Erstelle einen nur mit «trading».")
+            if (!info.canReadPrices) return@withContext KeyCheck.Failed("Dem Schlüssel fehlt die Berechtigung «trading».")
+            val asset = bitpanda.bitcoinId(key)
+            val chf = BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
+                ?: return@withContext KeyCheck.Failed("Der Euro-Kurs ist gerade nicht erreichbar. Versuche es später nochmals.")
+            val (iv, data) = BackupKeyStore.wrap(key.toByteArray(), BackupKeyStore.BITPANDA)
+            prefs.edit().putString("bpIv", iv).putString("bpKey", data).putString("bpAsset", asset)
+                .putLong("bpExpires", info.expires?.toEpochDay() ?: 0).putBoolean("bpRejected", false).apply()
+            KeyCheck.Ok((chf * 100).roundToLong(), fromBitpanda()?.let { (it.first * 100).roundToLong() })
+        } catch (e: BitpandaApi.HttpError) {
+            KeyCheck.Failed(if (e.code == 401 || e.code == 403) "Bitpanda lehnt den Schlüssel ab" else "Bitpanda antwortet nicht richtig (Fehler ${e.code})")
+        } catch (e: java.io.IOException) {
+            KeyCheck.Failed("Keine Verbindung zu Bitpanda")
+        } catch (e: Exception) {
+            KeyCheck.Failed("Unerwartete Antwort von Bitpanda")
+        }
+    }
+
+    private fun fromBitpandaKey(): Pair<Double, Double?>? {
+        val data = prefs.getString("bpKey", null) ?: return null
+        val key = BackupKeyStore.unwrap(prefs.getString("bpIv", "") ?: "", data, BackupKeyStore.BITPANDA)?.toString(Charsets.UTF_8)
+        if (key == null) { prefs.edit().putBoolean("bpRejected", true).apply(); return null }
+        return try {
+            val asset = prefs.getString("bpAsset", null) ?: bitpanda.bitcoinId(key)
+            val chf = BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
+            prefs.edit().putBoolean("bpRejected", false).apply()
+            chf?.let { c -> c to prefs.getFloat("usdPerChf", 0f).toDouble().takeIf { it > 0 }?.let { c * it } }
+        } catch (e: BitpandaApi.HttpError) {
+            if (e.code == 401) prefs.edit().putBoolean("bpRejected", true).apply()
+            null
+        } catch (e: Exception) { null }
+    }
+
+    /**
+     * Franken pro Euro aus dem Verhältnis zweier Bitcoin-Kurse derselben Quelle (CoinGecko, sonst Kraken).
+     * Ohne Verbindung dorthin gilt der letzte Wert, höchstens 7 Tage alt.
+     */
+    private fun chfPerEur(): Double? {
+        val fresh = runCatching {
+            val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,eur,usd")).getJSONObject("bitcoin")
+            val usd = b.optDouble("usd")
+            if (usd > 0) prefs.edit().putFloat("usdPerChf", (usd / b.getDouble("chf")).toFloat()).apply()
+            b.getDouble("chf") / b.getDouble("eur")
+        }.recoverCatching { krakenLast("XBTCHF") / krakenLast("XBTEUR") }.getOrNull()?.takeIf { it in 0.5..1.5 }
+        if (fresh != null) {
+            prefs.edit().putFloat("chfPerEur", fresh.toFloat()).putLong("chfPerEurAt", System.currentTimeMillis()).apply()
+            return fresh
+        }
+        val recent = System.currentTimeMillis() - prefs.getLong("chfPerEurAt", 0) < 7 * 24 * 60 * 60_000L
+        return prefs.getFloat("chfPerEur", 0f).toDouble().takeIf { recent && it > 0 }
+    }
+
     private fun fromCoinGecko(): Pair<Double, Double?>? = runCatching {
         val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,usd")).getJSONObject("bitcoin")
         b.getDouble("chf") to b.optDouble("usd").takeIf { !it.isNaN() }
     }.getOrNull()?.takeIf { it.first > 0 }
 
-    private fun fromKraken(): Pair<Double, Double?>? = runCatching {
-        val result = JSONObject(get("https://api.kraken.com/0/public/Ticker?pair=XBTCHF")).getJSONObject("result")
-        result.getJSONObject(result.keys().next()).getJSONArray("c").getString(0).toDouble() to null
-    }.getOrNull()?.takeIf { it.first > 0 }
+    private fun fromKraken(): Pair<Double, Double?>? = runCatching { krakenLast("XBTCHF") to null }.getOrNull()?.takeIf { it.first > 0 }
 
-    private fun get(url: String): String {
+    private fun krakenLast(pair: String): Double {
+        val result = JSONObject(get("https://api.kraken.com/0/public/Ticker?pair=$pair")).getJSONObject("result")
+        return result.getJSONObject(result.keys().next()).getJSONArray("c").getString(0).toDouble()
+    }
+
+    /** [key] geht nur an die Bitpanda-Schnittstelle, ohne Weiterleitungen */
+    private fun get(url: String, key: String? = null): String {
         val c = URL(url).openConnection() as HttpURLConnection
+        if (key != null) {
+            require(c.url.protocol == "https" && c.url.host == BitpandaApi.HOST)
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("x-api-key", key)
+        }
         c.connectTimeout = 8000
         c.readTimeout = 8000
         c.setRequestProperty("Accept", "application/json")
         c.setRequestProperty("User-Agent", "SpendSense")
         return try {
-            if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+            if (c.responseCode !in 200..299) throw BitpandaApi.HttpError(c.responseCode)
             c.inputStream.bufferedReader().use { it.readText() }
         } finally {
             c.disconnect()
