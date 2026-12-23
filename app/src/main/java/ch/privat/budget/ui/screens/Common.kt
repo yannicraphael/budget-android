@@ -279,7 +279,9 @@ internal fun FoldChevron(open: Boolean, tint: androidx.compose.ui.graphics.Color
 internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     androidx.compose.material3.OutlinedButton(
         onClick = onClick, modifier = modifier,
-        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary), content = content,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        // Der übliche Rahmen ist auf hellem Grund kaum zu sehen
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline), content = content,
     )
 }
 
