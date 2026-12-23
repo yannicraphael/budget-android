@@ -209,11 +209,6 @@ fun ProjectionScreen(
                         }
                     }
                 }
-                Text(
-                    "Die kleine Zahl ist die Veränderung zum Vormonat.",
-                    style = MaterialTheme.typography.bodySmall, color = muted,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
             }
 
             SectionLabel("Gerechnet wird mit")
@@ -340,7 +335,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
                         TextButton(onClick = { firstMonth = firstMonth.plusMonths(1) }) { Text("›") }
                     }
                 }
-                if (invalid && (monthlyMode && monthText.isNotBlank() || !monthlyMode)) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (invalid && (monthlyMode && monthText.isNotBlank() || !monthlyMode)) Text("Ungültiger Betrag", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
@@ -376,7 +371,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().clickable { on = !on }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("In der Projektion einrechnen", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text("Einrechnen", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = on, onCheckedChange = { on = it })
                 }
                 if (on) {
@@ -387,7 +382,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     AmountField(text, { text = it }, "Eigener Betrag pro Jahr in CHF (freiwillig)")
-                    if (invalid) Text("Bitte einen gültigen Betrag eingeben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    if (invalid) Text("Ungültiger Betrag", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Text("In welchem Monat?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..12).forEach { m ->

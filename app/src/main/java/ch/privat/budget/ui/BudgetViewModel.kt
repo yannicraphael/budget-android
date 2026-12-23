@@ -858,7 +858,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         val name = db.goals().get(id)?.name ?: ""
                         val tid = insertTransfer(toSavings = true, amount = a, date = LocalDate.now(), note = name) ?: return@launch
                         _snack.value = Snack(
-                            ch.privat.budget.util.Money.format(a) + " aufs Sparkonto übertragen",
+                            shownAmount(a) + " aufs Sparkonto übertragen",
                             undo = {
                                 db.transfers().delete(tid)
                                 db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
@@ -871,7 +871,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         db.goals().update(old.copy(saved = old.saved + a))
                         trackSetAside(a)
                         _snack.value = Snack(
-                            ch.privat.budget.util.Money.format(a) + " für «" + old.name + "» zurückgelegt",
+                            shownAmount(a) + " für «" + old.name + "» zurückgelegt",
                             undo = {
                                 db.goals().get(id)?.let { g -> db.goals().update(g.copy(saved = (g.saved - a).coerceAtLeast(0))) }
                                 trackSetAside(-a)
@@ -996,6 +996,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         _themeMode.value = m
     }
 
+    /** Betrag für Meldungen: bei «Beträge verbergen» nur Punkte */
+    private fun shownAmount(rappen: Long) = amountText(_hideAmounts.value, rappen)
     fun toggleHideAmounts() {
         val v = !_hideAmounts.value
         uiPrefs.edit().putBoolean("hideAmounts", v).apply()
@@ -1271,7 +1273,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val note = if (savings) "Abgleich Sparkonto" else "Abgleich"
             val transfer = if (savings) insertTransfer(toSavings = diff > 0, amount = amount, date = today, note = note) ?: return@launch else null
             val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
-            _snack.value = Snack(ch.privat.budget.util.Money.format(amount) + if (diff > 0) " als Einnahme gebucht" else " als Ausgabe gebucht", undo = {
+            _snack.value = Snack(shownAmount(amount) + if (diff > 0) " als Einnahme gebucht" else " als Ausgabe gebucht", undo = {
                 db.bookings().delete(id)
                 transfer?.let { db.transfers().delete(it) }
             })
@@ -1666,7 +1668,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 if (delta == 0L) return@launch
                 val tid = insertTransfer(toSavings = delta > 0, amount = kotlin.math.abs(delta), date = LocalDate.now(), note = old.name) ?: return@launch
                 _snack.value = Snack(
-                    ch.privat.budget.util.Money.format(kotlin.math.abs(delta)) + if (delta > 0) " aufs Sparkonto übertragen" else " aufs Lohnkonto übertragen",
+                    shownAmount(kotlin.math.abs(delta)) + if (delta > 0) " aufs Sparkonto übertragen" else " aufs Lohnkonto übertragen",
                     undo = { db.transfers().delete(tid) },
                 )
                 return@launch

@@ -178,7 +178,6 @@ fun MonthSwitcher(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
-    note: String? = null,
     /** true = auf dem nachtblauen Kopf (helle Schrift und Pfeile) */
     onHeader: Boolean = false,
     /** Antippen des Monatsnamens öffnet die Monatsauswahl (Audit 5), null = keine */
@@ -201,8 +200,6 @@ fun MonthSwitcher(
             Text(label, style = if (onHeader) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
                 fontWeight = if (onHeader) androidx.compose.ui.text.font.FontWeight.Medium else null, color = main, maxLines = 1)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
-            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall,
-                color = if (onHeader) brand.accent else ch.privat.budget.ui.theme.GoldInk, maxLines = 1)
         }
         IconButton(onClick = onNext, enabled = canNext) {
             Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (canNext) main else off)
@@ -250,21 +247,42 @@ fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selecte
 
 /** Rechenerklärung, die erst nach Antippen von «So wird gerechnet» aufklappt (Audit 2, G8). */
 @Composable
-fun HowItWorks(text: String, modifier: Modifier = Modifier) {
+fun HowItWorks(text: String, modifier: Modifier = Modifier, /** Rand des umgebenden Textes: 24 auf der Seite, 20 in einer Karte */ inset: androidx.compose.ui.unit.Dp = 24.dp) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    Column(modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        androidx.compose.material3.TextButton(onClick = { open = !open }) {
-            Text(if (open) "So wird gerechnet ˄" else "So wird gerechnet ˅", style = MaterialTheme.typography.labelLarge)
+    Column(modifier.padding(vertical = 4.dp)) {
+        Row(
+            Modifier.clickable(onClickLabel = if (open) "Zuklappen" else "Aufklappen") { open = !open }.heightIn(min = 48.dp).padding(horizontal = inset),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("So wird gerechnet", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            FoldChevron(open, MaterialTheme.colorScheme.primary)
         }
         androidx.compose.animation.AnimatedVisibility(open) {
             Text(
                 text,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = inset, end = inset, bottom = 8.dp),
             )
         }
     }
+}
+
+/** Pfeil neben einem Text, der etwas auf- und zuklappt */
+@Composable
+internal fun FoldChevron(open: Boolean, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Icon(AppIcons.Chevron, contentDescription = null, tint = tint, modifier = Modifier.padding(start = 6.dp).size(16.dp).rotate(if (open) -90f else 90f))
+}
+
+/** Zweiter Knopf neben dem Hauptknopf: Rahmen, Schrift in Nachtblau (grau wirkte er gesperrt, Audit 6) */
+@Composable
+internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick, modifier = modifier,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        // Der übliche Rahmen ist auf hellem Grund kaum zu sehen
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline), content = content,
+    )
 }
 
 /** Einzelner Posten hinter einer Zeile der Rechnung */

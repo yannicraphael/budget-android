@@ -163,10 +163,23 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     /** Buchungen eines Lohnmonats, nur ein Teil davon (BookingsPart) */
     fun openPart(month: java.time.YearMonth, part: String) = navController.navigate("month?m=$month&p=1&t=$part")
 
-    fun goTab(tab: Tab) = navController.navigate(tab.route) {
-        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    // Gewählter Monat unter Buchungen und Monat (null = laufender). Beim Wechsel des Bereichs beginnt er wieder beim laufenden,
+    // nach «Zurück» aus einer Unterseite bleibt er stehen (Yannic 23.12.2026: sonst muss man immer zurück wischen).
+    var bookingsMonth by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var savingsMonth by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Zählt hoch, wenn der Monat zurückspringt: dann beginnt die Seite auch wieder oben
+    var bookingsVisit by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var savingsVisit by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    fun goTab(tab: Tab) {
+        if (navController.currentDestination?.route != tab.route) {
+            if (tab == Tab.Bookings && bookingsMonth != null) { bookingsMonth = null; bookingsVisit++ }
+            if (tab == Tab.Month && savingsMonth != null) { savingsMonth = null; savingsVisit++ }
+        }
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 
     // App-Verknüpfung (Audit 3, C2): erst nach dem Entsperren und Laden, nie während der Ersteinrichtung
@@ -348,11 +361,11 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year?y=$it") },
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
+            composable(Tab.Bookings.route) { BookingsScreen(state, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
                 onOpenPartFrom = { m, part -> navController.navigate("month?m=$m&t=$part&later=1") },
                 onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             composable(Tab.Month.route) {
-                SavingsScreen(
+                androidx.compose.runtime.key(savingsVisit) { SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
                     state, plan, monthPrices,
                     onOpenProjection = { navController.navigate("projection") },
@@ -373,9 +386,11 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenOccasion = { id -> navController.navigate("occasion/$id") },
                     onSaveOccasion = { o -> feedback.confirm(); vm.saveOccasion(o) },
                     budgetPlan = budgetPlan,
+                    monthText = savingsMonth,
+                    onMonth = { savingsMonth = it },
                 ) {
                     navController.navigate("categories")
-                }
+                } }
             }
             composable(Tab.Wealth.route) {
                 SavingsScreen(
@@ -524,6 +539,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                     onOpenPart = ::openPart,
                     onOpenFixed = ::openFixed,
+                    onOpenSavings = { navController.navigate("savings") },
                     startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 },
                     startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
                 ) { navController.popBackStack() }

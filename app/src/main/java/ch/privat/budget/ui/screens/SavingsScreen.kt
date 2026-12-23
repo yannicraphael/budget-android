@@ -26,7 +26,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,12 +100,14 @@ fun SavingsScreen(
     /** Sparkonto (Yannic 19.12.2026) */
     onOpenSavingsAccount: () -> Unit = {},
     onSetupSavings: (Long, Boolean) -> Unit = { _, _ -> },
+    /** Gewählter Lohnmonat (null = laufender) */
+    monthText: String? = null,
+    onMonth: (String?) -> Unit = {},
     onEditCategories: () -> Unit,
 ) {
     // Lohnmonat (Yannics Wunsch): «November» = vom November-Lohn bis zum Tag vor dem Dezember-Lohn
     val pay = state.pay
-    var monthText by rememberSaveable { mutableStateOf<String?>(null) }
-    val month = monthText?.let { YearMonth.parse(it) } ?: state.currentPeriod
+    val month = monthText?.let { YearMonth.parse(it) }?.coerceAtMost(state.currentPeriod) ?: state.currentPeriod
     val inMonth = state.entries.filter { pay.of(it.date) == month }
     // B52: Rückerstattungen mindern die Ausgaben (gespart bleibt gleich, die Sparquote wird ehrlicher)
     val income = inMonth.sumOf { it.savingsIncome }
@@ -138,14 +139,14 @@ fun SavingsScreen(
     if (section == SavingsSection.MONTH) {
         // Monatswahl
         val firstMonth = state.entries.minOfOrNull { pay.of(it.date) } ?: state.currentPeriod
-        // Weiter bis zum letzten Monat mit vorerfassten Buchungen (Yannic: Steuern im Dezember ansehen)
-        val lastMonth = maxOf(state.currentPeriod, state.entries.maxOfOrNull { pay.of(it.date) } ?: state.currentPeriod)
+        // Nur bis zum laufenden Monat (Audit 6): was kommt, steht unter Buchungen «Ab …» und in der Jahresübersicht
+        val lastMonth = state.currentPeriod
         val goMonth: (Int) -> Unit = { d ->
             val next = month.plusMonths(d.toLong())
-            if (next in firstMonth..lastMonth) monthText = next.toString()
+            if (next in firstMonth..lastMonth) onMonth(next.takeIf { it != state.currentPeriod }?.toString())
         }
         var pickMonth by remember { mutableStateOf(false) }
-        if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { monthText = it.toString() }) { pickMonth = false }
+        if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { m -> onMonth(m.takeIf { it != state.currentPeriod }?.toString()) }) { pickMonth = false }
         // Laufender Monat mit Plan: Hauptzahl ist, was bis zum nächsten Lohn voraussichtlich gespart ist (Audit 5, Yannic 23.12.2026).
         // Nur «Lohn minus bisherige Ausgaben» war kurz nach dem Lohntag viel zu hoch.
         val monthRest = if (month == state.currentPeriod) currentRest(state, plan) else null
@@ -165,7 +166,6 @@ fun SavingsScreen(
                         canNext = month < lastMonth,
                         onPrev = { goMonth(-1) },
                         onNext = { goMonth(1) },
-                        note = if (month > state.currentPeriod) "nur vorerfasste Buchungen" else null,
                         onHeader = true,
                         onPick = if (firstMonth < lastMonth) ({ pickMonth = true }) else null,
                         modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(),
@@ -176,7 +176,7 @@ fun SavingsScreen(
                 // Antippen zeigt die Rechnung im Blatt, wie bei «Frei bis zum Lohn»
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { showCalc = !showCalc }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" ") + (if (expected != null) ", erwartet" else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
+                        Text("Gespart im " + Dates.month(month).substringBefore(" ") + (if (expected != null) ", erwartet" else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                         androidx.compose.material3.Icon(
                             ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) "Rechnung schliessen" else "Rechnung zeigen",
                             tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp),
@@ -187,13 +187,13 @@ fun SavingsScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 val shownRate = if (expected != null) (if (expectedIncome > 0) (expected * 100.0 / expectedIncome).roundToInt() else null) else rate
-                if (month <= state.currentPeriod) Text(
+                Text(
                     if (shownRate != null) "Sparquote $shownRate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.8f),
                 )
                 // Sparziel pro Monat (B46), im laufenden Monat gemessen an der erwarteten Zahl
-                plan.savingsTarget?.takeIf { month <= state.currentPeriod }?.let { t ->
+                plan.savingsTarget?.let { t ->
                     val label = if (t.percent) "${t.value} %" else ch.privat.budget.ui.money(t.value, withCurrency = false)
                     val current = month == state.currentPeriod
                     ch.privat.budget.util.SavingsTarget.check(t, expectedIncome, expected ?: saved)?.let { c ->
@@ -239,7 +239,7 @@ fun SavingsScreen(
 
         if (showCalc) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel(if (month > state.currentPeriod) "Rechnung" else "Rechnung zu «Gespart»", Modifier.weight(1f))
+                SectionLabel("Rechnung zu «Gespart»", Modifier.weight(1f))
                 TextButton(onClick = { showCalc = false }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Schliessen") }
             }
             AppCard {
@@ -277,7 +277,7 @@ fun SavingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = onEditCategories) { Text("Budgets festlegen") }
+                    SecondaryButton(onClick = onEditCategories) { Text("Budgets festlegen") }
                 }
             }
         }

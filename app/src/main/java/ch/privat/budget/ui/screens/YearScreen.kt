@@ -97,6 +97,7 @@ fun YearScreen(
     onOpenMonth: (YearMonth) -> Unit = {},
     onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
     onOpenFixed: (Long) -> Unit = {},
+    onOpenSavings: () -> Unit = {},
     startYear: Int? = null,
     /** Dieser Monat ist beim Öffnen aufgeklappt und im Bild (aus «Ab …» unter Buchungen) */
     startMonth: YearMonth? = null,
@@ -278,7 +279,7 @@ fun YearScreen(
                 months.drop(from).forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
                     Box(if (m.month == startMonth) Modifier.bringIntoViewRequester(startRow) else Modifier) { MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0,
-                        links = DetailLinks({ onOpenPart(m.month, it) }, { name -> plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } } }, onOpenPlan, onOpenCategories), onOpenMonth = { onOpenMonth(m.month) }) {
+                        links = DetailLinks({ onOpenPart(m.month, it) }, { name -> plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } } }, onOpenPlan, onOpenCategories, onOpenSavings), onOpenMonth = { onOpenMonth(m.month) }) {
                         open = if (open == m.month.toString()) null else m.month.toString()
                     } }
                 }
@@ -295,7 +296,7 @@ fun YearScreen(
 }
 
 /** Wohin die Zeilen eines aufgeklappten Monats führen */
-private class DetailLinks(val part: (String) -> Unit, val fixed: (String) -> (() -> Unit)?, val plan: () -> Unit, val categories: () -> Unit)
+private class DetailLinks(val part: (String) -> Unit, val fixed: (String) -> (() -> Unit)?, val plan: () -> Unit, val categories: () -> Unit, val savings: () -> Unit)
 
 @Composable
 private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long = 0, behind: Long = 0, links: DetailLinks, onOpenMonth: () -> Unit, onClick: () -> Unit) {
@@ -374,33 +375,34 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))
             val current = m.kind == YearPlan.Kind.CURRENT
             Text(if (current) "Noch offen" else "Geplant", style = MaterialTheme.typography.labelMedium, color = muted)
-            m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+", links.plan) }
-            m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(n, -a, "+") else DetailLine(n + if (sched) "" else " (verteilt)", a, "-", links.fixed(n)) }
+            // Geplantes ist geschätzt: ganze Franken wie in Mein Plan
+            m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+", whole = true, links.plan) }
+            m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(n, -a, "+", whole = true, links.fixed(n)) else DetailLine(n + if (sched) "" else " (verteilt)", a, "-", whole = true, links.fixed(n)) }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
-            if (!current || m.planVariable > 0) DetailLine("Übrige Ausgaben", m.planVariable - m.planYearly, "-", links.categories)
-            if (m.planYearly > 0) DetailLine("Jahresbudgets", m.planYearly, "-", links.categories)
-            if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc, onClick = links.plan)
-            if (toSavings != 0L) DetailLine(if (toSavings > 0) "Aufs Sparkonto" else "Vom Sparkonto", kotlin.math.abs(toSavings))
+            if (!current || m.planVariable > 0) DetailLine("Übrige Ausgaben", m.planVariable - m.planYearly, "-", whole = true, links.categories)
+            if (m.planYearly > 0) DetailLine("Jahresbudgets", m.planYearly, "-", whole = true, links.categories)
+            if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc, whole = true, onClick = links.plan)
+            if (toSavings != 0L) DetailLine(if (toSavings > 0) "Aufs Sparkonto" else "Vom Sparkonto", kotlin.math.abs(toSavings), whole = true, onClick = links.savings)
             // Unter einem Franken ist nur Rundung
-            if (behind >= 100) DetailLine("Fehlt zum Sparziel", behind)
+            if (behind >= 100) DetailLine("Fehlt zum Sparziel", behind, whole = true, onClick = links.plan)
             if (current && toSavings == 0L && m.planIncome == 0L && m.planFixed == 0L && m.planVariable == 0L && m.planBtc == 0L)
                 Text("Alles erledigt", style = MaterialTheme.typography.bodySmall, color = muted)
             if (m.preItems.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = muted)
-                m.preItems.forEach { (n, a) -> DetailLine(n, kotlin.math.abs(a), if (a > 0) "+" else "-", onOpenMonth) }
+                m.preItems.forEach { (n, a) -> DetailLine(n, kotlin.math.abs(a), if (a > 0) "+" else "-", onClick = onOpenMonth) }
             }
         }
     }
 }
 
 @Composable
-private fun DetailLine(label: String, amount: Long, sign: String = "", onClick: (() -> Unit)? = null) {
+private fun DetailLine(label: String, amount: Long, sign: String = "", whole: Boolean = false, onClick: (() -> Unit)? = null) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // Höher als reiner Text, damit sich jede Zeile gut treffen lässt
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 5.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
-        Text(sign + money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(sign + if (whole) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }

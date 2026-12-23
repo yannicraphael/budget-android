@@ -95,6 +95,11 @@ fun BookingsScreen(
     onDelete: (Entry) -> Unit = {},
     onDuplicate: (Entry) -> Unit = {},
     startSearch: Boolean = false,
+    /** Gewählter Monat (null = laufender) */
+    monthText: String? = null,
+    onMonth: (String?) -> Unit = {},
+    /** Neue Zahl = wieder oben beginnen */
+    visit: Int = 0,
     onSearchStarted: () -> Unit = {},
     /** Nur Einnahmen, Ausgaben oder Bitcoin des Kalendermonats ([BookingsPart]) */
     onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
@@ -119,14 +124,14 @@ fun BookingsScreen(
     // (Yannic 23.12.2026: zwischen heute und einer Zahlung im September lagen lauter leere Monate)
     val firstMonth = state.ledger.minOfOrNull { it.date }?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }?.coerceAtMost(thisMonth) ?: thisMonth
     val lastMonth = lastBookingsPage(state.ledger, thisMonth)
-    var monthText by rememberSaveable { mutableStateOf(thisMonth.toString()) }
-    val month = YearMonth.parse(monthText).coerceIn(firstMonth, lastMonth)
+    val setMonth: (YearMonth) -> Unit = { m -> onMonth(m.takeIf { it != thisMonth }?.toString()) }
+    val month = (monthText?.let { YearMonth.parse(it) } ?: thisMonth).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = androidx.compose.runtime.key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
     val goMonth: (Int) -> Unit = { d ->
         val next = month.plusMonths(d.toLong())
-        if (next in firstMonth..lastMonth) monthText = next.toString()
+        if (next in firstMonth..lastMonth) setMonth(next)
     }
     // Geteilte Zahlungen zählen in allen Summen mit dem eigenen Anteil (Yannic 23.12.2026)
     // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
@@ -150,7 +155,7 @@ fun BookingsScreen(
 
     val openPart: (String) -> Unit = { p -> if (future) onOpenPartFrom(month, p) else onOpenPart(month, p) }
     var pickMonth by androidx.compose.runtime.remember { mutableStateOf(false) }
-    if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { monthText = it.toString() }) { pickMonth = false }
+    if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = setMonth) { pickMonth = false }
     // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
     val header: @Composable () -> Unit = {
         TabHeader(
@@ -221,7 +226,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (n == 0) 0.dp else 16.dp)
                             .then(if (onOpenYearMonth != null) Modifier.clickable(onClickLabel = "In der Jahresübersicht zeigen") { onOpenYearMonth(ym) } else Modifier)
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
@@ -267,7 +272,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             // Bei der Suche über alle Monate: Monatstrenner, damit man sieht, wann etwas war (Audit 2)
             val ym = YearMonth.from(LocalDate.ofEpochDay(day))
             if (searchOpen && ym != lastMonth) item(key = "m$ym") {
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
                     val ms = monthSums[ym] ?: 0L
@@ -280,7 +285,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             item(key = "d$day") {
                 val date = LocalDate.ofEpochDay(day)
                 val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.ownSigned }
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (first) firstTop else 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (first) firstTop else 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Dates.dayHeader(date, today), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
                     if (daySum != 0L) Text((if (daySum > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(daySum), withCurrency = false),

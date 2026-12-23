@@ -18,7 +18,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -270,7 +269,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun DateField(label: String, date: LocalDate?, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier) {
+    SecondaryButton(onClick = onClick, modifier = modifier) {
         Column(Modifier.fillMaxWidth()) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(date?.let { Dates.dayMonth(it, LocalDate.of(it.year, 1, 1)) } ?: "–", style = MaterialTheme.typography.bodyMedium, softWrap = false)

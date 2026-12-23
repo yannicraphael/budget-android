@@ -2,6 +2,7 @@ package ch.privat.budget.util
 
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.roundToInt
 
 /** Monatsrückblick (B26): Vormonat im Vergleich zum Monat davor. */
 object MonthReview {
@@ -19,8 +20,8 @@ object MonthReview {
         val changes: List<Change>,
     ) {
         val saved: Long get() = income - expenses
-        val rate: Int? get() = if (income > 0) (saved * 100 / income).toInt() else null
-        val prevRate: Int? get() = if (prevIncome > 0) ((prevIncome - prevExpenses) * 100 / prevIncome).toInt() else null
+        val rate: Int? get() = if (income > 0) (saved * 100.0 / income).roundToInt() else null
+        val prevRate: Int? get() = if (prevIncome > 0) ((prevIncome - prevExpenses) * 100.0 / prevIncome).roundToInt() else null
     }
 
     /** Eine Buchung für den Rückblick: type "INCOME"/"EXPENSE", Kategoriename */

@@ -224,7 +224,7 @@ fun OverviewScreen(
                         SectionLabel("Rechnung bis zum Lohn", Modifier.weight(1f))
                         TextButton(onClick = { showFreeDetails = false }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Schliessen") }
                     }
-                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments) }
+                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments, onOpenBitcoin) }
                 }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
@@ -720,7 +720,7 @@ private val paydayShortFmt = DateTimeFormatter.ofPattern("d. MMM", java.util.Loc
 @Composable
 private fun FreeDetails(
     f: ch.privat.budget.util.FreeToSpend.Result, state: UiState, missingDates: Int,
-    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit,
+    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit, onOpenBitcoin: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val note = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
@@ -729,7 +729,7 @@ private fun FreeDetails(
         if (f.fixedCount > 0) CalcLine("Fixkosten bis dahin (" + f.fixedCount + ")", f.fixed, items = f.fixedItems.map { i ->
             CalcItem(i.name, i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
         })
-        if (f.btcCount > 0) CalcLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc, items = f.btcItems.map { CalcItem(it.name, it.amount, it.date) })
+        if (f.btcCount > 0) CalcLine("Bitcoin-Käufe bis dahin (" + f.btcCount + ")", f.btc, items = f.btcItems.map { CalcItem(it.name, it.amount, it.date, onOpenBitcoin) })
         if (f.reserved > 0) CalcLine("Für Sparziele reserviert", f.reserved, onClick = onOpenWealth)
         if (f.saveMissing > 0) CalcLine("Monats-Sparziel, noch offen", f.saveMissing, onClick = onOpenPlan)
         if (f.plannedCount > 0) CalcLine("Vorerfasste Buchungen (" + f.plannedCount + ")", f.planned, items = f.plannedItems.map { i ->

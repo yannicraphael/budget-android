@@ -31,7 +31,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -98,7 +97,7 @@ fun CategoriesScreen(
                 Spacer(Modifier.height(12.dp))
             }
             CategoryCard(visible, kind, fixedByCat, onClick = { editing = it })
-            OutlinedButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
+            SecondaryButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
                 Text("Neue Kategorie")
             }
             if (hidden.isNotEmpty()) {
@@ -150,7 +149,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
                 Text("Verteilbar pro Monat", style = MaterialTheme.typography.titleMedium)
                 Text("Lohn fehlt in Mein Plan", style = MaterialTheme.typography.bodyMedium, color = muted)
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onOpenPlan) { Text("Mein Plan") }
+                SecondaryButton(onClick = onOpenPlan) { Text("Mein Plan") }
             }
             return@AppCard
         }
@@ -179,7 +178,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
             if (p.bonus > 0) PlanLine("Bonus, ein Zwölftel", p.bonus, "+")
             if (p.fixed.isNotEmpty()) {
                 PlanLine(
-                    "Fixkosten (" + p.fixed.size + ") " + if (showFixed) "˄" else "˅", p.fixedTotal, "-",
+                    "Fixkosten (" + p.fixed.size + ")", p.fixedTotal, "-", open = showFixed,
                     onClick = { showFixed = !showFixed },
                 )
                 androidx.compose.animation.AnimatedVisibility(showFixed) {
@@ -197,12 +196,12 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
                 PlanLine("Jahresbudgets, ein Zwölftel", p.budgetsYearly, "-")
             } else PlanLine("Budgets", p.budgets, "-")
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             HowItWorks(
                 "Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
                     "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. " +
                     "Bitcoin zählt als Teil des Sparziels. Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
-                Modifier.weight(1f),
+                Modifier.weight(1f), inset = 20.dp,
             )
         }
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
@@ -212,7 +211,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
 }
 
 @Composable
-private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = false, small: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = false, small: Boolean = false, /** Klappt etwas auf: Pfeil neben dem Text */ open: Boolean? = null, onClick: (() -> Unit)? = null) {
     val style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
     val color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -220,8 +219,11 @@ private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = 
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = style, color = color, fontWeight = if (bold) FontWeight.SemiBold else null, modifier = Modifier.weight(1f), maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = style, color = color, fontWeight = if (bold) FontWeight.SemiBold else null, modifier = Modifier.weight(1f, fill = false), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (open != null) FoldChevron(open)
+        }
         Spacer(Modifier.width(8.dp))
         Text(sign + ch.privat.budget.ui.moneyWhole(amount, withCurrency = false), style = style, color = color,
             fontWeight = if (bold) FontWeight.SemiBold else null, softWrap = false)
@@ -325,7 +327,7 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                     }
                     if (kind == BookingKind.EXPENSE) Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            c.monthlyBudget?.let { Money.format(it) + if (c.budgetYearly) " / Jahr" else " / Monat" } ?: "kein Budget",
+                            c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) " / Jahr" else " / Monat" } ?: "kein Budget",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

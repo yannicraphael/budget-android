@@ -545,6 +545,12 @@ class AppFlowTest {
             waitFor("Ab " + Dates.month(next))
             vm().deleteBooking(vm().state.value.ledger.first { it.note == "Später Test" }.id)
             waitGone("Später Test")
+            // Bereich gewechselt: Buchungen beginnt wieder beim laufenden Monat
+            tab("Monat")
+            // Monat endet beim laufenden, auch wenn später etwas vorerfasst ist
+            rule.onAllNodes(hasContentDescription("Nächster Monat") and hasClickAction()).onFirst().assertIsNotEnabled()
+            tab("Buchungen")
+            waitFor("Ausgaben bisher")
         }
         step("Anlass zählt Buchungen mit seinem Namen in der Notiz") {
             if (!exists("Übersicht")) clickIcon("Zurück")
@@ -576,7 +582,7 @@ class AppFlowTest {
             waitFor("Verteilbar")
             // Fixkost in der Kategorie: das Budget gilt für alles darüber
             waitFor("Fixkosten CHF 380 / Mt.")
-            click("Fixkosten (1) ˅")
+            click("Fixkosten (1)")
             waitFor("Krankenkasse")
             clickIcon("Zurück")
             // Mehr verteilen, als da ist: Monat warnt (blockiert aber nichts)
@@ -619,8 +625,7 @@ class AppFlowTest {
             assertTrue("Konto bucht den vollen Betrag", vm().state.value.balance == balance - 50_000)
             // Der eigene Anteil steht gross, der bezahlte Betrag klein darunter
             tab("Buchungen")
-            // Ein früherer Schritt hat den Januar mit Vorerfasstem geöffnet
-            if (!exists("Ausgaben bisher")) clickIcon("Vorheriger Monat")
+            waitFor("Ausgaben bisher")
             waitFor("-250.00")
             waitFor("von 500.00")
             scanLayout("Buchungen mit Anteil")
@@ -722,6 +727,17 @@ class AppFlowTest {
             click("Speichern und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
             waitFor("Neue Buchung")
+            clickIcon("Abbrechen")
+            waitGone("Neue Buchung")
+            // Nach einer Rückzahlung ist für den nächsten Beleg nichts mehr angekreuzt
+            vm().saveBooking(null, "EXPENSE", 6_000, java.time.LocalDate.now(), categoryId("Diverses"), "Teilen Test", sharePct = 50)
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Teilen Test" && it.openRefund == 3_000L } }
+            vm().prefillRefund = setOf(vm().state.value.entries.first { it.note == "Teilen Test" }.id)
+            clickIcon("Buchung erfassen")
+            waitFor("Rückzahlung für")
+            click("Speichern und nächste")
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.openRefund > 0 } }
+            waitGone("Rückzahlung für")
             clickIcon("Abbrechen")
             waitGone("Neue Buchung")
         }

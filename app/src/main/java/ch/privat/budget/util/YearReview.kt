@@ -1,6 +1,7 @@
 package ch.privat.budget.util
 
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /** Jahresrückblick (B35): im Januar ein Blick aufs vergangene Jahr, mit Vergleich zum Jahr davor. */
 object YearReview {
@@ -18,9 +19,9 @@ object YearReview {
         val months: Int,
     ) {
         val saved: Long get() = income - expenses
-        val rate: Int? get() = if (income > 0) (saved * 100 / income).toInt() else null
+        val rate: Int? get() = if (income > 0) (saved * 100.0 / income).roundToInt() else null
         val prevSaved: Long? get() = if (prevIncome != null && prevExpenses != null) prevIncome - prevExpenses else null
-        val prevRate: Int? get() = if ((prevIncome ?: 0) > 0) ((prevSaved ?: 0) * 100 / prevIncome!!).toInt() else null
+        val prevRate: Int? get() = if ((prevIncome ?: 0) > 0) ((prevSaved ?: 0) * 100.0 / prevIncome!!).roundToInt() else null
     }
 
     /** kind: "INCOME", "EXPENSE" oder "BTC" (signedBtc: Kauf positiv, Verkauf negativ) */
