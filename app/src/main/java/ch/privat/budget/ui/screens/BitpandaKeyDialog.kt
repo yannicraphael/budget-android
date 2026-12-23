@@ -1,0 +1,83 @@
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.data.PriceService.KeyCheck
+import ch.privat.budget.ui.components.InputSheet
+import ch.privat.budget.util.Money
+import kotlinx.coroutines.launch
+
+/** Bitpanda-Schlüssel eintragen und prüfen. Gespeichert wird er nur, wenn er allein Marktdaten lesen darf. */
+@Composable
+fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    var key by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<KeyCheck?>(null) }
+    val scope = rememberCoroutineScope()
+    val ok = result as? KeyCheck.Ok
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Bitpanda-Schlüssel") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ok != null) {
+                    Text("Schlüssel geprüft und gespeichert", style = MaterialTheme.typography.bodyMedium)
+                    KeyRow("Kurs mit Schlüssel", Money.formatWhole(ok.rappen))
+                    ok.old?.let { KeyRow("Kurs bisher", Money.formatWhole(it)) }
+                } else {
+                    Text("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur die Berechtigung «trading» wählen.", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    val error = (result as? KeyCheck.Failed)?.message
+                    OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it; result = null },
+                        label = { Text(if (isSet) "Neuer Schlüssel" else "Schlüssel") },
+                        singleLine = true,
+                        enabled = !checking,
+                        isError = error != null,
+                        supportingText = error?.let { { Text(it) } },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (isSet) TextButton(onClick = { onRemove(); onDismiss() }, enabled = !checking) {
+                        Text("Schlüssel entfernen", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (ok != null) TextButton(onClick = onDismiss) { Text("Fertig") }
+            else TextButton(
+                enabled = key.isNotBlank() && !checking,
+                onClick = { checking = true; scope.launch { result = onCheck(key); checking = false } },
+            ) { Text(if (checking) "Wird geprüft …" else "Prüfen") }
+        },
+        dismissButton = { if (ok == null) TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
+private fun KeyRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
