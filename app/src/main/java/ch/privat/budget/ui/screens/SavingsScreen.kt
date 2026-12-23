@@ -146,6 +146,13 @@ fun SavingsScreen(
             val next = month.plusMonths(d.toLong())
             if (next in firstMonth..lastMonth) monthText = next.toString()
         }
+        var pickMonth by remember { mutableStateOf(false) }
+        if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { monthText = it.toString() }) { pickMonth = false }
+        // Laufender Monat mit Plan: Hauptzahl ist, was bis zum nächsten Lohn voraussichtlich gespart ist (Audit 5, Yannic 23.12.2026).
+        // Nur «Lohn minus bisherige Ausgaben» war kurz nach dem Lohntag viel zu hoch.
+        val monthRest = if (month == state.currentPeriod) currentRest(state, plan) else null
+        val expected = monthRest?.let { saved + it.income - it.fixed - it.variable }
+        val expectedIncome = income + (monthRest?.income ?: 0)
         // Nachtblauer Kopf wie Übersicht und Buchungen (Audit 2): Monatswahl und «Gespart» stehen im Kopf
         ScrollTabPage(header = {
             TabHeader(
@@ -162,36 +169,35 @@ fun SavingsScreen(
                         onNext = { goMonth(1) },
                         note = if (month > state.currentPeriod) "nur vorerfasste Buchungen" else null,
                         onHeader = true,
+                        onPick = if (firstMonth < lastMonth) ({ pickMonth = true }) else null,
                         modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(),
                     )
                 },
             ) {
                 Spacer(Modifier.height(8.dp))
-                Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
+                Text((if (month > state.currentPeriod) "Vorerfasst für " else "Gespart im ") + Dates.month(month).substringBefore(" ") + (if (expected != null) ", erwartet" else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                 Spacer(Modifier.height(8.dp))
-                HeaderAmount(ch.privat.budget.ui.money(saved), saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                HeaderAmount(if (expected != null) ch.privat.budget.ui.moneyWhole(expected) else ch.privat.budget.ui.money(saved), expected ?: saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 Spacer(Modifier.height(4.dp))
+                val shownRate = if (expected != null) (if (expectedIncome > 0) (expected * 100.0 / expectedIncome).roundToInt() else null) else rate
                 if (month <= state.currentPeriod) Text(
-                    if (rate != null) "Sparquote $rate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
+                    if (shownRate != null) "Sparquote $shownRate % deiner Einnahmen" else "Noch keine Einnahmen in diesem Monat",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.8f),
                 )
-                // Sparziel pro Monat (B46). Laufender Monat (Yannic: «es fehlen noch» hilft nicht, wenn es nicht mehr erreichbar ist):
-                // zeigt, wo du am Ende des Monats voraussichtlich landest (Gebuchtes + offener Lohn − offene Fixkosten − Rest in den Budgets).
+                // Sparziel pro Monat (B46), im laufenden Monat gemessen an der erwarteten Zahl
                 plan.savingsTarget?.takeIf { month <= state.currentPeriod }?.let { t ->
                     val label = if (t.percent) "${t.value} %" else ch.privat.budget.ui.money(t.value, withCurrency = false)
                     val current = month == state.currentPeriod
-                    val rest = if (current) currentRest(state, plan) else null
-                    val expIncome = income + (rest?.income ?: 0)
-                    val expSaved = saved + (rest?.let { it.income - it.fixed - it.variable } ?: 0)
-                    ch.privat.budget.util.SavingsTarget.check(t, if (current) expIncome else income, if (current) expSaved else saved)?.let { c ->
-                        val done = ch.privat.budget.util.SavingsTarget.check(t, income, saved)?.reached == true
+                    ch.privat.budget.util.SavingsTarget.check(t, expectedIncome, expected ?: saved)?.let { c ->
+                        // Ohne Plan ist im laufenden Monat nicht bekannt, was noch abgeht: dann nicht «erreicht» melden
+                        val done = c.reached && (!current || expected != null)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             when {
-                                done -> "Ziel $label erreicht"
-                                current && c.reached -> "Ziel $label, voraussichtlich erreicht"
-                                current -> "Ziel $label, erwartet " + ch.privat.budget.ui.money(expSaved, withCurrency = false)
+                                done -> "Ziel $label" + if (current) " voraussichtlich erreicht" else " erreicht"
+                                current && t.percent -> "Ziel $label sind " + ch.privat.budget.ui.moneyWhole(c.target)
+                                current -> "Ziel $label"
                                 else -> "Ziel $label um " + ch.privat.budget.ui.money(c.missing, withCurrency = false) + " verfehlt"
                             },
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1,
@@ -316,7 +322,11 @@ fun SavingsScreen(
         }
         if (newOccasion) OccasionSheet(null, onDismiss = { newOccasion = false }, onSave = onSaveOccasion)
 
-        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
+        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
+        else {
+            SectionLabel("Planen")
+            AppCard { PlanLink("Mein Plan", "Lohn, Fixkosten und Sparziel", null, onClick = onOpenPlan) }
+        }
 
         if (unbudgeted.isNotEmpty()) {
             SectionLabel("Ausgaben ohne Budget")
@@ -401,7 +411,7 @@ fun SavingsScreen(
             RowDivider()
             PlanLink(
                 "Sparprojektion", null,
-                if (plan.ready && plan.points.isNotEmpty()) ch.privat.budget.ui.money(plan.points.last().total, withCurrency = false) else null,
+                if (plan.ready && plan.points.isNotEmpty()) ch.privat.budget.ui.moneyWhole(plan.points.last().total, withCurrency = false) else null,
                 onClick = onOpenProjection,
             )
         }
@@ -576,6 +586,7 @@ private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
 private fun FixedMonthCard(
     month: YearMonth,
     items: List<ch.privat.budget.util.FixedMonth.Item>,
+    onOpenPlan: () -> Unit,
     onOpenFixed: (Long) -> Unit,
     onAdopt: (ch.privat.budget.data.FixedCost, Long) -> Unit,
     dueFixed: List<ch.privat.budget.ui.DueItem>,
@@ -585,7 +596,11 @@ private fun FixedMonthCard(
     val total = items.sumOf { it.amount }
     val done = items.filter { it.done }.sumOf { it.amount }
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.GERMAN)
-    SectionLabel("Fixkosten im " + Dates.month(month).substringBefore(" "))
+    // Der Plan steuert fast alle Rechnungen: auch von hier erreichbar, nicht nur unter Vermögen (Audit 5)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel("Fixkosten im " + Dates.month(month).substringBefore(" "), Modifier.weight(1f))
+        TextButton(onClick = onOpenPlan, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text("Mein Plan") }
+    }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = CardShape,
@@ -640,10 +655,10 @@ private fun FixedMonthCard(
                             color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
                         )
                         // F29: neuen Betrag mit einem Tipp in «Mein Plan» übernehmen
-                        if (it.changed) Text(
-                            "Betrag übernehmen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { onAdopt(it.cost, it.amount) }.padding(top = 4.dp, bottom = 2.dp),
-                        )
+                        if (it.changed) TextButton(
+                            onClick = { onAdopt(it.cost, it.amount) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
+                        ) { Text("Betrag übernehmen") }
                     }
                     // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
                     val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
@@ -653,10 +668,12 @@ private fun FixedMonthCard(
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
                         )
-                        if (dueItem != null) Text(
-                            "Buchen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { onBookDue(dueItem) }.padding(top = 4.dp, bottom = 2.dp),
-                        )
+                        // Richtiger Knopf wie bei «Fällig»: der kleine Text war schwer zu treffen (Audit 5)
+                        if (dueItem != null) androidx.compose.material3.FilledTonalButton(
+                            onClick = { onBookDue(dueItem) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier.heightIn(min = 36.dp),
+                        ) { Text("Buchen") }
                     }
                 }
             }

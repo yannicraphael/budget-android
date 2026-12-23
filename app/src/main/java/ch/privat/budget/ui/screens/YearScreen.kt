@@ -67,9 +67,11 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (p
     salary = plan.effectiveSalary ?: 0, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
     fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
     salaryCategoryId = plan.salaryCategoryId,
-    budgets = ch.privat.budget.ui.budgetMap(state.categories),
+    budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts),
+    yearBudgets = if (plan.variableOverride == null) ch.privat.budget.ui.yearBudgetMap(state.categories, plan.fixedCosts) else emptyMap(),
     salary13Amount = plan.salary13Amount,
     bonusCategoryId = plan.bonusCategoryId,
+    month13 = plan.month13,
 ) else null
 
 /** Was im laufenden Lohnmonat noch kommt (offener Lohn, offene Fixkosten, Rest in den Budgets); null ohne Plan */
@@ -85,7 +87,15 @@ internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
 
 /** Jahresansicht: Januar bis Dezember, vergangen gebucht, kommend geplant. */
 @Composable
-fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMonth: (YearMonth) -> Unit = {}, onBack: () -> Unit) {
+fun YearScreen(
+    state: UiState,
+    plan: PlanState,
+    goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
+    onOpenPlan: () -> Unit,
+    onOpenCategories: () -> Unit = {},
+    onOpenMonth: (YearMonth) -> Unit = {},
+    onBack: () -> Unit,
+) {
     val today = LocalDate.now()
     // F28: Jahr des laufenden Lohnmonats (vom 1. bis 21. Januar läuft noch der Dezember)
     var year by rememberSaveable { mutableIntStateOf(state.currentPeriod.year) }
@@ -105,14 +115,25 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus denselben Zahlen wie die Tabelle
     // (laufender Monat nur noch mit dem, was offen ist). Eine Lohnerhöhung im Szenario ändert hier nichts.
     val opening = state.account?.openingBalance ?: 0L
-    val balances = remember(year, bookings, p, pay, state.balance, state.btcValue, state.btcInvested) {
-        if (p == null) emptyMap()
-        else YearPlan.balances(today, bookings, p, pay, state.balance, state.btcValue ?: state.btcInvested, year)
+    // Sparkonto (Yannic 23.12.2026): das Sparziel wandert jeden Monat vom Lohnkonto aufs Sparkonto
+    val savings = remember(state.savings, state.savingsBalance, state.transfers, plan.savingsTarget, goals, state.currentPeriod) {
+        if (state.savings == null) null else YearPlan.Savings(
+            balance = state.savingsBalance,
+            transfers = state.transfers.map { it.date to -it.signed },
+            target = plan.savingsTarget,
+            goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
+        )
     }
+    val balances = remember(year, bookings, p, pay, state.balance, state.btcValue, state.btcInvested, savings) {
+        if (p == null) emptyMap()
+        else YearPlan.balances(today, bookings, p, pay, state.balance, state.btcValue ?: state.btcInvested, year, savings)
+    }
+    val shortMonth = months.firstOrNull { (balances[it.month]?.cash ?: 0) < 0 }?.month
+    val doubled = remember(state.entries, state.categories, plan.fixedCosts, pay) { ch.privat.budget.ui.doubledBudgets(state, plan.fixedCosts) }
     val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d. MMM", Locale("de", "CH"))
     fun balanceLines(m: YearPlan.Month): List<Pair<String, List<Pair<String, Long>>>> {
         val ahead = balances[m.month]?.let {
-            "Voraussichtlich am " + pay.end(m.month).format(dayFmt) to listOfNotNull("Lohnkonto" to it.cash, ("Sparkonto" to state.savingsBalance).takeIf { state.savings != null }, "Vermögen mit Bitcoin" to it.total + state.savingsBalance)
+            "Voraussichtlich am " + pay.end(m.month).format(dayFmt) to listOfNotNull("Lohnkonto" to it.cash, ("Sparkonto" to it.savings).takeIf { state.savings != null }, "Vermögen mit Bitcoin" to it.total)
         }
         return when (m.kind) {
             YearPlan.Kind.PAST -> {
@@ -161,7 +182,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                     style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                 )
                 Spacer(Modifier.height(8.dp))
-                FitText(money(if (p == null) soFar else total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                FitText(if (p == null || !hasFuture) money(if (p == null) soFar else total) else ch.privat.budget.ui.moneyWhole(total), style = MaterialTheme.typography.displaySmall, color = Color.White)
                 if (hasFuture && p != null && months.any { it.kind == YearPlan.Kind.PAST }) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -199,6 +220,37 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 }
             }
 
+            // Budget, das wohl die Fixkosten selbst deckt: zählt im Plan ein zweites Mal
+            if (p != null && doubled.isNotEmpty()) {
+                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenCategories) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            if (doubled.size == 1) "Budget «${doubled[0].name}» zählt doppelt" else "${doubled.size} Budgets zählen doppelt",
+                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                        )
+                        Text(
+                            (if (doubled.size == 1) "Es" else doubled.joinToString { it.name } + ":\nEin Budget") + " gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            // Beide Konten reichen nicht: ehrlich sagen statt nur ein Minus in den Details zeigen
+            if (shortMonth != null) {
+                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            "Im " + Dates.month(shortMonth).substringBefore(" ") + " fehlen " + ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash),
+                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                        )
+                        Text(
+                            "Wenn du alle Budgets ausschöpfst. Mein Plan öffnen ›",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             // Tabelle
             Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp)) {
                 val st = MaterialTheme.typography.labelSmall
@@ -209,16 +261,19 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
                 Text("Gespart", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             }
             AppCard {
-                months.forEachIndexed { i, m ->
+                // Leere Monate vor der ersten Buchung weglassen (Audit 5)
+                val from = months.indexOfFirst { it.kind != YearPlan.Kind.PAST || it.income != 0L || it.expenses != 0L || it.btc != 0L }.coerceAtLeast(0)
+                months.drop(from).forEachIndexed { i, m ->
                     if (i > 0) RowDivider()
-                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, onOpenMonth = { onOpenMonth(m.month) }) {
+                    MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, onOpenMonth = { onOpenMonth(m.month) }) {
                         open = if (open == m.month.toString()) null else m.month.toString()
                     }
                 }
             }
             // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
             HowItWorks(
-                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, dazu schon vorerfasste Buchungen. " +
+                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch bis zu deinen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). " +
+                    "Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Reicht das Lohnkonto nicht, kommt das Fehlende vom Sparkonto. " +
                     "Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen.",
             )
             Spacer(Modifier.height(32.dp))
@@ -227,7 +282,7 @@ fun YearScreen(state: UiState, plan: PlanState, onOpenPlan: () -> Unit, onOpenMo
 }
 
 @Composable
-private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, onOpenMonth: () -> Unit, onClick: () -> Unit) {
+private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long = 0, onOpenMonth: () -> Unit, onClick: () -> Unit) {
     val current = m.kind == YearPlan.Kind.CURRENT
     val future = m.kind == YearPlan.Kind.FUTURE
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -264,13 +319,13 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                 }
             }
             if (current) Text(if (planned) "heute, mit Offenem" else "heute, bisher gebucht", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, onOpenMonth)
+            if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, toSavings, onOpenMonth)
         }
     }
 }
 
 @Composable
-private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, onOpenMonth: () -> Unit) {
+private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long, onOpenMonth: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = 48.dp, top = 8.dp)) {
         if (period != null) {
@@ -283,7 +338,8 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
                 Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Text(money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(if (title.startsWith("Voraussichtlich")) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        color = if (amount < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -307,7 +363,8 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
             if (!current || m.planVariable > 0) DetailLine(if (current) "Rest in den Budgets" else "Übrige Ausgaben", m.planVariable, "-")
             if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc)
-            if (current && m.planIncome == 0L && m.planFixed == 0L && m.planVariable == 0L && m.planBtc == 0L)
+            if (toSavings != 0L) DetailLine(if (toSavings > 0) "Aufs Sparkonto" else "Vom Sparkonto", kotlin.math.abs(toSavings))
+            if (current && toSavings == 0L && m.planIncome == 0L && m.planFixed == 0L && m.planVariable == 0L && m.planBtc == 0L)
                 Text("Alles erledigt", style = MaterialTheme.typography.bodySmall, color = muted)
             if (m.preItems.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))

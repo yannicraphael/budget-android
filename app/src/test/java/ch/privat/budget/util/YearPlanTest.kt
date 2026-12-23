@@ -181,4 +181,74 @@ class YearPlanTest {
         val open = YearPlan.rest(plan, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), LocalDate.of(2026, 12, 30), emptyList())
         assertEquals(130_000L, open.fixed)
     }
+
+    private val lohn = YearPlan.Booking(LocalDate.of(2026, 12, 22).toEpochDay(), true, 500_000, id = 1, categoryId = 9)
+    private val lohnTag = PayPeriods(listOf(LocalDate.of(2026, 12, 22)), 22)
+    private val heute = LocalDate.of(2026, 12, 23)
+
+    /** Yannic 23.12.2026: Vorerfasstes und Budget derselben Kategorie zählten zusammen. */
+    @Test fun vorerfasstesBrauchtDasBudgetAuf() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(),
+            variable = 150_000, btcPerMonth = 0, salaryCategoryId = 9, budgets = mapOf(6L to 100_000L, 7L to 50_000L))
+        val pre = YearPlan.Booking(LocalDate.of(2027, 2, 25).toEpochDay(), false, 80_000, id = 2, categoryId = 6)
+        val inDec = YearPlan.Booking(LocalDate.of(2026, 12, 30).toEpochDay(), false, 30_000, id = 3, categoryId = 7)
+        val feb = YearPlan.compute(2027, heute, listOf(lohn, pre, inDec), plan, lohnTag)[1]
+        assertEquals(70_000L, feb.planVariable)       // 1'500 − 800 schon erfasst
+        assertEquals(150_000L, feb.planExpenses)      // zusammen wieder die Budgets
+        val dec = YearPlan.compute(2026, heute, listOf(lohn, pre, inDec), plan, lohnTag)[11]
+        assertEquals(120_000L, dec.planVariable)
+    }
+
+    /** Ferien schon vorerfasst: vom Jahresbudget zählt in den übrigen Monaten nur der Rest. */
+    @Test fun jahresbudgetZaehltNurMitDemRest() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(),
+            variable = 110_000, btcPerMonth = 0, salaryCategoryId = 9, budgets = mapOf(6L to 100_000L, 8L to 10_000L), yearBudgets = mapOf(8L to 120_000L))
+        assertEquals(12 * 110_000L, YearPlan.compute(2027, heute, listOf(lohn), plan, lohnTag).sumOf { it.planVariable })
+        val ferien = YearPlan.Booking(LocalDate.of(2027, 7, 25).toEpochDay(), false, 60_000, id = 2, categoryId = 8)
+        val y = YearPlan.compute(2027, heute, listOf(lohn, ferien), plan, lohnTag)
+        assertEquals(105_000L, y[0].planVariable)
+        assertEquals(12 * 110_000L, y.sumOf { it.planExpenses })
+    }
+
+    @Test fun sparzielWandertAufsSparkonto() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = true, bonus = 0, bonusMonth = 4, fixed = listOf(rent.copy(categoryId = 7)),
+            variable = 150_000, btcPerMonth = 40_000, salaryCategoryId = 9, month13 = 6)
+        val s = YearPlan.Savings(200_000, target = SavingsTarget.Target(true, 20))
+        val b = YearPlan.balances(heute, listOf(lohn), plan, lohnTag, cashToday = 600_000, btcToday = 0, untilYear = 2027, savings = s)
+        // 20 % von 5'000 = 1'000, davon 400 in Bitcoin -> 600 aufs Sparkonto
+        val jan = b[YearMonth.of(2027, 1)]!!
+        assertEquals(60_000L, jan.toSavings)
+        assertEquals(200_000L + 2 * 60_000, jan.savings)
+        // Juni mit 13. Monatslohn: 20 % von 10'000 = 2'000
+        assertEquals(160_000L, b[YearMonth.of(2027, 6)]!!.toSavings)
+        // Der Übertrag verändert das Vermögen nicht
+        val ohne = YearPlan.balances(heute, listOf(lohn), plan, lohnTag, cashToday = 600_000, btcToday = 0, untilYear = 2027)
+        assertEquals(ohne[YearMonth.of(2027, 12)]!!.total + 200_000, b[YearMonth.of(2027, 12)]!!.total)
+    }
+
+    @Test fun grosseRechnungKommtVomSparkonto() {
+        val tax = FixedCost(id = 5, name = "Steuern", amount = 700_000, intervalMonths = 12, categoryId = 11, dueDay = 1, nextDue = LocalDate.of(2027, 3, 1).toEpochDay())
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = listOf(tax),
+            variable = 400_000, btcPerMonth = 0, salaryCategoryId = 9)
+        fun run(balance: Long) = YearPlan.balances(heute, listOf(lohn), plan, lohnTag, cashToday = 400_000, btcToday = 0, untilYear = 2027,
+            savings = YearPlan.Savings(balance, target = SavingsTarget.Target(false, 100_000)))
+        // Februar-Lohnmonat (Zahlung am 1. März): Lohnkonto bleibt bei 0, der Rest kommt vom Sparkonto
+        val feb = run(800_000)[YearMonth.of(2027, 2)]!!
+        assertEquals(0L, feb.cash)
+        assertEquals(-600_000L, feb.toSavings)
+        // Reichen beide Konten nicht, bleibt das Minus sichtbar
+        val leer = run(0)[YearMonth.of(2027, 2)]!!
+        assertEquals(0L, leer.savings)
+        assertEquals(true, leer.cash < 0)
+    }
+
+    @Test fun schonErfasstesUndVorerfassteUebertraegeZaehlenNichtDoppelt() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
+        val s = YearPlan.Savings(50_000, target = SavingsTarget.Target(false, 80_000), transfers = listOf(
+            heute.toEpochDay() to 50_000L, LocalDate.of(2027, 1, 25).toEpochDay() to 30_000L))
+        val b = YearPlan.balances(heute, listOf(lohn), plan, lohnTag, cashToday = 450_000, btcToday = 0, untilYear = 2027, savings = s)
+        assertEquals(80_000L, b[YearMonth.of(2026, 12)]!!.savings)
+        assertEquals(80_000L, b[YearMonth.of(2027, 1)]!!.toSavings)
+        assertEquals(160_000L, b[YearMonth.of(2027, 1)]!!.savings)
+    }
 }

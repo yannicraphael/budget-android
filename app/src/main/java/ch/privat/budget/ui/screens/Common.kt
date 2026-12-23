@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -157,7 +158,8 @@ fun HeaderAmount(
 @Composable
 fun AppTopBar(title: @Composable () -> Unit, onBack: () -> Unit, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
     CenterAlignedTopAppBar(
-        title = title,
+        // Gleiche Titelgrösse auf allen Unterseiten (Audit 5)
+        title = { androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleMedium) { title() } },
         navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Zurück") } },
         actions = actions,
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -177,6 +179,8 @@ fun MonthSwitcher(
     note: String? = null,
     /** true = auf dem nachtblauen Kopf (helle Schrift und Pfeile) */
     onHeader: Boolean = false,
+    /** Antippen des Monatsnamens öffnet die Monatsauswahl (Audit 5), null = keine */
+    onPick: (() -> Unit)? = null,
 ) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
     val main = if (onHeader) brand.onHeader else MaterialTheme.colorScheme.onSurface
@@ -186,7 +190,12 @@ fun MonthSwitcher(
         IconButton(onClick = onPrev, enabled = canPrev) {
             Icon(AppIcons.Back, contentDescription = "Vorheriger Monat", tint = if (canPrev) main else off)
         }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .then(if (onPick != null) Modifier.clickable(onClickLabel = "Monat wählen", onClick = onPick) else Modifier)
+                .heightIn(min = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
             Text(label, style = if (onHeader) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
                 fontWeight = if (onHeader) androidx.compose.ui.text.font.FontWeight.Medium else null, color = main, maxLines = 1)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
@@ -199,6 +208,43 @@ fun MonthSwitcher(
     }
 }
 
+
+/** Monatsauswahl: alle Monate von [from] bis [to] nach Jahr, neueste Jahre zuerst (Audit 5: weit entfernte Monate brauchten viele Tipps) */
+@Composable
+fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selected: java.time.YearMonth, onPick: (java.time.YearMonth) -> Unit, onDismiss: () -> Unit) {
+    ch.privat.budget.ui.components.InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Monat wählen") },
+        text = {
+            Column {
+                for (y in to.year downTo from.year) {
+                    Text("$y", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    (1..12).chunked(4).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { mv ->
+                                val m = java.time.YearMonth.of(y, mv)
+                                val on = m in from..to
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                        .background(if (m == selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                                        .clickable(enabled = on) { onPick(m); onDismiss() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        m.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, java.util.Locale.GERMAN).take(3),
+                                        style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Schliessen") } },
+    )
+}
 
 /** Rechenerklärung, die erst nach Antippen von «So wird gerechnet» aufklappt (Audit 2, G8). */
 @Composable

@@ -184,7 +184,7 @@ fun PlanScreen(
                     RowDivider()
                     Row(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text("Pro Monat umgerechnet", style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
-                        Text("-" + ch.privat.budget.ui.money(plan.fixedPerMonth, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
+                        Text("-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -198,7 +198,7 @@ fun PlanScreen(
                         plan.variableEstimate != null -> "Summe deiner Budgets pro Monat"
                         else -> "Budgets festlegen oder Reserve eintragen"
                     },
-                    "-" + ch.privat.budget.ui.money(plan.variable, withCurrency = false),
+                    "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false),
                     { editVariable = true },
                 )
                 RowDivider()
@@ -208,7 +208,7 @@ fun PlanScreen(
                     else if (plan.btcPerMonth > 0) "Wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
                         (if (plan.btcWeeklyOwn) "" else "\nWie dein letzter Kauf")
                     else "Kein Sparplan",
-                    if (plan.btcPerMonth > 0) ch.privat.budget.ui.money(plan.btcPerMonth, withCurrency = false) + " / Mt." else "–",
+                    if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) + " / Mt." else "–",
                     { editBtc = true },
                 )
                 RowDivider()
@@ -222,8 +222,8 @@ fun PlanScreen(
                     when {
                         target == null -> "Kein Ziel"
                         !plan.ready || planCheck == null -> if (target.percent) "Sparquote, gemessen an deinen Einnahmen" else "fester Betrag pro Monat"
-                        planCheck.reached -> "dein Plan erreicht das Ziel"
-                        else -> "deinem Plan fehlen " + ch.privat.budget.ui.money(planCheck.missing) + " pro Monat"
+                        planCheck.reached -> "Dein Plan erreicht das Ziel"
+                        else -> "Deinem Plan fehlen " + ch.privat.budget.ui.moneyWhole(planCheck.missing) + " pro Monat"
                     },
                     when {
                         target == null -> "–"

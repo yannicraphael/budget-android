@@ -116,7 +116,7 @@ fun CategoriesScreen(
             onSave = { name, budget, yearly, icon -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon) },
             onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
             // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
-            available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.budgetPerMonth ?: 0) },
+            available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.let { c -> if (c.budgetYearly) (c.budgetPerMonth - (fixedByCat[c.id] ?: 0)).coerceAtLeast(0) else c.budgetPerMonth } ?: 0) },
             fixedPerMonth = e?.let { fixedByCat[it.id] } ?: 0,
         )
     }
@@ -190,8 +190,8 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             HowItWorks(
                 "Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet " +
-                    "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel. " +
-                    "Ein Budget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
+                    "(jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. " +
+                    "Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.",
                 Modifier.weight(1f),
             )
         }
@@ -399,7 +399,7 @@ internal fun CategoryDialog(
                                 }
                                 // Laufende Restanzeige (Budgetplan): warnt, blockiert aber nichts
                                 if (available != null && !budgetInvalid) {
-                                    val after = available - (budget ?: 0).let { if (yearly) it / 12 else it }
+                                    val after = available - (budget ?: 0).let { if (yearly) (it / 12 - fixedPerMonth).coerceAtLeast(0) else it }
                                     Text(
                                         if (after >= 0) "Danach noch zu verteilen: " + ch.privat.budget.ui.moneyWhole(after)
                                         else ch.privat.budget.ui.moneyWhole(-after) + " mehr als verteilbar",

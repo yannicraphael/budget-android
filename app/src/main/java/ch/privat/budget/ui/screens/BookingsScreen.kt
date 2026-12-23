@@ -119,8 +119,9 @@ fun BookingsScreen(
     val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
 
     // Suchergebnisse über alle Monate
-    val results: List<Entry> = if (searchOpen) state.entries.filter { filter.matches(it) && matchesQuery(it, query) } else emptyList()
-    val resultSum = results.sumOf { it.signed }
+    val results: List<Entry> = if (searchOpen) state.ledger.filter { filter.matches(it) && matchesQuery(it, query) } else emptyList()
+    // Überträge erscheinen in den Treffern, zählen aber wie in der Monatsansicht nicht zur Summe
+    val resultSum = results.filter { !it.isTransfer }.sumOf { it.signed }
     val resultLabel = when (filter.type) {
         TypeFilter.EXPENSE -> "Ausgaben"
         TypeFilter.INCOME -> "Einnahmen"
@@ -129,6 +130,8 @@ fun BookingsScreen(
     }
     val resultValue = if (filter.type == TypeFilter.EXPENSE || filter.type == TypeFilter.BTC) -resultSum else resultSum
 
+    var pickMonth by androidx.compose.runtime.remember { mutableStateOf(false) }
+    if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { monthText = it.toString() }) { pickMonth = false }
     // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
     TabScaffold(header = {
         TabHeader(
@@ -162,6 +165,7 @@ fun BookingsScreen(
                     MonthSwitcher(
                         Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
 modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
+                        onPick = if (firstMonth < lastMonth) ({ pickMonth = true }) else null,
                     )
                 }
             },
@@ -201,7 +205,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 ActiveFilterChips(state, filter, today, { filter = it }, { filterSheet = true })
             }
             if (filterSheet) BookingFilterSheet(
-                state, filter, today, countFor = { f -> state.entries.count { f.matches(it) && matchesQuery(it, query) } },
+                state, filter, today, countFor = { f -> state.ledger.count { f.matches(it) && matchesQuery(it, query) } },
                 onApply = { filter = it; filterSheet = false }, onDismiss = { filterSheet = false },
             )
 
@@ -216,7 +220,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 shown = state.ledger.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
             }
             // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
-            val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC }
+            val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC && !it.isTransfer }
                 .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.signed } } else emptyMap()
             val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
             val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }

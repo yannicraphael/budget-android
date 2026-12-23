@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -196,7 +197,22 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         enter = fadeIn(tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
             androidx.compose.animation.slideInVertically(tween(500, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 30 },
     ) {
+    // Goldener Knopf verschwindet beim Hinunterscrollen, damit er keine Beträge verdeckt, und kommt beim Hinaufscrollen wieder (Audit 5)
+    var fabShown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(current?.route) { fabShown = true }
+    val fabScroll = androidx.compose.runtime.remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (consumed.y < -4f) fabShown = false else if (consumed.y > 4f) fabShown = true
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
     Scaffold(
+        modifier = Modifier.nestedScroll(fabScroll),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
         // Auf der Erfassen-Seite erscheinen Meldungen über «Speichern» (Audit 2, E2)
@@ -210,18 +226,24 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             // Goldener Knopf auf allen Hauptseiten (Yannic, 16.12.2026): Erfassen ist die häufigste Aktion
             // Unter Vermögen erfasst «+» gleich einen Bitcoin-Kauf (Audit 2, Entscheid 1)
             val onWealth = current?.route == Tab.Wealth.route
-            if (onMainTab) FloatingActionButton(
+            if (onMainTab) androidx.compose.animation.AnimatedVisibility(
+                visible = fabShown,
+                enter = fadeIn(tween(ch.privat.budget.ui.theme.Motion.quick)) + androidx.compose.animation.scaleIn(tween(ch.privat.budget.ui.theme.Motion.quick), initialScale = 0.8f),
+                exit = fadeOut(tween(ch.privat.budget.ui.theme.Motion.quick)) + androidx.compose.animation.scaleOut(tween(ch.privat.budget.ui.theme.Motion.quick), targetScale = 0.8f),
+            ) { FloatingActionButton(
                 onClick = { openNew(btc = onWealth) },
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,
                 shape = androidx.compose.foundation.shape.CircleShape,
             ) {
                 Icon(AppIcons.Add, contentDescription = if (onWealth) "Bitcoin-Kauf erfassen" else "Buchung erfassen")
-            }
+            } }
         },
         bottomBar = {
             if (onMainTab) androidx.compose.foundation.layout.Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                // Bei sehr grosser Handy-Schrift wachsen die Beschriftungen nur bis 115 %, sonst wird «Buchungen» abgeschnitten (Audit 5)
+                val navFont = MaterialTheme.typography.labelMedium.fontSize * minOf(1f, 1.15f / androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     Tab.entries.forEach { tab ->
                         val selected = current?.hierarchy?.any { it.route == tab.route } == true
@@ -229,7 +251,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                             selected = selected,
                             onClick = { goTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, maxLines = 1, softWrap = false, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
+                            label = { Text(tab.label, fontSize = navFont, maxLines = 1, softWrap = false, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -297,6 +319,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     },
                     onShowAll = { goTab(Tab.Bookings) },
                     free = freeToSpend,
+                    expectedSaved = androidx.compose.runtime.remember(state, plan) {
+                        ch.privat.budget.ui.screens.currentRest(state, plan)?.let { state.thisMonth.saved + it.income - it.fixed - it.variable }
+                    },
                     review = review,
                     onDismissReview = vm::dismissReview,
                     yearReview = yearReview,
@@ -415,8 +440,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             }
             composable("year") {
                 ch.privat.budget.ui.screens.YearScreen(
-                    state, plan,
+                    state, plan, goals,
                     onOpenPlan = { navController.navigate("plan") },
+                    onOpenCategories = { navController.navigate("categories") },
                     onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                 ) { navController.popBackStack() }
             }
@@ -473,7 +499,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPlan = { navController.navigate("plan") },
                 ) { navController.popBackStack() }
             }
-            composable("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }) { navController.popBackStack() } }
+            composable("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }, onOpenPlan = { navController.navigate("plan") }) { navController.popBackStack() } }
             composable(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}&transfer={transfer}&newTransfer={newTransfer}",
                 arguments = listOf(
