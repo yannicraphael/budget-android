@@ -80,6 +80,9 @@ fun SavingsScreen(
     onPayGoal: (Long) -> Unit = {},
     onCloseGoal: (Long, Boolean) -> Unit = { _, _ -> },
     onAdoptFixedAmount: (Long, Long, YearMonth) -> Unit = { _, _, _ -> },
+    /** Abweichenden Betrag nicht übernehmen */
+    onKeepFixedAmount: (Long, Long, YearMonth) -> Unit = { _, _, _ -> },
+    settings: Map<String, String> = emptyMap(),
     onAddBtc: () -> Unit = {},
     onRefreshPrice: () -> Unit = {},
     refreshing: Boolean = false,
@@ -293,7 +296,7 @@ fun SavingsScreen(
             }
         }
 
-        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onOpenFixed, onAdoptFixedAmount, dueFixed, onBookDue)
+        if (fixedItems.isNotEmpty()) FixedMonthCard(month, fixedItems, onOpenPlan, onOpenFixed, onAdoptFixedAmount, onKeepFixedAmount, settings, dueFixed, onBookDue)
         else {
             SectionLabel("Planen")
             AppCard { PlanLink("Mein Plan", "Lohn, Fixkosten und Sparziel", null, onClick = onOpenPlan) }
@@ -589,6 +592,8 @@ private fun FixedMonthCard(
     onOpenPlan: () -> Unit,
     onOpenFixed: (Long) -> Unit,
     onAdopt: (Long, Long, YearMonth) -> Unit,
+    onKeep: (Long, Long, YearMonth) -> Unit,
+    settings: Map<String, String>,
     dueFixed: List<ch.privat.budget.ui.DueItem>,
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit,
 ) {
@@ -628,8 +633,10 @@ private fun FixedMonthCard(
                 )
             }
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            // Erledigtes ist zugeklappt; ein geänderter Betrag bleibt sichtbar, bis er übernommen ist
-            val settled = items.filter { it.done && !it.changed }.takeIf { it.size > 1 }.orEmpty()
+            // Erledigtes ist zugeklappt; ein geänderter Betrag bleibt sichtbar, bis er übernommen oder abgelehnt ist
+            fun asks(i: ch.privat.budget.util.FixedMonth.Item) = i.changed &&
+                settings[ch.privat.budget.data.SettingKeys.AMOUNT_KEPT_PREFIX + i.cost.id + "." + (i.month ?: month)] != i.amount.toString()
+            val settled = items.filter { it.done && !asks(it) }.takeIf { it.size > 1 }.orEmpty()
             var showSettled by rememberSaveable(month.toString()) { mutableStateOf(false) }
             val rows = items.filter { it !in settled } + (if (settled.isNotEmpty()) listOf(null) else emptyList()) + (if (showSettled) settled else emptyList())
             rows.forEach { it ->
@@ -658,10 +665,13 @@ private fun FixedMonthCard(
                             color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
                         )
                         // F29: neuen Betrag mit einem Tipp in «Mein Plan» übernehmen
-                        if (it.changed) TextButton(
-                            onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
-                        ) { Text("Betrag übernehmen") }
+                        if (asks(it)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val none = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)
+                            TextButton(onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = none) {
+                                Text("Betrag übernehmen", maxLines = 1, softWrap = false)
+                            }
+                            TextButton(onClick = { onKeep(it.cost.id, it.amount, it.month ?: month) }, contentPadding = none) { Text("Nein", maxLines = 1, softWrap = false) }
+                        }
                     }
                     // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
                     val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }

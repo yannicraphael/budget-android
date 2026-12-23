@@ -948,6 +948,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** «Nein» bei «Betrag übernehmen»: der Plan bleibt, für diese Zahlung fragt die Liste nicht mehr (Abo in Fremdwährung schwankt jeden Monat) */
+    fun keepFixedAmount(id: Long, amount: Long, month: YearMonth) {
+        val key = SettingKeys.AMOUNT_KEPT_PREFIX + id + "." + month
+        viewModelScope.launch {
+            db.settings().put(Setting(key, amount.toString()))
+            _snack.value = Snack("Betrag im Plan bleibt", undo = { db.settings().put(Setting(key, "")) })
+        }
+    }
+
     /** Löschen ohne Rückfrage, dafür «Rückgängig» (wie bei Buchungen, B31) */
     fun deleteFixedCost(f: FixedCost) {
         viewModelScope.launch {
