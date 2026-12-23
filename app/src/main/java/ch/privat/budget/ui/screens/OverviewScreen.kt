@@ -496,7 +496,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
         // Yannic: oben die Kurse (CHF und USD) auf einer Zeile, darunter Zeit, Quelle und der Pfeil zum Aktualisieren
         val p = price.price
         if (p != null) Text(
-            "Kurs " + Money.formatWhole(p.rappenPerBtc) + (p.usdCents?.let { " (USD " + usdWhole(it) + ")" } ?: ""),
+            "Kurs " + Money.format(p.rappenPerBtc) + (p.usdCents?.let { " (USD " + usdWhole(it) + ")" } ?: ""),
             style = MaterialTheme.typography.bodyMedium, maxLines = 1,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
