@@ -645,7 +645,7 @@ private fun FixedMonthCard(
                     return@forEach
                 }
                 Row(
-                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CheckMark(it.done)
@@ -664,14 +664,6 @@ private fun FixedMonthCard(
                             style = MaterialTheme.typography.bodySmall, maxLines = 1,
                             color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
                         )
-                        // F29: neuen Betrag mit einem Tipp in «Mein Plan» übernehmen
-                        if (asks(it)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val none = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)
-                            TextButton(onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = none) {
-                                Text("Betrag übernehmen", maxLines = 1, softWrap = false)
-                            }
-                            TextButton(onClick = { onKeep(it.cost.id, it.amount, it.month ?: month) }, contentPadding = none) { Text("Nein", maxLines = 1, softWrap = false) }
-                        }
                     }
                     // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
                     val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
@@ -688,6 +680,19 @@ private fun FixedMonthCard(
                             modifier = Modifier.heightIn(min = 36.dp),
                         ) { Text("Buchen") }
                     }
+                }
+                // F29: neuen Betrag übernehmen oder ablehnen. Eigene Zeile, bündig mit dem Namen, damit Haken, Name und Betrag auf einer Höhe bleiben
+                if (asks(it)) Row(
+                    Modifier.padding(start = 56.dp, end = 20.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
+                    ) { Text("Betrag übernehmen", maxLines = 1, softWrap = false) }
+                    TextButton(
+                        onClick = { onKeep(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
+                    ) { Text("Nein", maxLines = 1, softWrap = false) }
                 }
             }
         }
