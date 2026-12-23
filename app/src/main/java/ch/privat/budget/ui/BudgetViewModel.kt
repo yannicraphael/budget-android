@@ -88,6 +88,15 @@ data class Entry(
     /** Bitcoin-Menge mit Vorzeichen (Kauf +, Verkauf -) */
     val signedSats: Long get() = if (sale) -sats else sats
     val isBtcBuy: Boolean get() = type == EntryType.BTC && !sale
+    /**
+     * Betrag für Listen und Summen (Yannic 23.12.2026: der Gesamtbetrag war zu prominent), mit Vorzeichen: bei geteilten Zahlungen
+     * nur der eigene Anteil (auch was ein Sparziel bezahlt hat), Rückzahlungen dafür zählen nicht als Einnahme. Das Konto bewegt [signed].
+     */
+    val ownSigned: Long get() = when (type) {
+        EntryType.EXPENSE -> -cost
+        EntryType.INCOME -> amount - linked
+        else -> signed
+    }
     /** Einnahme fürs Sparen (ohne Rückerstattungen und Rückzahlungen) */
     val savingsIncome: Long get() = if (type == EntryType.INCOME && !isRefund) amount - linked else 0
     /** Ausgabe fürs Sparen: bei geteilten Zahlungen nur der eigene Anteil, ohne den Teil aus einem Sparziel (Rückerstattungen negativ) */
@@ -103,7 +112,8 @@ data class Entry(
     val expenseCategoryId: Long? get() = if (isRefund) refundCategoryId else categoryId
 
     internal val forFixed: ch.privat.budget.util.FixedMonth.Booking
-        get() = ch.privat.budget.util.FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (own != null || fromGoal > 0) savingsExpense else null)
+        get() = ch.privat.budget.util.FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (own != null || fromGoal > 0) savingsExpense else null,
+            share = if (own != null) cost else null)
 }
 
 /** Ausgaben pro Kategorie (eigener Anteil, Rückerstattungen mit Kategorie abgezogen) */
@@ -122,7 +132,7 @@ internal fun yearBookings(entries: List<Entry>): List<YearPlan.Booking> = entrie
 }
 
 /** Betrag für einen Anlass: eigener Anteil als Ausgabe (auch was ein Sparziel bezahlt hat), Rückerstattungen als Einnahme; zugeordnete Rückzahlungen zählen nicht nochmals */
-internal val Entry.occasionAmount: Long get() = if (type == EntryType.INCOME) amount - linked else if (type == EntryType.EXPENSE) -(savingsExpense + fromGoal) else signed
+internal val Entry.occasionAmount: Long get() = ownSigned
 
 /** Buchungen für den Abgleich mit Anlässen (E5) */
 internal fun occasionItems(entries: List<Entry>): List<ch.privat.budget.util.Occasions.Item> =
@@ -218,6 +228,8 @@ data class DueItem(
     val sharePct: Int? = null,
     val shareAmount: Long? = null,
 ) {
+    /** Mein Anteil; ohne Teilung der ganze Betrag. Gebucht wird immer [amount]. */
+    val own: Long get() = ch.privat.budget.util.Share.own(amount, sharePct, shareAmount) ?: amount
     val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
 }
 

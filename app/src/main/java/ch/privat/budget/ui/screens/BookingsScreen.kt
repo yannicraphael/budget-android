@@ -72,8 +72,8 @@ internal fun matchesQuery(e: Entry, query: String): Boolean {
     if (e.title.lowercase().contains(q) || e.note.lowercase().contains(q)) return true
     // Betrag: "45" findet 45.00, "45.5" findet 45.50; Apostroph und Komma werden ignoriert
     val digits = q.replace("'", "").replace(",", ".")
-    val amount = Money.format(e.amount, withCurrency = false).replace("'", "")
-    return digits.any { it.isDigit() } && amount.startsWith(digits)
+    // Bei geteilten Zahlungen findet der eigene Anteil sie genauso wie der bezahlte Betrag
+    return digits.any { it.isDigit() } && e.amounts.any { Money.format(it, withCurrency = false).replace("'", "").startsWith(digits) }
 }
 
 @Composable
@@ -108,16 +108,17 @@ fun BookingsScreen(
         val next = month.plusMonths(d.toLong())
         if (next in firstMonth..lastMonth) monthText = next.toString()
     }
+    // Geteilte Zahlungen zählen in allen Summen mit dem eigenen Anteil (Yannic 23.12.2026)
     // F23: Kalendermonat, ohne Bitcoin in den Ausgaben; nur bis heute Gebuchtes
     val future = month > thisMonth
     // Überträge aufs/vom Sparkonto sind weder Einnahme noch Ausgabe: stehen in der Liste, zählen aber nicht mit
     val inMonth = state.entries.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month && (future || it.date <= todayDay) }
-    val exp = -inMonth.filter { it.type != EntryType.BTC && it.signed < 0 }.sumOf { it.signed }
+    val exp = -inMonth.filter { it.type != EntryType.BTC && it.ownSigned < 0 }.sumOf { it.ownSigned }
 
     // Suchergebnisse über alle Monate
     val results: List<Entry> = if (searchOpen) state.ledger.filter { filter.matches(it) && matchesQuery(it, query) } else emptyList()
     // Überträge erscheinen in den Treffern, zählen aber wie in der Monatsansicht nicht zur Summe
-    val resultSum = results.filter { !it.isTransfer }.sumOf { it.signed }
+    val resultSum = results.filter { !it.isTransfer }.sumOf { it.ownSigned }
     val resultLabel = when (filter.type) {
         TypeFilter.EXPENSE -> "Ausgaben"
         TypeFilter.INCOME -> "Einnahmen"
@@ -163,8 +164,8 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     resultValue, style = MaterialTheme.typography.displaySmall, color = Color.White,
                 )
             } else {
-                val inc = inMonth.filter { it.type != EntryType.BTC && it.signed > 0 }.sumOf { it.signed }
-                val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.signed }
+                val inc = inMonth.filter { it.type != EntryType.BTC && it.ownSigned > 0 }.sumOf { it.ownSigned }
+                val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.ownSigned }
                 Spacer(Modifier.height(6.dp))
                 Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(4.dp))
@@ -181,7 +182,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
     val shown = if (searchOpen) results else state.ledger.filter { YearMonth.from(LocalDate.ofEpochDay(it.date)) == month }
     // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
     val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC && !it.isTransfer }
-        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.signed } } else emptyMap()
+        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.ownSigned } } else emptyMap()
     val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
     val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
     // In der Monatsansicht gehört der obere Rand des Blatts (runde Ecken) samt Abstand schon zum Kopf
@@ -224,7 +225,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
             val first = upcoming.isEmpty() && day == byDay.keys.first()
             item(key = "d$day") {
                 val date = LocalDate.ofEpochDay(day)
-                val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.signed }
+                val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.ownSigned }
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (first) firstTop else 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Dates.dayHeader(date, today), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)

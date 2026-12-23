@@ -558,7 +558,9 @@ private fun DueRow(
     DueRowLayout(
         title = d.title,
         sub = if (goal) "Nach dem Lohn" else d.date.format(dueDateFmt) + (if (d.more > 0) "\nDanach noch ${d.more} weitere" else ""),
-        amount = if (d.amount > 0) (if (goal) "" else if (income) "+" else "-") + fmt(d.amount, withCurrency = false) else null,
+        amount = if (d.amount > 0) (if (goal) "" else if (income) "+" else "-") + fmt(d.own, withCurrency = false) else null,
+        // Geteilte Fixkost: abgebucht wird der ganze Betrag
+        total = if (d.own != d.amount) fmt(d.amount, withCurrency = false) else null,
         amountColor = when {
             goal -> ch.privat.budget.ui.theme.GoldInk
             income -> Positive
@@ -584,6 +586,7 @@ private fun DueRowLayout(
     title: String,
     sub: String,
     amount: String?,
+    total: String?,
     amountColor: Color,
     primary: String,
     onPrimary: () -> Unit,
@@ -597,7 +600,7 @@ private fun DueRowLayout(
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (amount != null) Text(amount, style = MaterialTheme.typography.bodyLarge, color = amountColor, softWrap = false)
+            if (amount != null) ch.privat.budget.ui.components.OwnAmount(amount, total, amountColor)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.FilledTonalButton(

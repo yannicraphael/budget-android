@@ -553,6 +553,26 @@ class AppFlowTest {
             vm().saveBooking(null, "EXPENSE", 50_000, java.time.LocalDate.now(), travel.id, "Flug Test", sharePct = 50)
             rule.waitUntil(10_000) { vm().state.value.thisMonth.expenses == before + 25_000 }
             assertTrue("Konto bucht den vollen Betrag", vm().state.value.balance == balance - 50_000)
+            // Der eigene Anteil steht gross, der bezahlte Betrag klein darunter
+            tab("Buchungen")
+            waitFor("-250.00")
+            waitFor("von 500.00")
+            scanLayout("Buchungen mit Anteil")
+            vm().saveFixedCost(null, "Strom Test", 20_000, 1, categoryId("Wohnen"), java.time.LocalDate.now(), sharePct = 65)
+            tab("Übersicht")
+            rule.waitUntil(10_000) { vm().due.value.any { it.title == "Strom Test" && it.own == 13_000L && it.amount == 20_000L } }
+            scanLayout("Fällig mit Anteil")
+            tab("Monat")
+            waitFor("-130.00")
+            waitFor("von 200.00")
+            scanLayout("Fixkosten mit Anteil")
+            tab("Vermögen")
+            click("Mein Plan")
+            waitFor("Mein Anteil CHF 130.00", substring = true)
+            scanLayout("Mein Plan mit Anteil")
+            clickIcon("Zurück")
+            vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Strom Test" })
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Strom Test" } }
             tab("Übersicht")
             click("Rückzahlungen")
             waitFor("Offene Rückzahlungen")

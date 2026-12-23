@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,21 +61,37 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            // Geteilte Zahlung: das Konto bucht den ganzen Betrag, als Ausgabe zählt der eigene Anteil
-            if (e.own != null) Text(
-                "Mein Anteil " + amountText(hide, e.savingsExpense + e.fromGoal, withCurrency = false), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            // Rückzahlung einer geteilten Zahlung: zählt nicht als Einnahme, darum auch nicht grün
+            if (e.linked > 0) Text(
+                if (e.linked < e.amount) "Davon Rückzahlung " + amountText(hide, e.linked, withCurrency = false) else "Rückzahlung",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
             if (e.fromGoal > 0) Text(
                 "Aus Sparziel " + amountText(hide, e.fromGoal, withCurrency = false), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
         }
-        Text(
-            (if (income) "+" else "-") + amountText(hide, e.amount, withCurrency = false),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (income) Positive else MaterialTheme.colorScheme.onSurface,
-            softWrap = false,
+        // Geteilte Zahlung: der eigene Anteil gross, der bezahlte Betrag klein darunter (Yannic 23.12.2026)
+        val shown = if (e.type == EntryType.EXPENSE) -e.ownSigned else e.amount
+        OwnAmount(
+            (if (income) "+" else "-") + amountText(hide, shown, withCurrency = false),
+            if (shown != e.amount) amountText(hide, e.amount, withCurrency = false) else null,
+            color = when {
+                e.linked > 0 && e.linked == e.amount -> MaterialTheme.colorScheme.onSurfaceVariant
+                income -> Positive
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+        )
+    }
+}
+
+/** Betrag rechts in einer Zeile: gross der eigene Anteil, darunter klein «von <Gesamtbetrag>» ([total] = null: nicht geteilt) */
+@Composable
+internal fun OwnAmount(amount: String, total: String?, color: Color) {
+    Column(horizontalAlignment = Alignment.End) {
+        Text(amount, style = MaterialTheme.typography.bodyLarge, color = color, softWrap = false)
+        if (total != null) Text(
+            "von $total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false,
         )
     }
 }

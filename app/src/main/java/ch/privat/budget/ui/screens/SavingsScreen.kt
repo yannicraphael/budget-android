@@ -585,7 +585,7 @@ private fun SplitRow(color: Color, label: String, amount: Long, pct: Int) {
 @Composable
 private fun FixedMonthCard(
     month: YearMonth,
-    items: List<ch.privat.budget.util.FixedMonth.Item>,
+    allItems: List<ch.privat.budget.util.FixedMonth.Item>,
     onOpenPlan: () -> Unit,
     onOpenFixed: (Long) -> Unit,
     onAdopt: (Long, Long, YearMonth) -> Unit,
@@ -593,8 +593,10 @@ private fun FixedMonthCard(
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val total = items.sumOf { it.amount }
-    val done = items.filter { it.done }.sumOf { it.amount }
+    // Geteilte Fixkosten mit dem eigenen Anteil, der ganze Betrag steht klein darunter (Yannic 23.12.2026)
+    val items = allItems.sortedByDescending { it.mine }
+    val total = items.sumOf { it.mine }
+    val done = items.filter { it.done }.sumOf { it.mine }
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.GERMAN)
     // Der Plan steuert fast alle Rechnungen: auch von hier erreichbar, nicht nur unter Vermögen (Audit 5)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -632,7 +634,7 @@ private fun FixedMonthCard(
             val rows = items.filter { it !in settled } + (if (settled.isNotEmpty()) listOf(null) else emptyList()) + (if (showSettled) settled else emptyList())
             rows.forEach { it ->
                 if (it == null) {
-                    SettledRow(settled.size, settled.sumOf { s -> s.amount }, showSettled) { showSettled = !showSettled }
+                    SettledRow(settled.size, settled.sumOf { s -> s.mine }, showSettled) { showSettled = !showSettled }
                     return@forEach
                 }
                 Row(
@@ -664,9 +666,9 @@ private fun FixedMonthCard(
                     // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
                     val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            "-" + ch.privat.budget.ui.money(it.amount, withCurrency = false),
-                            style = MaterialTheme.typography.bodyLarge,
+                        ch.privat.budget.ui.components.OwnAmount(
+                            "-" + ch.privat.budget.ui.money(it.mine, withCurrency = false),
+                            if (it.mine != it.amount) ch.privat.budget.ui.money(it.amount, withCurrency = false) else null,
                             color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
                         )
                         // Richtiger Knopf wie bei «Fällig»: der kleine Text war schwer zu treffen (Audit 5)

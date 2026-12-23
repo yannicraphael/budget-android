@@ -170,9 +170,11 @@ fun PlanScreen(
                     AssumptionRow(
                         f.name,
                         listOfNotNull(
-                            ch.privat.budget.ui.money(f.amount) + " " + intervalName(f.intervalMonths),
-                            f.takeIf { it.shared }?.let { "Mein Anteil " + ch.privat.budget.ui.money(it.own(it.amount)) },
-                            latest.changeAfter(now)?.let { "Ab " + Dates.month(it) + ": " + ch.privat.budget.ui.money(latest.amount, withCurrency = false) },
+                            // Geteilt: zuerst der eigene Anteil, dann der ganze Betrag (Yannic 23.12.2026)
+                            (if (f.shared) "Mein Anteil " else "") + ch.privat.budget.ui.money(f.own(f.amount)) + " " + intervalName(f.intervalMonths),
+                            if (f.shared) "von " + ch.privat.budget.ui.money(f.amount) else null,
+                            latest.changeAfter(now)?.let { "Ab " + Dates.month(it) + ": " + ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false) +
+                                (if (latest.shared) " von " + ch.privat.budget.ui.money(latest.amount, withCurrency = false) else "") },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
                                 "Nächste Zahlung " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate)
                             },
