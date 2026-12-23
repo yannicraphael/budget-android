@@ -686,7 +686,7 @@ private fun FixedMonthCard(
                     Modifier.padding(start = 56.dp, end = 20.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
                     androidx.compose.material3.FilledTonalButton(
                         onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
                     ) { Text("Betrag übernehmen", maxLines = 1, softWrap = false) }
