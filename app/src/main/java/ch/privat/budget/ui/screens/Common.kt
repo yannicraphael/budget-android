@@ -328,14 +328,20 @@ private fun CalcChevron(rotation: Float, shown: Boolean) {
 /** Eine Zeile «Bezeichnung … Wert» in einer Karte; mit [onClick] und Pfeil, wenn etwas dahinter liegt */
 @Composable
 internal fun DetailRow(
-    label: String, value: String, valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, onClick: (() -> Unit)? = null,
+    label: String, value: String, valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    /** Kurze Beschriftung, langer Wert (z. B. Kategoriename): dann bricht der Wert um, nicht die Beschriftung */
+    longValue: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick).heightIn(min = 40.dp) else Modifier).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor, modifier = Modifier.padding(start = 12.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = if (longValue) Modifier else Modifier.weight(1f))
+        Text(
+            value, style = MaterialTheme.typography.bodyMedium, color = valueColor, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = (if (longValue) Modifier.weight(1f) else Modifier).padding(start = 12.dp),
+        )
         if (onClick != null) CalcChevron(0f, true)
     }
 }

@@ -83,7 +83,7 @@ fun FixedDetailScreen(
                     f.end?.let { DetailRow("Letzte Zahlung", Dates.month(it)) }
                     if (f.intervalMonths > 1) DetailRow("Pro Monat umgerechnet", money(f.ownPerMonth, withCurrency = false))
                     if (next != null) DetailRow("Zahlungsart", if (f.standingOrder) "Dauerauftrag" else "Karte / Lastschrift")
-                    state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow("Kategorie", c.name) { onOpenCategory(c.id) } }
+                    state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow("Kategorie", c.name, longValue = true) { onOpenCategory(c.id) } }
                 }
             }
             if (due != null) Button(onClick = { onBook(due) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {

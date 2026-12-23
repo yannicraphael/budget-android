@@ -379,6 +379,8 @@ class AppFlowTest {
             val f = vm().plan.value.fixedCosts.first { it.name == "Krankenkasse" }
             vm().setFixedAmount(f.id, 41_500, next)
             tab("Vermögen")
+            // Der Hinweis «Gelöscht» vom vorherigen Schritt liegt sonst über «Mein Plan»
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
             click("Mein Plan")
             waitFor("Ab " + ch.privat.budget.util.Dates.month(next) + ": 415.00", substring = true)
             waitFor("-380.00")

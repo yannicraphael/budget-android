@@ -151,7 +151,7 @@ class AuditShotsTest {
         part(p + "1") { tab("Übersicht"); click("Frei bis zum Lohn"); click("Fixkosten bis dahin", true); shot(p + "1-Rechnung-Frei"); click("Schliessen") }
         part(p + "2") { tab("Monat"); click("Gespart im ", true); click("Rest in den Budgets", true); shot(p + "2-Rechnung-Gespart"); click("Schliessen") }
         part(p + "3") { tab("Monat"); click("Lebensmittel"); shot(p + "3-Kategorie") }
-        part(p + "4") { tab("Monat"); click("Krankenkasse"); shot(p + "4-Fixkost") }
+        part(p + "4") { tab("Monat"); click("Miete"); shot(p + "4-Fixkost") }
         part(p + "5") { tab("Vermögen"); shot(p + "5a-Vermoegen"); click("Bitcoin"); shot(p + "5-Bitcoin") }
         part(p + "6") { tab("Vermögen"); click("Velo"); shot(p + "6-Sparziel") }
         part(p + "7") { tab("Monat"); click("Auswertung"); icon("Vorheriger Monat"); shot(p + "7-Auswertung") }
