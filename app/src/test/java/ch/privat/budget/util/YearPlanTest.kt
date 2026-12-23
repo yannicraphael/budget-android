@@ -235,7 +235,9 @@ class YearPlanTest {
         // Februar-Lohnmonat (Zahlung am 1. März): Lohnkonto bleibt bei 0, der Rest kommt vom Sparkonto
         val feb = run(800_000)[YearMonth.of(2027, 2)]!!
         assertEquals(0L, feb.cash)
-        assertEquals(-600_000L, feb.toSavings)
+        // Dezember und Januar legen nichts beiseite, weil die Rechnung bevorsteht: es fehlen 5'000, nicht 6'000
+        assertEquals(-500_000L, feb.toSavings)
+        assertEquals(300_000L, feb.savings)
         // Reichen beide Konten nicht, bleibt das Minus sichtbar
         val leer = run(0)[YearMonth.of(2027, 2)]!!
         assertEquals(0L, leer.savings)
@@ -334,5 +336,39 @@ class YearPlanTest {
         fun fixed(vararg b: YearPlan.Booking) = YearPlan.compute(2026, heute, listOf(lohn) + b, planWith(offen), lohnTag)[11].planFixed
         assertEquals(300_000L, fixed())   // 1. Dezember verpasst, 1. Januar kommt noch
         assertEquals(150_000L, fixed(YearPlan.Booking(LocalDate.of(2026, 12, 2).toEpochDay(), false, 150_000, id = 2, categoryId = 7)))
+    }
+
+    /** Yannic 23.12.2026: Das Sparkonto wuchs über Monate nicht, ständig stand «Vom Sparkonto» (Zahlen hier erfunden) */
+    @Test fun sparkontoWaechstAuchWennAlleBudgetsVerteiltSind() {
+        // 6'500 + 11'000/12 ist genau verteilt: Fixkosten 3'700, Bitcoin 400, Monatsbudgets 1'700, Jahresbudgets 916, Sparziel 1'100
+        val miete = rent.copy(categoryId = 7, amount = 370_000)
+        val budgets = mapOf(6L to 170_000L, 8L to 91_600L)
+        val plan = YearPlan.Plan(salary = 650_000, salary13 = true, salary13Amount = 600_000, bonus = 500_000, bonusMonth = 4, fixed = listOf(miete),
+            variable = budgets.values.sum(), btcPerMonth = 40_000, salaryCategoryId = 9, bonusCategoryId = 5, budgets = budgets, yearBudgets = mapOf(8L to 1_099_200L))
+        val dez = listOf(lohn.copy(amount = 650_000, counted = 650_000), YearPlan.Booking(heute.toEpochDay(), true, 600_000, id = 2, categoryId = 5))
+        fun run(year: Int) = YearPlan.balances(heute, dez, plan, lohnTag, cashToday = 800_000, btcToday = 0, untilYear = year,
+            savings = YearPlan.Savings(200_000, target = SavingsTarget.Target(false, 110_000)))
+        val b = run(2027)
+        (1..12).forEach { assertEquals("Monat $it", 70_000L, b[YearMonth.of(2027, it)]!!.toSavings) }
+        assertEquals(200_000L + 13 * 70_000, b[YearMonth.of(2027, 12)]!!.savings)
+        // Das gewählte Jahr ändert nichts an den Zahlen
+        assertEquals(b, run(2028).filterKeys { it.year < 2028 })
+        // Die Jahresbudgets zählen übers Jahr genau einmal, dort wo 13. Monatslohn und Bonus kommen
+        val y = YearPlan.compute(2027, heute, dez, plan, lohnTag)
+        assertEquals(1_099_200L, y.sumOf { it.planYearly })
+        assertEquals(setOf(4, 12), y.filter { it.planYearly > 0 }.map { it.month.monthValue }.toSet())
+        assertEquals(12 * 170_000L + 1_099_200, y.sumOf { it.planVariable })
+    }
+
+    @Test fun verpasstesSparzielWirdNachgeholt() {
+        val tax = FixedCost(id = 5, name = "Steuern", amount = 300_000, intervalMonths = 12, categoryId = 11, dueDay = 1, nextDue = LocalDate.of(2027, 3, 1).toEpochDay())
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = listOf(tax), variable = 340_000, btcPerMonth = 0, salaryCategoryId = 9)
+        val b = YearPlan.balances(heute, listOf(lohn), plan, lohnTag, cashToday = 400_000, btcToday = 0, untilYear = 2027,
+            savings = YearPlan.Savings(200_000, target = SavingsTarget.Target(false, 100_000)))
+        // Vor der Rechnung geht nichts hin und her, das Sparkonto wird nicht angezapft
+        assertEquals(0, b.values.count { it.toSavings < 0 })
+        assertEquals(true, b[YearMonth.of(2027, 2)]!!.behind > 0)
+        assertEquals(0L, b[YearMonth.of(2027, 12)]!!.behind)
+        assertEquals(200_000L + 13 * 100_000, b[YearMonth.of(2027, 12)]!!.savings)
     }
 }
