@@ -58,6 +58,7 @@ class BackupRoundTripTest {
         source.settings().insertAll(listOf(Setting("salary", "520000"), Setting("savingsTarget", "pct:20")))
         source.goals().insert(SavingsGoal(name = "Ferien", target = 300_000, saved = 120_000, targetMonth = "2027-07", closedAt = 5L))
         val paid = source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 12_000, date = 20_006, goalId = 1, goalAmount = 10_000))
+        source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 1_511, date = 20_007, note = "Tacos", currency = "MXN", foreignAmount = 35_000))
         source.favorites().insert(Favorite(kind = BookingKind.EXPENSE, categoryId = food.id, amount = 450, note = "Kaffee"))
         val savingsId = source.accounts().insert(ch.privat.budget.data.Account(name = "Sparkonto", type = ch.privat.budget.data.AccountType.SAVINGS, openingBalance = 1_000_000, sortOrder = 1))
         source.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = account.id, toAccountId = savingsId, amount = 50_000, date = 20_004, note = "Ferien"))
@@ -68,7 +69,7 @@ class BackupRoundTripTest {
 
         val target = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         val summary = Backup.import(target, first)
-        assertEquals(6, summary.bookings)
+        assertEquals(7, summary.bookings)
         assertEquals(1, target.repayments().all().size)
         assertEquals(3, summary.btc)
         val second = Backup.export(target, "test")

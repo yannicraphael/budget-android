@@ -55,6 +55,8 @@ class AppFlowTest {
         ctx.deleteDatabase("spendsense.db")
         listOf("ui", "btc_price", "backup", "lock").forEach { ctx.getSharedPreferences(it, 0).edit().clear().commit() }
         ctx.filesDir.parentFile?.resolve("shared_prefs")?.listFiles()?.forEach { it.delete() }
+        // Kurse vom Vortag für US-Dollar, für Pesos bewusst keiner (siehe Schritt Fremdwährung)
+        ctx.getSharedPreferences("fx", 0).edit().putString("days", java.time.LocalDate.now().minusDays(1).toString() + " CHF=0.9247 USD=1.069").commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -751,6 +753,44 @@ class AppFlowTest {
             waitGone("Rückzahlung für")
             clickIcon("Abbrechen")
             waitGone("Neue Buchung")
+        }
+        step("Fremdwährung: Pesos mit eigenem CHF-Betrag, Startwährung") {
+            vm().setStartCurrency("MXN")
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in MXN", "350")
+            type("Bezeichnung", "Tacos")
+            category("Diverses")
+            // Ohne Internet noch kein Kurs: wird nicht gespeichert
+            click("Speichern")
+            waitFor("CHF-Betrag fehlt")
+            clickIcon("Abbrechen")
+            click("Verwerfen")
+            waitGone("Neue Buchung")
+            vm().setStartCurrency("USD")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in USD", "100")
+            waitFor("= CHF 86.50")
+            type("Bezeichnung", "Museum")
+            category("Diverses")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Museum" && it.amount == 8_650L && it.currency == "USD" && it.foreignAmount == 10_000L } }
+            vm().setStartCurrency("CHF")
+            vm().saveBooking(null, "EXPENSE", 1_511, java.time.LocalDate.now(), categoryId("Diverses"), "Tacos", currency = "MXN", foreignAmount = 35_000)
+            tab("Buchungen")
+            waitFor("MXN 350.00")
+            click("Tacos")
+            waitFor("= CHF 15.11")
+            type("Betrag in MXN", "700")
+            // Der eigene Kurs bewegt sich mit
+            waitFor("= CHF 30.22")
+            scanLayout("Fremdwährung")
+            click("Speichern")
+            waitGone("Buchung bearbeiten")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Tacos" && it.amount == 3_022L && it.foreignAmount == 70_000L } }
         }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit

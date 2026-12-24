@@ -165,6 +165,17 @@ class MigrationTest {
     }
 
     @Test
+    fun bookingsFromVersion19StayInFrancs() {
+        createOld("v19.db", 19) { d ->
+            d.execSQL("INSERT INTO accounts VALUES (1, 'Lohnkonto', 'CHECKING', 0, 0, 0)")
+            d.execSQL("INSERT INTO bookings (id, accountId, kind, amount, date, note, createdAt) VALUES (1, 1, 'EXPENSE', 1590, 20000, 'Tacos', 1700000000000)")
+        }
+        val db = openCurrent("v19.db")
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM bookings WHERE amount = 1590 AND currency IS NULL AND foreignAmount IS NULL"))
+        db.close()
+    }
+
+    @Test
     fun budgetsFromVersion18CountFully() {
         createOld("v18.db", 18) { d ->
             d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived, monthlyBudget, budgetYearly) VALUES (1, 'Ferien', 'EXPENSE', 0, 0, 600000, 1)")

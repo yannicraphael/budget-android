@@ -78,6 +78,9 @@ data class Entry(
     val goalAmount: Long = 0,
     /** Übertrag: gehört zu dieser aus einem Sparziel bezahlten Ausgabe */
     val forBooking: Long? = null,
+    /** Fremdwährung: Kürzel und Originalbetrag, null = CHF ([amount] ist immer CHF) */
+    val currency: String? = null,
+    val foreignAmount: Long? = null,
 ) {
     /** Kosten für mich: eigener Anteil nach den Rückzahlungen */
     private val cost: Long get() = ch.privat.budget.util.Share.cost(amount, own, repaid)
@@ -469,6 +472,7 @@ internal fun buildEntries(
             isRefund = !expense && b.categoryRefund,
             refundCategoryId = if (!expense && b.categoryRefund) b.refundCategoryId else null,
             goalId = if (expense) b.goalId else null, goalAmount = if (expense) b.goalAmount ?: 0 else 0,
+            currency = b.currency, foreignAmount = b.foreignAmount,
         )
     }
     val btc = ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
@@ -996,6 +1000,24 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         _themeMode.value = m
     }
 
+    // Fremdwährungen (Yannic 24.12.2026): Startwährung beim Erfassen gehört zum Handy wie die Darstellung
+    private val _startCurrency = MutableStateFlow(ch.privat.budget.util.Fx.known(uiPrefs.getString("startCurrency", null)))
+    val startCurrency: StateFlow<String> = _startCurrency.asStateFlow()
+    fun setStartCurrency(code: String) {
+        uiPrefs.edit().putString("startCurrency", code).apply()
+        _startCurrency.value = code
+        refreshFx()
+    }
+
+    private val fx = application.fx
+    private val _fxDays = MutableStateFlow(fx.cached())
+    val fxDays: StateFlow<List<ch.privat.budget.util.Fx.Day>> = _fxDays.asStateFlow()
+
+    /** Kurse holen, höchstens alle paar Stunden und nur, wenn eine Fremdwährung im Spiel ist */
+    fun refreshFx() {
+        viewModelScope.launch { fx.refresh()?.let { _fxDays.value = it } }
+    }
+
     /** Betrag für Meldungen: bei «Beträge verbergen» nur Punkte */
     private fun shownAmount(rappen: Long) = amountText(_hideAmounts.value, rappen)
     fun toggleHideAmounts() {
@@ -1367,6 +1389,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         sharePct: Int? = null, shareAmount: Long? = null, refundCategoryId: Long? = null,
         refundFor: Set<Long> = emptySet(), absorbRest: Boolean = false,
         goalId: Long? = null, goalAmount: Long = 0,
+        currency: String? = null, foreignAmount: Long? = null,
     ) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
@@ -1383,6 +1406,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     sharePct = if (expense && shareAmount == null) sharePct else null, shareAmount = if (expense) shareAmount else null,
                     refundCategoryId = if (expense) null else refundCategoryId,
                     goalId = goalId.takeIf { expense && goalAmount > 0 }, goalAmount = goalAmount.takeIf { expense && it > 0 && goalId != null },
+                    currency = currency.takeIf { foreignAmount != null }, foreignAmount = foreignAmount.takeIf { currency != null },
                 )
                 val bookingId = if (old == null) db.bookings().insert(b) else { db.bookings().update(b); old.id }
                 moveGoalMoney(old, b.copy(id = bookingId))

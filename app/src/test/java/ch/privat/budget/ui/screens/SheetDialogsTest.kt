@@ -87,6 +87,8 @@ class SheetDialogsTest {
         d("0 Buchungen anzeigen") {
             BookingFilterSheet(ch.privat.budget.ui.UiState(allCategories = listOf(cat)), BookingFilter(), java.time.LocalDate.of(2026, 12, 18), { 0 }, {}, {})
         },
+        d("Währung") { CurrencySheet("CHF", "Währung", {}, {}) },
+        d("MXN 350.00 in CHF") { ChfAmountSheet("MXN 350.00", 1_511, true, {}, {}) },
         d("Neuer Anlass") { OccasionSheet(null, {}, {}) },
         d("Anlass") {
             OccasionSheet(ch.privat.budget.util.Occasions.Occasion(1, "Sardinien", java.time.LocalDate.of(2027, 7, 5), java.time.LocalDate.of(2027, 7, 19), 250_000), {}, {}, {})

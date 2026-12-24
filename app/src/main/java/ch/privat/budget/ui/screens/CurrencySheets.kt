@@ -1,0 +1,73 @@
+package ch.privat.budget.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.InputSheet
+import ch.privat.budget.ui.components.rememberFeedback
+import ch.privat.budget.util.Fx
+import ch.privat.budget.util.Money
+
+/** Währung wählen: beim Erfassen und als Startwährung in den Einstellungen */
+@Composable
+internal fun CurrencySheet(selected: String, title: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val feedback = rememberFeedback()
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                Fx.currencies.forEach { (code, name) ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            .selectable(code == selected, role = Role.RadioButton) { feedback.tick(); onPick(code); onDismiss() },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(code, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(60.dp))
+                        Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        RadioButton(selected = code == selected, onClick = null)
+                    }
+                }
+            }
+        },
+        confirmButton = { FormDismiss(onClick = onDismiss) { Text("Schliessen") } },
+    )
+}
+
+/** Genauer CHF-Betrag der Karte statt der Umrechnung; [onSave] null = wieder mit dem Tageskurs rechnen */
+@Composable
+internal fun ChfAmountSheet(original: String, chf: Long?, custom: Boolean, onSave: (Long?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(chf?.let { Money.format(it, withCurrency = false) } ?: "") }
+    val parsed = Money.parse(text)?.takeIf { it > 0 }
+    InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("$original in CHF") },
+        text = {
+            Column {
+                AmountField(text, { text = it }, "Betrag laut Karte in CHF")
+                if (custom) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Tageskurs verwenden") }
+            }
+        },
+        confirmButton = { FormConfirm(enabled = parsed != null, onClick = { onSave(parsed); onDismiss() }) { Text("Übernehmen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
