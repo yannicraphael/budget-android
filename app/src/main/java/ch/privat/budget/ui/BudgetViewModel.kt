@@ -900,7 +900,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 bookedId = db.bookings().insert(
                     Booking(
                         accountId = accountId, categoryId = item.categoryId, kind = item.type, amount = item.amount,
-                        date = item.date.toEpochDay(), note = if (item.kind == DueKind.FIXED) item.title else "",
+                        date = item.date.toEpochDay(), note = item.title,
                         // Geteilte Fixkost: die Buchung übernimmt den Anteil, die Rückzahlung erscheint als offen
                         sharePct = item.sharePct, shareAmount = item.shareAmount,
                     )

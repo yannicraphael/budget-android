@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.BorderStroke
@@ -649,15 +652,15 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedTextField(
+                FormField(
                     value = text, onValueChange = { text = it }, label = { Text("Betrag in CHF") }, singleLine = true,
                     isError = text.isNotBlank() && amount == null, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 )
             }
         },
-        confirmButton = { TextButton(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (toSavings) "Übertragen" else "Zurücklegen") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        confirmButton = { FormConfirm(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (toSavings) "Übertragen" else "Zurücklegen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 

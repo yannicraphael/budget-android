@@ -2,6 +2,10 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormSegments
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.background
@@ -31,7 +35,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -290,12 +293,12 @@ private fun SuggestionSheet(
             }
         },
         confirmButton = {
-            TextButton(
+            FormConfirm(
                 enabled = list.any { chosen[it.categoryId] != false },
                 onClick = { onApply(list.filter { chosen[it.categoryId] != false }.associate { it.categoryId to it.proposed }); onDismiss() },
             ) { Text("Übernehmen") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -393,7 +396,7 @@ internal fun CategoryDialog(
         title = { Text(if (category == null) "Neue Kategorie" else "Kategorie bearbeiten") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                FormField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name") },
@@ -413,16 +416,8 @@ internal fun CategoryDialog(
                 }
                 if (kind == BookingKind.EXPENSE) {
                     // Monats- oder Jahresbudget (Yannics Wunsch): Jahr für Unregelmässiges wie Ferien oder Kleider
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        listOf(false to "Pro Monat", true to "Pro Jahr").forEachIndexed { i, (y, label) ->
-                            SegmentedButton(
-                                selected = yearly == y,
-                                onClick = { yearly = y },
-                                shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
-                            ) { Text(label, maxLines = 1) }
-                        }
-                    }
-                    OutlinedTextField(
+                    FormSegments(listOf(false to "Pro Monat", true to "Pro Jahr"), yearly) { yearly = it }
+                    FormField(
                         value = budgetText,
                         onValueChange = { budgetText = it },
                         label = { Text(if (yearly) "Jahresbudget in CHF (freiwillig)" else "Monatsbudget in CHF (freiwillig)") },
@@ -450,7 +445,7 @@ internal fun CategoryDialog(
                     )
                     if (hasBudget) {
                         val spent = remember(yearly) { spentHelp(yearly) }
-                        OutlinedTextField(
+                        FormField(
                             value = expectedText,
                             onValueChange = { expectedText = it },
                             label = { Text(if (yearly) "Rechne mit CHF pro Jahr (freiwillig)" else "Rechne mit CHF pro Monat (freiwillig)") },
@@ -502,12 +497,12 @@ internal fun CategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            FormConfirm(
                 enabled = name.isNotBlank() && !budgetInvalid && expectedError == null,
                 onClick = { onSave(name, budget, yearly, iconKey, refund, expected); onDismiss() },
             ) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 

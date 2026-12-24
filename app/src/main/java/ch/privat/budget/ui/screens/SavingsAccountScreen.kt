@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -147,9 +149,9 @@ internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (L
             }
         },
         confirmButton = {
-            TextButton(enabled = parsed != null, onClick = { onSave(parsed ?: 0, move); onDismiss() }) { Text("Einrichten") }
+            FormConfirm(enabled = parsed != null, onClick = { onSave(parsed ?: 0, move); onDismiss() }) { Text("Einrichten") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 
@@ -170,8 +172,8 @@ internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (
                 if (parsed != null && parsed != current) DifferenceChoice(parsed - current, book) { book = it }
             }
         },
-        confirmButton = { TextButton(enabled = parsed != null, onClick = { if (parsed != null && parsed != current) { if (book) onBook(parsed - current) else onSave(parsed) }; onDismiss() }) { Text("Speichern") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        confirmButton = { FormConfirm(enabled = parsed != null, onClick = { if (parsed != null && parsed != current) { if (book) onBook(parsed - current) else onSave(parsed) }; onDismiss() }) { Text("Speichern") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
 

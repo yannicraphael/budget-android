@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +21,6 @@ import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
@@ -71,10 +73,10 @@ internal fun OccasionSheet(
         title = { Text(if (current == null) "Neuer Anlass" else "Anlass") },
         text = {
             Column {
-                OutlinedTextField(
+                FormField(
                     value = name, onValueChange = { name = it.replace("\n", "").replace("\t", "") },
                     label = { Text("Name, z. B. Sardinien") },
-                    supportingText = { Text("Gehört zu jeder Buchung mit diesem Wort in der Notiz") },
+                    supportingText = { Text("Gehört zu jeder Buchung mit diesem Wort in der Bezeichnung") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
@@ -90,12 +92,12 @@ internal fun OccasionSheet(
             }
         },
         confirmButton = {
-            TextButton(enabled = canSave, onClick = {
+            FormConfirm(enabled = canSave, onClick = {
                 onSave(Occasions.Occasion(current?.id ?: 0, Occasions.clean(name), from, to, budget))
                 onDismiss()
             }) { Text("Speichern") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
     )
     if (pick) {
         val zone = ZoneOffset.UTC
@@ -168,7 +170,7 @@ fun OccasionScreen(
                 }
             }
             if (shown.isEmpty()) {
-                item { EmptyState("Keine Buchungen", "Notiz mit «" + occasion.name + "» im Zeitraum") }
+                item { EmptyState("Keine Buchungen", "Bezeichnung mit «" + occasion.name + "» im Zeitraum") }
             } else item {
                 AppCard {
                     shown.forEachIndexed { i, e ->

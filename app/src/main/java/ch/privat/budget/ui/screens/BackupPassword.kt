@@ -1,5 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,9 +53,9 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { tried = true; if (!tooShort && !mismatch) onSet(pw) }) { Text("Festlegen") }
+            FormConfirm(onClick = { tried = true; if (!tooShort && !mismatch) onSet(pw) }) { Text("Festlegen") }
         },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onCancel) { Text("Abbrechen") } },
     )
 }
 
@@ -70,14 +72,14 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
                 PasswordField(pw, { pw = it }, "Passwort", if (wrong) "Passwort stimmt nicht" else null)
             }
         },
-        confirmButton = { TextButton(onClick = { if (pw.isNotEmpty()) onSubmit(pw) }) { Text("Wiederherstellen") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Abbrechen") } },
+        confirmButton = { FormConfirm(onClick = { if (pw.isNotEmpty()) onSubmit(pw) }) { Text("Wiederherstellen") } },
+        dismissButton = { FormDismiss(onClick = onCancel) { Text("Abbrechen") } },
     )
 }
 
 @Composable
 private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, error: String?) {
-    OutlinedTextField(
+    FormField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },

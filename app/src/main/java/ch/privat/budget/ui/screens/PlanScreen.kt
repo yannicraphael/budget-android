@@ -2,6 +2,10 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormSegments
+import ch.privat.budget.ui.components.FormDismiss
+import ch.privat.budget.ui.components.FormConfirm
+import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.background
@@ -281,12 +285,9 @@ internal fun SavingsTargetDialog(
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilterChip(selected = percent, onClick = { if (!percent) { percent = true; text = "" } }, label = { Text("In Prozent") })
-                    androidx.compose.material3.FilterChip(selected = !percent, onClick = { if (percent) { percent = false; text = "" } }, label = { Text("In CHF") })
-                }
+                FormSegments(listOf(true to "In Prozent", false to "In CHF"), percent) { if (it != percent) { percent = it; text = "" } }
                 Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedTextField(
+                FormField(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(if (percent) "Sparquote in %" else "Betrag pro Monat in CHF") },
@@ -298,16 +299,14 @@ internal fun SavingsTargetDialog(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Kein Ziel") }
             }
         },
         confirmButton = {
-            TextButton(enabled = value != null, onClick = { onSave(ch.privat.budget.util.SavingsTarget.Target(percent, value!!)); onDismiss() }) { Text("Speichern") }
+            FormConfirm(enabled = value != null, onClick = { onSave(ch.privat.budget.util.SavingsTarget.Target(percent, value!!)); onDismiss() }) { Text("Speichern") }
         },
         dismissButton = {
-            Row {
-                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Kein Ziel") }
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-            }
+            FormDismiss(onClick = onDismiss) { Text("Abbrechen") }
         },
     )
 }
