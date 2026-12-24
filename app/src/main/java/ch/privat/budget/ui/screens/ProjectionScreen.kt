@@ -4,6 +4,11 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.components.SubStats
+import ch.privat.budget.ui.components.SubStat
+import ch.privat.budget.ui.components.SubLine
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SubPage
 import ch.privat.budget.util.trKey
 import ch.privat.budget.ui.components.CategoryPicker
 import ch.privat.budget.ui.components.ShareInput
@@ -17,8 +22,6 @@ import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
 import ch.privat.budget.ui.components.InputSheet
 
 import androidx.compose.foundation.Canvas
@@ -32,27 +35,20 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +71,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
-import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.Category
 import ch.privat.budget.data.FixedCost
 import ch.privat.budget.ui.AppIcons
@@ -83,7 +78,6 @@ import ch.privat.budget.ui.PlanState
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.ui.theme.Navy
-import ch.privat.budget.ui.theme.OnNavyMuted
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import ch.privat.budget.util.Projection
@@ -104,158 +98,135 @@ fun ProjectionScreen(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text(tr("Sparprojektion"), style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            // Ergebnis
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
-            ) {
-                if (!plan.ready) {
-                    Text(tr("In 5 Jahren"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-                    Spacer(Modifier.height(8.dp))
-                    Text(tr("Trage zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        tr("Daraus rechnet die App dein Vermögen in 5 Jahren."),
-                        style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    // Echter Knopf mit 48 dp Tippfläche (Audit 2)
-                    androidx.compose.material3.Button(
-                        onClick = onOpenPlan,
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(tr("Monatslohn eintragen"), style = MaterialTheme.typography.labelLarge) }
-                } else {
-                    val end = plan.points.last()
-                    Text(
-                        tr("Vermögen {0}", Dates.month(end.month)) + if (plan.scenarioActive) tr(", mit deinen Annahmen") else "",
-                        style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    FitText(ch.privat.budget.ui.moneyWhole(end.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
-                    plan.baselinePoints.lastOrNull()?.let { b ->
-                        val d = end.total - b.total
-                        Text(
-                            tr("{0}{1} gegenüber «wie heute»", if (d >= 0) "+" else "-", ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d))),
-                            style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(6.dp).background(Gold, CircleShape))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            (if (plan.savedPerMonth >= 0) tr("Du sparst {0} pro Monat", ch.privat.budget.ui.moneyWhole(plan.savedPerMonth))
-                            else tr("Du gibst {0} pro Monat mehr aus als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth))),
-                            style = MaterialTheme.typography.bodySmall, color = Gold,
-                        )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        HeroStat(if (state.savings != null) tr("Konten") else tr("Lohnkonto"), end.cash)
-                        HeroStat("Bitcoin", end.btc, end.sats?.takeIf { it > 0 }?.let { "≈ " + ch.privat.budget.util.Btc.formatShort(it) + " BTC" })
-                    }
-                }
+    SubPage(
+        tr("Sparprojektion"), onBack,
+        header = {
+            if (!plan.ready) Column(Modifier.padding(top = 8.dp, end = 12.dp)) {
+                SubLine(tr("In 5 Jahren"))
+                Spacer(Modifier.height(8.dp))
+                Text(tr("Trage zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                SubLine(tr("Daraus rechnet die App dein Vermögen in 5 Jahren."))
+                Spacer(Modifier.height(16.dp))
+                // Echter Knopf mit 48 dp Tippfläche (Audit 2)
+                androidx.compose.material3.Button(
+                    onClick = onOpenPlan,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(tr("Monatslohn eintragen"), style = MaterialTheme.typography.labelLarge) }
+            } else {
+                val end = plan.points.last()
+                SubFigure(
+                    tr("Vermögen {0}", Dates.month(end.month)) + if (plan.scenarioActive) tr(", mit deinen Annahmen") else "",
+                    ch.privat.budget.ui.moneyWhole(end.total),
+                    listOfNotNull(
+                        plan.baselinePoints.lastOrNull()?.let { b ->
+                            val d = end.total - b.total
+                            tr("{0}{1} gegenüber «wie heute»", if (d >= 0) "+" else "-", ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d)))
+                        },
+                    ),
+                )
+                SubLine(
+                    if (plan.savedPerMonth >= 0) tr("Du sparst {0} pro Monat", ch.privat.budget.ui.moneyWhole(plan.savedPerMonth))
+                    else tr("Du gibst {0} pro Monat mehr aus als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth)),
+                    Gold, Modifier.padding(top = 4.dp),
+                )
+                SubStats(
+                    listOf(
+                        SubStat(if (state.savings != null) tr("Konten") else tr("Lohnkonto"), ch.privat.budget.ui.moneyWhole(end.cash, withCurrency = false)),
+                        // B37: Bitcoin-Menge am Ende, unabhängig vom Kurs
+                        SubStat(
+                            "Bitcoin", ch.privat.budget.ui.moneyWhole(end.btc, withCurrency = false),
+                            note = end.sats?.takeIf { it > 0 }?.let { "≈ " + ch.privat.budget.util.Btc.formatShort(it) + " BTC" }, noteColor = Gold,
+                        ),
+                    ),
+                )
             }
+        },
+    ) {
+        if (plan.ready) {
+            SectionLabel(tr("Verlauf"))
+            AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null) tr("Konten") else tr("Lohnkonto")) }
 
-            if (plan.ready) {
-                SectionLabel(tr("Verlauf"))
-                AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null) tr("Konten") else tr("Lohnkonto")) }
+            SectionLabel(tr("Vermögensziel"))
+            AppCard { WealthGoalCard(plan, onSetGoal) }
 
-                SectionLabel(tr("Vermögensziel"))
-                AppCard { WealthGoalCard(plan, onSetGoal) }
+            SectionLabel(tr("Was wäre, wenn"))
+            AppCard { ScenarioCard(plan, onSetScenario, onSetOneOff) }
 
-                SectionLabel(tr("Was wäre, wenn"))
-                AppCard { ScenarioCard(plan, onSetScenario, onSetOneOff) }
-
-                SectionLabel(tr("Pro Jahr"))
-                AppCard {
-                    val start = plan.points.first()
-                    // Jahr antippen zeigt die einzelnen Monate (Yannics Wunsch)
-                    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
-                    (12..plan.points.lastIndex step 12).forEachIndexed { i, idx ->
-                        val p = plan.points[idx]
-                        val expanded = open == idx
-                        if (i > 0) RowDivider()
-                        Row(
-                            Modifier.fillMaxWidth().clickable { open = if (expanded) -1 else idx }.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    tr("{0}{1} seit heute", if (p.total >= start.total) "+" else "", ch.privat.budget.ui.moneyWhole(p.total - start.total, withCurrency = false)),
-                                    style = MaterialTheme.typography.bodySmall, color = muted,
-                                )
-                            }
-                            Text(ch.privat.budget.ui.moneyWhole(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 270f else 90f, label = "pfeil")
-                            Icon(
-                                AppIcons.Chevron, contentDescription = if (expanded) tr("Monate ausblenden") else tr("Monate anzeigen"),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 8.dp).size(16.dp).graphicsLayer { rotationZ = turn },
+            SectionLabel(tr("Pro Jahr"))
+            AppCard {
+                val start = plan.points.first()
+                // Jahr antippen zeigt die einzelnen Monate (Yannics Wunsch)
+                var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
+                (12..plan.points.lastIndex step 12).forEachIndexed { i, idx ->
+                    val p = plan.points[idx]
+                    val expanded = open == idx
+                    if (i > 0) RowDivider()
+                    Row(
+                        Modifier.fillMaxWidth().clickable { open = if (expanded) -1 else idx }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                tr("{0}{1} seit heute", if (p.total >= start.total) "+" else "", ch.privat.budget.ui.moneyWhole(p.total - start.total, withCurrency = false)),
+                                style = MaterialTheme.typography.bodySmall, color = muted,
                             )
                         }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = expanded,
-                            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-                            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
-                        ) {
-                            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
-                                for (k in (idx - 11)..idx) {
-                                    val m = plan.points[k]
-                                    val diff = m.total - plan.points[k - 1].total
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(Dates.month(m.month), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                        Text(
-                                            (if (diff >= 0) "+" else "") + ch.privat.budget.ui.moneyWhole(diff, withCurrency = false),
-                                            style = MaterialTheme.typography.bodySmall, color = muted,
-                                            modifier = Modifier.padding(end = 12.dp),
-                                        )
-                                        Text(ch.privat.budget.ui.moneyWhole(m.total, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                    }
+                        Text(ch.privat.budget.ui.moneyWhole(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 270f else 90f, label = "pfeil")
+                        Icon(
+                            AppIcons.Chevron, contentDescription = if (expanded) tr("Monate ausblenden") else tr("Monate anzeigen"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp).size(16.dp).graphicsLayer { rotationZ = turn },
+                        )
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = expanded,
+                        enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+                    ) {
+                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
+                            for (k in (idx - 11)..idx) {
+                                val m = plan.points[k]
+                                val diff = m.total - plan.points[k - 1].total
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(Dates.month(m.month), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    Text(
+                                        (if (diff >= 0) "+" else "") + ch.privat.budget.ui.moneyWhole(diff, withCurrency = false),
+                                        style = MaterialTheme.typography.bodySmall, color = muted,
+                                        modifier = Modifier.padding(end = 12.dp),
+                                    )
+                                    Text(ch.privat.budget.ui.moneyWhole(m.total, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
                     }
                 }
             }
-
-            SectionLabel(tr("Gerechnet wird mit"))
-            AppCard(onClick = onOpenPlan) {
-                PlanSummaryRow(tr("Monatslohn netto"), plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("fehlt"))
-                if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow(tr("Bonus pro Jahr"), "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
-                PlanSummaryRow(tr("Fixkosten pro Monat"), "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
-                PlanSummaryRow(tr("Übrige Ausgaben"), "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
-                PlanSummaryRow(tr("Bitcoin-Sparplan pro Monat"), if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) else "–")
-                RowDivider()
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("In «Mein Plan» ändern"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                }
-            }
-
-            HowItWorks(
-                tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
-                Modifier.padding(top = 12.dp),
-            )
-            Spacer(Modifier.height(32.dp))
         }
+
+        SectionLabel(tr("Gerechnet wird mit"))
+        AppCard(onClick = onOpenPlan) {
+            PlanSummaryRow(tr("Monatslohn netto"), plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("fehlt"))
+            if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow(tr("Bonus pro Jahr"), "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
+            PlanSummaryRow(tr("Fixkosten pro Monat"), "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
+            PlanSummaryRow(tr("Übrige Ausgaben"), "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
+            PlanSummaryRow(tr("Bitcoin-Sparplan pro Monat"), if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) else "–")
+            RowDivider()
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("In «Mein Plan» ändern"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            }
+        }
+
+        HowItWorks(
+            tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
+            Modifier.padding(top = 12.dp),
+        )
     }
 
-}
-
-@Composable
-private fun HeroStat(label: String, amount: Long, sub: String? = null) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-        Text(ch.privat.budget.ui.moneyWhole(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
-        // B37: Bitcoin-Menge am Ende, unabhängig vom Kurs
-        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Gold)
-    }
 }
 
 @Composable

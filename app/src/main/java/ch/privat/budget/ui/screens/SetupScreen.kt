@@ -1,11 +1,14 @@
 package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.theme.SheetTopShape
+import ch.privat.budget.ui.theme.Brand
 import ch.privat.budget.ui.components.FormField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -101,38 +104,42 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
         return true
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 24.dp),
-        ) {
-            // Fortschritt als Punkte
-            Row(Modifier.padding(top = 24.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val colors = Brand.colors
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
+        // Nachtblauer Kopf mit Fortschritt und Titel wie auf allen Seiten
+        Column(Modifier.fillMaxWidth().background(colors.header).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(STEPS) { i ->
-                    Box(
-                        Modifier.size(if (i == step) 10.dp else 8.dp).background(
-                            if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            CircleShape,
-                        )
-                    )
+                    Box(Modifier.size(if (i == step) 10.dp else 8.dp).background(if (i <= step) colors.onHeader else colors.headerLine, CircleShape))
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (step == 0) BrandMark(Modifier.padding(top = 20.dp).offset(x = (-17).dp).size(64.dp)) // das Symbol hat rundum Luft: bündig mit dem Titel
+            Text(
+                when (step) {
+                    0 -> tr("Willkommen bei SpendSense")
+                    1 -> tr("Dein Lohnkonto")
+                    2 -> tr("Dein Lohn")
+                    3 -> "Bitcoin"
+                    else -> tr("Automatisch sichern")
+                },
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = colors.onHeader, modifier = Modifier.padding(top = 20.dp),
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().background(colors.header)) {
+            Column(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, SheetTopShape).verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 when (step) {
                     0 -> {
-                        Box(Modifier.size(64.dp).background(ch.privat.budget.ui.theme.Navy, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
-                            BrandMark(Modifier.fillMaxSize())
-                        }
-                        Title(tr("Willkommen bei SpendSense"))
                         Body(tr("Ein paar Angaben, alle überspringbar. Die Daten bleiben auf diesem Handy."))
                         Body(tr("Schon eine Sicherung von einem anderen Handy? Hier wiederherstellen."))
                     }
                     1 -> {
-                        Title(tr("Dein Lohnkonto"))
                         Body(tr("Stand heute laut E-Banking."))
                         MoneyField(balance, tr("Aktueller Kontostand in CHF")) { balance = it }
                     }
                     2 -> {
-                        Title(tr("Dein Lohn"))
                         Body(tr("Netto. Schwankt er, den ungefähren Durchschnitt."))
                         MoneyField(salary, tr("Monatslohn netto in CHF")) { salary = it }
                         FormField(
@@ -143,12 +150,11 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("13. Monatslohn im Dezember"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("13. Monatslohn im Dezember"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                             Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                         }
                     }
                     3 -> {
-                        Title("Bitcoin")
                         Body(tr("Bestand heute. Wird nicht vom Lohnkonto abgezogen."))
                         FormField(
                             value = btcAmount, onValueChange = { btcAmount = it },
@@ -157,7 +163,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
                         MoneyField(btcInvested, tr("Dafür bezahlt in CHF (freiwillig)")) { btcInvested = it }
-                        Text(tr("An welchem Tag kaufst du jeweils?"), style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("An welchem Tag kaufst du jeweils?"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (listOf<Int?>(null) + (1..7)).forEach { d ->
                                 FilterChip(
@@ -168,9 +174,8 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         }
                     }
                     else -> {
-                        Title(tr("Automatisch sichern"))
                         Body(tr("Die App sichert beim Öffnen in diesen Ordner, höchstens einmal pro Woche."))
-                        if (auto.folder != null) Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        if (auto.folder != null) Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                         SecondaryButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text(if (auto.folder == null) tr("Ordner wählen") else tr("Anderen Ordner wählen"))
                         }
@@ -179,31 +184,28 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
-            // Knöpfe unten
-            Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (step == 0) {
-                    Button(onClick = { next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Neu beginnen")) }
-                    SecondaryButton(
-                        onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text(tr("Sicherung wiederherstellen")) }
-                } else {
-                    Button(onClick = { if (saveStep()) next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                        Text(if (step == STEPS - 1) tr("Fertig") else tr("Weiter"))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { error = null; step-- }) { Text(tr("Zurück")) }
-                        if (step < STEPS - 1) TextButton(onClick = { next() }) { Text(tr("Überspringen"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        else Spacer(Modifier.width(1.dp))
-                    }
+        }
+        // Knöpfe unten
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (step == 0) {
+                Button(onClick = { next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Neu beginnen")) }
+                SecondaryButton(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) { Text(tr("Sicherung wiederherstellen")) }
+            } else {
+                Button(onClick = { if (saveStep()) next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text(if (step == STEPS - 1) tr("Fertig") else tr("Weiter"))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { error = null; step-- }) { Text(tr("Zurück")) }
+                    if (step < STEPS - 1) TextButton(onClick = { next() }) { Text(tr("Überspringen"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    else Spacer(Modifier.width(1.dp))
                 }
             }
         }
     }
 }
-
-@Composable
-private fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

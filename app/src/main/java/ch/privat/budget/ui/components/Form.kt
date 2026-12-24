@@ -38,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -66,7 +65,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -206,39 +204,87 @@ fun CategoryPicker(
     }
     FormCard(
         title = title, error = error != null,
-        action = if (!more) null else {
-            {
-                Text(
-                    if (all) tr("Weniger") else tr("Alle"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clip(RoundedCornerShape(Radius.chip)).clickable { all = !all }.padding(horizontal = 8.dp, vertical = 6.dp),
-                )
-            }
-        },
+        action = if (!more) null else ({ ShowAll(all) { all = !all } }),
     ) {
         shown.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { c ->
                     val on = c.id == selectedId
-                    val ink = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                    Row(
-                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.field))
-                            .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                            .selectable(on, role = Role.RadioButton) { feedback.tick(); onSelect(if (on) null else c.id) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(CategoryIcons.forCategory(c.name, c.icon).vector, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-                        Text(
-                            c.label, style = MaterialTheme.typography.bodySmall.copy(hyphens = Hyphens.None), fontWeight = FontWeight.Medium,
-                            color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp),
-                        )
-                    }
+                    CategoryTile(c, on, Modifier.weight(1f).selectable(on, role = Role.RadioButton) { feedback.tick(); onSelect(if (on) null else c.id) })
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
+}
+
+/** Eine Kachel; [modifier] bringt Breite und Antippen mit */
+@Composable
+private fun CategoryTile(c: Category, on: Boolean, modifier: Modifier) {
+    val ink = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.clip(RoundedCornerShape(Radius.field)).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .then(modifier).heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(CategoryIcons.forCategory(c.name, c.icon).vector, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+        Text(
+            c.label, style = MaterialTheme.typography.bodySmall.copy(hyphens = Hyphens.None), fontWeight = FontWeight.Medium,
+            color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp),
+        )
+    }
+}
+
+/** Kacheln wie [CategoryPicker], aber mehrere wählbar (Filter der Buchungen) */
+@Composable
+fun CategoryMultiPicker(categories: List<Category>, selected: Set<Long>, title: String, first: Int = 6, onToggle: (Long) -> Unit) {
+    val feedback = rememberFeedback()
+    var all by rememberSaveable { mutableStateOf(false) }
+    val more = categories.size > first
+    // Zugeklappt bleiben gewählte Kategorien immer sichtbar
+    val head = categories.take(first)
+    val shown = if (all || !more) categories else head + categories.filter { it.id in selected && it !in head }
+    FormCard(title = title, action = if (!more) null else ({ ShowAll(all) { all = !all } })) {
+        shown.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { c ->
+                    val on = c.id in selected
+                    CategoryTile(c, on, Modifier.weight(1f).toggleable(on, role = Role.Checkbox) { feedback.tick(); onToggle(c.id) })
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** «Alle» / «Weniger» rechts über den Kacheln */
+@Composable
+private fun ShowAll(all: Boolean, onClick: () -> Unit) = Text(
+    if (all) tr("Weniger") else tr("Alle"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+)
+
+/** Suchfeld auf dem nachtblauen Kopf */
+@Composable
+fun HeaderSearchField(value: String, placeholder: String, onValueChange: (String) -> Unit) {
+    val colors = Brand.colors
+    val container = colors.onHeader.copy(alpha = 0.12f)
+    TextField(
+        value = value, onValueChange = onValueChange, singleLine = true,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(22.dp)) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(Radius.card),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = container, unfocusedContainerColor = container,
+            focusedTextColor = colors.onHeader, unfocusedTextColor = colors.onHeader, cursorColor = colors.onHeader,
+            focusedPlaceholderColor = colors.onHeaderMuted, unfocusedPlaceholderColor = colors.onHeaderMuted,
+            focusedLeadingIconColor = colors.onHeaderMuted, unfocusedLeadingIconColor = colors.onHeaderMuted,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+        ),
+    )
 }
 
 /** Zeile «Beschriftung … Wert ›», öffnet beim Antippen eine Auswahl. */

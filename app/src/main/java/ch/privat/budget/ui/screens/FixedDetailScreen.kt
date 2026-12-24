@@ -2,25 +2,23 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SubAction
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubPage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.FixedCost
 import ch.privat.budget.ui.DueItem
@@ -58,58 +56,58 @@ fun FixedDetailScreen(
     onOpenCategory: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = { Text(cost?.name ?: tr("Fixkost"), maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack = onBack,
-            actions = { if (cost != null) TextButton(onClick = { onEdit(false) }) { Text(tr("Bearbeiten")) } },
-        )
-        if (cost == null) return
-        val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        val now = YearMonth.now()
-        val f = cost.at(now)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)) {
-                Text((if (f.shared) tr("Mein Anteil, ") else "") + intervalName(f.intervalMonths), style = MaterialTheme.typography.bodyMedium, color = muted)
-                FitText(money(f.own(f.amount)), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                if (f.shared) Text(tr("von {0}", money(f.amount)), style = MaterialTheme.typography.bodyMedium, color = muted)
-            }
-            AppCard {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    val next = f.nextDue?.let { f.payDate(LocalDate.ofEpochDay(it)) }
-                    when {
-                        !f.activeIn(now) -> DetailRow(tr("Nächste Zahlung"), tr("Beendet"))
-                        next != null -> DetailRow(tr("Nächste Zahlung"), Dates.long(next))
-                        else -> DetailRow(tr("Nächste Zahlung"), tr("Termin fehlt"), MaterialTheme.colorScheme.error) { onEdit(true) }
-                    }
-                    cost.changeAfter(now)?.let { DetailRow(tr("Ab {0}", Dates.month(it)), money(cost.own(cost.amount), withCurrency = false)) }
-                    f.end?.let { DetailRow(tr("Letzte Zahlung"), Dates.month(it)) }
-                    if (f.intervalMonths > 1) DetailRow(tr("Pro Monat umgerechnet"), money(f.ownPerMonth, withCurrency = false))
-                    if (next != null) DetailRow(tr("Zahlungsart"), if (f.standingOrder) tr("Dauerauftrag") else tr("Karte / Lastschrift"))
-                    state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow(tr("Kategorie"), c.label, longValue = true) { onOpenCategory(c.id) } }
+    if (cost == null) {
+        SubPage(tr("Fixkost"), onBack) {}
+        return
+    }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val now = YearMonth.now()
+    val f = cost.at(now)
+    val next = f.nextDue?.let { f.payDate(LocalDate.ofEpochDay(it)) }
+    SubPage(
+        cost.name, onBack, top = SheetTop.card,
+        actions = { SubAction(tr("Bearbeiten")) { onEdit(false) } },
+        header = {
+            SubFigure(
+                ((if (f.shared) tr("Mein Anteil, ") else "") + intervalName(f.intervalMonths)).replaceFirstChar { it.uppercase() }, money(f.own(f.amount)),
+                listOfNotNull(if (f.shared) tr("von {0}", money(f.amount)) else null, next?.takeIf { f.activeIn(now) }?.let { tr("Nächste Zahlung {0}", Dates.long(it)) }),
+            )
+        },
+    ) {
+        AppCard {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                // Der Termin steht im Kopf, hier nur, wenn es keinen gibt
+                when {
+                    !f.activeIn(now) -> DetailRow(tr("Nächste Zahlung"), tr("Beendet"))
+                    next == null -> DetailRow(tr("Nächste Zahlung"), tr("Termin fehlt"), MaterialTheme.colorScheme.error) { onEdit(true) }
                 }
+                cost.changeAfter(now)?.let { DetailRow(tr("Ab {0}", Dates.month(it)), money(cost.own(cost.amount), withCurrency = false)) }
+                f.end?.let { DetailRow(tr("Letzte Zahlung"), Dates.month(it)) }
+                if (f.intervalMonths > 1) DetailRow(tr("Pro Monat umgerechnet"), money(f.ownPerMonth, withCurrency = false))
+                if (next != null) DetailRow(tr("Zahlungsart"), if (f.standingOrder) tr("Dauerauftrag") else tr("Karte / Lastschrift"))
+                state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow(tr("Kategorie"), c.label, longValue = true) { onOpenCategory(c.id) } }
             }
-            if (due != null) Button(onClick = { onBook(due) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {
-                Text(tr("Zahlung vom {0} buchen", Dates.dayMonth(due.date)), maxLines = 1, softWrap = false)
-            }
+        }
+        if (due != null) Button(onClick = { onBook(due) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {
+            Text(tr("Zahlung vom {0} buchen", Dates.dayMonth(due.date)), maxLines = 1, softWrap = false)
+        }
 
-            val payments = remember(state.entries, state.pay, plan.fixedCosts, cost.id) { fixedPayments(state, plan, cost.id) }
-            val year = LocalDate.now().year
-            val paidThisYear = payments.filter { LocalDate.ofEpochDay(it.date).year == year && it.date <= LocalDate.now().toEpochDay() }.sumOf { -it.ownSigned }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                SectionLabel(tr("Zahlungen"), Modifier.weight(1f))
-                if (paidThisYear > 0) Text(
-                    "$year: " + money(paidThisYear, withCurrency = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                    modifier = Modifier.padding(end = 24.dp, bottom = 8.dp),
-                )
+        val payments = remember(state.entries, state.pay, plan.fixedCosts, cost.id) { fixedPayments(state, plan, cost.id) }
+        val year = LocalDate.now().year
+        val paidThisYear = payments.filter { LocalDate.ofEpochDay(it.date).year == year && it.date <= LocalDate.now().toEpochDay() }.sumOf { -it.ownSigned }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            SectionLabel(tr("Zahlungen"), Modifier.weight(1f))
+            if (paidThisYear > 0) Text(
+                "$year: " + money(paidThisYear, withCurrency = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                modifier = Modifier.padding(end = 24.dp, bottom = 8.dp),
+            )
+        }
+        AppCard {
+            if (payments.isEmpty()) Text(tr("Noch keine Zahlung gebucht"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
+            payments.forEachIndexed { i, e ->
+                if (i > 0) RowDivider()
+                BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false) { onOpen(e) }
             }
-            AppCard {
-                if (payments.isEmpty()) Text(tr("Noch keine Zahlung gebucht"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
-                payments.forEachIndexed { i, e ->
-                    if (i > 0) RowDivider()
-                    BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false) { onOpen(e) }
-                }
-            }
-            Spacer(Modifier.height(32.dp))
         }
     }
 }

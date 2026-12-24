@@ -2,6 +2,18 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.offset
+import ch.privat.budget.ui.theme.Navy
+import ch.privat.budget.ui.theme.Brand
+import ch.privat.budget.ui.components.rememberFeedback
+import ch.privat.budget.ui.components.FormSegments
+import ch.privat.budget.ui.components.FormRow
+import ch.privat.budget.ui.components.FormPage
+import ch.privat.budget.ui.components.FormCard
+import ch.privat.budget.ui.components.CategoryMultiPicker
 import ch.privat.budget.util.trKey
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
@@ -11,11 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -35,7 +44,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.BookingKind
@@ -43,7 +51,6 @@ import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.UiState
-import ch.privat.budget.ui.components.InputSheet
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import java.time.Instant
@@ -148,19 +155,26 @@ internal data class BookingFilter(
     }
 }
 
-/** Gesetzte Filter als Chips mit ✕, dazu der Knopf «Filter». */
+/** Gesetzte Filter als Chips mit ✕ im nachtblauen Kopf, dazu der Knopf «Filter». */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ActiveFilterChips(state: UiState, filter: BookingFilter, today: LocalDate, onChange: (BookingFilter) -> Unit, onOpen: () -> Unit) {
+    val colors = Brand.colors
+    val on = filter.activeCount > 0
     FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        // Bündig mit dem Suchfeld darüber (16 dp), der übrige Kopf hat 24 dp Rand
+        Modifier.fillMaxWidth().offset(x = (-8).dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         FilterChip(
-            selected = filter.activeCount > 0, onClick = onOpen,
-            label = { Text(if (filter.activeCount > 0) tr("Filter · {0}", filter.activeCount) else tr("Filter"), softWrap = false) },
-            leadingIcon = { Icon(AppIcons.Sliders, contentDescription = null) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary, selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary),
+            selected = on, onClick = onOpen,
+            label = { Text(if (on) tr("Filter · {0}", filter.activeCount) else tr("Filter"), softWrap = false) },
+            leadingIcon = { Icon(AppIcons.Sliders, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            colors = FilterChipDefaults.filterChipColors(
+                labelColor = colors.onHeader, iconColor = colors.onHeader,
+                selectedContainerColor = colors.onHeader, selectedLabelColor = Navy, selectedLeadingIconColor = Navy,
+            ),
+            border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = colors.headerLine),
         )
         if (filter.type != TypeFilter.ALL) RemovableChip(tr(filter.type.label)) { onChange(filter.copy(type = TypeFilter.ALL, categoryIds = emptySet())) }
         filter.periodLabel(today)?.let { RemovableChip(it) { onChange(filter.copy(from = null, to = null)) } }
@@ -173,82 +187,82 @@ internal fun ActiveFilterChips(state: UiState, filter: BookingFilter, today: Loc
 
 @Composable
 private fun RemovableChip(text: String, onRemove: () -> Unit) {
+    val colors = Brand.colors
     FilterChip(
-        selected = true, onClick = onRemove,
+        selected = false, onClick = onRemove,
         label = { Text(text, maxLines = 1, softWrap = false) },
         trailingIcon = { Icon(AppIcons.Close, contentDescription = tr("{0} entfernen", text), modifier = Modifier.size(14.dp)) },
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+        colors = FilterChipDefaults.filterChipColors(labelColor = colors.onHeader, iconColor = colors.onHeader),
+        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = false, borderColor = colors.headerLine),
     )
 }
 
-/** Das Filter-Blatt: alles an einem Ort, unten zeigt der Knopf schon die Trefferzahl. */
+/** Treffer eines Filters: Anzahl und Summe, wie sie auch im Kopf der Suche stehen */
+internal class FilterResult(val count: Int, val sum: String)
+
+/** Filter der Buchungen als ganze Seite wie beim Erfassen (Yannic, 24.12.2026): oben zählen die Treffer laufend mit. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun BookingFilterSheet(
-    state: UiState, initial: BookingFilter, today: LocalDate, countFor: (BookingFilter) -> Int,
+internal fun BookingFilterPage(
+    state: UiState, initial: BookingFilter, today: LocalDate, resultFor: (BookingFilter) -> FilterResult,
     onApply: (BookingFilter) -> Unit, onDismiss: () -> Unit,
 ) {
-    var f by remember { mutableStateOf(initial) }
-    var minText by remember { mutableStateOf(initial.minAmount?.let { Money.format(it, false).replace("'", "") } ?: "") }
-    var maxText by remember { mutableStateOf(initial.maxAmount?.let { Money.format(it, false).replace("'", "") } ?: "") }
+    // Bleibt beim Drehen und beim Wechsel zwischen Hell und Dunkel erhalten
+    var f by rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(initial) }
+    var minText by rememberSaveable { mutableStateOf(initial.minAmount?.let { Money.format(it, false).replace("'", "") } ?: "") }
+    var maxText by rememberSaveable { mutableStateOf(initial.maxAmount?.let { Money.format(it, false).replace("'", "") } ?: "") }
     var pick by remember { mutableStateOf<String?>(null) } // "from" oder "to"
     val draft = f.copy(minAmount = Money.parse(minText)?.takeIf { it >= 0 }, maxAmount = Money.parse(maxText)?.takeIf { it >= 0 })
-    val n = countFor(draft)
-    val chipColors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer)
-    InputSheet(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Filter")) },
-        dismissButton = {
-            FormDismiss(onClick = { f = BookingFilter(); minText = ""; maxText = "" }) { Text(tr("Zurücksetzen")) }
-        },
-        confirmButton = {
-            FormConfirm(onClick = { onApply(draft) }) {
-                Text(if (n == 1) tr("1 Buchung anzeigen") else tr("{0} Buchungen anzeigen", n))
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Section(tr("Art")) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TypeFilter.entries.forEach { t ->
-                            FilterChip(selected = f.type == t, onClick = { f = f.copy(type = t, categoryIds = emptySet()) }, label = { Text(tr(t.label)) }, colors = chipColors)
-                        }
-                    }
-                }
-                Section(tr("Zeitraum")) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PeriodPreset.entries.forEach { p ->
-                            val (a, b) = p.range(today)
-                            FilterChip(selected = f.preset(today) == p, onClick = { f = f.copy(from = a, to = b) }, label = { Text(tr(p.label), softWrap = false) }, colors = chipColors)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DateField(tr("Von"), f.from, Modifier.weight(1f)) { pick = "from" }
-                        DateField(tr("Bis"), f.to, Modifier.weight(1f)) { pick = "to" }
-                    }
-                }
-                if (f.type != TypeFilter.BTC) Section(tr("Kategorien")) {
-                    val cats = state.allCategories.filter { f.type.type == null || it.kind == f.type.type }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        cats.forEach { c ->
-                            val on = c.id in f.categoryIds
-                            FilterChip(
-                                selected = on, onClick = { f = f.copy(categoryIds = if (on) f.categoryIds - c.id else f.categoryIds + c.id) },
-                                label = { Text(c.label, softWrap = false) }, colors = chipColors,
-                            )
-                        }
-                    }
-                }
-                Section(tr("Betrag")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FormField(minText, { minText = it }, label = { Text(tr("Ab CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        FormField(maxText, { maxText = it }, label = { Text(tr("Bis CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    }
-                }
-            }
-        },
+    val result = resultFor(draft)
+    val feedback = rememberFeedback()
+    // Zugeklappt stehen die meistgebrauchten Kategorien da, sonst nach dem Alphabet
+    val byUse = remember(state.entries, state.allCategories) {
+        val uses = state.entries.groupingBy { it.categoryId }.eachCount()
+        state.allCategories.sortedByDescending { uses[it.id] ?: 0 }
+    }
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
     )
+    FormPage(
+        title = tr("Filter"), onClose = onDismiss,
+        header = {
+            FormSegments(TypeFilter.entries.map { it to tr(it.label) }, f.type, onHeader = true) { f = f.copy(type = it, categoryIds = emptySet()) }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(tr("Treffer"), style = MaterialTheme.typography.bodySmall, color = Brand.colors.onHeaderMuted)
+                FitText(
+                    if (result.count == 1) tr("1 Buchung") else tr("{0} Buchungen", result.count),
+                    style = MaterialTheme.typography.displaySmall, color = Brand.colors.onHeader,
+                )
+                Text(result.sum, style = MaterialTheme.typography.bodySmall, color = Brand.colors.onHeaderMuted, maxLines = 1, softWrap = false)
+            }
+        },
+        footer = {
+            FormDismiss(onClick = { f = BookingFilter(); minText = ""; maxText = "" }, modifier = Modifier.weight(1f)) { Text(tr("Zurücksetzen"), maxLines = 1, softWrap = false) }
+            FormConfirm(onClick = { onApply(draft) }, modifier = Modifier.weight(1f)) { Text(tr("{0} anzeigen", result.count), maxLines = 1, softWrap = false) }
+        },
+    ) {
+        FormCard(tr("Zeitraum")) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PeriodPreset.entries.forEach { p ->
+                    val (a, b) = p.range(today)
+                    FilterChip(
+                        selected = f.preset(today) == p, onClick = { feedback.tick(); f = f.copy(from = a, to = b) },
+                        label = { Text(tr(p.label), softWrap = false) }, colors = chipColors,
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            FormRow(tr("Von"), f.from?.let { Dates.long(it) } ?: tr("Wählen")) { pick = "from" }
+            FormRow(tr("Bis"), f.to?.let { Dates.long(it) } ?: tr("Wählen")) { pick = "to" }
+        }
+        if (f.type != TypeFilter.BTC) CategoryMultiPicker(
+            byUse.filter { f.type.type == null || it.kind == f.type.type }, f.categoryIds, tr("Kategorien"),
+        ) { id -> f = f.copy(categoryIds = if (id in f.categoryIds) f.categoryIds - id else f.categoryIds + id) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormField(minText, { minText = it }, label = { Text(tr("Ab CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            FormField(maxText, { maxText = it }, label = { Text(tr("Bis CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        }
+    }
     pick?.let { which ->
         val current = if (which == "from") f.from else f.to
         val zone = ZoneOffset.UTC
@@ -264,23 +278,5 @@ internal fun BookingFilterSheet(
             },
             dismissButton = { TextButton(onClick = { pick = null }) { Text(tr("Abbrechen")) } },
         ) { DatePicker(state = ps, showModeToggle = false) }
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column {
-        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
-        content()
-    }
-}
-
-@Composable
-private fun DateField(label: String, date: LocalDate?, modifier: Modifier, onClick: () -> Unit) {
-    SecondaryButton(onClick = onClick, modifier = modifier) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(date?.let { Dates.dayMonth(it, LocalDate.of(it.year, 1, 1)) } ?: "–", style = MaterialTheme.typography.bodyMedium, softWrap = false)
-        }
     }
 }

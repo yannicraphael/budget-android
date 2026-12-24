@@ -84,8 +84,8 @@ class SheetDialogsTest {
         d("Vermögensziel") { WealthGoalSheet(10_000_000, {}, {}) },
         d("Einmalige Ausgabe") { OneOffSheet(plan.copy(scenarioOneOff = 500_000, scenarioOneOffMonth = java.time.YearMonth.now().plusMonths(2)), {}, { _, _ -> }) },
         // Filter in den Buchungen (Audit 18.12.2026)
-        d("0 Buchungen anzeigen") {
-            BookingFilterSheet(ch.privat.budget.ui.UiState(allCategories = listOf(cat)), BookingFilter(), java.time.LocalDate.of(2026, 12, 18), { 0 }, {}, {})
+        d("0 anzeigen") {
+            BookingFilterPage(ch.privat.budget.ui.UiState(allCategories = listOf(cat)), BookingFilter(), java.time.LocalDate.of(2026, 12, 18), { FilterResult(0, "CHF 0.00") }, {}, {})
         },
         d("Währung") { CurrencySheet("CHF", "Währung", {}, {}) },
         d("MXN 350.00 in CHF") { ChfAmountSheet("MXN 350.00", 1_511, true, {}, {}) },

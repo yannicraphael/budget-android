@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBarDefaults
 import ch.privat.budget.ui.AppIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -155,19 +153,6 @@ fun HeaderAmount(
         },
         label = tr("Hauptzahl"),
     ) { (t, _) -> FitText(t, style = style, color = color) }
-}
-
-/** Kopfleiste aller Unterseiten: Pfeil zurück (48 dp), Titel in der Mitte */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-fun AppTopBar(title: @Composable () -> Unit, onBack: () -> Unit, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
-    CenterAlignedTopAppBar(
-        // Gleiche Titelgrösse auf allen Unterseiten (Audit 5)
-        title = { androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleMedium) { title() } },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = tr("Zurück")) } },
-        actions = actions,
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-    )
 }
 
 /** Monatswahl mit Pfeilen (48 dp). Pfeile sind abgeblendet, wenn es in die Richtung nichts mehr gibt. */

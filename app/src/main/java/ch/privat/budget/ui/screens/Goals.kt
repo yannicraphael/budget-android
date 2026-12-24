@@ -1,6 +1,13 @@
 package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.theme.Brand
+import ch.privat.budget.ui.components.SubLine
+import ch.privat.budget.ui.components.SubBar
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SubAction
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubPage
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -11,10 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.height
@@ -121,49 +125,55 @@ fun GoalsSection(
     if (creating) GoalDialog(savingsMode = savingsMode, current = null, onDismiss = { creating = false }, onSave = onSave, onDelete = {})
 }
 
-/** Stand eines Ziels: Balken, Termin mit Betrag pro Monat und was schon bezahlt ist */
-@Composable
-private fun GoalProgress(g: SavingsGoal, paid: Long, period: YearMonth, title: String, closed: Boolean = false) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+/** Rechnung hinter einem Ziel: für die Zeile unter Vermögen und den Kopf der Sparziel-Seite */
+private class GoalState(private val g: SavingsGoal, paid: Long, private val period: YearMonth, private val closed: Boolean) {
     // Bezahltes war auch schon gespart: Balken und Zahlen zeigen das ganze Ziel. Eingelöste Ziele tragen den ganzen Betrag als target
     val whole = if (closed) g.target else g.target + paid
     val done = if (closed) paid else g.saved + paid
     val ratio = if (closed) 1f else if (whole > 0) (done.toFloat() / whole).coerceIn(0f, 1f) else 0f
     val reached = closed || g.saved >= g.target
+
+    @Composable
+    fun text(): String {
+        val per = goalPerMonth(g, period)
+        val m = g.month
+        return when {
+            closed -> tr("Eingelöst")
+            reached -> tr("Ziel erreicht")
+            m != null && m < period -> tr("Termin {0} ist vorbei, noch {1} offen", Dates.month(m), money(g.target - g.saved))
+            m != null && per != null -> tr("Bis {0}: {1} pro Monat", Dates.month(m), money(per))
+            else -> tr("Noch {0} offen, ohne Termin", money(g.target - g.saved))
+        }
+    }
+}
+
+/** Stand eines Ziels: Balken, Termin mit Betrag pro Monat und was schon bezahlt ist */
+@Composable
+private fun GoalProgress(g: SavingsGoal, paid: Long, period: YearMonth, title: String) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val p = GoalState(g, paid, period, closed = false)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
         Text(
-            money(done, withCurrency = false) + " / " + money(whole, withCurrency = false),
+            money(p.done, withCurrency = false) + " / " + money(p.whole, withCurrency = false),
             style = MaterialTheme.typography.bodyMedium, color = muted,
         )
     }
     Spacer(Modifier.height(8.dp))
     LinearProgressIndicator(
-        progress = { ratio },
+        progress = { p.ratio },
         modifier = Modifier.fillMaxWidth().height(8.dp),
-        color = if (reached) Positive else Gold,
+        color = if (p.reached) Positive else Gold,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
         strokeCap = StrokeCap.Round,
         gapSize = 0.dp,
         drawStopIndicator = {},
     )
     Spacer(Modifier.height(4.dp))
-    val per = goalPerMonth(g, period)
-    val m = g.month
-    Text(
-        when {
-            closed -> tr("Eingelöst")
-            reached -> tr("Ziel erreicht")
-            m != null && m < period -> tr("Termin {0} ist vorbei, noch {1} offen", Dates.month(m), money(g.target - g.saved))
-            m != null && per != null -> tr("Bis {0}: {1} pro Monat", Dates.month(m), money(per))
-            else -> tr("Noch {0} offen, ohne Termin", money(g.target - g.saved))
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = if (reached) Positive else muted,
-    )
-    if (paid > 0 && !closed) Text(tr("Davon bezahlt {0}", money(paid)), style = MaterialTheme.typography.bodySmall, color = muted)
+    Text(p.text(), style = MaterialTheme.typography.bodySmall, color = if (p.reached) Positive else muted)
+    if (paid > 0) Text(tr("Davon bezahlt {0}", money(paid)), style = MaterialTheme.typography.bodySmall, color = muted)
 }
 
 /** Sparziel-Seite (Yannic 23.12.2026): Stand, Betrag pro Monat, Einzahlen/Bezahlen/Entnehmen und was schon aus dem Ziel bezahlt ist */
@@ -187,47 +197,49 @@ fun GoalScreen(
     val savingsMode = state.savings != null
     var editing by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Boolean?>(null) } // true = einzahlen
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = { Text(goal?.name ?: tr("Sparziel"), maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack = onBack,
-            actions = { if (goal != null) TextButton(onClick = { editing = true }) { Text(tr("Bearbeiten")) } },
-        )
-        if (goal == null) return
-        val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            AppCard(Modifier.padding(top = 8.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    GoalProgress(goal, paid, period, if (closed) tr("Bezahlt") else tr("Zurückgelegt"), closed)
-                    if (savingsMode && !closed) {
-                        Spacer(Modifier.height(8.dp))
-                        DetailRow(tr("Liegt auf dem Sparkonto"), money(goal.saved, withCurrency = false), onClick = onOpenSavings)
-                    }
-                }
+    if (goal == null) {
+        SubPage(tr("Sparziel"), onBack) {}
+        return
+    }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    SubPage(
+        goal.name, onBack, top = SheetTop.card,
+        actions = { SubAction(tr("Bearbeiten")) { editing = true } },
+        header = {
+            val p = GoalState(goal, paid, period, closed)
+            SubFigure(if (closed) tr("Bezahlt") else tr("Zurückgelegt"), money(p.done), listOf(tr("von {0}", money(p.whole))))
+            SubBar(p.ratio, if (p.reached) Brand.colors.onHeaderIncome else Gold)
+            SubLine(p.text(), if (p.reached) Brand.colors.onHeaderIncome else Brand.colors.onHeaderMuted)
+            if (paid > 0 && !closed) SubLine(tr("Davon bezahlt {0}", money(paid)))
+        },
+    ) {
+        if (!closed) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+            Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
+            FilledTonalButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
+            FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Entnehmen"), maxLines = 1, softWrap = false) }
+        }
+        if (savingsMode && !closed) AppCard {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                DetailRow(tr("Liegt auf dem Sparkonto"), money(goal.saved, withCurrency = false), onClick = onOpenSavings)
             }
-            if (!closed) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
-                Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
-                FilledTonalButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
-                FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Entnehmen"), maxLines = 1, softWrap = false) }
+        }
+        SectionLabel(tr("Aus dem Ziel bezahlt"))
+        val payments = state.entries.filter { it.goalId == goal.id && it.fromGoal > 0 }.sortedByDescending { it.date }
+        AppCard {
+            if (payments.isEmpty()) Text(tr("Noch nichts bezahlt"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
+            payments.forEachIndexed { i, e ->
+                if (i > 0) RowDivider()
+                ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(java.time.LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
             }
-            SectionLabel(tr("Aus dem Ziel bezahlt"))
-            val payments = state.entries.filter { it.goalId == goal.id && it.fromGoal > 0 }.sortedByDescending { it.date }
-            AppCard {
-                if (payments.isEmpty()) Text(tr("Noch nichts bezahlt"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
-                payments.forEachIndexed { i, e ->
-                    if (i > 0) RowDivider()
-                    ch.privat.budget.ui.components.BookingRow(e, state.allCategories, extra = Dates.relative(java.time.LocalDate.ofEpochDay(e.date)), markUpcoming = true) { onOpen(e) }
-                }
-            }
-            Spacer(Modifier.height(32.dp))
         }
     }
-    if (editing && goal != null) GoalDialog(
+    if (editing) GoalDialog(
         current = if (closed) goal else goal.copy(target = goal.target + paid), onDismiss = { editing = false }, onSave = onSave,
         onDelete = { onDelete(it); onBack() }, savingsMode = savingsMode, onClose = onClose,
     )
     val isIn = moving
-    if (isIn != null && goal != null) GoalMoveDialog(goal, isIn, period, savingsMode = savingsMode, onDismiss = { moving = null }) { onAdd(goal.id, if (isIn) it else -it) }
+    if (isIn != null) GoalMoveDialog(goal, isIn, period, savingsMode = savingsMode, onDismiss = { moving = null }) { onAdd(goal.id, if (isIn) it else -it) }
 }
 
 @Composable
