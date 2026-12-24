@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -49,9 +51,9 @@ fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onOpen: (En
     var picked by rememberSaveable { mutableStateOf(longArrayOf()) }
     val chosen = open.filter { it.id in picked }
     Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text("Offene Rückzahlungen") }, onBack = onBack)
+        AppTopBar(title = { Text(tr("Offene Rückzahlungen")) }, onBack = onBack)
         if (open.isEmpty()) {
-            EmptyState("Keine offenen Rückzahlungen", "")
+            EmptyState(tr("Keine offenen Rückzahlungen"), "")
             return
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -72,7 +74,7 @@ fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onOpen: (En
             onClick = { onReceive(chosen.map { it.id }.toSet()) },
             enabled = chosen.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp).height(52.dp),
-        ) { Text(if (chosen.isEmpty()) "Erhalten" else money(chosen.sumOf { it.openRefund }) + " erhalten", maxLines = 1, softWrap = false) }
+        ) { Text(if (chosen.isEmpty()) tr("Erhalten") else tr("{0} erhalten", money(chosen.sumOf { it.openRefund })), maxLines = 1, softWrap = false) }
     }
 }
 
@@ -86,7 +88,7 @@ internal fun RefundRow(e: Entry, open: Long, checked: Boolean, onOpen: (() -> Un
     ) {
         Checkbox(checked = checked, onCheckedChange = if (onOpen != null) onChange else null)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(e.note.trim().ifEmpty { e.title }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.note.trim().ifEmpty { own(e.title) }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 Dates.dayMonth(LocalDate.ofEpochDay(e.date)), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,

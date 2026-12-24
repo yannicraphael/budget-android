@@ -1,0 +1,9 @@
+<resources>
+    <!-- Lange Drücken auf das App-Symbol: Android zeigt diese Texte in der Sprache des Handys -->
+    <string name="shortcut_add_short">Expense</string>
+    <string name="shortcut_add_long">Record an expense</string>
+    <string name="shortcut_btc_short">Bitcoin</string>
+    <string name="shortcut_btc_long">Record a Bitcoin purchase</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search transactions</string>
+</resources>

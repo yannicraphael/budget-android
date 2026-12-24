@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -41,18 +42,18 @@ fun BtcOpeningDialog(
 
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Bitcoin-Startbestand") },
+        title = { Text(tr("Bitcoin-Startbestand")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Bestand von vor SpendSense. Wird nicht vom Lohnkonto abgezogen.",
+                    tr("Bestand von vor SpendSense. Wird nicht vom Lohnkonto abgezogen."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FormField(
                     value = satsText,
                     onValueChange = { satsText = it },
-                    label = { Text("Menge in BTC") },
+                    label = { Text(tr("Menge in BTC")) },
                     singleLine = true,
                     isError = satsText.isNotBlank() && sats == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -60,32 +61,32 @@ fun BtcOpeningDialog(
                 FormField(
                     value = chfText,
                     onValueChange = { chfText = it },
-                    label = { Text("Dafür bezahlt in CHF (freiwillig)") },
+                    label = { Text(tr("Dafür bezahlt in CHF (freiwillig)")) },
                     singleLine = true,
                     isError = chfInvalid,
                     supportingText = {
                         Text(
                             when {
-                                chfInvalid -> "Ungültiger Betrag"
-                                chf == null && fallback != null -> "Leer lassen: Es zählt der heutige Wert (" + Money.format(fallback) + ")"
-                                chf == null -> "Ohne aktuellen Kurs bitte den bezahlten Betrag eintragen"
-                                else -> "Wird für Gewinn/Verlust verwendet"
+                                chfInvalid -> tr("Ungültiger Betrag")
+                                chf == null && fallback != null -> tr("Leer lassen: Es zählt der heutige Wert ({0})", Money.format(fallback))
+                                chf == null -> tr("Ohne aktuellen Kurs bitte den bezahlten Betrag eintragen")
+                                else -> tr("Wird für Gewinn/Verlust verwendet")
                             }
                         )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                if (current != null) TextButton(onClick = { onSave(0, 0); onDismiss() }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+                if (current != null) TextButton(onClick = { onSave(0, 0); onDismiss() }) { Text(tr("Entfernen"), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             FormConfirm(enabled = canSave, onClick = {
                 if (sats != null) onSave(sats, chf ?: fallback ?: 0)
                 onDismiss()
-            }) { Text("Speichern") }
+            }) { Text(tr("Speichern")) }
         },
         dismissButton = {
-            FormDismiss(onClick = onDismiss) { Text("Abbrechen") }
+            FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) }
         },
     )
 }

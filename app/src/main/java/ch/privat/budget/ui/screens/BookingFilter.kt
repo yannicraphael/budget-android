@@ -1,5 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.label
+import ch.privat.budget.util.tr
+import ch.privat.budget.util.trKey
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -50,13 +53,13 @@ import java.time.ZoneOffset
 
 /** Art-Filter in den Buchungen. */
 internal enum class TypeFilter(val label: String, val type: String?) {
-    ALL("Alle", null), EXPENSE("Ausgaben", BookingKind.EXPENSE), INCOME("Einnahmen", BookingKind.INCOME), BTC("Bitcoin", EntryType.BTC),
+    ALL(trKey("Alle"), null), EXPENSE(trKey("Ausgaben"), BookingKind.EXPENSE), INCOME(trKey("Einnahmen"), BookingKind.INCOME), BTC("Bitcoin", EntryType.BTC),
 }
 
 /** Zeitraum-Vorschläge im Filter. «Gesamter Zeitraum» = kein Zeitraum gesetzt. */
 internal enum class PeriodPreset(val label: String) {
-    THIS_MONTH("Dieser Monat"), LAST_MONTH("Letzter Monat"), LAST_3("Letzte 3 Monate"),
-    THIS_YEAR("Dieses Jahr"), LAST_YEAR("Letztes Jahr"), ALL("Gesamter Zeitraum");
+    THIS_MONTH(trKey("Dieser Monat")), LAST_MONTH(trKey("Letzter Monat")), LAST_3(trKey("Letzte 3 Monate")),
+    THIS_YEAR(trKey("Dieses Jahr")), LAST_YEAR(trKey("Letztes Jahr")), ALL(trKey("Gesamter Zeitraum"));
 
     /** Von und bis (beide inklusive); null = unbegrenzt */
     fun range(today: LocalDate): Pair<LocalDate?, LocalDate?> {
@@ -107,19 +110,19 @@ internal data class BookingFilter(
 
     fun periodLabel(today: LocalDate): String? {
         if (from == null && to == null) return null
-        preset(today)?.let { return it.label }
+        preset(today)?.let { return tr(it.label) }
         fun d(x: LocalDate) = Dates.dayMonth(x, today)
         return when {
             from != null && to != null -> d(from) + " – " + d(to)
-            from != null -> "ab " + d(from)
-            else -> "bis " + d(to!!)
+            from != null -> tr("ab {0}", d(from))
+            else -> tr("bis {0}", d(to!!))
         }
     }
 
     fun amountLabel(): String? = when {
         minAmount != null && maxAmount != null -> Money.format(minAmount, false) + " – " + Money.format(maxAmount, false) + " CHF"
-        minAmount != null -> "ab " + Money.format(minAmount)
-        maxAmount != null -> "bis " + Money.format(maxAmount)
+        minAmount != null -> tr("ab {0}", Money.format(minAmount))
+        maxAmount != null -> tr("bis {0}", Money.format(maxAmount))
         else -> null
     }
 
@@ -155,15 +158,15 @@ internal fun ActiveFilterChips(state: UiState, filter: BookingFilter, today: Loc
     ) {
         FilterChip(
             selected = filter.activeCount > 0, onClick = onOpen,
-            label = { Text(if (filter.activeCount > 0) "Filter · " + filter.activeCount else "Filter", softWrap = false) },
+            label = { Text(if (filter.activeCount > 0) tr("Filter · {0}", filter.activeCount) else tr("Filter"), softWrap = false) },
             leadingIcon = { Icon(AppIcons.Sliders, contentDescription = null) },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary, selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary),
         )
-        if (filter.type != TypeFilter.ALL) RemovableChip(filter.type.label) { onChange(filter.copy(type = TypeFilter.ALL, categoryIds = emptySet())) }
+        if (filter.type != TypeFilter.ALL) RemovableChip(tr(filter.type.label)) { onChange(filter.copy(type = TypeFilter.ALL, categoryIds = emptySet())) }
         filter.periodLabel(today)?.let { RemovableChip(it) { onChange(filter.copy(from = null, to = null)) } }
         val cats = filter.categoryIds.mapNotNull { id -> state.allCategories.firstOrNull { it.id == id } }
-        if (cats.size > 2) RemovableChip(cats.size.toString() + " Kategorien") { onChange(filter.copy(categoryIds = emptySet())) }
-        else cats.forEach { c -> RemovableChip(c.name) { onChange(filter.copy(categoryIds = filter.categoryIds - c.id)) } }
+        if (cats.size > 2) RemovableChip(tr("{0} Kategorien", cats.size.toString())) { onChange(filter.copy(categoryIds = emptySet())) }
+        else cats.forEach { c -> RemovableChip(c.label) { onChange(filter.copy(categoryIds = filter.categoryIds - c.id)) } }
         filter.amountLabel()?.let { RemovableChip(it) { onChange(filter.copy(minAmount = null, maxAmount = null)) } }
     }
 }
@@ -173,7 +176,7 @@ private fun RemovableChip(text: String, onRemove: () -> Unit) {
     FilterChip(
         selected = true, onClick = onRemove,
         label = { Text(text, maxLines = 1, softWrap = false) },
-        trailingIcon = { Icon(AppIcons.Close, contentDescription = "$text entfernen", modifier = Modifier.size(14.dp)) },
+        trailingIcon = { Icon(AppIcons.Close, contentDescription = tr("{0} entfernen", text), modifier = Modifier.size(14.dp)) },
         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer),
     )
 }
@@ -194,53 +197,53 @@ internal fun BookingFilterSheet(
     val chipColors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer)
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Filter") },
+        title = { Text(tr("Filter")) },
         dismissButton = {
-            FormDismiss(onClick = { f = BookingFilter(); minText = ""; maxText = "" }) { Text("Zurücksetzen") }
+            FormDismiss(onClick = { f = BookingFilter(); minText = ""; maxText = "" }) { Text(tr("Zurücksetzen")) }
         },
         confirmButton = {
             FormConfirm(onClick = { onApply(draft) }) {
-                Text(if (n == 1) "1 Buchung anzeigen" else "$n Buchungen anzeigen")
+                Text(if (n == 1) tr("1 Buchung anzeigen") else tr("{0} Buchungen anzeigen", n))
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Section("Art") {
+                Section(tr("Art")) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TypeFilter.entries.forEach { t ->
-                            FilterChip(selected = f.type == t, onClick = { f = f.copy(type = t, categoryIds = emptySet()) }, label = { Text(t.label) }, colors = chipColors)
+                            FilterChip(selected = f.type == t, onClick = { f = f.copy(type = t, categoryIds = emptySet()) }, label = { Text(tr(t.label)) }, colors = chipColors)
                         }
                     }
                 }
-                Section("Zeitraum") {
+                Section(tr("Zeitraum")) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PeriodPreset.entries.forEach { p ->
                             val (a, b) = p.range(today)
-                            FilterChip(selected = f.preset(today) == p, onClick = { f = f.copy(from = a, to = b) }, label = { Text(p.label, softWrap = false) }, colors = chipColors)
+                            FilterChip(selected = f.preset(today) == p, onClick = { f = f.copy(from = a, to = b) }, label = { Text(tr(p.label), softWrap = false) }, colors = chipColors)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DateField("Von", f.from, Modifier.weight(1f)) { pick = "from" }
-                        DateField("Bis", f.to, Modifier.weight(1f)) { pick = "to" }
+                        DateField(tr("Von"), f.from, Modifier.weight(1f)) { pick = "from" }
+                        DateField(tr("Bis"), f.to, Modifier.weight(1f)) { pick = "to" }
                     }
                 }
-                if (f.type != TypeFilter.BTC) Section("Kategorien") {
+                if (f.type != TypeFilter.BTC) Section(tr("Kategorien")) {
                     val cats = state.allCategories.filter { f.type.type == null || it.kind == f.type.type }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         cats.forEach { c ->
                             val on = c.id in f.categoryIds
                             FilterChip(
                                 selected = on, onClick = { f = f.copy(categoryIds = if (on) f.categoryIds - c.id else f.categoryIds + c.id) },
-                                label = { Text(c.name, softWrap = false) }, colors = chipColors,
+                                label = { Text(c.label, softWrap = false) }, colors = chipColors,
                             )
                         }
                     }
                 }
-                Section("Betrag") {
+                Section(tr("Betrag")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FormField(minText, { minText = it }, label = { Text("Ab CHF") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        FormField(maxText, { maxText = it }, label = { Text("Bis CHF") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        FormField(minText, { minText = it }, label = { Text(tr("Ab CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        FormField(maxText, { maxText = it }, label = { Text(tr("Bis CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     }
                 }
             }
@@ -259,7 +262,7 @@ internal fun BookingFilterSheet(
                     pick = null
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pick = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pick = null }) { Text(tr("Abbrechen")) } },
         ) { DatePicker(state = ps, showModeToggle = false) }
     }
 }

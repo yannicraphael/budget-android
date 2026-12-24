@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.label
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,8 +60,8 @@ fun FixedDetailScreen(
 ) {
     Column(Modifier.fillMaxSize()) {
         AppTopBar(
-            title = { Text(cost?.name ?: "Fixkost", maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack = onBack,
-            actions = { if (cost != null) TextButton(onClick = { onEdit(false) }) { Text("Bearbeiten") } },
+            title = { Text(cost?.name ?: tr("Fixkost"), maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack = onBack,
+            actions = { if (cost != null) TextButton(onClick = { onEdit(false) }) { Text(tr("Bearbeiten")) } },
         )
         if (cost == null) return
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -67,41 +69,41 @@ fun FixedDetailScreen(
         val f = cost.at(now)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)) {
-                Text((if (f.shared) "Mein Anteil, " else "") + intervalName(f.intervalMonths), style = MaterialTheme.typography.bodyMedium, color = muted)
+                Text((if (f.shared) tr("Mein Anteil, ") else "") + intervalName(f.intervalMonths), style = MaterialTheme.typography.bodyMedium, color = muted)
                 FitText(money(f.own(f.amount)), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                if (f.shared) Text("von " + money(f.amount), style = MaterialTheme.typography.bodyMedium, color = muted)
+                if (f.shared) Text(tr("von {0}", money(f.amount)), style = MaterialTheme.typography.bodyMedium, color = muted)
             }
             AppCard {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     val next = f.nextDue?.let { f.payDate(LocalDate.ofEpochDay(it)) }
                     when {
-                        !f.activeIn(now) -> DetailRow("Nächste Zahlung", "Beendet")
-                        next != null -> DetailRow("Nächste Zahlung", Dates.long(next))
-                        else -> DetailRow("Nächste Zahlung", "Termin fehlt", MaterialTheme.colorScheme.error) { onEdit(true) }
+                        !f.activeIn(now) -> DetailRow(tr("Nächste Zahlung"), tr("Beendet"))
+                        next != null -> DetailRow(tr("Nächste Zahlung"), Dates.long(next))
+                        else -> DetailRow(tr("Nächste Zahlung"), tr("Termin fehlt"), MaterialTheme.colorScheme.error) { onEdit(true) }
                     }
-                    cost.changeAfter(now)?.let { DetailRow("Ab " + Dates.month(it), money(cost.own(cost.amount), withCurrency = false)) }
-                    f.end?.let { DetailRow("Letzte Zahlung", Dates.month(it)) }
-                    if (f.intervalMonths > 1) DetailRow("Pro Monat umgerechnet", money(f.ownPerMonth, withCurrency = false))
-                    if (next != null) DetailRow("Zahlungsart", if (f.standingOrder) "Dauerauftrag" else "Karte / Lastschrift")
-                    state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow("Kategorie", c.name, longValue = true) { onOpenCategory(c.id) } }
+                    cost.changeAfter(now)?.let { DetailRow(tr("Ab {0}", Dates.month(it)), money(cost.own(cost.amount), withCurrency = false)) }
+                    f.end?.let { DetailRow(tr("Letzte Zahlung"), Dates.month(it)) }
+                    if (f.intervalMonths > 1) DetailRow(tr("Pro Monat umgerechnet"), money(f.ownPerMonth, withCurrency = false))
+                    if (next != null) DetailRow(tr("Zahlungsart"), if (f.standingOrder) tr("Dauerauftrag") else tr("Karte / Lastschrift"))
+                    state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow(tr("Kategorie"), c.label, longValue = true) { onOpenCategory(c.id) } }
                 }
             }
             if (due != null) Button(onClick = { onBook(due) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {
-                Text("Zahlung vom " + Dates.dayMonth(due.date) + " buchen", maxLines = 1, softWrap = false)
+                Text(tr("Zahlung vom {0} buchen", Dates.dayMonth(due.date)), maxLines = 1, softWrap = false)
             }
 
             val payments = remember(state.entries, state.pay, plan.fixedCosts, cost.id) { fixedPayments(state, plan, cost.id) }
             val year = LocalDate.now().year
             val paidThisYear = payments.filter { LocalDate.ofEpochDay(it.date).year == year && it.date <= LocalDate.now().toEpochDay() }.sumOf { -it.ownSigned }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                SectionLabel("Zahlungen", Modifier.weight(1f))
+                SectionLabel(tr("Zahlungen"), Modifier.weight(1f))
                 if (paidThisYear > 0) Text(
                     "$year: " + money(paidThisYear, withCurrency = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                     modifier = Modifier.padding(end = 24.dp, bottom = 8.dp),
                 )
             }
             AppCard {
-                if (payments.isEmpty()) Text("Noch keine Zahlung gebucht", style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
+                if (payments.isEmpty()) Text(tr("Noch keine Zahlung gebucht"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
                 payments.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
                     BookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false) { onOpen(e) }

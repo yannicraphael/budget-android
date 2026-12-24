@@ -105,7 +105,7 @@ object FreeToSpend {
             // Offene Kauftage: nach dem letzten erledigten (höchstens 4 Wochen zurück) bis vor dem Lohn
             var d = (btcDone?.plusDays(1) ?: today).coerceAtLeast(today.minusWeeks(4))
             while (d.isBefore(payday)) {
-                if (d.dayOfWeek == wd && btcBuys.none { kotlin.math.abs(ChronoUnit.DAYS.between(it, d)) <= 3 }) btcItems += Line("Bitcoin-Kauf", d, btcAmount)
+                if (d.dayOfWeek == wd && btcBuys.none { kotlin.math.abs(ChronoUnit.DAYS.between(it, d)) <= 3 }) btcItems += Line(tr("Bitcoin-Kauf"), d, btcAmount)
                 d = d.plusDays(1)
             }
         }

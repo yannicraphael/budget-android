@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.Lang
+import ch.privat.budget.util.tr
+import ch.privat.budget.util.trKey
 import ch.privat.budget.ui.components.CategoryPicker
 import ch.privat.budget.ui.components.ShareInput
 import ch.privat.budget.ui.components.HeaderAmountField
@@ -85,9 +88,9 @@ import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import ch.privat.budget.util.Projection
 
-internal val intervals = listOf(1 to "monatlich", 3 to "vierteljährlich", 6 to "halbjährlich", 12 to "jährlich")
-internal val shortDate = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy")
-internal fun intervalName(m: Int) = intervals.firstOrNull { it.first == m }?.second ?: "alle $m Monate"
+internal val intervals = listOf(1 to trKey("monatlich"), 3 to trKey("vierteljährlich"), 6 to trKey("halbjährlich"), 12 to trKey("jährlich"))
+internal val shortDate get() = Lang.date("d.M.yyyy")
+internal fun intervalName(m: Int) = intervals.firstOrNull { it.first == m }?.let { tr(it.second) } ?: tr("alle {0} Monate", m)
 
 @Composable
 fun ProjectionScreen(
@@ -102,7 +105,7 @@ fun ProjectionScreen(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text("Sparprojektion", style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
+        AppTopBar(title = { Text(tr("Sparprojektion"), style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Ergebnis
             Column(
@@ -110,12 +113,12 @@ fun ProjectionScreen(
                     .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
             ) {
                 if (!plan.ready) {
-                    Text("In 5 Jahren", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Text(tr("In 5 Jahren"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(8.dp))
-                    Text("Trage zuerst deinen Monatslohn ein", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text(tr("Trage zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Daraus rechnet die App dein Vermögen in 5 Jahren.",
+                        tr("Daraus rechnet die App dein Vermögen in 5 Jahren."),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -124,11 +127,11 @@ fun ProjectionScreen(
                         onClick = onOpenPlan,
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("Monatslohn eintragen", style = MaterialTheme.typography.labelLarge) }
+                    ) { Text(tr("Monatslohn eintragen"), style = MaterialTheme.typography.labelLarge) }
                 } else {
                     val end = plan.points.last()
                     Text(
-                        "Vermögen " + Dates.month(end.month) + if (plan.scenarioActive) ", mit deinen Annahmen" else "",
+                        tr("Vermögen {0}", Dates.month(end.month)) + if (plan.scenarioActive) tr(", mit deinen Annahmen") else "",
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -136,7 +139,7 @@ fun ProjectionScreen(
                     plan.baselinePoints.lastOrNull()?.let { b ->
                         val d = end.total - b.total
                         Text(
-                            (if (d >= 0) "+" else "-") + ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d)) + " gegenüber «wie heute»",
+                            tr("{0}{1} gegenüber «wie heute»", if (d >= 0) "+" else "-", ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d))),
                             style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                         )
                     }
@@ -145,30 +148,30 @@ fun ProjectionScreen(
                         Box(Modifier.size(6.dp).background(Gold, CircleShape))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            (if (plan.savedPerMonth >= 0) "Du sparst " + ch.privat.budget.ui.moneyWhole(plan.savedPerMonth) + " pro Monat"
-                            else "Du gibst " + ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth) + " pro Monat mehr aus als du verdienst"),
+                            (if (plan.savedPerMonth >= 0) tr("Du sparst {0} pro Monat", ch.privat.budget.ui.moneyWhole(plan.savedPerMonth))
+                            else tr("Du gibst {0} pro Monat mehr aus als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth))),
                             style = MaterialTheme.typography.bodySmall, color = Gold,
                         )
                     }
                     Spacer(Modifier.height(20.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        HeroStat(if (state.savings != null) "Konten" else "Lohnkonto", end.cash)
+                        HeroStat(if (state.savings != null) tr("Konten") else tr("Lohnkonto"), end.cash)
                         HeroStat("Bitcoin", end.btc, end.sats?.takeIf { it > 0 }?.let { "≈ " + ch.privat.budget.util.Btc.formatShort(it) + " BTC" })
                     }
                 }
             }
 
             if (plan.ready) {
-                SectionLabel("Verlauf")
-                AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null) "Konten" else "Lohnkonto") }
+                SectionLabel(tr("Verlauf"))
+                AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null) tr("Konten") else tr("Lohnkonto")) }
 
-                SectionLabel("Vermögensziel")
+                SectionLabel(tr("Vermögensziel"))
                 AppCard { WealthGoalCard(plan, onSetGoal) }
 
-                SectionLabel("Was wäre, wenn")
+                SectionLabel(tr("Was wäre, wenn"))
                 AppCard { ScenarioCard(plan, onSetScenario, onSetOneOff) }
 
-                SectionLabel("Pro Jahr")
+                SectionLabel(tr("Pro Jahr"))
                 AppCard {
                     val start = plan.points.first()
                     // Jahr antippen zeigt die einzelnen Monate (Yannics Wunsch)
@@ -184,14 +187,14 @@ fun ProjectionScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(Dates.month(p.month), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    (if (p.total >= start.total) "+" else "") + ch.privat.budget.ui.moneyWhole(p.total - start.total, withCurrency = false) + " seit heute",
+                                    tr("{0}{1} seit heute", if (p.total >= start.total) "+" else "", ch.privat.budget.ui.moneyWhole(p.total - start.total, withCurrency = false)),
                                     style = MaterialTheme.typography.bodySmall, color = muted,
                                 )
                             }
                             Text(ch.privat.budget.ui.moneyWhole(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 270f else 90f, label = "pfeil")
                             Icon(
-                                AppIcons.Chevron, contentDescription = if (expanded) "Monate ausblenden" else "Monate anzeigen",
+                                AppIcons.Chevron, contentDescription = if (expanded) tr("Monate ausblenden") else tr("Monate anzeigen"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 8.dp).size(16.dp).graphicsLayer { rotationZ = turn },
                             )
@@ -221,26 +224,22 @@ fun ProjectionScreen(
                 }
             }
 
-            SectionLabel("Gerechnet wird mit")
+            SectionLabel(tr("Gerechnet wird mit"))
             AppCard(onClick = onOpenPlan) {
-                PlanSummaryRow("Monatslohn netto", plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "fehlt")
-                if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow("Bonus pro Jahr", "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
-                PlanSummaryRow("Fixkosten pro Monat", "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
-                PlanSummaryRow("Übrige Ausgaben", "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
-                PlanSummaryRow("Bitcoin-Sparplan pro Monat", if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) else "–")
+                PlanSummaryRow(tr("Monatslohn netto"), plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("fehlt"))
+                if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow(tr("Bonus pro Jahr"), "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
+                PlanSummaryRow(tr("Fixkosten pro Monat"), "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
+                PlanSummaryRow(tr("Übrige Ausgaben"), "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
+                PlanSummaryRow(tr("Bitcoin-Sparplan pro Monat"), if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) else "–")
                 RowDivider()
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("In «Mein Plan» ändern", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(tr("In «Mein Plan» ändern"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }
             }
 
             HowItWorks(
-                "Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. " +
-                    "Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. " +
-                    "Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. " +
-                    "Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. " +
-                    "Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre.",
+                tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
                 Modifier.padding(top = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
@@ -311,55 +310,55 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Bitcoin-Sparplan") },
+        title = { Text(tr("Bitcoin-Sparplan")) },
         text = {
             Column {
                 Row(Modifier.fillMaxWidth().clickable { monthlyMode = false }, verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.RadioButton(selected = !monthlyMode, onClick = { monthlyMode = false })
-                    Text("Pro Woche", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Pro Woche"), style = MaterialTheme.typography.bodyLarge)
                 }
                 Row(Modifier.fillMaxWidth().clickable { monthlyMode = true }, verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.RadioButton(selected = monthlyMode, onClick = { monthlyMode = true })
-                    Text("Dauerauftrag pro Monat", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Dauerauftrag pro Monat"), style = MaterialTheme.typography.bodyLarge)
                 }
                 Spacer(Modifier.height(8.dp))
                 if (!monthlyMode) {
                     Text(
-                        "Leer lassen: Betrag des letzten Kaufs",
+                        tr("Leer lassen: Betrag des letzten Kaufs"),
                         style = MaterialTheme.typography.bodyMedium, color = muted,
                     )
                     Spacer(Modifier.height(8.dp))
-                    AmountField(text, { text = it }, "Betrag pro Woche in CHF")
+                    AmountField(text, { text = it }, tr("Betrag pro Woche in CHF"))
                 } else {
                     Text(
-                        "Geht am Lohntag an Bitpanda (eigene Zeile auf der Übersicht). Käufe weiter einzeln über «Bitcoin» erfassen.",
+                        tr("Geht am Lohntag an Bitpanda (eigene Zeile auf der Übersicht). Käufe weiter einzeln über «Bitcoin» erfassen."),
                         style = MaterialTheme.typography.bodyMedium, color = muted,
                     )
                     Spacer(Modifier.height(8.dp))
-                    AmountField(monthText, { monthText = it }, "Betrag pro Monat in CHF")
+                    AmountField(monthText, { monthText = it }, tr("Betrag pro Monat in CHF"))
                     Spacer(Modifier.height(8.dp))
-                    Text("Erste Überweisung", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(tr("Erste Überweisung"), style = MaterialTheme.typography.labelMedium, color = muted)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { firstMonth = firstMonth.minusMonths(1) }) { Text("‹") }
                         Text(ch.privat.budget.util.Dates.long(first), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
                         TextButton(onClick = { firstMonth = firstMonth.plusMonths(1) }) { Text("›") }
                     }
                 }
-                if (invalid && (monthlyMode && monthText.isNotBlank() || !monthlyMode)) Text("Ungültiger Betrag", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (invalid && (monthlyMode && monthText.isNotBlank() || !monthlyMode)) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             FormConfirm(enabled = !invalid, onClick = {
                 if (monthlyMode) onSave(plan.btcWeekly.takeIf { plan.btcWeeklyOwn }, parsedMonth, first) else onSave(parsed, null, null)
                 onDismiss()
-            }) { Text("Speichern") }
+            }) { Text(tr("Speichern")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
 internal fun monthName(m: Int): String =
-    java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMAN)
+    java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.FULL, Lang.locale)
 
 /** Bonus (B24): einmal im Jahr, eigener Betrag oder Durchschnitt der gebuchten Boni. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -372,28 +371,28 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
     val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Bonus") },
+        title = { Text(tr("Bonus")) },
         text = {
             Column {
                 Text(
-                    "In «Bonus & 13. Monatslohn» gebucht, rechnet die App den Durchschnitt selbst.",
+                    tr("In «Bonus & 13. Monatslohn» gebucht, rechnet die App den Durchschnitt selbst."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().clickable { on = !on }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Einrechnen", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(tr("Einrechnen"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(checked = on, onCheckedChange = { on = it })
                 }
                 if (on) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        plan.bonusAverage?.let { "Durchschnitt deiner gebuchten Boni: " + Money.format(it) + " pro Jahr. Leer lassen, um ihn zu verwenden." }
-                            ?: "Noch kein Bonus gebucht",
+                        plan.bonusAverage?.let { tr("Durchschnitt deiner gebuchten Boni: {0} pro Jahr. Leer lassen, um ihn zu verwenden.", Money.format(it)) }
+                            ?: tr("Noch kein Bonus gebucht"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    AmountField(text, { text = it }, "Eigener Betrag pro Jahr in CHF (freiwillig)")
-                    if (invalid) Text("Ungültiger Betrag", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    Text("In welchem Monat?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AmountField(text, { text = it }, tr("Eigener Betrag pro Jahr in CHF (freiwillig)"))
+                    if (invalid) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(tr("In welchem Monat?"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..12).forEach { m ->
                             FilterChip(selected = month == m, onClick = { month = m }, label = { Text(monthName(m).take(3), softWrap = false) })
@@ -403,9 +402,9 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
             }
         },
         confirmButton = {
-            FormConfirm(enabled = !invalid, onClick = { onSave(on, parsed, month); onDismiss() }) { Text("Speichern") }
+            FormConfirm(enabled = !invalid, onClick = { onSave(on, parsed, month); onDismiss() }) { Text(tr("Speichern")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -420,11 +419,11 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
     var editOneOff by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val endMonth = plan.points.lastOrNull()?.month
-    fun pct(v: Float) = (if (v > 0) "+" else "") + (if (v % 1f == 0f) v.toInt().toString() else v.toString()) + " %"
+    fun pct(v: Float) = (if (v > 0) "+" else "") + ch.privat.budget.util.percent(if (v % 1f == 0f) v.toInt() else v)
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                Text("Lohnerhöhung pro Jahr", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(tr("Lohnerhöhung pro Jahr"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Text(pct(raise), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
             androidx.compose.material3.Slider(
@@ -434,29 +433,29 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
         }
         RowDivider()
         AssumptionRow(
-            "Bitcoin-Kurs",
-            (endMonth?.let { "Im " + Dates.month(it) + ". " } ?: "In 5 Jahren. ") + when {
-                plan.btcPriceNow == null -> "Erst möglich, wenn ein Kurs geladen ist"
-                plan.scenarioBtcPrice == null -> "Eigenen Kurs eintragen"
-                else -> "Heute " + Money.formatWhole(plan.btcPriceNow)
+            tr("Bitcoin-Kurs"),
+            (endMonth?.let { tr("Im {0}. ", Dates.month(it)) } ?: tr("In 5 Jahren. ")) + when {
+                plan.btcPriceNow == null -> tr("Erst möglich, wenn ein Kurs geladen ist")
+                plan.scenarioBtcPrice == null -> tr("Eigenen Kurs eintragen")
+                else -> tr("Heute {0}", Money.formatWhole(plan.btcPriceNow))
             },
-            plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: "wie heute",
+            plan.scenarioBtcPrice?.let { Money.format(it, withCurrency = false) } ?: tr("wie heute"),
             if (plan.btcPriceNow != null) ({ editBtc = true }) else null,
         )
         RowDivider()
         // E4: grössere Anschaffung durchspielen, ohne echte Buchung
         AssumptionRow(
-            "Einmalige Ausgabe",
-            plan.scenarioOneOffMonth?.takeIf { plan.scenarioOneOff != null }?.let { "Im " + Dates.month(it) } ?: "z. B. ein Auto",
-            plan.scenarioOneOff?.let { "-" + Money.formatWhole(it, withCurrency = false) } ?: "keine",
+            tr("Einmalige Ausgabe"),
+            plan.scenarioOneOffMonth?.takeIf { plan.scenarioOneOff != null }?.let { tr("Im {0}", Dates.month(it)) } ?: tr("z. B. ein Auto"),
+            plan.scenarioOneOff?.let { "-" + Money.formatWhole(it, withCurrency = false) } ?: tr("keine"),
             { editOneOff = true },
         )
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             Text(
-                "Annahme, keine Prognose. Gestrichelt: wie heute.",
+                tr("Annahme, keine Prognose. Gestrichelt: wie heute."),
                 style = MaterialTheme.typography.bodySmall, color = muted,
             )
-            if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null); onSetOneOff(null, null) }) { Text("Zurücksetzen auf «wie heute»") }
+            if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null); onSetOneOff(null, null) }) { Text(tr("Zurücksetzen auf «wie heute»")) }
         }
     }
     if (editOneOff) OneOffSheet(plan, onDismiss = { editOneOff = false }, onSave = onSetOneOff)
@@ -465,25 +464,24 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
         val parsed = if (text.isBlank()) null else Money.parse(text)?.takeIf { it > 0 }
         InputSheet(
             onDismissRequest = { editBtc = false },
-            title = { Text("Bitcoin-Kurs " + (endMonth?.let { Dates.month(it) } ?: "in 5 Jahren")) },
+            title = { Text(tr("Bitcoin-Kurs {0}", endMonth?.let { Dates.month(it) } ?: tr("in 5 Jahren"))) },
             text = {
                 Column {
                     Text(
-                        "Wert von 1 Bitcoin in 5 Jahren. Heute " + Money.formatWhole(plan.btcPriceNow) +
-                            ". Deine Käufe bis dahin rechnet die App mit Kursen zwischen heute und deinem Wert. Feld leer lassen = wie heute.",
+                        tr("Wert von 1 Bitcoin in 5 Jahren. Heute {0}. Deine Käufe bis dahin rechnet die App mit Kursen zwischen heute und deinem Wert. Feld leer lassen = wie heute.", Money.formatWhole(plan.btcPriceNow)),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(12.dp))
-                    AmountField(text, { text = it }, "Kurs in CHF pro Bitcoin")
+                    AmountField(text, { text = it }, tr("Kurs in CHF pro Bitcoin"))
                 }
             },
             confirmButton = {
                 FormConfirm(
                     enabled = text.isBlank() || parsed != null,
                     onClick = { onSet(raise.toDouble(), parsed); editBtc = false },
-                ) { Text("Übernehmen") }
+                ) { Text(tr("Übernehmen")) }
             },
-            dismissButton = { FormDismiss(onClick = { editBtc = false }) { Text("Abbrechen") } },
+            dismissButton = { FormDismiss(onClick = { editBtc = false }) { Text(tr("Abbrechen")) } },
         )
     }
 }
@@ -498,26 +496,26 @@ internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Einmalige Ausgabe") },
+        title = { Text(tr("Einmalige Ausgabe")) },
         text = {
             Column {
-                AmountField(text, { text = it }, "Betrag in CHF")
+                AmountField(text, { text = it }, tr("Betrag in CHF"))
                 Spacer(Modifier.height(8.dp))
-                Text("Monat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Monat"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(enabled = month > first, onClick = { month = month.minusMonths(1) }) { Text("‹") }
                     Text(Dates.month(month), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
                     TextButton(enabled = month < last, onClick = { month = month.plusMonths(1) }) { Text("›") }
                 }
                 if (plan.scenarioOneOff != null) {
-                    TextButton(onClick = { onSave(null, null); onDismiss() }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { onSave(null, null); onDismiss() }) { Text(tr("Entfernen"), color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
-            FormConfirm(enabled = parsed != null, onClick = { onSave(parsed, month); onDismiss() }) { Text("Übernehmen") }
+            FormConfirm(enabled = parsed != null, onClick = { onSave(parsed, month); onDismiss() }) { Text(tr("Übernehmen")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -531,15 +529,15 @@ private fun WealthGoalCard(plan: PlanState, onSet: (Long?) -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val now = java.time.YearMonth.now()
     fun reachText(m: java.time.YearMonth?) = when {
-        m == null -> "nicht in 30 Jahren"
-        !m.isAfter(now) -> "erreicht"
+        m == null -> tr("nicht in 30 Jahren")
+        !m.isAfter(now) -> tr("erreicht")
         else -> Dates.month(m)
     }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { edit = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Ziel", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(tr("Ziel"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(
-                plan.wealthGoal?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "Betrag eintragen",
+                plan.wealthGoal?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("Betrag eintragen"),
                 style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
                 color = if (plan.wealthGoal == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
@@ -547,8 +545,8 @@ private fun WealthGoalCard(plan: PlanState, onSet: (Long?) -> Unit) {
         }
         if (plan.wealthGoal != null) {
             RowDivider()
-            PlanSummaryRow(if (plan.scenarioActive) "Voraussichtlich, mit Annahmen" else "Voraussichtlich", reachText(plan.goalReach))
-            if (plan.scenarioActive) PlanSummaryRow("Wie heute", reachText(plan.goalReachBaseline))
+            PlanSummaryRow(if (plan.scenarioActive) tr("Voraussichtlich, mit Annahmen") else tr("Voraussichtlich"), reachText(plan.goalReach))
+            if (plan.scenarioActive) PlanSummaryRow(tr("Wie heute"), reachText(plan.goalReachBaseline))
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -561,19 +559,19 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Vermögensziel") },
+        title = { Text(tr("Vermögensziel")) },
         text = {
             Column {
-                AmountField(text, { text = it }, "Gesamtvermögen in CHF")
+                AmountField(text, { text = it }, tr("Gesamtvermögen in CHF"))
                 if (current != null) {
-                    TextButton(onClick = { onSet(null); onDismiss() }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { onSet(null); onDismiss() }) { Text(tr("Entfernen"), color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
-            FormConfirm(enabled = parsed != null, onClick = { onSet(parsed); onDismiss() }) { Text("Übernehmen") }
+            FormConfirm(enabled = parsed != null, onClick = { onSet(parsed); onDismiss() }) { Text(tr("Übernehmen")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -583,7 +581,7 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
  * und Antippen oder Wischen zeigt die Werte eines Monats (sonst die des letzten).
  */
 @Composable
-private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList(), goal: Long? = null, cashLabel: String = "Lohnkonto") {
+private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Projection.Point> = emptyList(), goal: Long? = null, cashLabel: String = tr("Lohnkonto")) {
     val navy = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -597,14 +595,14 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
         // Werte des gewählten Monats
         Text(
-            if (selected == 0) "Heute" else "Ende " + Dates.month(sel.month),
+            if (selected == 0) tr("Heute") else tr("Ende {0}", Dates.month(sel.month)),
             style = MaterialTheme.typography.bodySmall, color = muted,
         )
         Text(ch.privat.budget.ui.moneyWhole(sel.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(cashLabel + " " + ch.privat.budget.ui.moneyWhole(sel.cash, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
-            Text("Bitcoin " + ch.privat.budget.ui.moneyWhole(sel.btc, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
-            if (base != null) Text("Wie heute " + ch.privat.budget.ui.moneyWhole(base.total, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+            Text(tr("Bitcoin {0}", ch.privat.budget.ui.moneyWhole(sel.btc, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+            if (base != null) Text(tr("Wie heute {0}", ch.privat.budget.ui.moneyWhole(base.total, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
         }
         Spacer(Modifier.height(12.dp))
 
@@ -615,8 +613,7 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
         val minV = Math.floorDiv(lo, step) * step
         val maxV = maxOf(Math.floorDiv(hi + step - 1, step) * step, minV + step)
         val range = maxV - minV
-        val chartText = "Verlauf des Vermögens bis " + Dates.month(points.last().month) + ". " +
-            (if (selected == 0) "Heute" else Dates.month(sel.month)) + ": " + ch.privat.budget.ui.moneyWhole(sel.total)
+        val chartText = tr("Verlauf des Vermögens bis {0}. {1}: {2}", Dates.month(points.last().month), if (selected == 0) tr("Heute") else Dates.month(sel.month), ch.privat.budget.ui.moneyWhole(sel.total))
         fun pick(x: Float, width: Float) {
             val i = Math.round(x / (width / (points.size - 1))).coerceIn(0, points.lastIndex)
             if (i != selected) selected = i
@@ -689,10 +686,10 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
         }
         // Legende: jeder Eintrag bleibt zusammen und rutscht bei wenig Platz als Ganzes auf die nächste Zeile (kein Umbruch im Wort)
         FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LegendItem({ Box(Modifier.size(10.dp).background(navy, CircleShape)) }, "Gesamtvermögen", muted)
-            LegendItem({ Box(Modifier.size(10.dp).background(Gold, CircleShape)) }, "davon Bitcoin", muted)
-            if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, "wie heute", muted)
-            if (goal != null && goal in minV..maxV) LegendItem({ Box(Modifier.size(width = 14.dp, height = 1.dp).background(navy.copy(alpha = 0.45f))) }, "Ziel", muted)
+            LegendItem({ Box(Modifier.size(10.dp).background(navy, CircleShape)) }, tr("Gesamtvermögen"), muted)
+            LegendItem({ Box(Modifier.size(10.dp).background(Gold, CircleShape)) }, tr("davon Bitcoin"), muted)
+            if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, tr("wie heute"), muted)
+            if (goal != null && goal in minV..maxV) LegendItem({ Box(Modifier.size(width = 14.dp, height = 1.dp).background(navy.copy(alpha = 0.45f))) }, tr("Ziel"), muted)
         }
     }
 }
@@ -717,7 +714,7 @@ internal fun AmountField(text: String, onChange: (String) -> Unit, label: String
         singleLine = true,
         isError = text.isNotBlank() && parsed == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        supportingText = if (text.isNotBlank() && parsed == null) { { Text("Ungültiger Betrag") } } else null,
+        supportingText = if (text.isNotBlank() && parsed == null) { { Text(tr("Ungültiger Betrag")) } } else null,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -730,17 +727,17 @@ private fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, b
     var last by remember { mutableStateOf(from ?: preset) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
-        Text("Neuer Betrag gilt", style = MaterialTheme.typography.labelMedium, color = muted)
+        Text(tr("Neuer Betrag gilt"), style = MaterialTheme.typography.labelMedium, color = muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = from != null, onClick = { if (from == null) onChange(last) else pick = true }, label = { Text("Ab " + Dates.month(last), softWrap = false) })
-            FilterChip(selected = from == null, onClick = { onChange(null) }, label = { Text("Für alle Monate", softWrap = false) })
+            FilterChip(selected = from != null, onClick = { if (from == null) onChange(last) else pick = true }, label = { Text(tr("Ab {0}", Dates.month(last)), softWrap = false) })
+            FilterChip(selected = from == null, onClick = { onChange(null) }, label = { Text(tr("Für alle Monate"), softWrap = false) })
         }
         if (from != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Bis " + Dates.month(from.minusMonths(1)) + ": " + Money.format(before(from), withCurrency = false),
+                tr("Bis {0}: {1}", Dates.month(from.minusMonths(1)), Money.format(before(from), withCurrency = false)),
                 style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { pick = true }) { Text("Monat ändern", softWrap = false) }
+            TextButton(onClick = { pick = true }) { Text(tr("Monat ändern"), softWrap = false) }
         }
     }
     if (pick) {
@@ -774,21 +771,21 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
     val latestStep = ch.privat.budget.util.AmountSteps.Step(now, latest ?: 0)
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Monatslohn") },
+        title = { Text(tr("Monatslohn")) },
         text = {
             Column {
                 Text(
-                    "Netto pro Monat aufs Lohnkonto.",
+                    tr("Netto pro Monat aufs Lohnkonto."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                AmountField(text, { text = it }, "Betrag in CHF")
+                AmountField(text, { text = it }, tr("Betrag in CHF"))
                 if (askFrom) ValidFrom(
                     from, planned ?: nextSalary,
                     before = { m -> (ch.privat.budget.util.AmountSteps.at(plan.salaryEarlier, m.minusMonths(1)) ?: latestStep).amount },
                 ) { from = it }
                 Row(Modifier.fillMaxWidth().clickable { thirteenth = !thirteenth }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("13. Monatslohn", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(tr("13. Monatslohn"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                 }
                 // Yannic: der 13. hat keinen PK-Abzug, ist also nicht einfach gleich hoch wie der Monatslohn
@@ -796,15 +793,15 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                     FormField(
                         value = text13,
                         onValueChange = { text13 = it },
-                        label = { Text("Betrag 13. Monatslohn") },
-                        placeholder = { Text(if (parsed != null) Money.format(parsed, withCurrency = false) else "wie Monatslohn") },
+                        label = { Text(tr("Betrag 13. Monatslohn")) },
+                        placeholder = { Text(if (parsed != null) Money.format(parsed, withCurrency = false) else tr("wie Monatslohn")) },
                         singleLine = true,
                         isError = !ok13,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        supportingText = { Text(if (!ok13) "Ungültiger Betrag" else "Leer = wie Monatslohn") },
+                        supportingText = { Text(if (!ok13) tr("Ungültiger Betrag") else tr("Leer = wie Monatslohn")) },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("In welchem Monat?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("In welchem Monat?"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..12).forEach { m ->
                             FilterChip(selected = month13 == m, onClick = { month13 = m }, label = { Text(monthName(m).take(3), softWrap = false) })
@@ -814,10 +811,10 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 }
                 Row(Modifier.fillMaxWidth().clickable { useAvg = !useAvg }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Mit Durchschnitt rechnen", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("Mit Durchschnitt rechnen"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            plan.salaryAverage?.let { "Schnitt deiner letzten 3 Lohnmonate: " + Money.format(it) + ". Gut, wenn dein Lohn schwankt." }
-                                ?: "Ohne gebuchte Löhne gilt der Betrag oben.",
+                            plan.salaryAverage?.let { tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt.", Money.format(it)) }
+                                ?: tr("Ohne gebuchte Löhne gilt der Betrag oben."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -827,12 +824,12 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 FormField(
                     value = dayText,
                     onValueChange = { dayText = it.filter(Char::isDigit).take(2) },
-                    label = { Text("Lohntag im Monat (freiwillig)") },
+                    label = { Text(tr("Lohntag im Monat (freiwillig)")) },
                     singleLine = true,
                     isError = !dayOk,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     supportingText = {
-                        Text(if (!dayOk) "Tag von 1 bis 31" else "Am Wochenende: Freitag davor.")
+                        Text(if (!dayOk) tr("Tag von 1 bis 31") else tr("Am Wochenende: Freitag davor."))
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -841,9 +838,9 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
         confirmButton = {
             FormConfirm(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = {
                 val steps = if (!askFrom) plan.salaryEarlier else ch.privat.budget.util.AmountSteps.change(plan.salaryEarlier, latestStep, from)
-                onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null, month13, ch.privat.budget.util.AmountSteps.encode(steps)); onSetAverage(useAvg); onDismiss() }) { Text("Speichern") }
+                onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null, month13, ch.privat.budget.util.AmountSteps.encode(steps)); onSetAverage(useAvg); onDismiss() }) { Text(tr("Speichern")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -853,25 +850,24 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
     val parsed = Money.parse(text)
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Übrige Ausgaben") },
+        title = { Text(tr("Übrige Ausgaben")) },
         text = {
             Column {
                 Text(
-                    "Alles ausser Fixkosten. Leer lassen: Summe der Budgets, bei Budgets mit «Rechne mit» dieser Betrag" +
-                        (plan.variableEstimate?.let { " (" + ch.privat.budget.ui.money(it) + ")" } ?: "") + ".",
+                    tr("Alles ausser Fixkosten. Leer lassen: Summe der Budgets, bei Budgets mit «Rechne mit» dieser Betrag{0}.", plan.variableEstimate?.let { " (" + ch.privat.budget.ui.money(it) + ")" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                AmountField(text, { text = it }, "Reserve pro Monat in CHF")
+                AmountField(text, { text = it }, tr("Reserve pro Monat in CHF"))
             }
         },
         confirmButton = {
             FormConfirm(
                 enabled = text.isBlank() || parsed != null,
                 onClick = { onSave(if (text.isBlank()) null else parsed); onDismiss() },
-            ) { Text("Speichern") }
+            ) { Text(tr("Speichern")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -937,12 +933,12 @@ internal fun FixedCostScreen(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val feedback = ch.privat.budget.ui.components.rememberFeedback()
     FormPage(
-        title = if (current == null) "Neue Fixkost" else "Fixkost",
+        title = if (current == null) tr("Neue Fixkost") else tr("Fixkost"),
         onClose = back,
         header = {
             HeaderAmountField(
-                text = text, onTextChange = { text = it }, label = "Betrag pro Zahlung in CHF",
-                error = if (tried && amount == null) "Betrag fehlt" else null,
+                text = text, onTextChange = { text = it }, label = tr("Betrag pro Zahlung in CHF"),
+                error = if (tried && amount == null) tr("Betrag fehlt") else null,
                 focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
                 onDone = { focusManager.clearFocus() },
             )
@@ -957,20 +953,20 @@ internal fun FixedCostScreen(
                     } else feedback.reject()
                 },
                 modifier = Modifier.weight(1f),
-            ) { Text("Speichern") }
+            ) { Text(tr("Speichern")) }
         },
     ) {
         if (askFrom && current != null) FormCard {
             ValidFrom(from, planned ?: nextPayment, before = { m -> current.at(m.minusMonths(1)).amount }) { from = it }
         }
         FormField(
-            value = name, onValueChange = { name = it }, label = { Text("Bezeichnung") }, placeholder = { Text("z. B. Miete") },
+            value = name, onValueChange = { name = it }, label = { Text(tr("Bezeichnung")) }, placeholder = { Text(tr("z. B. Miete")) },
             singleLine = true, isError = tried && name.isBlank(),
-            supportingText = if (tried && name.isBlank()) { { Text("Bezeichnung fehlt") } } else null,
+            supportingText = if (tried && name.isBlank()) { { Text(tr("Bezeichnung fehlt")) } } else null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         CategoryPicker(categories, categoryId) { categoryId = it }
-        FormCard("Rhythmus") {
+        FormCard(tr("Rhythmus")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 intervals.forEach { (m, label) ->
                     FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(label.replaceFirstChar { it.uppercase() }, softWrap = false) })
@@ -978,25 +974,25 @@ internal fun FixedCostScreen(
             }
         }
         FormCard {
-            FormRow("Nächste Zahlung", nextDue?.format(shortDate) ?: "Wählen") { pickDate = true }
+            FormRow(tr("Nächste Zahlung"), nextDue?.format(shortDate) ?: tr("Wählen")) { pickDate = true }
             // Zahlungsart: Daueraufträge rücken am Wochenende auf den Freitag davor, Kartenzahlungen nicht
             nextDue?.let { due ->
-                FormSegments(listOf(false to "Karte / Lastschrift", true to "Dauerauftrag"), standingOrder) { standingOrder = it }
+                FormSegments(listOf(false to tr("Karte / Lastschrift"), true to tr("Dauerauftrag")), standingOrder) { standingOrder = it }
                 val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
                 Text(
-                    if (!standingOrder) "Immer genau am Tag, auch am Wochenende."
-                    else "Am Wochenende: Freitag davor." + if (shifted != due) " Diesmal " + shifted.format(shortDate) + "." else "",
+                    if (!standingOrder) tr("Immer genau am Tag, auch am Wochenende.")
+                    else tr("Am Wochenende: Freitag davor.") + if (shifted != due) tr(" Diesmal {0}.", shifted.format(shortDate)) else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { nextDue = null }, contentPadding = flushPadding) { Text("Ohne Termin") }
+                TextButton(onClick = { nextDue = null }, contentPadding = flushPadding) { Text(tr("Ohne Termin")) }
             }
             androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FormRow("Letzte Zahlung", endMonth?.let { Dates.month(it) } ?: "Unbefristet") { pickEnd = true }
-            if (endMonth != null) TextButton(onClick = { endMonth = null }, contentPadding = flushPadding) { Text("Unbefristet") }
+            FormRow(tr("Letzte Zahlung"), endMonth?.let { Dates.month(it) } ?: tr("Unbefristet")) { pickEnd = true }
+            if (endMonth != null) TextButton(onClick = { endMonth = null }, contentPadding = flushPadding) { Text(tr("Unbefristet")) }
         }
         // B53: geteilte Kosten (Yannic bezahlt alles, der Rest kommt zurück)
         FormCard {
-            FormSwitch("Kosten teilen", sharing, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { on ->
+            FormSwitch(tr("Kosten teilen"), sharing, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { on ->
                 sharing = on
                 shareText = if (on) "50" else ""
                 if (on) shareChf = false
@@ -1009,16 +1005,16 @@ internal fun FixedCostScreen(
         }
         // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
         if (current != null) FormCard {
-            TextButton(onClick = { onDelete(current); onBack() }, contentPadding = flushPadding) { Text("Fixkost löschen", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { onDelete(current); onBack() }, contentPadding = flushPadding) { Text(tr("Fixkost löschen"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (confirmDiscard) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Änderungen verwerfen?") },
-            text = { Text("Deine Änderungen an dieser Fixkost gehen verloren.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text("Verwerfen") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Weiter bearbeiten") } },
+            title = { Text(tr("Änderungen verwerfen?")) },
+            text = { Text(tr("Deine Änderungen an dieser Fixkost gehen verloren.")) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(tr("Verwerfen")) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter bearbeiten")) } },
         )
     }
     if (pickDate) {
@@ -1036,7 +1032,7 @@ internal fun FixedCostScreen(
                     pickDate = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Abbrechen")) } },
         ) { androidx.compose.material3.DatePicker(state = pickerState) }
     }
     if (pickEnd) {
@@ -1054,11 +1050,11 @@ internal fun FixedCostScreen(
                     pickEnd = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickEnd = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pickEnd = false }) { Text(tr("Abbrechen")) } },
         ) {
             androidx.compose.material3.DatePicker(
                 state = endState,
-                title = { Text("Monat der letzten Zahlung (Tag egal)", modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+                title = { Text(tr("Monat der letzten Zahlung (Tag egal)"), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
             )
         }
     }

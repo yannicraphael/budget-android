@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +64,7 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
         .filter { it.amount > 0 }.sortedByDescending { it.amount }
 
     Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text("Auswertung") }, onBack = onBack)
+        AppTopBar(title = { Text(tr("Auswertung")) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             MonthSwitcher(
                 label = Dates.month(month),
@@ -73,7 +75,7 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
                 onPick = if (first < last) ({ pickMonth = true }) else null,
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                SectionLabel("Ausgaben nach Kategorie", Modifier.weight(1f))
+                SectionLabel(tr("Ausgaben nach Kategorie"), Modifier.weight(1f))
                 if (byCategory.isNotEmpty()) Text(
                     money(byCategory.sumOf { it.amount }, withCurrency = false),
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
@@ -81,19 +83,19 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
                 )
             }
             if (byCategory.isEmpty()) AppCard {
-                Text("Keine Ausgaben in diesem Monat", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+                Text(tr("Keine Ausgaben in diesem Monat"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             } else ChartCard { ExpenseRanking(byCategory, ::open) }
 
             // Wie im Monatsrückblick, für jeden abgeschlossenen Monat: der laufende wäre gegen einen ganzen Monat immer tiefer
             val review = remember(state.entries, state.allCategories, pay, month) { if (month < state.currentPeriod) ch.privat.budget.ui.monthReview(state, month) else null }
             if (review != null && review.changes.isNotEmpty()) {
-                SectionLabel("Verändert gegenüber " + Dates.month(month.minusMonths(1)).substringBefore(" "))
+                SectionLabel(tr("Verändert gegenüber {0}", Dates.month(month.minusMonths(1)).substringBefore(" ")))
                 AppCard {
                     review.changes.forEachIndexed { i, c ->
                         if (i > 0) RowDivider()
                         val id = cats.firstOrNull { it.name == c.name }?.id
                         Row(Modifier.fillMaxWidth().clickable { open(id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Text(
                                 (if (c.delta > 0) "+" else "-") + money(kotlin.math.abs(c.delta), withCurrency = false), style = MaterialTheme.typography.bodyLarge,
                                 color = if (c.delta > 0) MaterialTheme.colorScheme.error else ch.privat.budget.ui.theme.Positive, softWrap = false, modifier = Modifier.padding(start = 8.dp),
@@ -105,7 +107,7 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
             }
 
             if (unbudgeted.isNotEmpty()) {
-                SectionLabel("Ausgaben ohne Budget")
+                SectionLabel(tr("Ausgaben ohne Budget"))
                 AppCard {
                     unbudgeted.forEachIndexed { i, c ->
                         if (i > 0) RowDivider()
@@ -113,7 +115,7 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
                             Modifier.fillMaxWidth().clickable { open(c.id) }.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(c.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(own(c.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             Text(money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge)
                             Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(14.dp))
                         }
@@ -123,7 +125,7 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
 
             val bars = remember(state.entries, pay) { lastMonths(state, 12) }
             if (bars.any { it.income > 0 || it.expenses > 0 }) {
-                SectionLabel("Letzte 12 Monate")
+                SectionLabel(tr("Letzte 12 Monate"))
                 ChartCard { MonthBars(bars, start = month, current = state.currentPeriod, onOpen = onOpenPart) }
             }
             Spacer(Modifier.height(24.dp))

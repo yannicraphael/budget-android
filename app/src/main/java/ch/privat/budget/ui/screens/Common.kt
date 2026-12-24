@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormConfirm
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -152,7 +153,7 @@ fun HeaderAmount(
                 )
                 .using(androidx.compose.animation.SizeTransform(clip = true))
         },
-        label = "Hauptzahl",
+        label = tr("Hauptzahl"),
     ) { (t, _) -> FitText(t, style = style, color = color) }
 }
 
@@ -163,7 +164,7 @@ fun AppTopBar(title: @Composable () -> Unit, onBack: () -> Unit, actions: @Compo
     CenterAlignedTopAppBar(
         // Gleiche Titelgrösse auf allen Unterseiten (Audit 5)
         title = { androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.titleMedium) { title() } },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Zurück") } },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = tr("Zurück")) } },
         actions = actions,
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background),
     )
@@ -190,11 +191,11 @@ fun MonthSwitcher(
     val off = if (onHeader) brand.headerLine else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onPrev, enabled = canPrev) {
-            Icon(AppIcons.Back, contentDescription = "Vorheriger Monat", tint = if (canPrev) main else off)
+            Icon(AppIcons.Back, contentDescription = tr("Vorheriger Monat"), tint = if (canPrev) main else off)
         }
         Column(
             Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                .then(if (onPick != null) Modifier.clickable(onClickLabel = "Monat wählen", onClick = onPick) else Modifier)
+                .then(if (onPick != null) Modifier.clickable(onClickLabel = tr("Monat wählen"), onClick = onPick) else Modifier)
                 .heightIn(min = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
@@ -203,7 +204,7 @@ fun MonthSwitcher(
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
         }
         IconButton(onClick = onNext, enabled = canNext) {
-            Icon(AppIcons.Chevron, contentDescription = "Nächster Monat", tint = if (canNext) main else off)
+            Icon(AppIcons.Chevron, contentDescription = tr("Nächster Monat"), tint = if (canNext) main else off)
         }
     }
 }
@@ -214,7 +215,7 @@ fun MonthSwitcher(
 fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selected: java.time.YearMonth, onPick: (java.time.YearMonth) -> Unit, onDismiss: () -> Unit) {
     ch.privat.budget.ui.components.InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Monat wählen") },
+        title = { Text(tr("Monat wählen")) },
         text = {
             Column {
                 for (y in to.year downTo from.year) {
@@ -231,7 +232,7 @@ fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selecte
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        m.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, java.util.Locale.GERMAN).take(3),
+                                        m.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, ch.privat.budget.util.Lang.locale).take(3),
                                         style = MaterialTheme.typography.bodyLarge, maxLines = 1,
                                         color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                                     )
@@ -242,7 +243,7 @@ fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selecte
                 }
             }
         },
-        confirmButton = { FormConfirm(onClick = onDismiss) { Text("Schliessen") } },
+        confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
     )
 }
 
@@ -252,10 +253,10 @@ fun HowItWorks(text: String, modifier: Modifier = Modifier, /** Rand des umgeben
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier.padding(vertical = 4.dp)) {
         Row(
-            Modifier.clickable(onClickLabel = if (open) "Zuklappen" else "Aufklappen") { open = !open }.heightIn(min = 48.dp).padding(horizontal = inset),
+            Modifier.clickable(onClickLabel = if (open) tr("Zuklappen") else tr("Aufklappen")) { open = !open }.heightIn(min = 48.dp).padding(horizontal = inset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("So wird gerechnet", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(tr("So wird gerechnet"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             FoldChevron(open, MaterialTheme.colorScheme.primary)
         }
         androidx.compose.animation.AnimatedVisibility(open) {
@@ -289,7 +290,7 @@ internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier,
 /** Einzelner Posten hinter einer Zeile der Rechnung */
 data class CalcItem(val label: String, val amount: Long, val date: java.time.LocalDate? = null, val onClick: (() -> Unit)? = null)
 
-private val calcDate = java.time.format.DateTimeFormatter.ofPattern("d. MMM", java.util.Locale.forLanguageTag("de-CH"))
+private val calcDate get() = ch.privat.budget.util.Lang.date("d. MMM")
 
 /**
  * Zeile einer aufgeschlüsselten Rechnung (Audit Unterseiten, Yannic 23.12.2026): mit [items] klappt sie die einzelnen Posten auf,

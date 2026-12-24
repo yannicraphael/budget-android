@@ -11,6 +11,7 @@ class BudgetApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ch.privat.budget.util.Lang.load(this)
         // Erinnerungen (Audit 3): nur wenn eingeschaltet, bestehende Planung behalten
         if (ch.privat.budget.notify.ReminderSettings.load(this).enabled) {
             runCatching { ch.privat.budget.notify.ReminderScheduler.schedule(this, keep = true) }

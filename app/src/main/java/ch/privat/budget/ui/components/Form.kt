@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.components
 
+import ch.privat.budget.util.label
+import ch.privat.budget.util.tr
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -191,7 +193,7 @@ fun <T> FormSegments(options: List<Pair<T, String>>, selected: T?, onHeader: Boo
  */
 @Composable
 fun CategoryPicker(
-    categories: List<Category>, selectedId: Long?, title: String = "Kategorie", error: String? = null, first: Int = 6,
+    categories: List<Category>, selectedId: Long?, title: String = tr("Kategorie"), error: String? = null, first: Int = 6,
     onSelect: (Long?) -> Unit,
 ) {
     val feedback = rememberFeedback()
@@ -207,7 +209,7 @@ fun CategoryPicker(
         action = if (!more) null else {
             {
                 Text(
-                    if (all) "Weniger" else "Alle", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    if (all) tr("Weniger") else tr("Alle"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clip(RoundedCornerShape(Radius.chip)).clickable { all = !all }.padding(horizontal = 8.dp, vertical = 6.dp),
                 )
             }
@@ -227,7 +229,7 @@ fun CategoryPicker(
                     ) {
                         Icon(CategoryIcons.forCategory(c.name, c.icon).vector, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
                         Text(
-                            c.name, style = MaterialTheme.typography.bodySmall.copy(hyphens = Hyphens.None), fontWeight = FontWeight.Medium,
+                            c.label, style = MaterialTheme.typography.bodySmall.copy(hyphens = Hyphens.None), fontWeight = FontWeight.Medium,
                             color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp),
                         )
                     }
@@ -260,7 +262,7 @@ fun ShareInput(text: String, chf: Boolean, error: Boolean, onText: (String) -> U
             FormField(
                 value = text,
                 onValueChange = { v -> onText(if (chf) v.filter { it.isDigit() || it in ".,'" }.take(12) else v.filter { it.isDigit() }.take(3)) },
-                label = { Text("Mein Anteil", softWrap = false) }, suffix = { Text(if (chf) "CHF" else "%") },
+                label = { Text(tr("Mein Anteil"), softWrap = false) }, suffix = { Text(if (chf) "CHF" else "%") },
                 singleLine = true, isError = error, modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = if (chf) KeyboardType.Decimal else KeyboardType.Number),
             )
@@ -297,7 +299,7 @@ fun HeaderAmountField(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (onCurrency == null) Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)
         else Row(
-            Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClickLabel = "Währung wählen", role = Role.Button, onClick = onCurrency)
+            Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClickLabel = tr("Währung wählen"), role = Role.Button, onClick = onCurrency)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -340,7 +342,7 @@ fun HeaderAmountField(
             TextButton(
                 onClick = onAdjust, colors = ButtonDefaults.textButtonColors(contentColor = colors.onHeader),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
-            ) { Text("Anpassen", style = MaterialTheme.typography.labelLarge, softWrap = false) }
+            ) { Text(tr("Anpassen"), style = MaterialTheme.typography.labelLarge, softWrap = false) }
         }
     }
 }
@@ -363,7 +365,7 @@ fun FormPage(
         Box(Modifier.fillMaxWidth().background(colors.header).statusBarsPadding().padding(horizontal = 4.dp).heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.onHeader, maxLines = 1)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(AppIcons.Close, contentDescription = "Abbrechen", tint = colors.onHeader) }
+                IconButton(onClick = onClose) { Icon(AppIcons.Close, contentDescription = tr("Abbrechen"), tint = colors.onHeader) }
                 Spacer(Modifier.weight(1f))
                 actions()
             }

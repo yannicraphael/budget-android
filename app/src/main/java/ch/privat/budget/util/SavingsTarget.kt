@@ -34,5 +34,5 @@ object SavingsTarget {
         return Check(target, (target - saved).coerceAtLeast(0))
     }
 
-    fun label(t: Target): String = if (t.percent) "${t.value} %" else Money.format(t.value)
+    fun label(t: Target): String = if (t.percent) percent(t.value) else Money.format(t.value)
 }

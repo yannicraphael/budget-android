@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.label
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -55,7 +58,6 @@ import ch.privat.budget.util.YearPlan
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
 
 /** Betrag in ganzen Franken für die enge Jahrestabelle, z. B. 5'200 */
 @Composable
@@ -143,25 +145,25 @@ fun YearScreen(
     }
     val shortMonth = months.firstOrNull { (balances[it.month]?.cash ?: 0) < 0 }?.month
     val doubled = remember(state.entries, state.categories, plan.fixedCosts, pay) { ch.privat.budget.ui.doubledBudgets(state, plan.fixedCosts) }
-    val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d. MMM", Locale("de", "CH"))
+    val dayFmt = ch.privat.budget.util.Lang.date("d. MMM")
     fun balanceLines(m: YearPlan.Month): List<Pair<String, List<Pair<String, Long>>>> {
         val ahead = balances[m.month]?.let {
-            "Voraussichtlich am " + pay.end(m.month).format(dayFmt) to listOfNotNull("Lohnkonto" to it.cash, ("Sparkonto" to it.savings).takeIf { state.savings != null }, "Vermögen mit Bitcoin" to it.total)
+            tr("Voraussichtlich am {0}", pay.end(m.month).format(dayFmt)) to listOfNotNull(tr("Lohnkonto") to it.cash, (tr("Sparkonto") to it.savings).takeIf { state.savings != null }, tr("Vermögen mit Bitcoin") to it.total)
         }
         return when (m.kind) {
             YearPlan.Kind.PAST -> {
                 val endDay = pay.end(m.month)
                 val end = endDay.toEpochDay()
                 if (state.entries.none { it.date <= end }) emptyList()
-                else listOf("Stand am " + endDay.format(dayFmt) to listOfNotNull(
-                    "Lohnkonto" to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
-                    state.savings?.let { s -> "Sparkonto" to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
+                else listOf(tr("Stand am {0}", endDay.format(dayFmt)) to listOfNotNull(
+                    tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
+                    state.savings?.let { s -> tr("Sparkonto") to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
                 ))
             }
             YearPlan.Kind.CURRENT -> listOfNotNull(
-                "Stand heute" to listOfNotNull(
-                    "Lohnkonto" to state.bankBalance,
-                    ("Sparkonto" to state.savingsBalance).takeIf { state.savings != null },
+                tr("Stand heute") to listOfNotNull(
+                    tr("Lohnkonto") to state.bankBalance,
+                    (tr("Sparkonto") to state.savingsBalance).takeIf { state.savings != null },
                     ("Bitpanda" to state.btcAppRest).takeIf { it.second > 0 },
                 ),
                 ahead,
@@ -174,7 +176,7 @@ fun YearScreen(
     val hasFuture = months.any { it.kind != YearPlan.Kind.PAST }
 
     Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text("Jahresübersicht", style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
+        AppTopBar(title = { Text(tr("Jahresübersicht"), style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Jahreswahl mit Pfeilen wie die Monatswahl (Audit 2, F2): zurück nur bis zum Jahr der ersten Buchung
             val firstYear = state.entries.minOfOrNull { it.date }?.let { java.time.LocalDate.ofEpochDay(it).year } ?: today.year
@@ -191,7 +193,7 @@ fun YearScreen(
                     .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
             ) {
                 Text(
-                    if (!hasFuture) "Gespart im Jahr $year" else if (p == null) "Bisher gespart $year" else "Gespart $year, voraussichtlich",
+                    if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart {0}", year) else tr("Gespart {0}, voraussichtlich", year),
                     style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -200,7 +202,7 @@ fun YearScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         // F1: vergangene Monate sind Lohnmonate, also bis Ende des letzten abgeschlossenen Lohnmonats
-                        "Bis Ende " + Dates.month(state.currentPeriod.minusMonths(1)).substringBefore(" ") + " gebucht: " + money(soFar),
+                        tr("Bis Ende {0} gebucht: {1}", Dates.month(state.currentPeriod.minusMonths(1)).substringBefore(" "), money(soFar)),
                         style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
                     )
                 }
@@ -208,9 +210,9 @@ fun YearScreen(
             if (hasFuture && p == null) {
                 AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Kommende Monate planen", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Kommende Monate planen"), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Für die kommenden Monate fehlen Lohn und Fixkosten in Mein Plan.",
+                            tr("Für die kommenden Monate fehlen Lohn und Fixkosten in Mein Plan."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -222,11 +224,11 @@ fun YearScreen(
                 AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            if (missing == 1) "1 Fixkost ohne Termin" else "$missing Fixkosten ohne Termin",
+                            if (missing == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", missing),
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                         )
                         Text(
-                            "Gleichmässig verteilt. Termin in Mein Plan eintragen ›",
+                            tr("Gleichmässig verteilt. Termin in Mein Plan eintragen ›"),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -238,11 +240,12 @@ fun YearScreen(
                 AppCard(Modifier.padding(top = 8.dp), onClick = onOpenCategories) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            if (doubled.size == 1) "Budget «${doubled[0].name}» zählt doppelt" else "${doubled.size} Budgets zählen doppelt",
+                            if (doubled.size == 1) tr("Budget «{0}» zählt doppelt", doubled[0].label) else tr("{0} Budgets zählen doppelt", doubled.size),
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                         )
                         Text(
-                            (if (doubled.size == 1) "Es" else doubled.joinToString { it.name } + ":\nEin Budget") + " gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›",
+                            if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›")
+                            else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›", doubled.joinToString { it.label }),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -253,11 +256,11 @@ fun YearScreen(
                 AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            "Im " + Dates.month(shortMonth).substringBefore(" ") + " fehlen " + ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash),
+                            tr("Im {0} fehlen {1}", Dates.month(shortMonth).substringBefore(" "), ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash)),
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                         )
                         Text(
-                            "Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen ›",
+                            tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen ›"),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -268,10 +271,10 @@ fun YearScreen(
             Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp)) {
                 val st = MaterialTheme.typography.labelSmall
                 val c = MaterialTheme.colorScheme.onSurfaceVariant
-                Text("Monat", style = st, color = c, modifier = Modifier.width(48.dp))
-                Text("Ein", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                Text("Aus", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                Text("Gespart", style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(tr("Monat"), style = st, color = c, modifier = Modifier.width(48.dp))
+                Text(tr("Ein"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(tr("Aus"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(tr("Gespart"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             }
             AppCard {
                 // Leere Monate vor der ersten Buchung weglassen (Audit 5)
@@ -286,9 +289,7 @@ fun YearScreen(
             }
             // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
             HowItWorks(
-                "Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch, was von den Budgets übrig ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). " +
-                    "Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. " +
-                    "Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen.",
+                tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch, was von den Budgets übrig ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen."),
             )
             Spacer(Modifier.height(32.dp))
         }
@@ -303,7 +304,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
     val current = m.kind == YearPlan.Kind.CURRENT
     val future = m.kind == YearPlan.Kind.FUTURE
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val name = m.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, Locale.GERMAN).take(3)
+    val name = m.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, ch.privat.budget.util.Lang.locale).take(3)
     // Kommende Monate etwas heller, der laufende mit goldenem Strich markiert
     val color = if (future) muted else MaterialTheme.colorScheme.onSurface
     val showPlan = m.kind != YearPlan.Kind.PAST && planned
@@ -335,7 +336,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                     )
                 }
             }
-            if (current) Text(if (planned) "heute, mit Offenem" else "heute, bisher gebucht", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            if (current) Text(if (planned) tr("heute, mit Offenem") else tr("heute, bisher gebucht"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             if (expanded && !(m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L)) MonthDetails(m, planned, balance, period, toSavings, behind, links, onOpenMonth)
         }
     }
@@ -355,42 +356,42 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
                 Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (title.startsWith("Voraussichtlich")) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    Text(if (title.startsWith(tr("Voraussichtlich am {0}", ""))) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         color = if (amount < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
         if (m.kind != YearPlan.Kind.FUTURE) {
-            Text(if (m.kind == YearPlan.Kind.CURRENT) "Bisher gebucht" else "Gebucht", style = MaterialTheme.typography.labelMedium, color = muted)
-            DetailLine("Einnahmen", m.income, "+") { links.part(BookingsPart.INCOME) }
-            DetailLine("Ausgaben", m.expenses, "-") { links.part(BookingsPart.EXPENSE) }
-            if (m.btc != 0L) DetailLine(if (m.btc > 0) "In Bitcoin angelegt" else "Aus Bitcoin verkauft", kotlin.math.abs(m.btc)) { links.part(BookingsPart.BTC) }
+            Text(if (m.kind == YearPlan.Kind.CURRENT) tr("Bisher gebucht") else tr("Gebucht"), style = MaterialTheme.typography.labelMedium, color = muted)
+            DetailLine(tr("Einnahmen"), m.income, "+") { links.part(BookingsPart.INCOME) }
+            DetailLine(tr("Ausgaben"), m.expenses, "-") { links.part(BookingsPart.EXPENSE) }
+            if (m.btc != 0L) DetailLine(if (m.btc > 0) tr("In Bitcoin angelegt") else tr("Aus Bitcoin verkauft"), kotlin.math.abs(m.btc)) { links.part(BookingsPart.BTC) }
             // B39: direkt zu den Buchungen dieses Monats
             TextButton(onClick = onOpenMonth, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
-                Text("Buchungen ansehen ›", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Buchungen ansehen ›"), style = MaterialTheme.typography.labelLarge)
             }
         }
         if (m.kind != YearPlan.Kind.PAST && planned) {
             if (m.kind == YearPlan.Kind.CURRENT) Spacer(Modifier.height(6.dp))
             val current = m.kind == YearPlan.Kind.CURRENT
-            Text(if (current) "Noch offen" else "Geplant", style = MaterialTheme.typography.labelMedium, color = muted)
+            Text(if (current) tr("Noch offen") else tr("Geplant"), style = MaterialTheme.typography.labelMedium, color = muted)
             // Geplantes ist geschätzt: ganze Franken wie in Mein Plan
-            m.incomeItems.forEach { (n, a) -> DetailLine(n, a, "+", whole = true, links.plan) }
-            m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(n, -a, "+", whole = true, links.fixed(n)) else DetailLine(n + if (sched) "" else " (verteilt)", a, "-", whole = true, links.fixed(n)) }
+            m.incomeItems.forEach { (n, a) -> DetailLine(own(n), a, "+", whole = true, links.plan) }
+            m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(own(n), -a, "+", whole = true, links.fixed(n)) else DetailLine(n + if (sched) "" else tr(" (verteilt)"), a, "-", whole = true, links.fixed(n)) }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
-            if (!current || m.planVariable > 0) DetailLine("Übrige Ausgaben", m.planVariable - m.planYearly, "-", whole = true, links.categories)
-            if (m.planYearly > 0) DetailLine("Jahresbudgets", m.planYearly, "-", whole = true, links.categories)
-            if (m.planBtc > 0) DetailLine("Bitcoin-Sparplan", m.planBtc, whole = true, onClick = links.plan)
-            if (toSavings != 0L) DetailLine(if (toSavings > 0) "Aufs Sparkonto" else "Vom Sparkonto", kotlin.math.abs(toSavings), whole = true, onClick = links.savings)
+            if (!current || m.planVariable > 0) DetailLine(tr("Übrige Ausgaben"), m.planVariable - m.planYearly, "-", whole = true, links.categories)
+            if (m.planYearly > 0) DetailLine(tr("Jahresbudgets"), m.planYearly, "-", whole = true, links.categories)
+            if (m.planBtc > 0) DetailLine(tr("Bitcoin-Sparplan"), m.planBtc, whole = true, onClick = links.plan)
+            if (toSavings != 0L) DetailLine(if (toSavings > 0) tr("Aufs Sparkonto") else tr("Vom Sparkonto"), kotlin.math.abs(toSavings), whole = true, onClick = links.savings)
             // Unter einem Franken ist nur Rundung
-            if (behind >= 100) DetailLine("Fehlt zum Sparziel", behind, whole = true, onClick = links.plan)
+            if (behind >= 100) DetailLine(tr("Fehlt zum Sparziel"), behind, whole = true, onClick = links.plan)
             if (current && toSavings == 0L && m.planIncome == 0L && m.planFixed == 0L && m.planVariable == 0L && m.planBtc == 0L)
-                Text("Alles erledigt", style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(tr("Alles erledigt"), style = MaterialTheme.typography.bodySmall, color = muted)
             if (m.preItems.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
-                Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = muted)
-                m.preItems.forEach { (n, a) -> DetailLine(n, kotlin.math.abs(a), if (a > 0) "+" else "-", onClick = onOpenMonth) }
+                Text(tr("Vorerfasst"), style = MaterialTheme.typography.labelMedium, color = muted)
+                m.preItems.forEach { (n, a) -> DetailLine(own(n), kotlin.math.abs(a), if (a > 0) "+" else "-", onClick = onOpenMonth) }
             }
         }
     }

@@ -1,5 +1,6 @@
 package ch.privat.budget.data
 
+import ch.privat.budget.util.tr
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
@@ -88,8 +89,8 @@ class BitpandaApi(private val get: (url: String, key: String) -> String) {
         /** Hinweis vor und nach dem Ablauf (Schlüssel gelten höchstens ein Jahr), null = alles gut */
         fun hint(hasKey: Boolean, rejected: Boolean, expires: LocalDate?, today: LocalDate): String? = when {
             !hasKey -> null
-            rejected || (expires != null && expires < today) -> "Bitpanda-Schlüssel ungültig oder abgelaufen"
-            expires != null && expires <= today.plusDays(14) -> "Bitpanda-Schlüssel läuft bald ab"
+            rejected || (expires != null && expires < today) -> tr("Bitpanda-Schlüssel ungültig oder abgelaufen")
+            expires != null && expires <= today.plusDays(14) -> tr("Bitpanda-Schlüssel läuft bald ab")
             else -> null
         }
     }

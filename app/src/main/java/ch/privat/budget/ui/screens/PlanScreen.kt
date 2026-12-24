@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormSegments
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
@@ -78,7 +79,7 @@ fun PlanScreen(
     val missing = plan.fixedCosts.count { it.missingDate(now) }
 
     Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text("Mein Plan", style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
+        AppTopBar(title = { Text(tr("Mein Plan"), style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Was pro Monat übrig bleibt
             Column(
@@ -87,76 +88,75 @@ fun PlanScreen(
                     .then(if (!plan.ready) Modifier.clip(CardShape).clickable { editSalary = true } else Modifier).padding(24.dp),
             ) {
                 if (!plan.ready) {
-                    Text("Dein Monat", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Text(tr("Dein Monat"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(8.dp))
-                    Text("Trag zuerst deinen Monatslohn ein", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text(tr("Trag zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Daraus rechnet die App, was pro Monat zum Sparen bleibt.",
+                        tr("Daraus rechnet die App, was pro Monat zum Sparen bleibt."),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 } else {
-                    Text("Bleibt pro Monat im Schnitt", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Text(tr("Bleibt pro Monat im Schnitt"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(6.dp))
                     FitText(ch.privat.budget.ui.moneyWhole(plan.savedPerMonth), style = MaterialTheme.typography.displaySmall, color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Lohn" + (if (plan.salary13) " mit 13. Monatslohn" else "") + (if (plan.bonusOn && plan.effectiveBonus > 0) " und Bonus" else "") +
-                            ", minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.",
+                        tr("Lohn{0}{1}, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.", if (plan.salary13) tr(" mit 13. Monatslohn") else "", if (plan.bonusOn && plan.effectiveBonus > 0) tr(" und Bonus") else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                     if (plan.btcPerMonth > 0) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Davon gehen " + ch.privat.budget.ui.moneyWhole(plan.btcPerMonth) + " in den Bitcoin-Sparplan",
+                            tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth)),
                             style = MaterialTheme.typography.bodySmall, color = Gold,
                         )
                     }
                 }
             }
 
-            SectionLabel("Einnahmen")
+            SectionLabel(tr("Einnahmen"))
             AppCard {
                 AssumptionRow(
-                    "Monatslohn netto",
+                    tr("Monatslohn netto"),
                     listOfNotNull(
-                        plan.salaryDay?.let { "Lohntag $it." } ?: "Kein Lohntag",
-                        if (plan.salary13) "13. Lohn im " + monthName(plan.month13) + (plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: ", wie Monatslohn") else "Ohne 13. Lohn",
-                        plan.salaryChangeAt?.let { "Ab " + Dates.month(it) + ": " + ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false) },
-                        if (plan.useSalaryAverage && plan.salaryAverage != null) "Durchschnitt der letzten Löhne" else null,
+                        plan.salaryDay?.let { tr("Lohntag {0}.", it) } ?: tr("Kein Lohntag"),
+                        if (plan.salary13) tr("13. Lohn im {0}{1}", monthName(plan.month13), plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: tr(", wie Monatslohn")) else tr("Ohne 13. Lohn"),
+                        plan.salaryChangeAt?.let { tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false)) },
+                        if (plan.useSalaryAverage && plan.salaryAverage != null) tr("Durchschnitt der letzten Löhne") else null,
                     ).joinToString("\n"),
-                    plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: "eintragen",
+                    plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("eintragen"),
                     { editSalary = true },
-                    warning = if (plan.salaryDay == null && plan.ready) "Lohntag fehlt: nötig für «Frei bis zum Lohn»" else null,
+                    warning = if (plan.salaryDay == null && plan.ready) tr("Lohntag fehlt: nötig für «Frei bis zum Lohn»") else null,
                 )
                 RowDivider()
                 AssumptionRow(
-                    "Bonus",
+                    tr("Bonus"),
                     when {
-                        !plan.bonusOn -> "Nicht eingerechnet"
-                        plan.bonusOverride != null -> "Jährlich im " + monthName(plan.bonusMonth)
-                        plan.bonusAverage != null -> "Jährlich im " + monthName(plan.bonusMonth) + "\nDurchschnitt deiner Boni"
-                        else -> "Noch kein Bonus gebucht"
+                        !plan.bonusOn -> tr("Nicht eingerechnet")
+                        plan.bonusOverride != null -> tr("Jährlich im {0}", monthName(plan.bonusMonth))
+                        plan.bonusAverage != null -> tr("Jährlich im {0}\nDurchschnitt deiner Boni", monthName(plan.bonusMonth))
+                        else -> tr("Noch kein Bonus gebucht")
                     },
-                    if (plan.bonusOn && plan.effectiveBonus > 0) "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false) + " / Jahr" else "–",
+                    if (plan.bonusOn && plan.effectiveBonus > 0) tr("+{0} / Jahr", ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false)) else "–",
                     { editBonus = true },
                 )
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                SectionLabel("Fixkosten", Modifier.weight(1f))
-                TextButton(onClick = { onOpenFixed(null, false) }, modifier = Modifier.padding(end = 12.dp)) { Text("Hinzufügen") }
+                SectionLabel(tr("Fixkosten"), Modifier.weight(1f))
+                TextButton(onClick = { onOpenFixed(null, false) }, modifier = Modifier.padding(end = 12.dp)) { Text(tr("Hinzufügen")) }
             }
             if (missing > 0) {
                 Text(
-                    (if (missing == 1) "1 Fixkost hat" else "$missing Fixkosten haben") + " keinen Termin.",
+                    if (missing == 1) tr("1 Fixkost hat keinen Termin.") else tr("{0} Fixkosten haben keinen Termin.", missing),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 )
             }
             if (plan.fixedWithoutCategory) {
                 Text(
-                    "Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst.",
+                    tr("Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 )
@@ -164,7 +164,7 @@ fun PlanScreen(
             AppCard {
                 if (plan.fixedCosts.isEmpty()) {
                     Text(
-                        "Miete, Krankenkasse, Versicherungen, Abos, Steuern",
+                        tr("Miete, Krankenkasse, Versicherungen, Abos, Steuern"),
                         style = MaterialTheme.typography.bodySmall, color = muted,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -178,49 +178,47 @@ fun PlanScreen(
                         f.name,
                         listOfNotNull(
                             // Geteilt: zuerst der eigene Anteil, dann der ganze Betrag (Yannic 23.12.2026)
-                            (if (f.shared) "Mein Anteil " else "") + ch.privat.budget.ui.money(f.own(f.amount)) + " " + intervalName(f.intervalMonths),
-                            if (f.shared) "von " + ch.privat.budget.ui.money(f.amount) else null,
-                            latest.changeAfter(now)?.let { "Ab " + Dates.month(it) + ": " + ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false) +
-                                (if (latest.shared) " von " + ch.privat.budget.ui.money(latest.amount, withCurrency = false) else "") },
+                            (if (f.shared) tr("Mein Anteil ") else "") + ch.privat.budget.ui.money(f.own(f.amount)) + " " + intervalName(f.intervalMonths),
+                            if (f.shared) tr("von {0}", ch.privat.budget.ui.money(f.amount)) else null,
+                            latest.changeAfter(now)?.let { tr("Ab {0}: {1}{2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), if (latest.shared) tr(" von {0}", ch.privat.budget.ui.money(latest.amount, withCurrency = false)) else "") },
                             f.nextDue?.takeIf { f.activeIn(now) }?.let {
-                                "Nächste Zahlung " + f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate)
+                                tr("Nächste Zahlung {0}", f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate))
                             },
-                            f.end?.let { e -> if (f.activeIn(now)) "Läuft bis " + Dates.month(e) else "Beendet" },
+                            f.end?.let { e -> if (f.activeIn(now)) tr("Läuft bis {0}", Dates.month(e)) else tr("Beendet") },
                         ).joinToString("\n"),
                         "-" + ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false),
                         { onOpenFixed(f.id, f.missingDate(now)) },
-                        warning = if (f.missingDate(now)) "Termin fehlt" else null,
+                        warning = if (f.missingDate(now)) tr("Termin fehlt") else null,
                     )
                 }
                 if (plan.fixedCosts.isNotEmpty()) {
                     RowDivider()
                     Row(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("Pro Monat umgerechnet", style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
+                        Text(tr("Pro Monat umgerechnet"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
                         Text("-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
 
-            SectionLabel("Ausgaben und Sparen")
+            SectionLabel(tr("Ausgaben und Sparen"))
             AppCard {
                 AssumptionRow(
-                    "Übrige Ausgaben",
+                    tr("Übrige Ausgaben"),
                     when {
-                        plan.variableOverride != null -> "Deine Reserve pro Monat"
-                        plan.variableEstimate != null -> if (plan.expectedUsed) "Budgets mit «Rechne mit», pro Monat" else "Summe deiner Budgets pro Monat"
-                        else -> "Budgets festlegen oder Reserve eintragen"
+                        plan.variableOverride != null -> tr("Deine Reserve pro Monat")
+                        plan.variableEstimate != null -> if (plan.expectedUsed) tr("Budgets mit «Rechne mit», pro Monat") else tr("Summe deiner Budgets pro Monat")
+                        else -> tr("Budgets festlegen oder Reserve eintragen")
                     },
                     "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false),
                     { editVariable = true },
                 )
                 RowDivider()
                 AssumptionRow(
-                    "Bitcoin-Sparplan",
-                    if (plan.btcMonthly != null) "Dauerauftrag am Lohntag" + (plan.btcMonthlyFrom?.let { "\nAb " + ch.privat.budget.util.Dates.long(it) } ?: "")
-                    else if (plan.btcPerMonth > 0) "Wöchentlich " + ch.privat.budget.ui.money(plan.btcWeekly ?: 0) +
-                        (if (plan.btcWeeklyOwn) "" else "\nWie dein letzter Kauf")
-                    else "Kein Sparplan",
-                    if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) + " / Mt." else "–",
+                    tr("Bitcoin-Sparplan"),
+                    if (plan.btcMonthly != null) tr("Dauerauftrag am Lohntag{0}", plan.btcMonthlyFrom?.let { tr("\nAb {0}", ch.privat.budget.util.Dates.long(it)) } ?: "")
+                    else if (plan.btcPerMonth > 0) tr("Wöchentlich {0}{1}", ch.privat.budget.ui.money(plan.btcWeekly ?: 0), if (plan.btcWeeklyOwn) "" else tr("\nWie dein letzter Kauf"))
+                    else tr("Kein Sparplan"),
+                    if (plan.btcPerMonth > 0) tr("{0} / Mt.", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false)) else "–",
                     { editBtc = true },
                 )
                 RowDivider()
@@ -230,16 +228,16 @@ fun PlanScreen(
                     ch.privat.budget.util.SavingsTarget.check(it, plan.incomePerMonth, plan.savedPerMonth)
                 }
                 AssumptionRow(
-                    "Sparziel pro Monat",
+                    tr("Sparziel pro Monat"),
                     when {
-                        target == null -> "Kein Ziel"
-                        !plan.ready || planCheck == null -> if (target.percent) "Sparquote, gemessen an deinen Einnahmen" else "fester Betrag pro Monat"
-                        planCheck.reached -> "Dein Plan erreicht das Ziel"
-                        else -> "Deinem Plan fehlen " + ch.privat.budget.ui.moneyWhole(planCheck.missing) + " pro Monat"
+                        target == null -> tr("Kein Ziel")
+                        !plan.ready || planCheck == null -> if (target.percent) tr("Sparquote, gemessen an deinen Einnahmen") else tr("fester Betrag pro Monat")
+                        planCheck.reached -> tr("Dein Plan erreicht das Ziel")
+                        else -> tr("Deinem Plan fehlen {0} pro Monat", ch.privat.budget.ui.moneyWhole(planCheck.missing))
                     },
                     when {
                         target == null -> "–"
-                        target.percent -> "${target.value} %"
+                        target.percent -> ch.privat.budget.util.percent(target.value)
                         else -> ch.privat.budget.ui.money(target.value, withCurrency = false)
                     },
                     { editTarget = true },
@@ -247,8 +245,7 @@ fun PlanScreen(
             }
 
             HowItWorks(
-                "Der Plan steuert «Frei bis zum Lohn», «Fällig», die Jahresübersicht und die Sparprojektion. " +
-                    "Ausgaben in Kategorien mit Fixkost zählen nicht noch einmal als übrige Ausgaben.",
+                tr("Der Plan steuert «Frei bis zum Lohn», «Fällig», die Jahresübersicht und die Sparprojektion. Ausgaben in Kategorien mit Fixkost zählen nicht noch einmal als übrige Ausgaben."),
                 Modifier.padding(top = 12.dp),
             )
             Spacer(Modifier.height(32.dp))
@@ -277,36 +274,36 @@ internal fun SavingsTargetDialog(
         else ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Sparziel pro Monat") },
+        title = { Text(tr("Sparziel pro Monat")) },
         text = {
             Column {
                 Text(
-                    "Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Bitcoin-Käufe zählen als gespart.",
+                    tr("Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Bitcoin-Käufe zählen als gespart."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                FormSegments(listOf(true to "In Prozent", false to "In CHF"), percent) { if (it != percent) { percent = it; text = "" } }
+                FormSegments(listOf(true to tr("In Prozent"), false to tr("In CHF")), percent) { if (it != percent) { percent = it; text = "" } }
                 Spacer(Modifier.height(8.dp))
                 FormField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(if (percent) "Sparquote in %" else "Betrag pro Monat in CHF") },
+                    label = { Text(if (percent) tr("Sparquote in %") else tr("Betrag pro Monat in CHF")) },
                     singleLine = true,
                     isError = text.isNotBlank() && value == null,
-                    supportingText = { if (text.isNotBlank() && value == null) Text(if (percent) "Zahl von 1 bis 100" else "Ungültiger Betrag") },
+                    supportingText = { if (text.isNotBlank() && value == null) Text(if (percent) tr("Zahl von 1 bis 100") else tr("Ungültiger Betrag")) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = if (percent) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Decimal,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Kein Ziel") }
+                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text(tr("Kein Ziel")) }
             }
         },
         confirmButton = {
-            FormConfirm(enabled = value != null, onClick = { onSave(ch.privat.budget.util.SavingsTarget.Target(percent, value!!)); onDismiss() }) { Text("Speichern") }
+            FormConfirm(enabled = value != null, onClick = { onSave(ch.privat.budget.util.SavingsTarget.Target(percent, value!!)); onDismiss() }) { Text(tr("Speichern")) }
         },
         dismissButton = {
-            FormDismiss(onClick = onDismiss) { Text("Abbrechen") }
+            FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) }
         },
     )
 }

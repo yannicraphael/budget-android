@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -34,22 +35,22 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
     val parsed = Money.parse(text)
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Startsaldo Lohnkonto") },
+        title = { Text(tr("Startsaldo Lohnkonto")) },
         text = {
             Column {
                 Text(
-                    "Kontostand vor der ersten Buchung in SpendSense.",
+                    tr("Kontostand vor der ersten Buchung in SpendSense."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FormField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Betrag in CHF") },
+                    label = { Text(tr("Betrag in CHF")) },
                     singleLine = true,
                     isError = text.isNotBlank() && parsed == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { if (text.isNotBlank() && parsed == null) Text("Ungültiger Betrag") },
+                    supportingText = { if (text.isNotBlank() && parsed == null) Text(tr("Ungültiger Betrag")) },
                 )
             }
         },
@@ -57,9 +58,9 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
             FormConfirm(
                 enabled = text.isBlank() || parsed != null,
                 onClick = { onSave(parsed ?: 0L); onDismiss() },
-            ) { Text("Speichern") }
+            ) { Text(tr("Speichern")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -78,29 +79,28 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
     val diff = parsed?.let { it - bank }
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Kontostand abgleichen") },
+        title = { Text(tr("Kontostand abgleichen")) },
         text = {
             Column {
                 Text(
-                    (if (btcAppRest > 0) "SpendSense zeigt " + Money.format(balance) + ". Davon liegen " + Money.format(btcAppRest) +
-                        " schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also " + Money.format(bank) + " sein. "
-                    else "SpendSense zeigt " + Money.format(balance) + ". ") +
-                        "Stand laut Bank-App heute.",
+                    (if (btcAppRest > 0) tr("SpendSense zeigt {0}. Davon liegen {1} schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also {2} sein. ", Money.format(balance), Money.format(btcAppRest), Money.format(bank))
+                    else tr("SpendSense zeigt {0}. ", Money.format(balance))) +
+                        tr("Stand laut Bank-App heute."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FormField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Kontostand heute in CHF") },
+                    label = { Text(tr("Kontostand heute in CHF")) },
                     singleLine = true,
                     isError = text.isNotBlank() && parsed == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     supportingText = {
                         when {
-                            text.isNotBlank() && parsed == null -> Text("Ungültiger Betrag")
-                            diff != null && diff != 0L -> Text("Unterschied: " + (if (diff > 0) "+" else "-") + Money.format(kotlin.math.abs(diff)))
-                            diff == 0L -> Text("Stimmt schon überein")
+                            text.isNotBlank() && parsed == null -> Text(tr("Ungültiger Betrag"))
+                            diff != null && diff != 0L -> Text(tr("Unterschied: {0}{1}", if (diff > 0) "+" else "-", Money.format(kotlin.math.abs(diff))))
+                            diff == 0L -> Text(tr("Stimmt schon überein"))
                         }
                     },
                 )
@@ -111,9 +111,9 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
             FormConfirm(
                 enabled = parsed != null && diff != 0L,
                 onClick = { if (book) onBook(diff ?: 0) else onSaveOpening(opening + (diff ?: 0)); onDismiss() },
-            ) { Text("Übernehmen") }
+            ) { Text(tr("Übernehmen")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -121,7 +121,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
 @Composable
 internal fun DifferenceChoice(diff: Long, book: Boolean, onChange: (Boolean) -> Unit) {
     Column {
-        listOf(true to if (diff < 0) "Als Ausgabe buchen" else "Als Einnahme buchen", false to "Startsaldo anpassen").forEach { (v, label) ->
+        listOf(true to if (diff < 0) tr("Als Ausgabe buchen") else tr("Als Einnahme buchen"), false to tr("Startsaldo anpassen")).forEach { (v, label) ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(book == v, role = Role.RadioButton) { onChange(v) },
                 verticalAlignment = Alignment.CenterVertically,

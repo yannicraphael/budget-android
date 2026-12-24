@@ -25,13 +25,14 @@ private fun TextStyle.inter(weight: FontWeight = FontWeight.Normal, size: Int? =
         letterSpacing = spacing.sp,
         // Gleich breite Ziffern: Beträge stehen in Listen und Tabellen bündig untereinander
         fontFeatureSettings = "tnum",
-        // Saubere deutsche Worttrennung statt abgeschnittener oder umbrechender Wörter mitten im Wort
-        localeList = androidx.compose.ui.text.intl.LocaleList("de-CH"),
+        // Saubere Worttrennung in der Sprache der App statt abgeschnittener oder umbrechender Wörter mitten im Wort
+        localeList = androidx.compose.ui.text.intl.LocaleList(ch.privat.budget.util.Lang.locale.toLanguageTag()),
         hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
         lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
     )
 
-val AppTypography = Typography(
+/** Neu gebaut, wenn die Sprache wechselt (Worttrennung) */
+fun appTypography() = Typography(
     displayLarge = base.displayLarge.inter(FontWeight.Medium, spacing = -1.0),
     displayMedium = base.displayMedium.inter(FontWeight.Medium, size = 38, spacing = -1.0),
     displaySmall = base.displaySmall.inter(FontWeight.Medium, size = 32, spacing = -0.8),

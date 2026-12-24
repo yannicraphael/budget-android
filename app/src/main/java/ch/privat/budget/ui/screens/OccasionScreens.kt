@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -70,24 +71,24 @@ internal fun OccasionSheet(
     val canSave = Occasions.clean(name).isNotEmpty() && budgetOk
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (current == null) "Neuer Anlass" else "Anlass") },
+        title = { Text(if (current == null) tr("Neuer Anlass") else tr("Anlass")) },
         text = {
             Column {
                 FormField(
                     value = name, onValueChange = { name = it.replace("\n", "").replace("\t", "") },
-                    label = { Text("Name, z. B. Sardinien") },
-                    supportingText = { Text("Gehört zu jeder Buchung mit diesem Wort in der Bezeichnung") },
+                    label = { Text(tr("Name, z. B. Sardinien")) },
+                    supportingText = { Text(tr("Gehört zu jeder Buchung mit diesem Wort in der Bezeichnung")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 Spacer(Modifier.height(4.dp))
-                Text("Zeitraum", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Zeitraum"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { pick = true }) {
                     Text(Occasions.range(Occasions.Occasion(0, "", from, to), today), maxLines = 1, softWrap = false)
                 }
-                AmountField(budgetText, { budgetText = it }, "Budget in CHF (freiwillig)")
+                AmountField(budgetText, { budgetText = it }, tr("Budget in CHF (freiwillig)"))
                 if (current != null && onDelete != null) {
-                    TextButton(onClick = { onDelete(current); onDismiss() }) { Text("Anlass löschen", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { onDelete(current); onDismiss() }) { Text(tr("Anlass löschen"), color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
@@ -95,9 +96,9 @@ internal fun OccasionSheet(
             FormConfirm(enabled = canSave, onClick = {
                 onSave(Occasions.Occasion(current?.id ?: 0, Occasions.clean(name), from, to, budget))
                 onDismiss()
-            }) { Text("Speichern") }
+            }) { Text(tr("Speichern")) }
         },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
     if (pick) {
         val zone = ZoneOffset.UTC
@@ -118,7 +119,7 @@ internal fun OccasionSheet(
                     pick = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pick = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pick = false }) { Text(tr("Abbrechen")) } },
         ) {
             DateRangePicker(state = state, modifier = Modifier.weight(1f), showModeToggle = false)
         }
@@ -140,12 +141,12 @@ fun OccasionScreen(
     var edit by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         AppTopBar(
-            title = { Text(occasion?.name ?: "Anlass", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(occasion?.name ?: tr("Anlass"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             onBack = onBack,
-            actions = { if (occasion != null) TextButton(onClick = { edit = true }) { Text("Bearbeiten") } },
+            actions = { if (occasion != null) TextButton(onClick = { edit = true }) { Text(tr("Bearbeiten")) } },
         )
         if (occasion == null) {
-            EmptyState("Anlass gelöscht", "")
+            EmptyState(tr("Anlass gelöscht"), "")
             return
         }
         val items = ch.privat.budget.ui.occasionItems(state.entries)
@@ -158,11 +159,11 @@ fun OccasionScreen(
                 Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
                     Text(Occasions.range(occasion), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text("Ausgegeben " + money(spent), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Ausgegeben {0}", money(spent)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     occasion.budget?.let { b ->
                         val left = b - spent
                         Text(
-                            if (left >= 0) "Noch " + money(left) + " von " + money(b) else money(-left) + " über dem Budget von " + money(b),
+                            if (left >= 0) tr("Noch {0} von {1}", money(left), money(b)) else tr("{0} über dem Budget von {1}", money(-left), money(b)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                         )
@@ -170,7 +171,7 @@ fun OccasionScreen(
                 }
             }
             if (shown.isEmpty()) {
-                item { EmptyState("Keine Buchungen", "Bezeichnung mit «" + occasion.name + "» im Zeitraum") }
+                item { EmptyState(tr("Keine Buchungen"), tr("Bezeichnung mit «{0}» im Zeitraum", occasion.name)) }
             } else item {
                 AppCard {
                     shown.forEachIndexed { i, e ->
@@ -194,7 +195,7 @@ fun OccasionScreen(
 @Composable
 internal fun NewOccasionRow(onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Neuer Anlass", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(tr("Neuer Anlass"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
     }
 }

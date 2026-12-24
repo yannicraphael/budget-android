@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,13 +44,13 @@ internal fun CurrencySheet(selected: String, title: String, onPick: (String) -> 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(code, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(60.dp))
-                        Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(tr(name), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         RadioButton(selected = code == selected, onClick = null)
                     }
                 }
             }
         },
-        confirmButton = { FormDismiss(onClick = onDismiss) { Text("Schliessen") } },
+        confirmButton = { FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
     )
 }
 
@@ -60,14 +61,14 @@ internal fun ChfAmountSheet(original: String, chf: Long?, custom: Boolean, onSav
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("$original in CHF") },
+        title = { Text(tr("{0} in CHF", original)) },
         text = {
             Column {
-                AmountField(text, { text = it }, "Betrag laut Karte in CHF")
-                if (custom) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Tageskurs verwenden") }
+                AmountField(text, { text = it }, tr("Betrag laut Karte in CHF"))
+                if (custom) TextButton(onClick = { onSave(null); onDismiss() }) { Text(tr("Tageskurs verwenden")) }
             }
         },
-        confirmButton = { FormConfirm(enabled = parsed != null, onClick = { onSave(parsed); onDismiss() }) { Text("Übernehmen") } },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } },
+        confirmButton = { FormConfirm(enabled = parsed != null, onClick = { onSave(parsed); onDismiss() }) { Text(tr("Übernehmen")) } },
+        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }

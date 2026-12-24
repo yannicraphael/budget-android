@@ -11,7 +11,7 @@ object Fx {
     const val HOME = "CHF"
 
     /** Kürzel und Name in der Reihenfolge der Auswahl */
-    val currencies = listOf("CHF" to "Schweizer Franken", "EUR" to "Euro", "MXN" to "Mexikanischer Peso", "USD" to "US-Dollar")
+    val currencies = listOf("CHF" to trKey("Schweizer Franken"), "EUR" to trKey("Euro"), "MXN" to trKey("Mexikanischer Peso"), "USD" to trKey("US-Dollar"))
 
     fun known(code: String?): String = currencies.firstOrNull { it.first == code }?.first ?: HOME
 

@@ -1,5 +1,6 @@
 package ch.privat.budget.data
 
+import ch.privat.budget.util.tr
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -85,26 +86,26 @@ class PriceService(context: Context) {
     /** Schlüssel bei Bitpanda prüfen und nur speichern, wenn er nur lesen darf, was die App braucht */
     suspend fun checkKey(input: String): KeyCheck = withContext(Dispatchers.IO) {
         val key = input.trim()
-        if (key.isEmpty() || key.any { it <= ' ' || it > '~' }) return@withContext KeyCheck.Failed("Ungültiger Schlüssel")
+        if (key.isEmpty() || key.any { it <= ' ' || it > '~' }) return@withContext KeyCheck.Failed(tr("Ungültiger Schlüssel"))
         try {
             val info = bitpanda.keyInfo(key)
-            if (info.tooMuch.isNotEmpty()) return@withContext KeyCheck.Failed("Der Schlüssel darf zu viel. Erstelle einen nur mit «trading» und «balance».")
-            if (!info.canReadPrices) return@withContext KeyCheck.Failed("Dem Schlüssel fehlt die Berechtigung «trading».")
+            if (info.tooMuch.isNotEmpty()) return@withContext KeyCheck.Failed(tr("Der Schlüssel darf zu viel. Erstelle einen nur mit «trading» und «balance»."))
+            if (!info.canReadPrices) return@withContext KeyCheck.Failed(tr("Dem Schlüssel fehlt die Berechtigung «trading»."))
             val asset = bitpanda.bitcoinId(key)
             val direct = if (info.canReadBalance) bitpanda.portfolioRate(key, asset)?.first else null
             val chf = direct ?: BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
-                ?: return@withContext KeyCheck.Failed("Der Euro-Kurs ist gerade nicht erreichbar. Versuche es später nochmals.")
+                ?: return@withContext KeyCheck.Failed(tr("Der Euro-Kurs ist gerade nicht erreichbar. Versuche es später nochmals."))
             val (iv, data) = BackupKeyStore.wrap(key.toByteArray(), BackupKeyStore.BITPANDA)
             prefs.edit().putString("bpIv", iv).putString("bpKey", data).putString("bpAsset", asset)
                 .putLong("bpExpires", info.expires?.toEpochDay() ?: 0).putBoolean("bpRejected", false)
                 .putBoolean("bpBalance", info.canReadBalance).apply()
             KeyCheck.Ok((chf * 100).roundToLong(), fromBitpanda()?.let { (it.first * 100).roundToLong() }, direct != null)
         } catch (e: BitpandaApi.HttpError) {
-            KeyCheck.Failed(if (e.code == 401 || e.code == 403) "Bitpanda lehnt den Schlüssel ab" else "Bitpanda antwortet nicht richtig (Fehler ${e.code})")
+            KeyCheck.Failed(if (e.code == 401 || e.code == 403) tr("Bitpanda lehnt den Schlüssel ab") else tr("Bitpanda antwortet nicht richtig (Fehler {0})", e.code))
         } catch (e: java.io.IOException) {
-            KeyCheck.Failed("Keine Verbindung zu Bitpanda")
+            KeyCheck.Failed(tr("Keine Verbindung zu Bitpanda"))
         } catch (e: Exception) {
-            KeyCheck.Failed("Unerwartete Antwort von Bitpanda")
+            KeyCheck.Failed(tr("Unerwartete Antwort von Bitpanda"))
         }
     }
 

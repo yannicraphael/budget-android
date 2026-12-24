@@ -20,6 +20,13 @@ class MainActivity : FragmentActivity() {
     /** Ziel aus einer App-Verknüpfung (lange Drücken aufs Symbol): "add", "btc" oder "search" */
     private val shortcutRoute = androidx.compose.runtime.mutableStateOf<String?>(null)
 
+    /** Datumsauswahl und andere Bausteine von Android folgen der Sprache der App, nicht jener des Handys */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        ch.privat.budget.util.Lang.load(newBase)
+        applyOverrideConfiguration(Configuration().apply { setLocale(ch.privat.budget.util.Lang.locale) })
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra("route")?.let { shortcutRoute.value = it }
@@ -45,8 +52,10 @@ class MainActivity : FragmentActivity() {
                 "system" -> isSystemInDarkTheme()
                 else -> false
             }
-            BudgetTheme(dark = dark) {
-                BudgetApp(shortcutRoute = shortcutRoute.value, onShortcutHandled = { shortcutRoute.value = null })
+            ch.privat.budget.ui.theme.ThemeFade(dark) { shown ->
+                BudgetTheme(dark = shown) {
+                    BudgetApp(shortcutRoute = shortcutRoute.value, onShortcutHandled = { shortcutRoute.value = null })
+                }
             }
         }
     }

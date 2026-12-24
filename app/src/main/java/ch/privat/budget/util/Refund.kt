@@ -7,5 +7,5 @@ package ch.privat.budget.util
  */
 object Refund {
     fun isRefundCategory(name: String): Boolean =
-        name.contains("rückerstatt", ignoreCase = true) || name.trimStart().startsWith("anteil", ignoreCase = true)
+        listOf("rückerstatt", "refund", "reembols").any { name.contains(it, ignoreCase = true) } || name.trimStart().startsWith("anteil", ignoreCase = true)
 }

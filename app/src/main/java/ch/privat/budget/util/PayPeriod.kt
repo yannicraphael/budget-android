@@ -2,8 +2,6 @@ package ch.privat.budget.util
 
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Sparen von Lohn zu Lohn (Yannics Wunsch): Der «November» läuft vom November-Lohn bis zum Tag vor dem Dezember-Lohn.
@@ -43,7 +41,7 @@ class PayPeriods(salaryDates: List<LocalDate>, private val salaryDay: Int?) {
     fun label(m: YearMonth): String = start(m).format(fmt) + " – " + end(m).format(fmt)
 
     companion object {
-        private val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale("de", "CH"))
+        private val fmt get() = Lang.date("d. MMM")
         val CALENDAR = PayPeriods(emptyList(), null)
     }
 }

@@ -1,5 +1,6 @@
 package ch.privat.budget.data
 
+import ch.privat.budget.util.tr
 import androidx.room.withTransaction
 import org.json.JSONArray
 import org.json.JSONObject
@@ -83,9 +84,9 @@ object Backup {
 
     /** Liest die Sicherung und ersetzt ALLE aktuellen Daten. Bei Fehlern bleibt alles unverändert. */
     suspend fun import(db: AppDatabase, text: String): Summary {
-        val root = try { JSONObject(text) } catch (e: Exception) { throw InvalidBackup("Die Datei ist keine SpendSense-Sicherung.") }
-        if (root.optString("app") != "SpendSense") throw InvalidBackup("Die Datei ist keine SpendSense-Sicherung.")
-        if (root.optInt("format", 0) > FORMAT) throw InvalidBackup("Diese Sicherung stammt aus einer neueren App-Version. Bitte zuerst SpendSense aktualisieren.")
+        val root = try { JSONObject(text) } catch (e: Exception) { throw InvalidBackup(tr("Die Datei ist keine SpendSense-Sicherung.")) }
+        if (root.optString("app") != "SpendSense") throw InvalidBackup(tr("Die Datei ist keine SpendSense-Sicherung."))
+        if (root.optInt("format", 0) > FORMAT) throw InvalidBackup(tr("Diese Sicherung stammt aus einer neueren App-Version. Bitte zuerst SpendSense aktualisieren."))
 
         // Zuerst alles lesen und prüfen, erst dann die Datenbank anfassen
         val accounts = root.getJSONArray("accounts").objects().map {
@@ -95,7 +96,7 @@ object Backup {
                 archived = it.optBoolean("archived", false),
             )
         }
-        if (accounts.isEmpty()) throw InvalidBackup("Die Sicherung enthält kein Konto.")
+        if (accounts.isEmpty()) throw InvalidBackup(tr("Die Sicherung enthält kein Konto."))
         val categories = root.optJSONArray("categories").objects().map {
             Category(
                 id = it.getLong("id"), name = it.getString("name"), kind = it.getString("kind"),
@@ -191,7 +192,7 @@ object Backup {
         }
         if (bookings.any { it.accountId !in accountIds } || btc.any { it.accountId !in accountIds } ||
             transfers.any { it.fromAccountId !in accountIds || it.toAccountId !in accountIds }) {
-            throw InvalidBackup("Die Sicherung ist beschädigt (Buchung ohne Konto).")
+            throw InvalidBackup(tr("Die Sicherung ist beschädigt (Buchung ohne Konto)."))
         }
 
         db.withTransaction {

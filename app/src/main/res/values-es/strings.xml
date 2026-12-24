@@ -1,0 +1,9 @@
+<resources>
+    <!-- Lange Drücken auf das App-Symbol: Android zeigt diese Texte in der Sprache des Handys -->
+    <string name="shortcut_add_short">Gasto</string>
+    <string name="shortcut_add_long">Registrar gasto</string>
+    <string name="shortcut_btc_short">Bitcoin</string>
+    <string name="shortcut_btc_long">Registrar compra de Bitcoin</string>
+    <string name="shortcut_search_short">Buscar</string>
+    <string name="shortcut_search_long">Buscar movimientos</string>
+</resources>

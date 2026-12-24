@@ -1,5 +1,6 @@
 package ch.privat.budget.ui
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.Category
 import ch.privat.budget.data.FixedCost
@@ -38,7 +39,7 @@ object DueList {
             val done = settings[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
             val open = Recurring.openSalaryMonths(now, salaryDay, done)
             open.firstOrNull()?.let { m ->
-                val title = if (m == YearMonth.from(now)) "Lohn" else "Lohn " + m.format(monthTitleFmt)
+                val title = if (m == YearMonth.from(now)) tr("Lohn") else tr("Lohn {0}", m.format(monthTitleFmt))
                 // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
                 items += DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
             }
@@ -50,7 +51,7 @@ object DueList {
             val inWindow = java.time.temporal.ChronoUnit.MONTHS.between(dec, YearMonth.from(now)) <= 2
             if (settings[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
                 val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
-                items += DueItem(DueKind.SALARY13, "13. Monatslohn", 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)
+                items += DueItem(DueKind.SALARY13, tr("13. Monatslohn"), 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)
             }
         }
         fixed.forEach { f ->
@@ -71,7 +72,7 @@ object DueList {
             val done = settings[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
             val open = Recurring.openWeekdays(now, DayOfWeek.of(weekday), done)
             open.firstOrNull()?.let { d ->
-                items += DueItem(DueKind.BTC, "Bitcoin-Kauf", lastBtcAmount ?: 0, d, EntryType.BTC, null, more = open.size - 1)
+                items += DueItem(DueKind.BTC, tr("Bitcoin-Kauf"), lastBtcAmount ?: 0, d, EntryType.BTC, null, more = open.size - 1)
             }
         }
         // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
@@ -92,7 +93,7 @@ object DueList {
                 if (settings[SettingKeys.GOAL_DONE_PREFIX + g.id] == period.toString()) return@forEach
                 val per = ch.privat.budget.ui.screens.goalPerMonth(g, period) ?: 0
                 goalItems += DueItem(
-                    DueKind.GOAL, "Für «" + g.name + "» zurücklegen", per, salaryDate, DUE_GOAL_TYPE, null,
+                    DueKind.GOAL, tr("Für «{0}» zurücklegen", g.name), per, salaryDate, DUE_GOAL_TYPE, null,
                     goalId = g.id, goalPeriod = period,
                 )
             }

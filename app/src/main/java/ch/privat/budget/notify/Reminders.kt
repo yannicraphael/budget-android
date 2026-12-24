@@ -1,5 +1,6 @@
 package ch.privat.budget.notify
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.DueItem
 import ch.privat.budget.ui.DueKind
 import java.time.LocalDate
@@ -41,22 +42,22 @@ object Reminders {
 
     fun title(r: Reminder): String {
         val parts = mutableListOf<String>()
-        if (ReminderKind.SALARY in r.kinds) parts += "Lohn"
-        if (ReminderKind.BTC in r.kinds) parts += "Bitcoin-Kauf"
-        r.kinds[ReminderKind.FIXED]?.let { parts += if (it == 1) "1 Zahlung" else "$it Zahlungen" }
+        if (ReminderKind.SALARY in r.kinds) parts += tr("Lohn")
+        if (ReminderKind.BTC in r.kinds) parts += tr("Bitcoin-Kauf")
+        r.kinds[ReminderKind.FIXED]?.let { parts += if (it == 1) tr("1 Zahlung") else tr("{0} Zahlungen", it) }
         return when {
-            parts.isEmpty() && ReminderKind.REVIEW in r.kinds -> "Monatsrückblick"
-            parts.size == 1 && ReminderKind.SALARY in r.kinds -> "Lohn eingegangen?"
-            parts.size == 1 && ReminderKind.BTC in r.kinds -> "Bitcoin-Kauf"
-            else -> parts.joinToString(", ").replaceLast(", ", " und ") + " fällig"
+            parts.isEmpty() && ReminderKind.REVIEW in r.kinds -> tr("Monatsrückblick")
+            parts.size == 1 && ReminderKind.SALARY in r.kinds -> tr("Lohn eingegangen?")
+            parts.size == 1 && ReminderKind.BTC in r.kinds -> tr("Bitcoin-Kauf")
+            else -> tr("{0} fällig", parts.joinToString(", ").replaceLast(", ", tr(" und ")))
         }
     }
 
     fun text(r: Reminder): String = when {
-        r.kinds.keys == setOf(ReminderKind.REVIEW) -> "Der Monatsrückblick ist bereit."
-        r.kinds.keys == setOf(ReminderKind.SALARY) -> "Lohn erfassen"
-        r.kinds.keys == setOf(ReminderKind.BTC) -> "Heute ist dein Kauftag."
-        else -> "Zum Erfassen antippen."
+        r.kinds.keys == setOf(ReminderKind.REVIEW) -> tr("Der Monatsrückblick ist bereit.")
+        r.kinds.keys == setOf(ReminderKind.SALARY) -> tr("Lohn erfassen")
+        r.kinds.keys == setOf(ReminderKind.BTC) -> tr("Heute ist dein Kauftag.")
+        else -> tr("Zum Erfassen antippen.")
     }
 
     private fun String.replaceLast(old: String, new: String): String {
