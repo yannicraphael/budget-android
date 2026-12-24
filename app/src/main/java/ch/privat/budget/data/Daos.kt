@@ -94,7 +94,7 @@ interface BookingDao {
     @Query(
         """
         SELECT b.id, b.accountId, b.categoryId, b.kind, b.amount, b.date, b.note, c.name AS categoryName,
-            b.sharePct, b.shareAmount, b.refundCategoryId, COALESCE(c.isRefund, 0) AS categoryRefund, b.goalId, b.goalAmount
+            b.sharePct, b.shareAmount, b.refundCategoryId, COALESCE(c.isRefund, 0) AS categoryRefund, b.goalId, b.goalAmount, b.currency, b.foreignAmount
         FROM bookings b LEFT JOIN categories c ON c.id = b.categoryId
         ORDER BY b.date DESC, b.id DESC
         """

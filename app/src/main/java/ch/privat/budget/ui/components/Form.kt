@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -281,13 +282,28 @@ fun HeaderAmountField(
     focusRequester: FocusRequester,
     hint: String? = null,
     onDone: () -> Unit = {},
+    /** Fremdwährung wählbar: statt der Beschriftung steht klein das Kürzel, Antippen öffnet die Auswahl */
+    currency: String = "CHF",
+    onCurrency: (() -> Unit)? = null,
+    /** Umrechnung unter dem Betrag: «= CHF 15.10», darunter z. B. «Kurs vom 22. Dez.» und «Anpassen» */
+    converted: String? = null,
+    convertedNote: String? = null,
+    onAdjust: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = Brand.colors
     val result = if (AmountExpr.isExpression(text)) AmountExpr.eval(text) else null
     val style = MaterialTheme.typography.displayMedium.copy(color = colors.onHeader, fontWeight = FontWeight.SemiBold)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)
+        if (onCurrency == null) Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)
+        else Row(
+            Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClickLabel = "Währung wählen", role = Role.Button, onClick = onCurrency)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(currency, style = MaterialTheme.typography.labelLarge, color = colors.onHeaderMuted)
+            Icon(AppIcons.Chevron, contentDescription = null, tint = colors.onHeaderMuted, modifier = Modifier.padding(start = 6.dp).size(12.dp).rotate(90f))
+        }
         BasicTextField(
             value = text, onValueChange = onTextChange, singleLine = true,
             textStyle = style.copy(textAlign = TextAlign.Center),
@@ -306,7 +322,7 @@ fun HeaderAmountField(
         )
         Row(Modifier.fillMaxWidth().animateContentSize().heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                error ?: result?.let { "= " + Money.format(it) } ?: hint.orEmpty(),
+                error ?: result?.let { "= " + currency + " " + Money.format(it, withCurrency = false) } ?: hint.orEmpty(),
                 style = if (result != null && error == null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
                 color = if (error != null) colors.onHeaderNegative else colors.onHeaderMuted,
                 textAlign = if (focused) TextAlign.Start else TextAlign.Center, modifier = Modifier.weight(1f),
@@ -317,6 +333,14 @@ fun HeaderAmountField(
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.onHeader),
                 ) { Text(show, style = MaterialTheme.typography.titleLarge) }
             }
+        }
+        if (converted != null) Text(converted, style = MaterialTheme.typography.titleMedium, color = colors.onHeader, maxLines = 1, softWrap = false)
+        if (onAdjust != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (convertedNote != null) Text(convertedNote, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)
+            TextButton(
+                onClick = onAdjust, colors = ButtonDefaults.textButtonColors(contentColor = colors.onHeader),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+            ) { Text("Anpassen", style = MaterialTheme.typography.labelLarge, softWrap = false) }
         }
     }
 }

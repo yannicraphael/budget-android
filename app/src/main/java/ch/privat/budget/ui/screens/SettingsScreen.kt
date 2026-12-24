@@ -70,6 +70,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     var editBtcOpening by remember { mutableStateOf(false) }
     val bitpandaKey by vm.bitpandaKey.collectAsStateWithLifecycle()
     var editKey by remember { mutableStateOf(false) }
+    var pickCurrency by remember { mutableStateOf(false) }
+    val startCurrency by vm.startCurrency.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportTo(uri)
@@ -297,7 +299,10 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 }
             }
 
-            // Startwerte (Yannics Wunsch): nicht mehr auf der Übersicht, selten gebraucht
+            // Bewusst weit unten: Fremdwährungen sind die Ausnahme (Yannic 24.12.2026)
+            SectionLabel("Fremdwährung")
+            AppCard { StartRow("Startwährung beim Erfassen", startCurrency) { pickCurrency = true } }
+
             SectionLabel("Über die App")
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -329,6 +334,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         onDismiss = { editBtcOpening = false },
         onSave = vm::saveBtcOpening,
     )
+    if (pickCurrency) CurrencySheet(startCurrency, "Startwährung beim Erfassen", onPick = vm::setStartCurrency) { pickCurrency = false }
     if (editKey) BitpandaKeyDialog(bitpandaKey.set, onCheck = vm::checkBitpandaKey, onRemove = vm::removeBitpandaKey, onDismiss = { editKey = false })
     if (confirmImport) {
         AlertDialog(

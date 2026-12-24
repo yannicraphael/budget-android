@@ -87,6 +87,9 @@ data class Booking(
     /** Aus einem Sparziel bezahlt (DB-Version 18): Ziel und Teil des Betrags, der von dort kommt. Zählt nicht als Ausgabe des Monats, er war schon gespart. */
     val goalId: Long? = null,
     val goalAmount: Long? = null,
+    /** Fremdwährung (DB-Version 20): Kürzel und Originalbetrag in Hundertsteln, null = CHF. [amount] ist immer der Betrag in CHF. */
+    val currency: String? = null,
+    val foreignAmount: Long? = null,
 ) {
     /** Betrag mit Vorzeichen: Einnahmen positiv, Ausgaben negativ */
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
@@ -109,6 +112,8 @@ data class BookingWithCategory(
     val categoryRefund: Boolean = false,
     val goalId: Long? = null,
     val goalAmount: Long? = null,
+    val currency: String? = null,
+    val foreignAmount: Long? = null,
 ) {
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
 }

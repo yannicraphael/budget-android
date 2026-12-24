@@ -132,6 +132,14 @@ fun EditBookingScreen(
         if (shared) shareText = chf?.let { Money.format(it, withCurrency = false) } ?: "$pct"
     }
     // Kommt das Formular von einer fälligen Buchung? Dann wird diese erst beim Speichern als erledigt markiert.
+    // Fremdwährung (Yannic 24.12.2026): der Betrag wird in [currency] eingetippt, gebucht wird in CHF.
+    // [ownRate] = von Hand angepasster CHF-Betrag als Kurs, damit er sich mit dem Betrag mitbewegt
+    val startCurrency by vm.startCurrency.collectAsStateWithLifecycle()
+    val fxDays by vm.fxDays.collectAsStateWithLifecycle()
+    var currency by rememberSaveable { mutableStateOf(if (isNew) startCurrency else ch.privat.budget.util.Fx.HOME) }
+    var ownRate by rememberSaveable { mutableStateOf<Double?>(null) }
+    var pickCurrency by remember { mutableStateOf(false) }
+    var adjust by remember { mutableStateOf(false) }
     var fromDue by remember { mutableStateOf(if (isNew) vm.prefill else null) }
 
     LaunchedEffect(bookingId, btcId, transferId) {
@@ -152,6 +160,12 @@ fun EditBookingScreen(
                 presetCategory = b.categoryId
                 note = b.note
                 hadNote = b.note.isNotBlank()
+                val foreign = b.foreignAmount
+                if (foreign != null && foreign > 0 && b.currency != null) {
+                    currency = b.currency
+                    amountText = Money.format(foreign, withCurrency = false)
+                    ownRate = b.amount.toDouble() / foreign
+                }
                 loadShare(b.sharePct, b.shareAmount)
                 refundCategoryId = b.refundCategoryId
                 payGoal = b.goalId
@@ -185,6 +199,7 @@ fun EditBookingScreen(
             vm.prefillRefund = null
             kind = BookingKind.INCOME
             receiving = true
+            currency = ch.privat.budget.util.Fx.HOME
             refundFor = ids.toLongArray()
             val paidFor = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }
             val sum = paidFor.sumOf { it.openRefund }
@@ -197,6 +212,7 @@ fun EditBookingScreen(
             // Aus einem Dauerauftrag ("Ändern"): Werte vorbelegen
             vm.prefill?.let { p ->
                 kind = p.type
+                currency = ch.privat.budget.util.Fx.HOME
                 if (p.amount > 0) amountText = Money.format(p.amount, withCurrency = false)
                 dateEpoch = p.date.toEpochDay()
                 categoryId = p.categoryId
@@ -215,7 +231,7 @@ fun EditBookingScreen(
 
     // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
     var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal")
+    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal", "$currency $ownRate")
     LaunchedEffect(loaded) {
         // Ein Bild später: dann hat das Laden oben die Felder gefüllt
         if (loaded && base == null) { androidx.compose.runtime.withFrameNanos { }; base = values() }
@@ -236,7 +252,13 @@ fun EditBookingScreen(
     )
 
     // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
-    val amount = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
+    val typed = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
+    val foreign = currency != ch.privat.budget.util.Fx.HOME && (kind == BookingKind.EXPENSE || kind == BookingKind.INCOME)
+    LaunchedEffect(foreign) { if (foreign) vm.refreshFx() }
+    val dayRate = remember(fxDays, currency, dateEpoch) { ch.privat.budget.util.Fx.rate(fxDays, currency, LocalDate.ofEpochDay(dateEpoch)) }
+    val rate = ownRate ?: dayRate?.chf
+    // Ab hier immer in CHF
+    val amount = if (!foreign) typed else if (typed != null && rate != null) ch.privat.budget.util.Fx.toChf(typed, rate) else null
     val shareRappen = if (shareChf) Money.parse(shareText) else null
     val sharePct = if (shareChf) null else shareText.trim().toIntOrNull()
     val sharing = shared && kind == BookingKind.EXPENSE
@@ -324,6 +346,7 @@ fun EditBookingScreen(
                     refundFor = if (kind == BookingKind.INCOME) refundFor.toSet() else emptySet(),
                     absorbRest = absorbRest && restOpen > 0,
                     goalId = paying?.first, goalAmount = fromGoal,
+                    currency = if (foreign) currency else null, foreignAmount = if (foreign) typed else null,
                 )
                 fromDue?.let {
                     if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
@@ -331,7 +354,7 @@ fun EditBookingScreen(
                 }
                 if (next) {
                     fromDue = null
-                    amountText = ""; note = ""; categoryId = null
+                    amountText = ""; note = ""; categoryId = null; ownRate = null
                     shared = false; shareChf = false; shareText = "50"; payGoal = null
                     // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
                     refundFor = longArrayOf(); absorbRest = false; refundCategoryId = null; receiving = false; presetCategory = null
@@ -346,7 +369,7 @@ fun EditBookingScreen(
         onClose = { if (dirty && !saving) confirmDiscard = true else onClose() },
         actions = {
             // Favorit merken: erst wenn Betrag und Bezeichnung stehen, sonst wäre er unbrauchbar
-            if (plain && amount != null && note.isNotBlank()) androidx.compose.material3.IconButton(
+            if (plain && !foreign && amount != null && note.isNotBlank()) androidx.compose.material3.IconButton(
                 onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) },
             ) { Icon(ch.privat.budget.ui.CategoryIcons.of("star")!!.vector, contentDescription = "Als Favorit merken", tint = ch.privat.budget.ui.theme.Brand.colors.onHeader) }
         },
@@ -369,8 +392,8 @@ fun EditBookingScreen(
             HeaderAmountField(
                 text = amountText,
                 onTextChange = { amountText = it },
-                label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in CHF",
-                error = if (triedSave && amount == null) "Betrag fehlt" else null,
+                label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in $currency",
+                error = if (!triedSave || amount != null) null else if (typed != null) "CHF-Betrag fehlt" else "Betrag fehlt",
                 hint = when {
                     isTransfer -> if (toSavings) "Vom Lohnkonto aufs Sparkonto" else "Vom Sparkonto aufs Lohnkonto"
                     isBtc && sale -> "Was aufs Lohnkonto kommt"
@@ -380,6 +403,12 @@ fun EditBookingScreen(
                 focusRequester = amountFocus,
                 // Nach dem Betrag gleich weiter zur Bezeichnung
                 onDone = { if (plain && note.isBlank()) noteFocus.requestFocus() else focusManager.clearFocus() },
+                currency = if (foreign) currency else ch.privat.budget.util.Fx.HOME,
+                onCurrency = if (plain) ({ focusManager.clearFocus(); pickCurrency = true }) else null,
+                converted = if (foreign && amount != null) "= " + Money.format(amount) else null,
+                convertedNote = if (!foreign || typed == null) null else if (ownRate != null && (dayRate == null || ch.privat.budget.util.Fx.toChf(typed, dayRate.chf) != amount)) "Fester Betrag"
+                    else dayRate?.let { "Kurs vom " + Dates.dayMonth(it.date) } ?: "Noch kein Kurs geladen",
+                onAdjust = if (foreign && typed != null) ({ adjust = true }) else null,
             )
         },
         footer = {
@@ -400,6 +429,7 @@ fun EditBookingScreen(
                             .combinedClickable(
                                 onClick = {
                                     kind = f.kind
+                                    currency = ch.privat.budget.util.Fx.HOME
                                     amountText = Money.format(f.amount, withCurrency = false)
                                     categoryId = f.categoryId
                                     note = name
@@ -599,6 +629,12 @@ fun EditBookingScreen(
             ) { Text(if (isTransfer) "Übertrag löschen" else if (isBtc && sale) "Verkauf löschen" else if (isBtc) "Kauf löschen" else "Buchung löschen") }
         }
     }
+
+    if (pickCurrency) CurrencySheet(currency, "Währung", onPick = { if (it != currency) { currency = it; ownRate = null } }) { pickCurrency = false }
+    if (adjust && typed != null) ChfAmountSheet(
+        ch.privat.budget.util.Fx.format(typed, currency), amount, custom = ownRate != null && dayRate != null,
+        onSave = { ownRate = it?.let { chf -> chf.toDouble() / typed } },
+    ) { adjust = false }
 
     if (showDate) {
         val pickerState = rememberDatePickerState(

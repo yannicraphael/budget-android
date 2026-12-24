@@ -75,6 +75,9 @@ internal enum class PeriodPreset(val label: String) {
 /** Beträge, unter denen eine Buchung gefunden wird: bezahlt und, wenn geteilt, der eigene Anteil */
 internal val Entry.amounts: List<Long> get() = if (own != null) listOf(amount, -ownSigned) else listOf(amount)
 
+/** Für die Suche nach einem Betrag zusätzlich der Originalbetrag in Fremdwährung */
+internal val Entry.searchAmounts: List<Long> get() = amounts + listOfNotNull(foreignAmount)
+
 /**
  * Filter der Buchungssuche (Audit 18.12.2026, Variante B): Art, Zeitraum von–bis, mehrere Kategorien, Betrag von–bis.
  * Der Suchtext liegt daneben (`matchesQuery`).

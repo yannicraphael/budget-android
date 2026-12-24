@@ -83,17 +83,21 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 income -> Positive
                 else -> MaterialTheme.colorScheme.onSurface
             },
+            original = e.foreignAmount?.let { e.currency + " " + amountText(hide, it, withCurrency = false) },
         )
     }
 }
 
-/** Betrag rechts in einer Zeile: gross der eigene Anteil, darunter klein «von <Gesamtbetrag>» ([total] = null: nicht geteilt) */
+/**
+ * Betrag rechts in einer Zeile: gross der eigene Anteil, darunter klein «von <Gesamtbetrag>» ([total] = null: nicht geteilt),
+ * bei Fremdwährung dazu der Originalbetrag ([original]) */
 @Composable
-internal fun OwnAmount(amount: String, total: String?, color: Color) {
+internal fun OwnAmount(amount: String, total: String?, color: Color, original: String? = null) {
     Column(horizontalAlignment = Alignment.End) {
         Text(amount, style = MaterialTheme.typography.bodyLarge, color = color, softWrap = false)
         if (total != null) Text(
             "von $total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false,
         )
+        if (original != null) Text(original, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
     }
 }

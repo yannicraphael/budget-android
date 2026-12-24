@@ -74,7 +74,7 @@ internal fun matchesQuery(e: Entry, query: String): Boolean {
     // Betrag: "45" findet 45.00, "45.5" findet 45.50; Apostroph und Komma werden ignoriert
     val digits = q.replace("'", "").replace(",", ".")
     // Bei geteilten Zahlungen findet der eigene Anteil sie genauso wie der bezahlte Betrag
-    return digits.any { it.isDigit() } && e.amounts.any { Money.format(it, withCurrency = false).replace("'", "").startsWith(digits) }
+    return digits.any { it.isDigit() } && e.searchAmounts.any { Money.format(it, withCurrency = false).replace("'", "").startsWith(digits) }
 }
 
 /** Letzte Seite unter Buchungen: der laufende Monat, mit Vorerfasstem in späteren Monaten eine Seite mehr */

@@ -7,6 +7,7 @@ import ch.privat.budget.data.PriceService
 class BudgetApplication : Application() {
     val database: AppDatabase by lazy { AppDatabase.create(this) }
     val prices: PriceService by lazy { PriceService(this) }
+    val fx: ch.privat.budget.data.FxService by lazy { ch.privat.budget.data.FxService(this) }
 
     override fun onCreate() {
         super.onCreate()
