@@ -1,5 +1,6 @@
 package ch.privat.budget.notify
 
+import ch.privat.budget.util.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -84,8 +85,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!nm.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= 26) {
             ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Lohntag, Bitcoin-Kauf, fällige Zahlungen und Monatsrückblick"
+                NotificationChannel(CHANNEL, tr("Erinnerungen"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Lohntag, Bitcoin-Kauf, fällige Zahlungen und Monatsrückblick")
                 },
             )
         }
@@ -98,7 +99,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val public = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("SpendSense")
-            .setContentText("Erinnerung")
+            .setContentText(tr("Erinnerung"))
             .build()
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)

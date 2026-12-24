@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,7 +83,7 @@ fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long?) -> Unit) {
                 CategoryIconBox(c.icon, selected = false)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                     }
                     // Prozente neben dem Balken, damit lange Namen Platz haben
@@ -90,7 +92,7 @@ fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long?) -> Unit) {
                     Box(Modifier.weight(1f).height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
                         Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                     }
-                    Text(if (pct == 0) "< 1 %" else "$pct %", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 44.dp))
+                    Text(if (pct == 0) "< " + ch.privat.budget.util.percent(1) else ch.privat.budget.util.percent(pct), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 44.dp))
                     }
                 }
                 Icon(
@@ -126,18 +128,17 @@ fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth
         Text(Dates.month(sel.month), style = MaterialTheme.typography.titleMedium)
         // Antippen zeigt die Buchungen des gewählten Monats
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Legend(incomeColor, "Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false) + " ›") { onOpen(sel.month, BookingsPart.INCOME) }
-            Legend(expenseColor, "Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false) + " ›") { onOpen(sel.month, BookingsPart.EXPENSE) }
+            Legend(incomeColor, tr("Einnahmen {0} ›", ch.privat.budget.ui.money(sel.income, withCurrency = false))) { onOpen(sel.month, BookingsPart.INCOME) }
+            Legend(expenseColor, tr("Ausgaben {0} ›", ch.privat.budget.ui.money(sel.expenses, withCurrency = false))) { onOpen(sel.month, BookingsPart.EXPENSE) }
         }
         Text(
-            (if (sel.month == current) "Bisher gespart " else "Gespart ") + ch.privat.budget.ui.money(sel.saved),
+            (if (sel.month == current) tr("Bisher gespart ") else tr("Gespart ")) + ch.privat.budget.ui.money(sel.saved),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (sel.saved >= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
         )
         Spacer(Modifier.height(12.dp))
-        val barsText = "Einnahmen und Ausgaben der letzten Monate. " + Dates.month(sel.month) + ": Einnahmen " + ch.privat.budget.ui.money(sel.income, withCurrency = false) +
-            ", Ausgaben " + ch.privat.budget.ui.money(sel.expenses, withCurrency = false)
+        val barsText = tr("Einnahmen und Ausgaben der letzten Monate. {0}: Einnahmen {1}, Ausgaben {2}", Dates.month(sel.month), ch.privat.budget.ui.money(sel.income, withCurrency = false), ch.privat.budget.ui.money(sel.expenses, withCurrency = false))
         val step = niceStep(maxV / 3)
         val top = Math.floorDiv(maxV + step - 1, step) * step
         val steps = (0..(top / step).toInt()).map { it * step }
@@ -187,9 +188,8 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
         if (points.size < 2) {
             Text(
-                if (points.isEmpty()) "Kurve ab dem ersten Bitcoin-Kurs"
-                else "Gesamtvermögen " + Dates.month(points[0].first) + ": " + ch.privat.budget.ui.money(points[0].second) +
-                    ". Kurve ab nächstem Monat.",
+                if (points.isEmpty()) tr("Kurve ab dem ersten Bitcoin-Kurs")
+                else tr("Gesamtvermögen {0}: {1}. Kurve ab nächstem Monat.", Dates.month(points[0].first), ch.privat.budget.ui.money(points[0].second)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
             )
@@ -199,20 +199,20 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
         val i0 = selected.coerceIn(0, points.lastIndex)
         val (month, value) = points[i0]
         val diff = value - points.first().second
-        Text(if (i0 == points.lastIndex) Dates.month(month) else "Ende " + Dates.month(month), style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(if (i0 == points.lastIndex) Dates.month(month) else tr("Ende {0}", Dates.month(month)), style = MaterialTheme.typography.bodySmall, color = muted)
         Text(ch.privat.budget.ui.money(value), style = MaterialTheme.typography.titleLarge)
         if (i0 > 0) Text(
-            (if (diff >= 0) "+" else "") + ch.privat.budget.ui.money(diff) + " seit " + Dates.month(points.first().first),
+            tr("{0}{1} seit {2}", if (diff >= 0) "+" else "", ch.privat.budget.ui.money(diff), Dates.month(points.first().first)),
             style = MaterialTheme.typography.bodySmall,
             color = if (diff >= 0) ch.privat.budget.ui.theme.Positive else MaterialTheme.colorScheme.error,
-        ) else Text("Beginn der Kurve", style = MaterialTheme.typography.bodySmall, color = muted)
+        ) else Text(tr("Beginn der Kurve"), style = MaterialTheme.typography.bodySmall, color = muted)
         Spacer(Modifier.height(12.dp))
         val lo = points.minOf { it.second }
         val hi = points.maxOf { it.second }
         val step = niceStep(((hi - lo) / 3).coerceAtLeast(1))
         val minV = Math.floorDiv(lo, step) * step
         val maxV = maxOf(Math.floorDiv(hi + step - 1, step) * step, minV + step)
-        val lineText = "Verlauf des Gesamtvermögens. " + Dates.month(month) + ": " + ch.privat.budget.ui.money(value)
+        val lineText = tr("Verlauf des Gesamtvermögens. {0}: {1}", Dates.month(month), ch.privat.budget.ui.money(value))
         val steps = generateSequence(minV) { it + step }.takeWhile { it <= maxV }.toList()
         val axis = steps.map { measurer.measure(Money.formatWhole(it, withCurrency = false), labelStyle) }
         val density = LocalDensity.current

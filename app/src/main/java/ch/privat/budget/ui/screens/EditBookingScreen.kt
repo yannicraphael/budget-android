@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.label
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -203,7 +206,7 @@ fun EditBookingScreen(
             refundFor = ids.toLongArray()
             val paidFor = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }
             val sum = paidFor.sumOf { it.openRefund }
-            note = ("Rückzahlung " + (paidFor.singleOrNull()?.let { it.note.trim().ifEmpty { it.title } } ?: "")).trim()
+            note = (tr("Rückzahlung {0}", paidFor.singleOrNull()?.let { it.note.trim().ifEmpty { own(it.title) } } ?: "")).trim()
             if (sum > 0) amountText = Money.format(sum, withCurrency = false)
             val refundCats = categories.filter { it.kind == BookingKind.INCOME && it.isRefund }.map { it.id }
             categoryId = state.entries.firstOrNull { it.type == EntryType.INCOME && it.categoryId in refundCats }?.categoryId ?: refundCats.firstOrNull()
@@ -246,9 +249,9 @@ fun EditBookingScreen(
     androidx.activity.compose.BackHandler(enabled = dirty && !saving) { confirmDiscard = true }
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false },
-        title = { Text("Eingaben verwerfen?") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; onClose() }) { Text("Verwerfen") } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Weiter bearbeiten") } },
+        title = { Text(tr("Eingaben verwerfen?")) },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; onClose() }) { Text(tr("Verwerfen")) } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter bearbeiten")) } },
     )
 
     // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
@@ -268,7 +271,7 @@ fun EditBookingScreen(
     val payable = goals.filter { it.saved > 0 || it.id == oldGoal }.map { Triple(it.id, it.name, it.saved + if (it.id == oldGoal) oldGoalAmount else 0) }.let { l ->
         val old = oldGoal
         if (old == null || l.any { it.first == old }) l
-        else l + Triple(old, goalHistory.closed.firstOrNull { it.id == old }?.name ?: "Sparziel", oldGoalAmount)
+        else l + Triple(old, goalHistory.closed.firstOrNull { it.id == old }?.name ?: tr("Sparziel"), oldGoalAmount)
     }
     val paying = payable.firstOrNull { it.first == payGoal }?.takeIf { kind == BookingKind.EXPENSE }
     // Nur der eigene Anteil kommt aus dem Ziel, höchstens was dort liegt
@@ -311,12 +314,12 @@ fun EditBookingScreen(
 
     val noteFocus = remember { FocusRequester() }
     val title = when {
-        isTransfer && transferId == null -> "Neuer Übertrag"
-        isTransfer -> "Übertrag bearbeiten"
-        isNew -> "Neue Buchung"
-        isBtc && sale -> "Bitcoin-Verkauf bearbeiten"
-        isBtc -> "Bitcoin-Kauf bearbeiten"
-        else -> "Buchung bearbeiten"
+        isTransfer && transferId == null -> tr("Neuer Übertrag")
+        isTransfer -> tr("Übertrag bearbeiten")
+        isNew -> tr("Neue Buchung")
+        isBtc && sale -> tr("Bitcoin-Verkauf bearbeiten")
+        isBtc -> tr("Bitcoin-Kauf bearbeiten")
+        else -> tr("Buchung bearbeiten")
     }
     // «Speichern und nächste» (Yannic 23.12.2026): mehrere Belege nacheinander, Art und Datum bleiben
     val save: (Boolean) -> Unit = save@{ next ->
@@ -371,14 +374,14 @@ fun EditBookingScreen(
             // Favorit merken: erst wenn Betrag und Bezeichnung stehen, sonst wäre er unbrauchbar
             if (plain && !foreign && amount != null && note.isNotBlank()) androidx.compose.material3.IconButton(
                 onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) },
-            ) { Icon(ch.privat.budget.ui.CategoryIcons.of("star")!!.vector, contentDescription = "Als Favorit merken", tint = ch.privat.budget.ui.theme.Brand.colors.onHeader) }
+            ) { Icon(ch.privat.budget.ui.CategoryIcons.of("star")!!.vector, contentDescription = tr("Als Favorit merken"), tint = ch.privat.budget.ui.theme.Brand.colors.onHeader) }
         },
         header = {
             // Bei bestehenden Einträgen kann nicht zwischen Buchung und Bitcoin gewechselt werden
             val options = when {
                 isTransfer || btcId != null -> emptyList()
-                isNew -> listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme", EntryType.BTC to "Bitcoin")
-                else -> listOf(BookingKind.EXPENSE to "Ausgabe", BookingKind.INCOME to "Einnahme")
+                isNew -> listOf(BookingKind.EXPENSE to tr("Ausgabe"), BookingKind.INCOME to tr("Einnahme"), EntryType.BTC to "Bitcoin")
+                else -> listOf(BookingKind.EXPENSE to tr("Ausgabe"), BookingKind.INCOME to tr("Einnahme"))
             }
             if (options.isNotEmpty()) FormSegments(options, kind, onHeader = true) { k ->
                 if (kind != k) {
@@ -388,16 +391,16 @@ fun EditBookingScreen(
                 }
             }
             // Übertrag: Richtung (Yannic 19.12.2026, Sparkonto)
-            if (isTransfer) FormSegments(listOf(true to "Aufs Sparkonto", false to "Vom Sparkonto"), toSavings, onHeader = true) { toSavings = it }
+            if (isTransfer) FormSegments(listOf(true to tr("Aufs Sparkonto"), false to tr("Vom Sparkonto")), toSavings, onHeader = true) { toSavings = it }
             HeaderAmountField(
                 text = amountText,
                 onTextChange = { amountText = it },
-                label = if (isBtc && sale) "Erhalten in CHF, nach Gebühren" else if (isBtc) "Bezahlt in CHF, inkl. Gebühren" else "Betrag in $currency",
-                error = if (!triedSave || amount != null) null else if (typed != null) "CHF-Betrag fehlt" else "Betrag fehlt",
+                label = if (isBtc && sale) tr("Erhalten in CHF, nach Gebühren") else if (isBtc) tr("Bezahlt in CHF, inkl. Gebühren") else tr("Betrag in {0}", currency),
+                error = if (!triedSave || amount != null) null else if (typed != null) tr("CHF-Betrag fehlt") else tr("Betrag fehlt"),
                 hint = when {
-                    isTransfer -> if (toSavings) "Vom Lohnkonto aufs Sparkonto" else "Vom Sparkonto aufs Lohnkonto"
-                    isBtc && sale -> "Was aufs Lohnkonto kommt"
-                    isBtc -> "Was vom Lohnkonto abgeht"
+                    isTransfer -> if (toSavings) tr("Vom Lohnkonto aufs Sparkonto") else tr("Vom Sparkonto aufs Lohnkonto")
+                    isBtc && sale -> tr("Was aufs Lohnkonto kommt")
+                    isBtc -> tr("Was vom Lohnkonto abgeht")
                     else -> null
                 },
                 focusRequester = amountFocus,
@@ -406,14 +409,14 @@ fun EditBookingScreen(
                 currency = if (foreign) currency else ch.privat.budget.util.Fx.HOME,
                 onCurrency = if (plain) ({ focusManager.clearFocus(); pickCurrency = true }) else null,
                 converted = if (foreign && amount != null) "= " + Money.format(amount) else null,
-                convertedNote = if (!foreign || typed == null) null else if (ownRate != null && (dayRate == null || ch.privat.budget.util.Fx.toChf(typed, dayRate.chf) != amount)) "Fester Betrag"
-                    else dayRate?.let { "Kurs vom " + Dates.dayMonth(it.date) } ?: "Noch kein Kurs geladen",
+                convertedNote = if (!foreign || typed == null) null else if (ownRate != null && (dayRate == null || ch.privat.budget.util.Fx.toChf(typed, dayRate.chf) != amount)) tr("Fester Betrag")
+                    else dayRate?.let { tr("Kurs vom {0}", Dates.dayMonth(it.date)) } ?: tr("Noch kein Kurs geladen"),
                 onAdjust = if (foreign && typed != null) ({ adjust = true }) else null,
             )
         },
         footer = {
-            if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text("Und nächste", maxLines = 1, softWrap = false) }
-            FormConfirm(onClick = { save(false) }, modifier = Modifier.weight(1f)) { Text("Speichern", maxLines = 1, softWrap = false) }
+            if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text(tr("Und nächste"), maxLines = 1, softWrap = false) }
+            FormConfirm(onClick = { save(false) }, modifier = Modifier.weight(1f)) { Text(tr("Speichern"), maxLines = 1, softWrap = false) }
         },
     ) {
         // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt. Nur solange noch kein Betrag steht
@@ -421,7 +424,7 @@ fun EditBookingScreen(
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(favorites.size) { i ->
                     val f = favorites[i]
-                    val name = f.note.ifBlank { categories.firstOrNull { it.id == f.categoryId }?.name ?: if (f.kind == BookingKind.INCOME) "Einnahme" else "Ausgabe" }
+                    val name = f.note.ifBlank { categories.firstOrNull { it.id == f.categoryId }?.label ?: if (f.kind == BookingKind.INCOME) tr("Einnahme") else tr("Ausgabe") }
                     androidx.compose.foundation.layout.Box(
                         Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surface)
@@ -446,7 +449,7 @@ fun EditBookingScreen(
         // Bitcoin: Kauf oder Verkauf (F12), Menge
         if (isBtc) {
             FormCard {
-                FormSegments(listOf(false to "Kauf", true to "Verkauf"), sale) { v ->
+                FormSegments(listOf(false to tr("Kauf"), true to tr("Verkauf")), sale) { v ->
                     if (sale != v) {
                         sale = v
                         // Vorschlag des letzten Kaufbetrags passt nicht zu einem Verkauf
@@ -457,16 +460,16 @@ fun EditBookingScreen(
             FormField(
                 value = satsText,
                 onValueChange = { satsText = it },
-                label = { Text(if (sale) "Verkaufte Menge in BTC" else "Erhaltene Menge in BTC") },
+                label = { Text(if (sale) tr("Verkaufte Menge in BTC") else tr("Erhaltene Menge in BTC")) },
                 singleLine = true,
                 isError = (triedSave && sats == null) || tooMuch,
                 supportingText = {
                     Text(
                         when {
-                            triedSave && sats == null -> "Menge fehlt"
-                            tooMuch -> "Du hast nur " + Btc.format(available) + ". Stimmt die Menge?"
-                            sale -> "Wie in deiner App angezeigt. Du hast " + Btc.format(available) + "."
-                            else -> "Wie in der Kauf-App, nach Gebühren"
+                            triedSave && sats == null -> tr("Menge fehlt")
+                            tooMuch -> tr("Du hast nur {0}. Stimmt die Menge?", Btc.format(available))
+                            sale -> tr("Wie in deiner App angezeigt. Du hast {0}.", Btc.format(available))
+                            else -> tr("Wie in der Kauf-App, nach Gebühren")
                         }
                     )
                 },
@@ -474,7 +477,7 @@ fun EditBookingScreen(
             )
             if (livePrice != null && amount != null) {
                 TextButton(onClick = { satsText = Btc.format(Btc.satsFor(amount, livePrice.rappenPerBtc), withUnit = false) }) {
-                    Text("Mit aktuellem Kurs schätzen (" + Money.format(livePrice.rappenPerBtc) + ")")
+                    Text(tr("Mit aktuellem Kurs schätzen ({0})", Money.format(livePrice.rappenPerBtc)))
                 }
             }
         }
@@ -485,10 +488,10 @@ fun EditBookingScreen(
             FormField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text(if (plain) "Bezeichnung" else "Bezeichnung (freiwillig)") },
+                label = { Text(if (plain) tr("Bezeichnung") else tr("Bezeichnung (freiwillig)")) },
                 singleLine = true,
                 isError = triedSave && !noteOk,
-                supportingText = if (triedSave && !noteOk) { { Text("Bezeichnung fehlt") } } else null,
+                supportingText = if (triedSave && !noteOk) { { Text(tr("Bezeichnung fehlt")) } } else null,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.focusRequester(noteFocus),
@@ -508,7 +511,7 @@ fun EditBookingScreen(
                 .filter { !note.contains(it.name, ignoreCase = true) }
             if (suggestions.isNotEmpty() || active.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 suggestions.forEach { sg ->
-                    val catName = visibleCategories.firstOrNull { it.id == sg.categoryId }?.name
+                    val catName = visibleCategories.firstOrNull { it.id == sg.categoryId }?.label
                     androidx.compose.material3.SuggestionChip(
                         onClick = {
                             note = sg.note
@@ -520,19 +523,19 @@ fun EditBookingScreen(
                 active.forEach { o ->
                     androidx.compose.material3.SuggestionChip(
                         onClick = { note = (note.trim() + " " + o.name).trim() },
-                        label = { Text("Anlass: " + o.name, maxLines = 1, softWrap = false) },
+                        label = { Text(tr("Anlass: {0}", o.name), maxLines = 1, softWrap = false) },
                     )
                 }
             }
-            CategoryPicker(visibleCategories, categoryId, error = if (triedSave && !categoryOk) "Kategorie fehlt" else null) { categoryId = it }
+            CategoryPicker(visibleCategories, categoryId, error = if (triedSave && !categoryOk) tr("Kategorie fehlt") else null) { categoryId = it }
         }
 
         // Datum: meist heute, oft gestern, sonst Kalender
         val todayEpoch = LocalDate.now().toEpochDay()
         val otherDate = dateEpoch != todayEpoch && dateEpoch != todayEpoch - 1
-        FormCard("Datum") {
+        FormCard(tr("Datum")) {
             FormSegments(
-                listOf(0 to "Heute", 1 to "Gestern", 2 to if (otherDate) Dates.dayMonth(LocalDate.ofEpochDay(dateEpoch)) else "Anderes"),
+                listOf(0 to tr("Heute"), 1 to tr("Gestern"), 2 to if (otherDate) Dates.dayMonth(LocalDate.ofEpochDay(dateEpoch)) else tr("Anderes")),
                 if (otherDate) 2 else (todayEpoch - dateEpoch).toInt(),
             ) { if (it == 2) showDate = true else dateEpoch = todayEpoch - it }
         }
@@ -540,20 +543,20 @@ fun EditBookingScreen(
 
         if (kind == BookingKind.EXPENSE) FormCard {
             // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF
-            FormSwitch("Kosten teilen", shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it }
+            FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it }
             if (shared) {
                 ShareInput(
                     shareText, shareChf, error = !shareOk, onText = { shareText = it },
                     onChf = { chf -> shareText = if (chf) ownShare?.let { Money.format(it, withCurrency = false) } ?: "" else "50"; shareChf = chf },
                 )
                 if (amount != null && ownShare != null) Column {
-                    ShareLine("Mein Anteil", ownShare)
-                    ShareLine("Rückzahlung", amount - ownShare)
-                } else if (!shareOk) Text("Anteil muss kleiner als der Betrag sein", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    ShareLine(tr("Mein Anteil"), ownShare)
+                    ShareLine(tr("Rückzahlung"), amount - ownShare)
+                } else if (!shareOk) Text(tr("Anteil muss kleiner als der Betrag sein"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             if (payable.isNotEmpty()) {
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FormSwitch("Aus Sparziel bezahlen", paying != null, ch.privat.budget.ui.CategoryIcons.of("piggy")?.vector) { payGoal = if (it) payable.first().first else null }
+                FormSwitch(tr("Aus Sparziel bezahlen"), paying != null, ch.privat.budget.ui.CategoryIcons.of("piggy")?.vector) { payGoal = if (it) payable.first().first else null }
                 if (paying != null) {
                     if (payable.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         payable.forEach { (id, name, _) ->
@@ -561,11 +564,11 @@ fun EditBookingScreen(
                         }
                     }
                     Column {
-                        ShareLine("Verfügbar in «" + paying.second + "»", paying.third)
+                        ShareLine(tr("Verfügbar in «{0}»", paying.second), paying.third)
                         if (amount != null) {
-                            ShareLine("Aus dem Sparziel", fromGoal)
+                            ShareLine(tr("Aus dem Sparziel"), fromGoal)
                             val rest = (ownShare ?: amount) - fromGoal
-                            if (rest > 0) ShareLine("Zählt als Ausgabe", rest)
+                            if (rest > 0) ShareLine(tr("Zählt als Ausgabe"), rest)
                         }
                     }
                 }
@@ -575,7 +578,7 @@ fun EditBookingScreen(
         // Rückerstattung: offene Rückzahlungen abhaken oder eine Kategorie entlasten
         if (kind == BookingKind.INCOME && ((refunding && (openShared.isNotEmpty() || refundFor.isEmpty())) || refundFor.isNotEmpty())) FormCard {
             if (openShared.isNotEmpty()) {
-                Text("Rückzahlung für", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Rückzahlung für"), style = MaterialTheme.typography.titleSmall)
                 Column {
                     openShared.forEach { (e, open) ->
                         RefundRow(e, open, e.id in refundFor) { on ->
@@ -587,8 +590,8 @@ fun EditBookingScreen(
             }
             if (restOpen > 0) {
                 Column {
-                    Text("Es fehlen " + Money.format(restOpen), style = MaterialTheme.typography.titleSmall)
-                    listOf(false to "Bleibt offen", true to "Rest übernehme ich").forEach { (v, label) ->
+                    Text(tr("Es fehlen {0}", Money.format(restOpen)), style = MaterialTheme.typography.titleSmall)
+                    listOf(false to tr("Bleibt offen"), true to tr("Rest übernehme ich")).forEach { (v, label) ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(absorbRest == v, role = androidx.compose.ui.semantics.Role.RadioButton) { feedback.tick(); absorbRest = v },
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -607,16 +610,16 @@ fun EditBookingScreen(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { pickTarget = !pickTarget },
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                    Text("Entlastet Kategorie", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Text(target?.name ?: "Keine", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    Text(tr("Entlastet Kategorie"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(target?.label ?: tr("Keine"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
-                if (pickTarget) CategoryPicker(categories.filter { it.kind == BookingKind.EXPENSE }, refundCategoryId, title = "Kategorie") { refundCategoryId = it; pickTarget = false }
+                if (pickTarget) CategoryPicker(categories.filter { it.kind == BookingKind.EXPENSE }, refundCategoryId, title = tr("Kategorie")) { refundCategoryId = it; pickTarget = false }
             }
         }
 
         if (!isNew) FormCard {
             if (plain && bookingId != null) {
-                TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }, contentPadding = flushPadding) { Text("Duplizieren (heute)") }
+                TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }, contentPadding = flushPadding) { Text(tr("Duplizieren (heute)")) }
             }
             // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
             TextButton(
@@ -626,11 +629,11 @@ fun EditBookingScreen(
                     onClose()
                 },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = flushPadding,
-            ) { Text(if (isTransfer) "Übertrag löschen" else if (isBtc && sale) "Verkauf löschen" else if (isBtc) "Kauf löschen" else "Buchung löschen") }
+            ) { Text(if (isTransfer) tr("Übertrag löschen") else if (isBtc && sale) tr("Verkauf löschen") else if (isBtc) tr("Kauf löschen") else tr("Buchung löschen")) }
         }
     }
 
-    if (pickCurrency) CurrencySheet(currency, "Währung", onPick = { if (it != currency) { currency = it; ownRate = null } }) { pickCurrency = false }
+    if (pickCurrency) CurrencySheet(currency, tr("Währung"), onPick = { if (it != currency) { currency = it; ownRate = null } }) { pickCurrency = false }
     if (adjust && typed != null) ChfAmountSheet(
         ch.privat.budget.util.Fx.format(typed, currency), amount, custom = ownRate != null && dayRate != null,
         onSave = { ownRate = it?.let { chf -> chf.toDouble() / typed } },
@@ -650,7 +653,7 @@ fun EditBookingScreen(
                     showDate = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { showDate = false }) { Text(tr("Abbrechen")) } },
         ) {
             DatePicker(state = pickerState)
         }
@@ -659,10 +662,10 @@ fun EditBookingScreen(
     removeFavorite?.let { f ->
         AlertDialog(
             onDismissRequest = { removeFavorite = null },
-            title = { Text("Favorit entfernen?") },
-            text = { Text("Deine Buchungen bleiben.") },
-            confirmButton = { TextButton(onClick = { vm.deleteFavorite(f.id); removeFavorite = null }) { Text("Entfernen") } },
-            dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text("Abbrechen") } },
+            title = { Text(tr("Favorit entfernen?")) },
+            text = { Text(tr("Deine Buchungen bleiben.")) },
+            confirmButton = { TextButton(onClick = { vm.deleteFavorite(f.id); removeFavorite = null }) { Text(tr("Entfernen")) } },
+            dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text(tr("Abbrechen")) } },
         )
     }
 }

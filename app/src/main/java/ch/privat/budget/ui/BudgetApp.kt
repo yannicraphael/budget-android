@@ -1,5 +1,7 @@
 package ch.privat.budget.ui
 
+import ch.privat.budget.util.tr
+import ch.privat.budget.util.trKey
 import android.app.Activity
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +33,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -51,10 +55,10 @@ import ch.privat.budget.ui.screens.ProjectionScreen
 import ch.privat.budget.ui.screens.missingDate
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    Overview("overview", "Übersicht", AppIcons.Overview),
-    Bookings("bookings", "Buchungen", AppIcons.Bookings),
-    Month("monat", "Monat", AppIcons.MonthTab),
-    Wealth("vermoegen", "Vermögen", AppIcons.Wealth),
+    Overview("overview", trKey("Übersicht"), AppIcons.Overview),
+    Bookings("bookings", trKey("Buchungen"), AppIcons.Bookings),
+    Month("monat", trKey("Monat"), AppIcons.MonthTab),
+    Wealth("vermoegen", trKey("Vermögen"), AppIcons.Wealth),
 }
 
 @Composable
@@ -89,7 +93,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         snackHost.currentSnackbarData?.dismiss()
         val r = snackHost.showSnackbar(
             message = s.text,
-            actionLabel = if (s.undo != null) "Rückgängig" else null,
+            actionLabel = if (s.undo != null) tr("Rückgängig") else null,
             duration = androidx.compose.material3.SnackbarDuration.Short,
         )
         if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) { feedback.confirm(); vm.undo(s) }
@@ -113,7 +117,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     var locked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(AppLock.isEnabled(context)) }
     var lockMessage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var stoppedAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
-    fun unlock() = AppLock.authenticate(activity, "SpendSense entsperren",
+    fun unlock() = AppLock.authenticate(activity, tr("SpendSense entsperren"),
         onSuccess = { locked = false; lockMessage = null },
         onFail = { lockMessage = it })
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stoppedAt = System.currentTimeMillis() }
@@ -260,7 +264,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 contentColor = MaterialTheme.colorScheme.onSecondary,
                 shape = androidx.compose.foundation.shape.CircleShape,
             ) {
-                Icon(AppIcons.Add, contentDescription = if (onWealth) "Bitcoin-Kauf erfassen" else "Buchung erfassen")
+                Icon(AppIcons.Add, contentDescription = if (onWealth) tr("Bitcoin-Kauf erfassen") else tr("Buchung erfassen"))
             } }
         },
         bottomBar = {
@@ -275,7 +279,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                             selected = selected,
                             onClick = { goTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label, fontSize = navFont, maxLines = 1, softWrap = false, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
+                            label = { Text(tr(tab.label), fontSize = navFont, maxLines = 1, softWrap = false, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -290,37 +294,39 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             }
         },
     ) { padding ->
-        // Sanfte Übergänge: Hauptbereiche blenden über, Unterseiten gleiten leicht von rechts herein
+        // Sanfte Übergänge: Hauptbereiche blenden über, Unterseiten gleiten leicht von rechts herein.
+        // Immer nur EINE Seite blendet, die andere bleibt darunter voll sichtbar: Blenden beide zugleich, scheint in der Mitte
+        // der helle Hintergrund durch, und der nachtblaue Kopf leuchtet kurz auf (Yannic 24.12.2026).
+        // Vorwärts liegt die neue Seite oben, beim Zurück die alte.
         val tabRoutes = Tab.entries.map { it.route }.toSet()
         fun isTab(r: String?) = r in tabRoutes
         val ease = androidx.compose.animation.core.FastOutSlowInEasing
+        val hold = fadeOut(tween(1, delayMillis = 300))
+        val still = androidx.compose.animation.EnterTransition.None
         NavHost(
             navController = navController,
             startDestination = Tab.Overview.route,
             modifier = Modifier.padding(padding),
             enterTransition = {
                 if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeIn(tween(220, easing = ease))
-                else fadeIn(tween(260, easing = ease)) + slideInHorizontally(tween(300, easing = ease)) { it / 10 }
+                else fadeIn(tween(220, easing = ease)) + slideInHorizontally(tween(300, easing = ease)) { it / 10 }
             },
-            exitTransition = {
-                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
-                else fadeOut(tween(200))
-            },
-            popEnterTransition = { fadeIn(tween(260, easing = ease)) },
+            exitTransition = { hold },
+            popEnterTransition = { still },
             popExitTransition = {
-                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
-                else fadeOut(tween(200, easing = ease)) + slideOutHorizontally(tween(260, easing = ease)) { it / 10 }
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(220, easing = ease))
+                else fadeOut(tween(220, easing = ease)) + slideOutHorizontally(tween(260, easing = ease)) { it / 10 }
             },
             // Zurück-Wischen (Android-Geste): ohne eigene Angabe verkleinert Navigation die Seite auf 70 % (Zoom).
-            // Stattdessen gleitet die Seite ruhig zur Seite des Wischens und blendet aus, die vorherige blendet ein.
-            predictivePopEnterTransition = { fadeIn(tween(260, easing = ease)) },
+            // Stattdessen gleitet die Seite ruhig zur Seite des Wischens und blendet aus, darunter liegt schon die vorherige.
+            predictivePopEnterTransition = { still },
             predictivePopExitTransition = { edge ->
-                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(160))
+                if (isTab(targetState.destination.route) && isTab(initialState.destination.route)) fadeOut(tween(220, easing = ease))
                 else fadeOut(tween(260, easing = ease)) +
                     slideOutHorizontally(tween(260, easing = ease)) { w -> if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -w / 4 else w / 4 }
             },
         ) {
-            composable(Tab.Overview.route) {
+            page(Tab.Overview.route) {
                 OverviewScreen(
                     state = state,
                     onOpen = { openEntry(it) },
@@ -363,10 +369,10 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year?y=$it") },
                 )
             }
-            composable(Tab.Bookings.route) { BookingsScreen(state, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
+            page(Tab.Bookings.route) { BookingsScreen(state, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
                 onOpenPartFrom = { m, part -> navController.navigate("month?m=$m&t=$part&later=1") },
                 onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
-            composable(Tab.Month.route) {
+            page(Tab.Month.route) {
                 androidx.compose.runtime.key(savingsVisit) { SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
                     state, plan, monthPrices,
@@ -394,7 +400,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     navController.navigate("categories")
                 } }
             }
-            composable(Tab.Wealth.route) {
+            page(Tab.Wealth.route) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.WEALTH,
                     state, plan, monthPrices,
@@ -418,7 +424,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 }
             }
             // Sparkonto (Yannic 19.12.2026): Stand, Überträge, Einzahlen/Abheben
-            composable("savings") {
+            page("savings") {
                 ch.privat.budget.ui.screens.SavingsAccountScreen(
                     state = state,
                     goals = goals,
@@ -432,13 +438,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 )
             }
             // Bitcoin: Bestand, Kurs, Gewinn und alle Käufe (Yannic 23.12.2026)
-            composable("bitcoin") {
+            page("bitcoin") {
                 ch.privat.budget.ui.screens.BitcoinScreen(
                     state, onAdd = { openNew(btc = true) }, onRefresh = { vm.refreshPrice(force = true) }, onOpen = { openEntry(it) },
                     onSaveOpening = vm::saveBtcOpening, onBack = { navController.popBackStack() },
                 )
             }
-            composable("goal/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+            page("goal/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 val id = entry.arguments?.getLong("id") ?: -1L
                 val open = goals.firstOrNull { it.id == id }
                 ch.privat.budget.ui.screens.GoalScreen(
@@ -456,10 +462,10 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenSavings = { navController.navigate("savings") },
                 )
             }
-            composable("repayments") {
+            page("repayments") {
                 ch.privat.budget.ui.screens.RepaymentsScreen(state, onReceive = { vm.prefillRefund = it; openNew() }, onOpen = { openEntry(it) }) { navController.popBackStack() }
             }
-            composable("projection") {
+            page("projection") {
                 ProjectionScreen(
                     state = state,
                     plan = plan,
@@ -470,7 +476,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onSetOneOff = vm::setOneOff,
                 )
             }
-            composable("plan") {
+            page("plan") {
                 ch.privat.budget.ui.screens.PlanScreen(
                     state = state,
                     plan = plan,
@@ -485,7 +491,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onBack = { navController.popBackStack() },
                 )
             }
-            composable("fixed/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+            page("fixed/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 val id = entry.arguments?.getLong("id") ?: -1L
                 ch.privat.budget.ui.screens.FixedDetailScreen(
                     state, plan,
@@ -499,7 +505,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 )
             }
             // Formular der Fixkost (Audit 2, E3): id -1 = neu, askDate öffnet gleich den Kalender (F13)
-            composable(
+            page(
                 "fixedEdit/{id}?askDate={askDate}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType },
@@ -519,7 +525,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     askDate = back.arguments?.getBoolean("askDate") ?: false,
                 )
             }
-            composable(
+            page(
                 "analysis?m={m}",
                 arguments = listOf(navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null }),
             ) { entry ->
@@ -530,7 +536,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPart = ::openPart,
                 ) { navController.popBackStack() }
             }
-            composable("year?y={y}&m={m}", arguments = listOf(
+            page("year?y={y}&m={m}", arguments = listOf(
                 navArgument("y") { type = NavType.IntType; defaultValue = 0 },
                 navArgument("m") { type = NavType.StringType; nullable = true; defaultValue = null },
             )) { entry ->
@@ -546,7 +552,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
                 ) { navController.popBackStack() }
             }
-            composable(
+            page(
                 "month?m={m}&cat={cat}&p={p}&t={t}&later={later}",
                 arguments = listOf(
                     navArgument("t") { type = NavType.StringType; nullable = true; defaultValue = null },
@@ -569,7 +575,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDuplicate = ::duplicateEntry,
                 )
             }
-            composable(
+            page(
                 "category/{id}?m={m}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType },
@@ -589,7 +595,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     editSheet = { c, dismiss -> ch.privat.budget.ui.screens.CategoryEditSheet(vm, budgetPlan, c, c.kind, dismiss) },
                 )
             }
-            composable(
+            page(
                 "occasion/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.LongType }),
             ) { entry ->
@@ -605,15 +611,15 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDuplicate = ::duplicateEntry,
                 )
             }
-            composable("categories") {
+            page("categories") {
                 CategoriesScreen(
                     state, vm, budgetPlan,
                     onOpenFixed = ::openFixed,
                     onOpenPlan = { navController.navigate("plan") },
                 ) { navController.popBackStack() }
             }
-            composable("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }, onOpenPlan = { navController.navigate("plan") }) { navController.popBackStack() } }
-            composable(
+            page("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }, onOpenPlan = { navController.navigate("plan") }) { navController.popBackStack() } }
+            page(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}&transfer={transfer}&newTransfer={newTransfer}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType; defaultValue = -1L },
@@ -649,13 +655,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         androidx.compose.material3.AlertDialog(
             onDismissRequest = vm::clearBackupResult,
             confirmButton = { androidx.compose.material3.TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
-            title = { Text(if (r is BudgetViewModel.BackupResult.Failed) "Hat nicht geklappt" else "Wiederhergestellt") },
+            title = { Text(if (r is BudgetViewModel.BackupResult.Failed) tr("Hat nicht geklappt") else tr("Wiederhergestellt")) },
             text = {
                 Text(
                     when (r) {
-                        is BudgetViewModel.BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
-                        is BudgetViewModel.BackupResult.Failed -> r.message + " Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen."
-                        is BudgetViewModel.BackupResult.Exported -> "Gesichert."
+                        is BudgetViewModel.BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
+                        is BudgetViewModel.BackupResult.Failed -> tr("{0} Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.", r.message)
+                        is BudgetViewModel.BackupResult.Exported -> tr("Gesichert.")
                         is BudgetViewModel.BackupResult.NeedsPassword -> ""
                     }
                 )
@@ -665,4 +671,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     if (locked) ch.privat.budget.ui.screens.LockScreen(lockMessage) { unlock() }
     }
     }
+}
+
+/** Seite mit deckendem Hintergrund: beim Überblenden darf die Seite darunter nicht durchscheinen */
+private fun androidx.navigation.NavGraphBuilder.page(
+    route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
+    content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route, arguments = arguments) { entry ->
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content(entry) }
 }

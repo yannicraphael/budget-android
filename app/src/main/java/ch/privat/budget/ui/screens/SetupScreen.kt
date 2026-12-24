@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,19 +80,19 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
     fun saveStep(): Boolean {
         when (step) {
             1 -> if (balance.isNotBlank()) {
-                val v = Money.parse(balance) ?: return false.also { error = "Ungültiger Betrag" }
+                val v = Money.parse(balance) ?: return false.also { error = tr("Ungültiger Betrag") }
                 vm.setOpeningBalance(v)
             }
             2 -> if (salary.isNotBlank() || salaryDay.isNotBlank()) {
-                val v = if (salary.isBlank()) 0L else Money.parse(salary) ?: return false.also { error = "Ungültiger Betrag" }
+                val v = if (salary.isBlank()) 0L else Money.parse(salary) ?: return false.also { error = tr("Ungültiger Betrag") }
                 val d = salaryDay.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
-                if (salaryDay.isNotBlank() && (d == null || d !in 1..31)) return false.also { error = "Tag von 1 bis 31" }
+                if (salaryDay.isNotBlank() && (d == null || d !in 1..31)) return false.also { error = tr("Tag von 1 bis 31") }
                 vm.setSalary(v, thirteenth, d)
             }
             3 -> {
                 if (btcAmount.isNotBlank()) {
-                    val sats = Btc.parse(btcAmount) ?: return false.also { error = "Bitte die Menge so eingeben: 0.05" }
-                    val chf = if (btcInvested.isBlank()) 0L else Money.parse(btcInvested) ?: return false.also { error = "Ungültiger Betrag" }
+                    val sats = Btc.parse(btcAmount) ?: return false.also { error = tr("Bitte die Menge so eingeben: 0.05") }
+                    val chf = if (btcInvested.isBlank()) 0L else Money.parse(btcInvested) ?: return false.also { error = tr("Ungültiger Betrag") }
                     vm.saveBtcOpening(sats, chf)
                 }
                 btcDay?.let { vm.setBtcReminder(it) }
@@ -121,59 +122,59 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         Box(Modifier.size(64.dp).background(ch.privat.budget.ui.theme.Navy, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
                             BrandMark(Modifier.fillMaxSize())
                         }
-                        Title("Willkommen bei SpendSense")
-                        Body("Ein paar Angaben, alle überspringbar. Die Daten bleiben auf diesem Handy.")
-                        Body("Schon eine Sicherung von einem anderen Handy? Hier wiederherstellen.")
+                        Title(tr("Willkommen bei SpendSense"))
+                        Body(tr("Ein paar Angaben, alle überspringbar. Die Daten bleiben auf diesem Handy."))
+                        Body(tr("Schon eine Sicherung von einem anderen Handy? Hier wiederherstellen."))
                     }
                     1 -> {
-                        Title("Dein Lohnkonto")
-                        Body("Stand heute laut E-Banking.")
-                        MoneyField(balance, "Aktueller Kontostand in CHF") { balance = it }
+                        Title(tr("Dein Lohnkonto"))
+                        Body(tr("Stand heute laut E-Banking."))
+                        MoneyField(balance, tr("Aktueller Kontostand in CHF")) { balance = it }
                     }
                     2 -> {
-                        Title("Dein Lohn")
-                        Body("Netto. Schwankt er, den ungefähren Durchschnitt.")
-                        MoneyField(salary, "Monatslohn netto in CHF") { salary = it }
+                        Title(tr("Dein Lohn"))
+                        Body(tr("Netto. Schwankt er, den ungefähren Durchschnitt."))
+                        MoneyField(salary, tr("Monatslohn netto in CHF")) { salary = it }
                         FormField(
                             value = salaryDay, onValueChange = { salaryDay = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Lohntag im Monat (freiwillig)") },
-                            supportingText = { Text("Am Wochenende: Freitag davor.") },
+                            label = { Text(tr("Lohntag im Monat (freiwillig)")) },
+                            supportingText = { Text(tr("Am Wochenende: Freitag davor.")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("13. Monatslohn im Dezember", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("13. Monatslohn im Dezember"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                         }
                     }
                     3 -> {
                         Title("Bitcoin")
-                        Body("Bestand heute. Wird nicht vom Lohnkonto abgezogen.")
+                        Body(tr("Bestand heute. Wird nicht vom Lohnkonto abgezogen."))
                         FormField(
                             value = btcAmount, onValueChange = { btcAmount = it },
-                            label = { Text("Bestand in BTC, z. B. 0.05") },
+                            label = { Text(tr("Bestand in BTC, z. B. 0.05")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
-                        MoneyField(btcInvested, "Dafür bezahlt in CHF (freiwillig)") { btcInvested = it }
-                        Text("An welchem Tag kaufst du jeweils?", style = MaterialTheme.typography.bodyLarge)
+                        MoneyField(btcInvested, tr("Dafür bezahlt in CHF (freiwillig)")) { btcInvested = it }
+                        Text(tr("An welchem Tag kaufst du jeweils?"), style = MaterialTheme.typography.bodyLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (listOf<Int?>(null) + (1..7)).forEach { d ->
                                 FilterChip(
                                     selected = btcDay == d, onClick = { btcDay = d },
-                                    label = { Text(if (d == null) "Keine Erinnerung" else listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d - 1]) },
+                                    label = { Text(if (d == null) tr("Keine Erinnerung") else listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[d - 1]) },
                                 )
                             }
                         }
                     }
                     else -> {
-                        Title("Automatisch sichern")
-                        Body("Die App sichert beim Öffnen in diesen Ordner, höchstens einmal pro Woche.")
-                        if (auto.folder != null) Text("Ordner: " + (auto.folderName ?: "gewählt"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Title(tr("Automatisch sichern"))
+                        Body(tr("Die App sichert beim Öffnen in diesen Ordner, höchstens einmal pro Woche."))
+                        if (auto.folder != null) Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         SecondaryButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                            Text(if (auto.folder == null) "Ordner wählen" else "Anderen Ordner wählen")
+                            Text(if (auto.folder == null) tr("Ordner wählen") else tr("Anderen Ordner wählen"))
                         }
-                        Body("Fixkosten später unter Vermögen → Mein Plan.")
+                        Body(tr("Fixkosten später unter Vermögen → Mein Plan."))
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -181,18 +182,18 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
             // Knöpfe unten
             Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (step == 0) {
-                    Button(onClick = { next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Neu beginnen") }
+                    Button(onClick = { next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Neu beginnen")) }
                     SecondaryButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text("Sicherung wiederherstellen") }
+                    ) { Text(tr("Sicherung wiederherstellen")) }
                 } else {
                     Button(onClick = { if (saveStep()) next() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                        Text(if (step == STEPS - 1) "Fertig" else "Weiter")
+                        Text(if (step == STEPS - 1) tr("Fertig") else tr("Weiter"))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { error = null; step-- }) { Text("Zurück") }
-                        if (step < STEPS - 1) TextButton(onClick = { next() }) { Text("Überspringen", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        TextButton(onClick = { error = null; step-- }) { Text(tr("Zurück")) }
+                        if (step < STEPS - 1) TextButton(onClick = { next() }) { Text(tr("Überspringen"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         else Spacer(Modifier.width(1.dp))
                     }
                 }

@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.Canvas
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -86,7 +87,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                message ?: "Gesperrt",
+                message ?: tr("Gesperrt"),
                 style = MaterialTheme.typography.bodySmall,
                 color = OnNavyMuted,
                 textAlign = TextAlign.Center,
@@ -95,7 +96,7 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
             if (message != null) {
                 Spacer(Modifier.height(32.dp))
                 Text(
-                    "Entsperren",
+                    tr("Entsperren"),
                     style = MaterialTheme.typography.labelLarge,
                     color = Navy,
                     modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable(onClick = onUnlock)

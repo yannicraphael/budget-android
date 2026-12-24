@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performTextInput
 import ch.privat.budget.MainActivity
 import ch.privat.budget.data.PriceService
 import ch.privat.budget.util.Dates
+import ch.privat.budget.util.Lang
+import ch.privat.budget.util.Texts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,8 +86,17 @@ class AppFlowTest {
 
     // ---------- Hilfen ----------
 
+    /** Text in der gewählten Sprache; bei einem Satzanfang («Gespart im ») der übersetzte Anfang des Satzes mit Platzhalter */
+    private fun inLang(text: String): String {
+        // «Velo» ist hier das Sparziel des Tests (eigener Text), nicht das Kategorie-Symbol
+        if (Lang.code == Lang.DE || text == "Velo") return text
+        Lang.translate(text, Lang.code)?.let { return it }
+        val whole = Texts.table.keys.firstOrNull { it.startsWith("$text{") } ?: return text
+        return Lang.translate(whole, Lang.code)!!.substringBefore("{")
+    }
+
     private fun exists(text: String, substring: Boolean = false) =
-        rule.onAllNodes(hasText(text, substring = substring), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        rule.onAllNodes(hasText(inLang(text), substring = substring), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun waitFor(text: String, substring: Boolean = false) {
         try {
@@ -111,12 +122,12 @@ class AppFlowTest {
 
     private fun click(text: String, substring: Boolean = false) {
         waitFor(text, substring)
-        rule.onAllNodes(hasText(text, substring = substring) and hasClickAction()).onFirst().scrollAndClick()
+        rule.onAllNodes(hasText(inLang(text), substring = substring) and hasClickAction()).onFirst().scrollAndClick()
     }
 
     private fun clickIcon(description: String) {
-        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasContentDescription(description) and hasClickAction()).onFirst().scrollAndClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription(inLang(description))).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasContentDescription(inLang(description)) and hasClickAction()).onFirst().scrollAndClick()
     }
 
     private fun type(label: String, value: String) {
@@ -204,10 +215,10 @@ class AppFlowTest {
             tab("Monat"); click("Gespart im ", substring = true); waitFor("Rechnung zu «Gespart»")
             scanLayout(prefix + "Rechnung Gespart offen"); click("Schliessen"); waitGone("Rechnung zu «Gespart»")
         }
-        page("Nur Einnahmen") { tab("Monat"); click("Einnahmen"); waitFor("Einnahmen, ", substring = true) }
+        page("Nur Einnahmen") { tab("Monat"); click("Einnahmen"); waitFor(inLang("Einnahmen") + ", ", substring = true) }
         page("Kategorie") { tab("Monat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
         page("Fixkost") { tab("Monat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
-        page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); waitFor("Kurs 100'000.00") }
+        page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); waitFor("100'000.00", substring = true) }
         page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Entnehmen") }
         page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
         if (!exists("Übersicht")) clickIcon("Zurück")
@@ -223,7 +234,7 @@ class AppFlowTest {
             tab("Vermögen"); waitFor("Planen"); scanLayout(prefix + "Vermögen")
             click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); clickIcon("Zurück")
             click("Jahresübersicht"); rule.waitForIdle(); scanLayout(prefix + "Jahresübersicht")
-            runCatching { click(monthName) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
+            runCatching { click(Dates.month(YearMonth.now()).substringBefore(" ")) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
             clickIcon("Zurück")
             click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); clickIcon("Zurück")
             tab("Monat")
@@ -799,6 +810,26 @@ class AppFlowTest {
             scenario?.recreate()
             rule.waitForIdle()
             scanAllScreens("S25: ")
+        }
+        // Sprache wechseln wie in den Einstellungen (die Namen stehen in ihrer eigenen Sprache), danach dieselbe Prüfung
+        listOf(Lang.EN to "English", Lang.ES to "Español").forEach { (code, label) ->
+            step("Sprache $label") {
+                if (!exists("Übersicht")) clickIcon("Zurück")
+                tab("Übersicht"); clickIcon("Einstellungen")
+                click(label)
+                rule.waitUntil(10_000) { Lang.code == code }
+                waitFor("Darstellung")
+                scanLayout("$label: Einstellungen")
+                clickIcon("Zurück")
+                tab("Übersicht"); clickIcon("Buchung erfassen"); waitFor("Neue Buchung"); scanLayout("$label: Erfassen"); clickIcon("Abbrechen"); waitFor("Übersicht")
+            }
+            step("Layout $label") { scanAllScreens("$label: ") }
+        }
+        step("Sprache zurück auf Deutsch") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            tab("Übersicht"); clickIcon("Einstellungen"); click("Deutsch"); waitFor("Darstellung"); clickIcon("Zurück"); waitFor("Übersicht")
+            // Gespeicherte Namen bleiben deutsch, übersetzt wird nur die Anzeige
+            rule.waitUntil(10_000) { vm().state.value.allCategories.any { it.name == "Lebensmittel" } }
         }
         step("Layout mit grosser Schrift (130 %) prüfen") {
             // Reserve: grössere Schrift in den Handy-Einstellungen

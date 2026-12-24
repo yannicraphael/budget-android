@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -70,7 +72,7 @@ import java.time.YearMonth
 internal fun matchesQuery(e: Entry, query: String): Boolean {
     val q = query.trim().lowercase()
     if (q.isEmpty()) return true
-    if (e.title.lowercase().contains(q) || e.note.lowercase().contains(q)) return true
+    if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q)) return true
     // Betrag: "45" findet 45.00, "45.5" findet 45.50; Apostroph und Komma werden ignoriert
     val digits = q.replace("'", "").replace(",", ".")
     // Bei geteilten Zahlungen findet der eigene Anteil sie genauso wie der bezahlte Betrag
@@ -146,10 +148,10 @@ fun BookingsScreen(
     // Überträge erscheinen in den Treffern, zählen aber wie in der Monatsansicht nicht zur Summe
     val resultSum = if (filter.type == TypeFilter.INCOME) results.sumOf { it.savingsIncome } else results.filter { !it.isTransfer }.sumOf { it.ownSigned }
     val resultLabel = when (filter.type) {
-        TypeFilter.EXPENSE -> "Ausgaben"
-        TypeFilter.INCOME -> "Einnahmen"
-        TypeFilter.BTC -> "Bitcoin netto gekauft"
-        TypeFilter.ALL -> "Summe"
+        TypeFilter.EXPENSE -> tr("Ausgaben")
+        TypeFilter.INCOME -> tr("Einnahmen")
+        TypeFilter.BTC -> tr("Bitcoin netto gekauft")
+        TypeFilter.ALL -> tr("Summe")
     }
     val resultValue = if (filter.type == TypeFilter.EXPENSE || filter.type == TypeFilter.BTC) -resultSum else resultSum
 
@@ -159,7 +161,7 @@ fun BookingsScreen(
     // Nachtblauer Kopf wie auf der Übersicht (Entwurf D, Yannics Wahl), gemeinsamer Baustein der vier Bereiche
     val header: @Composable () -> Unit = {
         TabHeader(
-            title = if (searchOpen) "Suchen" else "Buchungen",
+            title = if (searchOpen) tr("Suchen") else tr("Buchungen"),
             onSwipe = if (filterActive) null else goMonth,
             actions = {
                 if (state.entries.isNotEmpty()) IconButton(onClick = {
@@ -169,13 +171,13 @@ fun BookingsScreen(
                     }
                     searchOpen = !searchOpen
                 }) {
-                    Icon(if (searchOpen) AppIcons.Close else AppIcons.Search, contentDescription = if (searchOpen) "Suche schliessen" else "Suchen und filtern", tint = Color.White)
+                    Icon(if (searchOpen) AppIcons.Close else AppIcons.Search, contentDescription = if (searchOpen) tr("Suche schliessen") else tr("Suchen und filtern"), tint = Color.White)
                 }
             },
             switcher = if (filterActive) null else {
                 {
                     MonthSwitcher(
-                        (if (future) "Ab " else "") + Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
+                        if (future) tr("Ab {0}", Dates.month(month)) else Dates.month(month), null, month > firstMonth, month < lastMonth, { goMonth(-1) }, { goMonth(1) },
 modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                         onPick = if (firstMonth < lastMonth) ({ pickMonth = true }) else null,
                     )
@@ -184,7 +186,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
         ) {
             if (searchOpen) {
                 Spacer(Modifier.height(6.dp))
-                Text((if (results.size == 1) "1 Buchung" else "${results.size} Buchungen") + " · " + resultLabel, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                Text((if (results.size == 1) tr("1 Buchung") else tr("{0} Buchungen", results.size)) + " · " + resultLabel, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(4.dp))
                 HeaderAmount(
                     (if (filter.type == TypeFilter.ALL && resultValue > 0) "+" else "") + ch.privat.budget.ui.amountText(hide, resultValue),
@@ -195,15 +197,15 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.ownSigned }
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { openPart(BookingsPart.EXPENSE) }) {
-                    Text(if (future) "Ausgaben vorerfasst" else if (month == thisMonth) "Ausgaben bisher" else "Ausgaben", style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Text(if (future) tr("Ausgaben vorerfasst") else if (month == thisMonth) tr("Ausgaben bisher") else tr("Ausgaben"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                     Spacer(Modifier.height(4.dp))
                     HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
                 }
                 val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { openPart(p) }.padding(vertical = 8.dp) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     // Bei allem Kommenden ist «+0.00 Einnahmen» der Normalfall und sagt nichts
-                    if (!future || inc != 0L) Text("+" + ch.privat.budget.ui.amountText(hide, inc, withCurrency = false) + " Einnahmen", style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false, modifier = part(BookingsPart.INCOME))
-                    if (btc != 0L) Text( ch.privat.budget.ui.amountText(hide, btc, withCurrency = false) + " in Bitcoin", style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false, modifier = part(BookingsPart.BTC))
+                    if (!future || inc != 0L) Text(tr("+{0} Einnahmen", ch.privat.budget.ui.amountText(hide, inc, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false, modifier = part(BookingsPart.INCOME))
+                    if (btc != 0L) Text( tr("{0} in Bitcoin", ch.privat.budget.ui.amountText(hide, btc, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false, modifier = part(BookingsPart.BTC))
                 }
             }
         }
@@ -225,7 +227,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                     val sum = list.filter { it.type != EntryType.BTC && !it.isTransfer }.sumOf { it.ownSigned }
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (n == 0) 0.dp else 16.dp)
-                            .then(if (onOpenYearMonth != null) Modifier.clickable(onClickLabel = "In der Jahresübersicht zeigen") { onOpenYearMonth(ym) } else Modifier)
+                            .then(if (onOpenYearMonth != null) Modifier.clickable(onClickLabel = tr("In der Jahresübersicht zeigen")) { onOpenYearMonth(ym) } else Modifier)
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -242,14 +244,14 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                             if (i > 0) RowDivider()
                             // Das Jahr steht schon im Monatstitel
                             val date = LocalDate.ofEpochDay(e.date)
-                            ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(date, today = date), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                            ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = tr("am {0}", Dates.dayMonth(date, today = date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                         }
                     }
                 }
             }
         } else if (upcoming.isNotEmpty()) {
             item(key = "pre") {
-                Text("Vorerfasst", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
+                Text(tr("Vorerfasst"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = firstTop, bottom = 6.dp))
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CardShape)
@@ -258,13 +260,13 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 ) {
                     upcoming.forEachIndexed { i, e ->
                         if (i > 0) RowDivider()
-                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = "am " + Dates.dayMonth(LocalDate.ofEpochDay(e.date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = tr("am {0}", Dates.dayMonth(LocalDate.ofEpochDay(e.date))), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                     }
                 }
             }
         }
         if (byDay.isEmpty() && upcoming.isEmpty()) item(key = "empty") {
-            Text("Keine Buchungen im " + Dates.month(month).substringBefore(" "), style = MaterialTheme.typography.bodyMedium,
+            Text(tr("Keine Buchungen im {0}", Dates.month(month).substringBefore(" ")), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = firstTop + 8.dp, bottom = 24.dp))
         }
         var lastMonth: YearMonth? = null
@@ -309,7 +311,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
         // Suche: Kopf und Suchfeld bleiben stehen, nur die Treffer scrollen
         TabScaffold(header = header, sheetColor = MaterialTheme.colorScheme.surface) {
             if (state.loaded && state.ledger.isEmpty()) {
-                EmptyState(title = "Noch keine Buchungen", text = "Erfassen mit «+»")
+                EmptyState(title = tr("Noch keine Buchungen"), text = tr("Erfassen mit «+»"))
                 return@TabScaffold
             }
             SearchField(query) { query = it }
@@ -319,7 +321,7 @@ modifier = Modifier.padding(top = 4.dp).headerSwitcherWidth(), onHeader = true,
                 onApply = { filter = it; filterSheet = false }, onDismiss = { filterSheet = false },
             )
             if (shown.isEmpty()) {
-                EmptyState(title = "Nichts gefunden", text = "Ändere den Suchtext oder die Filter.")
+                EmptyState(title = tr("Nichts gefunden"), text = tr("Ändere den Suchtext oder die Filter."))
                 return@TabScaffold
             }
             LazyColumn(Modifier.fillMaxSize(), content = rows)
@@ -333,7 +335,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onQuery,
-        placeholder = { Text("Bezeichnung oder Betrag") },
+        placeholder = { Text(tr("Bezeichnung oder Betrag")) },
         singleLine = true,
         leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

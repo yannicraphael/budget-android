@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.components
 
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -77,8 +78,8 @@ fun SwipeBookingRow(
         enableDismissFromStartToEnd = canDuplicate,
         modifier = Modifier.semantics {
             customActions = listOfNotNull(
-                CustomAccessibilityAction("Löschen") { onDelete(e); true },
-                if (canDuplicate) CustomAccessibilityAction("Heute nochmals") { onDuplicate(e); true } else null,
+                CustomAccessibilityAction(tr("Löschen")) { onDelete(e); true },
+                if (canDuplicate) CustomAccessibilityAction(tr("Heute nochmals")) { onDuplicate(e); true } else null,
             )
         },
         backgroundContent = {

@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +51,7 @@ fun BitcoinScreen(
     Column(Modifier.fillMaxSize()) {
         AppTopBar(
             title = { Text("Bitcoin") }, onBack = onBack,
-            actions = { IconButton(onClick = onAdd) { Icon(AppIcons.Plus, contentDescription = "Bitcoin-Kauf erfassen") } },
+            actions = { IconButton(onClick = onAdd) { Icon(AppIcons.Plus, contentDescription = tr("Bitcoin-Kauf erfassen")) } },
         )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
@@ -60,7 +61,7 @@ fun BitcoinScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     SectionLabel("$year", Modifier.weight(1f))
                     if (bought > 0) Text(
-                        "Gekauft " + money(bought, withCurrency = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                        tr("Gekauft {0}", money(bought, withCurrency = false)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                         modifier = Modifier.padding(end = 24.dp, bottom = 8.dp),
                     )
                 }
@@ -76,9 +77,9 @@ fun BitcoinScreen(
                 }
             }
             state.btcOpening?.let { o ->
-                SectionLabel("Vor SpendSense")
+                SectionLabel(tr("Vor SpendSense"))
                 AppCard {
-                    MoveRow("Startbestand", o.sats, if (o.chfAmount > 0) "-" + money(o.chfAmount, withCurrency = false) else "", if (o.chfAmount > 0) Btc.averagePrice(o.chfAmount, o.sats) else null) { editOpening = true }
+                    MoveRow(tr("Startbestand"), o.sats, if (o.chfAmount > 0) "-" + money(o.chfAmount, withCurrency = false) else "", if (o.chfAmount > 0) Btc.averagePrice(o.chfAmount, o.sats) else null) { editOpening = true }
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -95,13 +96,13 @@ private fun MoveRow(title: String, sats: Long, amount: String, price: Long?, sal
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title + (if (sale) ", Verkauf" else ""), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(title + (if (sale) tr(", Verkauf") else ""), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(sats), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
-            if (upcoming) Text("Vorerfasst", style = MaterialTheme.typography.bodySmall, color = muted)
+            if (upcoming) Text(tr("Vorerfasst"), style = MaterialTheme.typography.bodySmall, color = muted)
         }
         Column(horizontalAlignment = Alignment.End) {
             if (amount.isNotEmpty()) Text(amount, style = MaterialTheme.typography.bodyLarge, color = if (sale) Positive else MaterialTheme.colorScheme.onSurface, softWrap = false)
-            if (price != null) Text("Kurs " + money(price, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false)
+            if (price != null) Text(tr("Kurs {0}", money(price, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false)
         }
         Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
     }

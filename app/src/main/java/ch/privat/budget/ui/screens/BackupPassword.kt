@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -34,28 +35,28 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
     val mismatch = pw != pw2
     InputSheet(
         onDismissRequest = onCancel,
-        title = { Text("Sicherung mit Passwort") },
+        title = { Text(tr("Sicherung mit Passwort")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Alle Sicherungen werden verschlüsselt, auch die automatischen.",
+                    tr("Alle Sicherungen werden verschlüsselt, auch die automatischen."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "Ohne Passwort ist die Sicherung unbrauchbar. Gut aufbewahren.",
+                    tr("Ohne Passwort ist die Sicherung unbrauchbar. Gut aufbewahren."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                PasswordField(pw, { pw = it }, "Passwort (mindestens $MIN_BACKUP_PASSWORD Zeichen)",
-                    if (tried && tooShort) "Mindestens $MIN_BACKUP_PASSWORD Zeichen" else null)
-                PasswordField(pw2, { pw2 = it }, "Passwort wiederholen",
-                    if (tried && !tooShort && mismatch) "Die beiden Passwörter sind nicht gleich" else null)
+                PasswordField(pw, { pw = it }, tr("Passwort (mindestens {0} Zeichen)", MIN_BACKUP_PASSWORD),
+                    if (tried && tooShort) tr("Mindestens {0} Zeichen", MIN_BACKUP_PASSWORD) else null)
+                PasswordField(pw2, { pw2 = it }, tr("Passwort wiederholen"),
+                    if (tried && !tooShort && mismatch) tr("Die beiden Passwörter sind nicht gleich") else null)
             }
         },
         confirmButton = {
-            FormConfirm(onClick = { tried = true; if (!tooShort && !mismatch) onSet(pw) }) { Text("Festlegen") }
+            FormConfirm(onClick = { tried = true; if (!tooShort && !mismatch) onSet(pw) }) { Text(tr("Festlegen")) }
         },
-        dismissButton = { FormDismiss(onClick = onCancel) { Text("Abbrechen") } },
+        dismissButton = { FormDismiss(onClick = onCancel) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -65,15 +66,15 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
     var pw by remember { mutableStateOf("") }
     InputSheet(
         onDismissRequest = onCancel,
-        title = { Text("Passwort eingeben") },
+        title = { Text(tr("Passwort eingeben")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Diese Sicherung ist mit einem Passwort geschützt.", style = MaterialTheme.typography.bodyMedium)
-                PasswordField(pw, { pw = it }, "Passwort", if (wrong) "Passwort stimmt nicht" else null)
+                Text(tr("Diese Sicherung ist mit einem Passwort geschützt."), style = MaterialTheme.typography.bodyMedium)
+                PasswordField(pw, { pw = it }, tr("Passwort"), if (wrong) tr("Passwort stimmt nicht") else null)
             }
         },
-        confirmButton = { FormConfirm(onClick = { if (pw.isNotEmpty()) onSubmit(pw) }) { Text("Wiederherstellen") } },
-        dismissButton = { FormDismiss(onClick = onCancel) { Text("Abbrechen") } },
+        confirmButton = { FormConfirm(onClick = { if (pw.isNotEmpty()) onSubmit(pw) }) { Text(tr("Wiederherstellen")) } },
+        dismissButton = { FormDismiss(onClick = onCancel) { Text(tr("Abbrechen")) } },
     )
 }
 

@@ -1,5 +1,6 @@
 package ch.privat.budget.ui
 
+import ch.privat.budget.util.tr
 import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -27,6 +28,18 @@ fun money(rappen: Long, withCurrency: Boolean = true): String = amountText(Local
 @androidx.compose.runtime.ReadOnlyComposable
 fun moneyWhole(rappen: Long, withCurrency: Boolean = true): String =
     if (LocalHideAmounts.current) (if (withCurrency) "CHF ••••" else "••••") else Money.formatWhole(rappen, withCurrency)
+
+/**
+ * Nach dem Wechsel der Sprache alles neu aufbauen: das ViewModel hält fertige Texte (z. B. «Fällig»), darum beginnt auch es neu.
+ * Die Seite, auf der man war, bleibt offen.
+ */
+internal fun applyLanguage(context: Context) {
+    var c: Context? = context
+    while (c is android.content.ContextWrapper && c !is androidx.activity.ComponentActivity) c = c.baseContext
+    val activity = c as? androidx.activity.ComponentActivity ?: return
+    activity.viewModelStore.clear()
+    activity.recreate()
+}
 
 /**
  * App-Sperre mit Fingerabdruck/Gesicht oder der normalen Displaysperre (PIN, Muster, Passwort).
@@ -65,7 +78,7 @@ object AppLock {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle("Mit Fingerabdruck oder Displaysperre")
+            .setSubtitle(tr("Mit Fingerabdruck oder Displaysperre"))
             .setAllowedAuthenticators(AUTH)
             .build()
         prompt.authenticate(info)

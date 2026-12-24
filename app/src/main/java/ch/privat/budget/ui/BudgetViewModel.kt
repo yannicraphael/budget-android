@@ -1,5 +1,9 @@
 package ch.privat.budget.ui
 
+import ch.privat.budget.util.label
+import ch.privat.budget.util.own
+import ch.privat.budget.util.Lang
+import ch.privat.budget.util.tr
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -220,7 +224,7 @@ enum class DueKind { SALARY, SALARY13, FIXED, BTC, GOAL }
 /** Typ für den Sparziel-Vorschlag nach dem Lohn (B33): keine Buchung, nur reservieren. */
 const val DUE_GOAL_TYPE = "GOAL"
 
-internal val monthTitleFmt = java.time.format.DateTimeFormatter.ofPattern("LLLL", java.util.Locale.forLanguageTag("de-CH"))
+internal val monthTitleFmt get() = Lang.date("LLLL")
 
 /** Eine fällige Buchung aus einem Dauerauftrag. type = EXPENSE, INCOME oder BTC. */
 data class DueItem(
@@ -464,7 +468,7 @@ internal fun buildEntries(
         val expense = b.kind == BookingKind.EXPENSE
         val back = if (expense) byExpense[b.id].orEmpty() else emptyList()
         Entry(
-            b.id, b.kind, b.amount, b.date, b.categoryName ?: if (expense) "Ausgabe" else "Einnahme", b.note, categoryId = b.categoryId,
+            b.id, b.kind, b.amount, b.date, b.categoryName ?: if (expense) tr("Ausgabe") else tr("Einnahme"), b.note, categoryId = b.categoryId,
             own = if (expense) ch.privat.budget.util.Share.own(b.amount, b.sharePct, b.shareAmount) else null,
             repaid = back.sumOf { it.amount },
             received = back.filter { (dates[it.refundBookingId] ?: 0) <= today.toEpochDay() }.sumOf { it.amount },
@@ -475,7 +479,7 @@ internal fun buildEntries(
             currency = b.currency, foreignAmount = b.foreignAmount,
         )
     }
-    val btc = ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) "Bitcoin-Verkauf" else "Bitcoin-Kauf", it.note, it.sats, sale = it.isSale) }
+    val btc = ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) tr("Bitcoin-Verkauf") else tr("Bitcoin-Kauf"), it.note, it.sats, sale = it.isSale) }
     return (bookings + btc).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
 }
 
@@ -487,7 +491,7 @@ internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Ca
     val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
     return (settings[SettingKeys.SALARY_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } })
         ?: income.firstOrNull { it.name == "Lohn" }?.id
-        ?: income.firstOrNull { it.name.contains("lohn", ignoreCase = true) && !it.name.startsWith("Bonus") }?.id
+        ?: income.firstOrNull { listOf("lohn", "salary", "sueldo", "nómina").any { w -> it.name.contains(w, ignoreCase = true) } && !it.name.startsWith("Bonus") }?.id
         ?: income.firstOrNull()?.id
 }
 
@@ -517,9 +521,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     ) { accounts, bookings, rawCategories, btc, extras ->
         val (price, settingsMap, rawTransfers, repayments) = extras
         // Kategorien immer alphabetisch (Yannics Wunsch), Umlaute richtig einsortiert
-        val collator = java.text.Collator.getInstance(java.util.Locale.GERMAN)
+        val collator = java.text.Collator.getInstance(Lang.locale)
         val categories = rawCategories.sortedWith(
-            compareBy<ch.privat.budget.data.Category>({ it.kind }, { it.archived }).thenComparator { a, b -> collator.compare(a.name, b.name) }
+            compareBy<ch.privat.budget.data.Category>({ it.kind }, { it.archived }).thenComparator { a, b -> collator.compare(a.label, b.label) }
         )
         val account = accounts.firstOrNull { it.type != AccountType.SAVINGS } ?: accounts.firstOrNull()
         val savings = accounts.firstOrNull { it.type == AccountType.SAVINGS && it.id != account?.id }
@@ -551,7 +555,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             rawTransfers.filter { (it.fromAccountId == account.id && it.toAccountId == savings.id) || (it.fromAccountId == savings.id && it.toAccountId == account.id) }
                 .map { t ->
                     val toSavings = t.toAccountId == savings.id
-                    Entry(t.id, EntryType.TRANSFER, t.amount, t.date, if (toSavings) "Aufs Sparkonto" else "Vom Sparkonto", t.note, incoming = !toSavings, forBooking = t.bookingId)
+                    Entry(t.id, EntryType.TRANSFER, t.amount, t.date, if (toSavings) tr("Aufs Sparkonto") else tr("Vom Sparkonto"), t.note, incoming = !toSavings, forBooking = t.bookingId)
                 }
         val ledger = (entries + transfers).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
         UiState(
@@ -852,7 +856,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     val oldDone = db.settings().all().firstOrNull { it.key == SettingKeys.GOAL_DONE_PREFIX + id }?.value
                     db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, item.goalPeriod.toString()))
                     if (!book && undoable) {
-                        _snack.value = Snack("«" + item.title + "» übersprungen", undo = {
+                        _snack.value = Snack(tr("«{0}» übersprungen", item.title), undo = {
                             db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
                         })
                     }
@@ -862,7 +866,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         val name = db.goals().get(id)?.name ?: ""
                         val tid = insertTransfer(toSavings = true, amount = a, date = LocalDate.now(), note = name) ?: return@launch
                         _snack.value = Snack(
-                            shownAmount(a) + " aufs Sparkonto übertragen",
+                            tr("{0} aufs Sparkonto übertragen", shownAmount(a)),
                             undo = {
                                 db.transfers().delete(tid)
                                 db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
@@ -875,7 +879,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         db.goals().update(old.copy(saved = old.saved + a))
                         trackSetAside(a)
                         _snack.value = Snack(
-                            shownAmount(a) + " für «" + old.name + "» zurückgelegt",
+                            tr("{0} für «{1}» zurückgelegt", shownAmount(a), old.name),
                             undo = {
                                 db.goals().get(id)?.let { g -> db.goals().update(g.copy(saved = (g.saved - a).coerceAtLeast(0))) }
                                 trackSetAside(-a)
@@ -913,7 +917,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             if (undoable) {
                 val booked = bookedId
                 _snack.value = Snack(
-                    if (booked != null) "«" + item.title + "» gebucht" else "«" + item.title + "» übersprungen",
+                    if (booked != null) tr("«{0}» gebucht", item.title) else tr("«{0}» übersprungen", item.title),
                     undo = {
                         booked?.let { db.bookings().delete(it) }
                         if (settingKey != null) db.settings().put(Setting(settingKey, oldSetting ?: ""))
@@ -967,7 +971,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val key = SettingKeys.AMOUNT_KEPT_PREFIX + id + "." + month
         viewModelScope.launch {
             db.settings().put(Setting(key, amount.toString()))
-            _snack.value = Snack("Betrag im Plan bleibt", undo = { db.settings().put(Setting(key, "")) })
+            _snack.value = Snack(tr("Betrag im Plan bleibt"), undo = { db.settings().put(Setting(key, "")) })
         }
     }
 
@@ -975,7 +979,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFixedCost(f: FixedCost) {
         viewModelScope.launch {
             db.fixedCosts().delete(f)
-            _snack.value = Snack("«" + f.name + "» gelöscht", undo = { db.fixedCosts().insert(f) })
+            _snack.value = Snack(tr("«{0}» gelöscht", f.name), undo = { db.fixedCosts().insert(f) })
         }
     }
 
@@ -1003,6 +1007,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     // Fremdwährungen (Yannic 24.12.2026): Startwährung beim Erfassen gehört zum Handy wie die Darstellung
     private val _startCurrency = MutableStateFlow(ch.privat.budget.util.Fx.known(uiPrefs.getString("startCurrency", null)))
     val startCurrency: StateFlow<String> = _startCurrency.asStateFlow()
+    /** Sprache (Yannic 24.12.2026): danach baut sich die Oberfläche neu auf, siehe `applyLanguage` */
+    fun setLanguage(code: String) {
+        uiPrefs.edit().putString("language", code).commit()
+        Lang.set(code)
+    }
+
     fun setStartCurrency(code: String) {
         uiPrefs.edit().putString("startCurrency", code).apply()
         _startCurrency.value = code
@@ -1074,12 +1084,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 }.isSuccess
             }
             _passwordOn.value = stored
-            if (!stored) _backupResult.value = BackupResult.Failed("Das Passwort konnte auf diesem Handy nicht eingerichtet werden.")
+            if (!stored) _backupResult.value = BackupResult.Failed(tr("Das Passwort konnte auf diesem Handy nicht eingerichtet werden."))
             else if (_auto.value.folder != null) autoBackupIfDue(force = true)
         }
     }
 
-    class PasswordKeyLost : Exception("Bitte lege das Sicherungs-Passwort unter Einstellungen neu fest.")
+    class PasswordKeyLost : Exception(tr("Bitte lege das Sicherungs-Passwort unter Einstellungen neu fest."))
 
     /** Verschlüsselt die Sicherung, wenn ein Passwort eingerichtet ist. Nie stillschweigend ohne Schutz speichern. */
     private fun protect(json: String): String {
@@ -1099,9 +1109,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: BackupCrypto.WrongPassword) {
                 BackupResult.NeedsPassword(text, wrong = true)
             } catch (e: Backup.InvalidBackup) {
-                BackupResult.Failed(e.message ?: "Ungültige Datei")
+                BackupResult.Failed(e.message ?: tr("Ungültige Datei"))
             } catch (e: Exception) {
-                BackupResult.Failed("Einlesen fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
+                BackupResult.Failed(tr("Einlesen fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))
             }
         }
     }
@@ -1112,7 +1122,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 val json = protect(Backup.export(db, BuildConfig.VERSION_NAME))
                 withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                        ?: error("Datei konnte nicht geöffnet werden")
+                        ?: error(tr("Datei konnte nicht geöffnet werden"))
                 }
                 val now = System.currentTimeMillis()
                 backupPrefs.edit().putLong("lastExport", now).putLong("lastManual", now).apply()
@@ -1122,7 +1132,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: PasswordKeyLost) {
                 BackupResult.Failed(e.message ?: "")
             } catch (e: Exception) {
-                BackupResult.Failed("Speichern fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
+                BackupResult.Failed(tr("Speichern fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))
             }
         }
     }
@@ -1178,7 +1188,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: PasswordKeyLost) {
                 e.message
             } catch (e: Exception) {
-                "Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu."
+                tr("Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu.")
             }
             val ed = backupPrefs.edit()
             if (error == null) {
@@ -1212,8 +1222,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             own.remove(it)
         }
         val file = android.provider.DocumentsContract.createDocument(resolver, parent, "application/json", fileName)
-            ?: error("Datei konnte nicht angelegt werden")
-        resolver.openOutputStream(file, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: error("Datei konnte nicht geöffnet werden")
+            ?: error(tr("Datei konnte nicht angelegt werden"))
+        resolver.openOutputStream(file, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: error(tr("Datei konnte nicht geöffnet werden"))
         // Nur die neuesten 8 behalten (Name enthält das Datum, darum alphabetisch = zeitlich)
         own.sortedByDescending { it.first }.drop(7).forEach {
             runCatching { android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it.second)) }
@@ -1225,14 +1235,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             _backupResult.value = try {
                 val text = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                        ?: error("Datei konnte nicht geöffnet werden")
+                        ?: error(tr("Datei konnte nicht geöffnet werden"))
                 }
                 if (BackupCrypto.isEncrypted(text)) BackupResult.NeedsPassword(text)
                 else BackupResult.Imported(Backup.import(db, text))
             } catch (e: Backup.InvalidBackup) {
-                BackupResult.Failed(e.message ?: "Ungültige Datei")
+                BackupResult.Failed(e.message ?: tr("Ungültige Datei"))
             } catch (e: Exception) {
-                BackupResult.Failed("Einlesen fehlgeschlagen: " + (e.message ?: "unbekannter Fehler"))
+                BackupResult.Failed(tr("Einlesen fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))
             }
         }
     }
@@ -1292,10 +1302,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val cats = db.categories().all().filter { it.kind == kind && !it.isRefund }
             val category = cats.firstOrNull { it.name == "Diverses" } ?: cats.firstOrNull { !it.archived }
             val today = LocalDate.now()
-            val note = if (savings) "Abgleich Sparkonto" else "Abgleich"
+            val note = if (savings) tr("Abgleich Sparkonto") else tr("Abgleich")
             val transfer = if (savings) insertTransfer(toSavings = diff > 0, amount = amount, date = today, note = note) ?: return@launch else null
             val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
-            _snack.value = Snack(shownAmount(amount) + if (diff > 0) " als Einnahme gebucht" else " als Ausgabe gebucht", undo = {
+            _snack.value = Snack(shownAmount(amount) + if (diff > 0) tr(" als Einnahme gebucht") else tr(" als Ausgabe gebucht"), undo = {
                 db.bookings().delete(id)
                 transfer?.let { db.transfers().delete(it) }
             })
@@ -1319,9 +1329,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 Account(name = "Sparkonto", type = AccountType.SAVINGS, openingBalance = balance, sortOrder = 1)
             )
             if (move > 0) db.transfers().insert(
-                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = "Rücklagen Sparziele")
+                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = tr("Rücklagen Sparziele"))
             )
-            _snack.value = Snack("Sparkonto eingerichtet")
+            _snack.value = Snack(tr("Sparkonto eingerichtet"))
         }
     }
 
@@ -1371,7 +1381,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val paid = old.bookingId?.let { db.bookings().get(it) }
             db.transfers().delete(id)
             paid?.let { db.bookings().update(it.copy(goalId = null, goalAmount = null)) }
-            _snack.value = Snack("Übertrag gelöscht", undo = { db.transfers().insert(old); paid?.let { db.bookings().update(it) } })
+            _snack.value = Snack(tr("Übertrag gelöscht"), undo = { db.transfers().insert(old); paid?.let { db.bookings().update(it) } })
         }
     }
 
@@ -1416,7 +1426,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     absorbed = linkRepayments(bookingId, amount, refundFor, absorbRest)
                 }
             }
-            if (absorbed.isNotEmpty()) _snack.value = Snack("Rest übernommen, Rückzahlung erledigt", undo = { absorbed.forEach { db.bookings().update(it) } })
+            if (absorbed.isNotEmpty()) _snack.value = Snack(tr("Rest übernommen, Rückzahlung erledigt"), undo = { absorbed.forEach { db.bookings().update(it) } })
         }
     }
 
@@ -1458,7 +1468,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val old = db.goals().get(id) ?: return@launch
             db.goals().update(old.copy(closedAt = if (close) System.currentTimeMillis() else null))
-            _snack.value = Snack("Sparziel «${old.name}» " + if (close) "abgeschlossen" else "wieder offen", undo = {
+            _snack.value = Snack(tr("Sparziel «{0}» ", old.name) + if (close) tr("abgeschlossen") else tr("wieder offen"), undo = {
                 db.goals().get(id)?.let { db.goals().update(it.copy(closedAt = old.closedAt)) }
             })
         }
@@ -1492,7 +1502,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val old = db.bookings().get(id) ?: return@launch
             val newId = db.bookings().insert(old.copy(id = 0, date = LocalDate.now().toEpochDay(), createdAt = System.currentTimeMillis(), goalId = null, goalAmount = null))
-            _snack.value = Snack("Kopie für heute erstellt", undo = { db.bookings().delete(newId) })
+            _snack.value = Snack(tr("Kopie für heute erstellt"), undo = { db.bookings().delete(newId) })
         }
     }
 
@@ -1507,7 +1517,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.bookings().delete(id)
                 moveGoalMoney(old, null)
             }
-            _snack.value = Snack("Buchung gelöscht", undo = {
+            _snack.value = Snack(tr("Buchung gelöscht"), undo = {
                 db.bookings().insert(old)
                 if (transfer != null) db.transfers().insert(transfer) else if (state.value.savings == null) moveGoalMoney(null, old)
                 val ids = db.bookings().all().map { it.id }.toSet()
@@ -1552,11 +1562,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val used = (spent - fixedPaid).coerceAtLeast(0)
         val left = budget - used
         val pct = used * 100 / budget
-        val monthName = if (cat.budgetYearly) "Jahr ${date.year}" else m.format(monthTitleFmt)
+        val monthName = if (cat.budgetYearly) tr("Jahr {0}", date.year) else m.format(monthTitleFmt)
         _snack.value = Snack(
-            if (_hideAmounts.value) "${cat.name}: $pct % vom Budget im $monthName gebraucht"
-            else if (left >= 0) "${cat.name}: noch ${ch.privat.budget.util.Money.format(left)} übrig im $monthName"
-            else "${cat.name}: ${ch.privat.budget.util.Money.format(-left)} über dem Budget im $monthName"
+            if (_hideAmounts.value) tr("{0}: {1} % vom Budget im {2} gebraucht", cat.label, pct, monthName)
+            else if (left >= 0) tr("{0}: noch {1} übrig im {2}", cat.label, ch.privat.budget.util.Money.format(left), monthName)
+            else tr("{0}: {1} über dem Budget im {2}", cat.label, ch.privat.budget.util.Money.format(-left), monthName)
         )
     }
 
@@ -1594,7 +1604,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 sats <= 0 -> old?.let { db.btc().delete(it.id) }
                 old == null -> db.btc().insert(
-                    BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = LocalDate.now().toEpochDay(), note = "Startbestand", isOpening = true)
+                    BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = LocalDate.now().toEpochDay(), note = tr("Startbestand"), isOpening = true)
                 )
                 else -> db.btc().update(old.copy(chfAmount = chf, sats = sats))
             }
@@ -1631,7 +1641,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val old = db.btc().get(id) ?: return@launch
             db.btc().delete(id)
-            _snack.value = Snack(if (old.isSale) "Verkauf gelöscht" else "Kauf gelöscht", undo = { db.btc().insert(old) })
+            _snack.value = Snack(if (old.isSale) tr("Verkauf gelöscht") else tr("Kauf gelöscht"), undo = { db.btc().insert(old) })
         }
     }
 
@@ -1660,7 +1670,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val before = storedOccasions()
             val old = before.firstOrNull { it.id == id } ?: return@launch
             db.settings().put(Setting(SettingKeys.OCCASIONS, ch.privat.budget.util.Occasions.encode(before.filter { it.id != id })))
-            _snack.value = Snack("Anlass «${old.name}» gelöscht", undo = {
+            _snack.value = Snack(tr("Anlass «{0}» gelöscht", old.name), undo = {
                 val now = storedOccasions().filter { it.id != id }
                 db.settings().put(Setting(SettingKeys.OCCASIONS, ch.privat.budget.util.Occasions.encode(now + old)))
             })
@@ -1692,7 +1702,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 if (delta == 0L) return@launch
                 val tid = insertTransfer(toSavings = delta > 0, amount = kotlin.math.abs(delta), date = LocalDate.now(), note = old.name) ?: return@launch
                 _snack.value = Snack(
-                    shownAmount(kotlin.math.abs(delta)) + if (delta > 0) " aufs Sparkonto übertragen" else " aufs Lohnkonto übertragen",
+                    shownAmount(kotlin.math.abs(delta)) + if (delta > 0) tr(" aufs Sparkonto übertragen") else tr(" aufs Lohnkonto übertragen"),
                     undo = { db.transfers().delete(tid) },
                 )
                 return@launch
@@ -1715,7 +1725,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val old = db.goals().get(id) ?: return@launch
             db.goals().delete(id)
-            _snack.value = Snack("Sparziel «${old.name}» gelöscht", undo = { db.goals().insert(old) })
+            _snack.value = Snack(tr("Sparziel «{0}» gelöscht", old.name), undo = { db.goals().insert(old) })
         }
     }
 
@@ -1728,12 +1738,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val n = note.trim()
             if (db.favorites().all().any { it.kind == kind && it.categoryId == categoryId && it.amount == amount && it.note == n }) {
-                _snack.value = Snack("Ist schon ein Favorit")
+                _snack.value = Snack(tr("Ist schon ein Favorit"))
                 return@launch
             }
             val order = (db.favorites().all().maxOfOrNull { it.sortOrder } ?: 0) + 1
             db.favorites().insert(ch.privat.budget.data.Favorite(kind = kind, categoryId = categoryId, amount = amount, note = n, sortOrder = order))
-            _snack.value = Snack("Als Favorit gespeichert")
+            _snack.value = Snack(tr("Als Favorit gespeichert"))
         }
     }
 
@@ -1741,7 +1751,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val old = db.favorites().all().firstOrNull { it.id == id } ?: return@launch
             db.favorites().delete(id)
-            _snack.value = Snack("Favorit entfernt", undo = { db.favorites().insert(old) })
+            _snack.value = Snack(tr("Favorit entfernt"), undo = { db.favorites().insert(old) })
         }
     }
 
@@ -1790,7 +1800,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     // Aus einem Sparziel vorerfasst: das Geld kommt am selben Tag vom Sparkonto
                     .map { e ->
                         ch.privat.budget.util.FreeToSpend.Line(
-                            e.note.trim().ifEmpty { e.title }, LocalDate.ofEpochDay(e.date),
+                            e.note.trim().ifEmpty { own(e.title) }, LocalDate.ofEpochDay(e.date),
                             -e.signed - (st.transfers.firstOrNull { e.type == EntryType.EXPENSE && it.forBooking == e.id }?.amount ?: 0),
                             id = e.id, type = e.type,
                         )
@@ -1861,7 +1871,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val range = st.pay.start(m).toEpochDay()..st.pay.end(m).toEpochDay()
             val spent = st.entries.filter { it.date in range }.spentByCategory()[categoryId] ?: 0
             val paid = fixedPaidInPeriod(st, plan.value.fixedCosts, m, now)[categoryId] ?: 0
-            m.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.GERMAN) to ch.privat.budget.util.BudgetPlan.beyondFixed(spent, paid)
+            m.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, Lang.locale) to ch.privat.budget.util.BudgetPlan.beyondFixed(spent, paid)
         }
     }
 
@@ -1871,7 +1881,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val before = db.categories().all().filter { it.id in values }
             before.forEach { c -> val b = values[c.id]?.takeIf { it > 0 }; db.categories().update(c.copy(monthlyBudget = b, budgetYearly = false, budgetExpected = c.budgetExpected?.takeIf { b != null && it < b })) }
             _snack.value = Snack(
-                if (before.size == 1) "1 Budget übernommen" else "${before.size} Budgets übernommen",
+                if (before.size == 1) tr("1 Budget übernommen") else tr("{0} Budgets übernommen", before.size),
                 undo = { before.forEach { db.categories().update(it) } },
             )
         }

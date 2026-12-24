@@ -1,5 +1,6 @@
 package ch.privat.budget.data
 
+import ch.privat.budget.util.tr
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.util.Base64
@@ -22,7 +23,7 @@ object BackupCrypto {
     private val b64 = Base64.getEncoder()
     private val unb64 = Base64.getDecoder()
 
-    class WrongPassword : Exception("Das Passwort stimmt nicht.")
+    class WrongPassword : Exception(tr("Das Passwort stimmt nicht."))
 
     fun newSalt(): ByteArray = ByteArray(16).also { SecureRandom().nextBytes(it) }
 

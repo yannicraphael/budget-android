@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
@@ -37,21 +38,21 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Bitpanda-Schlüssel") },
+        title = { Text(tr("Bitpanda-Schlüssel")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ok != null) {
-                    Text("Schlüssel geprüft und gespeichert", style = MaterialTheme.typography.bodyMedium)
-                    KeyRow("Kurs mit Schlüssel", Money.format(ok.rappen))
-                    ok.old?.let { KeyRow("Kurs bisher", Money.format(it)) }
-                    KeyRow("Umrechnung in CHF", if (ok.direct) "Bitpanda" else "CoinGecko")
+                    Text(tr("Schlüssel geprüft und gespeichert"), style = MaterialTheme.typography.bodyMedium)
+                    KeyRow(tr("Kurs mit Schlüssel"), Money.format(ok.rappen))
+                    ok.old?.let { KeyRow(tr("Kurs bisher"), Money.format(it)) }
+                    KeyRow(tr("Umrechnung in CHF"), if (ok.direct) "Bitpanda" else "CoinGecko")
                 } else {
-                    Text("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur «trading» und «balance» wählen, ohne «write».", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    Text(tr("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur «trading» und «balance» wählen, ohne «write»."), style = MaterialTheme.typography.bodyMedium, color = muted)
                     val error = (result as? KeyCheck.Failed)?.message
                     FormField(
                         value = key,
                         onValueChange = { key = it; result = null },
-                        label = { Text(if (isSet) "Neuer Schlüssel" else "Schlüssel") },
+                        label = { Text(if (isSet) tr("Neuer Schlüssel") else tr("Schlüssel")) },
                         singleLine = true,
                         enabled = !checking,
                         isError = error != null,
@@ -61,19 +62,19 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (isSet) TextButton(onClick = { onRemove(); onDismiss() }, enabled = !checking) {
-                        Text("Schlüssel entfernen", color = MaterialTheme.colorScheme.error)
+                        Text(tr("Schlüssel entfernen"), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         },
         confirmButton = {
-            if (ok != null) FormConfirm(onClick = onDismiss) { Text("Fertig") }
+            if (ok != null) FormConfirm(onClick = onDismiss) { Text(tr("Fertig")) }
             else FormConfirm(
                 enabled = key.isNotBlank() && !checking,
                 onClick = { checking = true; scope.launch { result = onCheck(key); checking = false } },
-            ) { Text(if (checking) "Wird geprüft …" else "Prüfen") }
+            ) { Text(if (checking) tr("Wird geprüft …") else tr("Prüfen")) }
         },
-        dismissButton = if (ok != null) null else { { FormDismiss(onClick = onDismiss) { Text("Abbrechen") } } },
+        dismissButton = if (ok != null) null else { { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } } },
     )
 }
 

@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.Lang
+import ch.privat.budget.util.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -47,9 +49,8 @@ import ch.privat.budget.ui.BudgetViewModel.BackupResult
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
-private val stamp = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
+private val stamp get() = Lang.date("d.M.yyyy, HH:mm")
 
 @Composable
 fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpenPlan: () -> Unit = {}, onClose: () -> Unit) {
@@ -85,17 +86,17 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     }
 
     Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text("Einstellungen") }, onBack = onClose)
+        AppTopBar(title = { Text(tr("Einstellungen")) }, onBack = onClose)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            SectionLabel("Sicherheit")
+            SectionLabel(tr("Sicherheit"))
             AppCard {
                 val setLock: (Boolean) -> Unit = { want ->
                     if (want && !ch.privat.budget.ui.AppLock.available(context)) {
-                        lockInfo = "Zuerst in den Handy-Einstellungen eine Displaysperre einrichten."
+                        lockInfo = tr("Zuerst in den Handy-Einstellungen eine Displaysperre einrichten.")
                     } else {
                         ch.privat.budget.ui.AppLock.authenticate(
                             activity,
-                            if (want) "App-Sperre einschalten" else "App-Sperre ausschalten",
+                            if (want) tr("App-Sperre einschalten") else tr("App-Sperre ausschalten"),
                             onSuccess = { ch.privat.budget.ui.AppLock.setEnabled(context, want); lockOn = want; ch.privat.budget.ui.AppLock.applySecureWindow(activity) },
                         )
                     }
@@ -105,9 +106,9 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("App-Sperre", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("App-Sperre"), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Beim Öffnen und nach 2 Minuten im Hintergrund. Im App-Wechsler sind die Beträge verborgen, Bildschirmfotos gesperrt.",
+                            tr("Beim Öffnen und nach 2 Minuten im Hintergrund. Im App-Wechsler sind die Beträge verborgen, Bildschirmfotos gesperrt."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -123,14 +124,14 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 }
             }
 
-            SectionLabel("Darstellung")
+            SectionLabel(tr("Darstellung"))
             AppCard {
                 val themeMode by vm.themeMode.collectAsStateWithLifecycle()
                 Column(Modifier.padding(16.dp)) {
-                    Text("Hell oder dunkel", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Hell oder dunkel"), style = MaterialTheme.typography.titleMedium)
                     androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        listOf("light" to "Hell", "dark" to "Dunkel", "system" to "System").forEachIndexed { i, (key, label) ->
+                        listOf("light" to tr("Hell"), "dark" to tr("Dunkel"), "system" to tr("System")).forEachIndexed { i, (key, label) ->
                             SegmentedButton(
                                 selected = themeMode == key,
                                 onClick = { vm.setThemeMode(key) },
@@ -139,50 +140,72 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                             ) { Text(label) }
                         }
                     }
+                    // Sprache (Yannic 24.12.2026); die Namen stehen in ihrer eigenen Sprache
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    Text(tr("Sprache"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
+                    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        Lang.languages.forEachIndexed { i, (key, label) ->
+                            SegmentedButton(
+                                selected = Lang.code == key,
+                                onClick = {
+                                    if (Lang.code != key) {
+                                        vm.setLanguage(key)
+                                        ch.privat.budget.ui.applyLanguage(context)
+                                    }
+                                },
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = Lang.languages.size),
+                                colors = androidx.compose.material3.SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                icon = {},
+                            ) { Text(label, maxLines = 1, softWrap = false) }
+                        }
+                    }
                 }
             }
 
             // Kategorien auch hier, wo man Einstellungen sucht (Audit 2, D3)
-            SectionLabel("Planung")
+            SectionLabel(tr("Planung"))
             AppCard {
-                StartRow("Mein Plan", "Lohn, Fixkosten, Bitcoin-Sparplan, Sparziel", onOpenPlan)
+                StartRow(tr("Mein Plan"), tr("Lohn, Fixkosten, Bitcoin-Sparplan, Sparziel"), onOpenPlan)
                 RowDivider()
-                StartRow("Kategorien und Budgets", "Umbenennen, Symbol, Monats- oder Jahresbudget", onOpenCategories)
+                StartRow(tr("Kategorien und Budgets"), tr("Umbenennen, Symbol, Monats- oder Jahresbudget"), onOpenCategories)
             }
 
-            SectionLabel("Startwerte")
+            SectionLabel(tr("Startwerte"))
             AppCard {
-                StartRow("Kontostand abgleichen", "An den Stand der Bank angleichen") { adjustBalance = true }
+                StartRow(tr("Kontostand abgleichen"), tr("An den Stand der Bank angleichen")) { adjustBalance = true }
                 RowDivider()
                 StartRow(
-                    "Startsaldo Lohnkonto",
-                    "Vor SpendSense: " + ch.privat.budget.ui.money(state.account?.openingBalance ?: 0),
+                    tr("Startsaldo Lohnkonto"),
+                    tr("Vor SpendSense: {0}", ch.privat.budget.ui.money(state.account?.openingBalance ?: 0)),
                 ) { editOpening = true }
                 RowDivider()
                 StartRow(
-                    "Bitcoin von vor SpendSense",
-                    state.btcOpening?.let { if (ch.privat.budget.ui.LocalHideAmounts.current) "•••• BTC" else ch.privat.budget.util.Btc.format(it.sats) } ?: "Noch nicht eingetragen",
+                    tr("Bitcoin von vor SpendSense"),
+                    state.btcOpening?.let { if (ch.privat.budget.ui.LocalHideAmounts.current) "•••• BTC" else ch.privat.budget.util.Btc.format(it.sats) } ?: tr("Noch nicht eingetragen"),
                 ) { editBtcOpening = true }
+                // Fremdwährungen sind die Ausnahme, darum nur eine Zeile (Yannic 24.12.2026)
+                RowDivider()
+                StartRow(tr("Startwährung beim Erfassen"), startCurrency) { pickCurrency = true }
             }
 
-            SectionLabel("Bitcoin-Kurs")
+            SectionLabel(tr("Bitcoin-Kurs"))
             AppCard {
                 StartRow(
-                    "Bitpanda-Schlüssel",
+                    tr("Bitpanda-Schlüssel"),
                     bitpandaKey.hint() ?: when {
-                        !bitpandaKey.set -> "Nicht eingetragen"
-                        bitpandaKey.expires != null -> "Gültig bis " + bitpandaKey.expires!!.format(keyDateFmt)
-                        else -> "Eingetragen"
+                        !bitpandaKey.set -> tr("Nicht eingetragen")
+                        bitpandaKey.expires != null -> tr("Gültig bis {0}", bitpandaKey.expires!!.format(keyDateFmt))
+                        else -> tr("Eingetragen")
                     },
                 ) { editKey = true }
             }
 
-            SectionLabel("Erinnerungen")
+            SectionLabel(tr("Erinnerungen"))
             AppCard {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Bitcoin-Kauf", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Bitcoin-Kauf"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Am gewählten Tag fragt die App, ob du gekauft hast.",
+                        tr("Am gewählten Tag fragt die App, ob du gekauft hast."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -192,7 +215,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     ) {
-                        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { i, label ->
+                        listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So")).forEachIndexed { i, label ->
                             val d = i + 1
                             val on = current == d
                             androidx.compose.foundation.layout.Box(
@@ -208,8 +231,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                         }
                     }
                     Text(
-                        if (current == null) "Keine Erinnerung"
-                        else "Jeden " + listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")[(current - 1).coerceIn(0, 6)],
+                        if (current == null) tr("Keine Erinnerung")
+                        else tr("Jeden ") + listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))[(current - 1).coerceIn(0, 6)],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -220,7 +243,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
             ReminderCard()
 
-            SectionLabel("Datensicherung")
+            SectionLabel(tr("Datensicherung"))
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 shape = CardShape,
@@ -228,32 +251,32 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Alle Daten als eine Datei, zum Wiederherstellen nach einem Handywechsel.",
+                        tr("Alle Daten als eine Datei, zum Wiederherstellen nach einem Handywechsel."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Letzte Sicherung von Hand: " + (lastManual?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: "noch nie"),
+                        tr("Letzte Sicherung von Hand: {0}", lastManual?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: tr("noch nie")),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Button(
                         onClick = { exportLauncher.launch("SpendSense-Sicherung-${LocalDate.now()}.json") },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) { Text("Daten sichern") }
+                    ) { Text(tr("Daten sichern")) }
                     SecondaryButton(
                         onClick = { confirmImport = true },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) { Text("Sicherung wiederherstellen") }
+                    ) { Text(tr("Sicherung wiederherstellen")) }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     androidx.compose.foundation.layout.Row(
                         Modifier.fillMaxWidth().clickable { if (passwordOn) confirmPasswordOff = true else setPassword = true },
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Mit Passwort schützen", style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Mit Passwort schützen"), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                if (passwordOn) "Alle Sicherungen sind verschlüsselt."
-                                else "Ohne Passwort lesbar für alle mit Zugriff auf die Datei.",
+                                if (passwordOn) tr("Alle Sicherungen sind verschlüsselt.")
+                                else tr("Ohne Passwort lesbar für alle mit Zugriff auf die Datei."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -263,61 +286,57 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                             onCheckedChange = { if (it) setPassword = true else confirmPasswordOff = true },
                         )
                     }
-                    if (passwordOn) TextButton(onClick = { setPassword = true }) { Text("Passwort ändern") }
+                    if (passwordOn) TextButton(onClick = { setPassword = true }) { Text(tr("Passwort ändern")) }
                 }
             }
 
-            SectionLabel("Automatisch sichern")
+            SectionLabel(tr("Automatisch sichern"))
             AppCard {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (auto.folder == null) {
                         Text(
-                            "Beim Öffnen in einen Ordner, höchstens einmal pro Woche. Die letzten 8 bleiben.",
+                            tr("Beim Öffnen in einen Ordner, höchstens einmal pro Woche. Die letzten 8 bleiben."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Ordner wählen") }
+                        Button(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Ordner wählen")) }
                     } else {
-                        Text("Ordner: " + (auto.folderName ?: "gewählt"), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Letzte automatische Sicherung: " + (auto.lastAuto?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: "noch keine"),
+                            tr("Letzte automatische Sicherung: {0}", auto.lastAuto?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: tr("noch keine")),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         auto.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { vm.autoBackupIfDue(force = true) }) { Text("Jetzt sichern") }
-                            TextButton(onClick = { folderLauncher.launch(null) }) { Text("Anderer Ordner") }
-                            TextButton(onClick = { vm.setAutoFolder(null) }) { Text("Ausschalten", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            TextButton(onClick = { vm.autoBackupIfDue(force = true) }) { Text(tr("Jetzt sichern")) }
+                            TextButton(onClick = { folderLauncher.launch(null) }) { Text(tr("Anderer Ordner")) }
+                            TextButton(onClick = { vm.setAutoFolder(null) }) { Text(tr("Ausschalten"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                     Text(
-                        "Ein Ordner auf dem Handy hilft nicht, wenn das Handy verloren geht. Ab und zu zusätzlich von Hand sichern.",
+                        tr("Ein Ordner auf dem Handy hilft nicht, wenn das Handy verloren geht. Ab und zu zusätzlich von Hand sichern."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            // Bewusst weit unten: Fremdwährungen sind die Ausnahme (Yannic 24.12.2026)
-            SectionLabel("Fremdwährung")
-            AppCard { StartRow("Startwährung beim Erfassen", startCurrency) { pickCurrency = true } }
-
-            SectionLabel("Über die App")
+            SectionLabel(tr("Über die App"))
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("SpendSense, Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("SpendSense, Version {0}", BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Alle Daten bleiben auf diesem Handy. Internet nur für den Bitcoin-Kurs (Bitpanda, Ersatz CoinGecko und Kraken). Gesendet wird höchstens dein Bitpanda-Schlüssel, und nur an Bitpanda.",
+                        tr("Alle Daten bleiben auf diesem Handy. Internet nur für den Bitcoin-Kurs (Bitpanda, Ersatz CoinGecko und Kraken) und die Wechselkurse (Europäische Zentralbank). Gesendet wird höchstens dein Bitpanda-Schlüssel, und nur an Bitpanda."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Schrift: Inter, SIL Open Font License 1.1, © The Inter Project Authors.",
+                        tr("Schrift: Inter, SIL Open Font License 1.1, © The Inter Project Authors."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -334,30 +353,30 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         onDismiss = { editBtcOpening = false },
         onSave = vm::saveBtcOpening,
     )
-    if (pickCurrency) CurrencySheet(startCurrency, "Startwährung beim Erfassen", onPick = vm::setStartCurrency) { pickCurrency = false }
+    if (pickCurrency) CurrencySheet(startCurrency, tr("Startwährung beim Erfassen"), onPick = vm::setStartCurrency) { pickCurrency = false }
     if (editKey) BitpandaKeyDialog(bitpandaKey.set, onCheck = vm::checkBitpandaKey, onRemove = vm::removeBitpandaKey, onDismiss = { editKey = false })
     if (confirmImport) {
         AlertDialog(
             onDismissRequest = { confirmImport = false },
-            title = { Text("Sicherung wiederherstellen?") },
-            text = { Text("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen.") },
+            title = { Text(tr("Sicherung wiederherstellen?")) },
+            text = { Text(tr("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen.")) },
             confirmButton = {
                 TextButton(
                     onClick = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Datei auswählen") }
+                ) { Text(tr("Datei auswählen")) }
             },
-            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text(tr("Abbrechen")) } },
         )
     }
 
     if (setPassword) SetBackupPasswordDialog(onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
     if (confirmPasswordOff) AlertDialog(
         onDismissRequest = { confirmPasswordOff = false },
-        title = { Text("Passwort-Schutz ausschalten?") },
-        text = { Text("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort.") },
-        confirmButton = { TextButton(onClick = { vm.setBackupPassword(null); confirmPasswordOff = false }) { Text("Ausschalten") } },
-        dismissButton = { TextButton(onClick = { confirmPasswordOff = false }) { Text("Abbrechen") } },
+        title = { Text(tr("Passwort-Schutz ausschalten?")) },
+        text = { Text(tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort.")) },
+        confirmButton = { TextButton(onClick = { vm.setBackupPassword(null); confirmPasswordOff = false }) { Text(tr("Ausschalten")) } },
+        dismissButton = { TextButton(onClick = { confirmPasswordOff = false }) { Text(tr("Abbrechen")) } },
     )
 
     val r0 = result
@@ -370,9 +389,9 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             title = {
                 Text(
                     when (r) {
-                        is BackupResult.Exported -> "Gesichert"
-                        is BackupResult.Imported -> "Wiederhergestellt"
-                        is BackupResult.Failed -> "Hat nicht geklappt"
+                        is BackupResult.Exported -> tr("Gesichert")
+                        is BackupResult.Imported -> tr("Wiederhergestellt")
+                        is BackupResult.Failed -> tr("Hat nicht geklappt")
                         is BackupResult.NeedsPassword -> ""
                     }
                 )
@@ -380,8 +399,8 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             text = {
                 Text(
                     when (r) {
-                        is BackupResult.Exported -> "Sicherung gespeichert"
-                        is BackupResult.Imported -> "${r.summary.bookings} Buchungen und ${r.summary.btc} Bitcoin-Einträge wurden eingelesen."
+                        is BackupResult.Exported -> tr("Sicherung gespeichert")
+                        is BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
                         is BackupResult.Failed -> r.message
                         is BackupResult.NeedsPassword -> ""
                     }
@@ -391,7 +410,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     }
 }
 
-private val keyDateFmt = java.time.format.DateTimeFormatter.ofPattern("d. MMMM yyyy", java.util.Locale.GERMAN)
+private val keyDateFmt get() = Lang.date("d. MMMM yyyy")
 
 @Composable
 private fun StartRow(title: String, subtitle: String, onClick: () -> Unit) {
@@ -438,13 +457,13 @@ private fun ReminderCard() {
     }
     AppCard {
         Column(Modifier.padding(vertical = 8.dp)) {
-            ReminderSwitch("Mitteilungen", prefs.enabled, bold = true) { on ->
+            ReminderSwitch(tr("Mitteilungen"), prefs.enabled, bold = true) { on ->
                 feedback.toggle(on)
                 if (on) turnOn() else { ch.privat.budget.notify.ReminderSettings.setEnabled(context, false); reload() }
             }
             if (denied && !prefs.enabled) {
                 Text(
-                    "In den Android-Einstellungen erlauben",
+                    tr("In den Android-Einstellungen erlauben"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -457,14 +476,14 @@ private fun ReminderCard() {
                         )
                     },
                     modifier = Modifier.padding(horizontal = 4.dp),
-                ) { Text("Einstellungen öffnen") }
+                ) { Text(tr("Einstellungen öffnen")) }
             }
             if (prefs.enabled) {
                 listOf(
-                    ch.privat.budget.notify.ReminderKind.SALARY to "Lohn eingegangen?",
-                    ch.privat.budget.notify.ReminderKind.BTC to "Bitcoin-Kauftag",
-                    ch.privat.budget.notify.ReminderKind.FIXED to "Fixkosten am Zahltag",
-                    ch.privat.budget.notify.ReminderKind.REVIEW to "Monatsrückblick",
+                    ch.privat.budget.notify.ReminderKind.SALARY to tr("Lohn eingegangen?"),
+                    ch.privat.budget.notify.ReminderKind.BTC to tr("Bitcoin-Kauftag"),
+                    ch.privat.budget.notify.ReminderKind.FIXED to tr("Fixkosten am Zahltag"),
+                    ch.privat.budget.notify.ReminderKind.REVIEW to tr("Monatsrückblick"),
                 ).forEach { (kind, label) ->
                     ReminderSwitch(label, kind in prefs.kinds) { on ->
                         feedback.toggle(on)
@@ -479,7 +498,7 @@ private fun ReminderCard() {
                         Modifier.fillMaxWidth().clickable { hourMenu = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
-                        Text("Uhrzeit", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(tr("Uhrzeit"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Text("%02d:00".format(prefs.hour), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     androidx.compose.material3.DropdownMenu(expanded = hourMenu, onDismissRequest = { hourMenu = false }) {

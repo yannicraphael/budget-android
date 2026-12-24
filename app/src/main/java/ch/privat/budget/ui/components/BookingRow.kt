@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.components
 
+import ch.privat.budget.util.own
+import ch.privat.budget.util.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,14 +44,14 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         else -> CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
     }
     val note = e.note.trim()
-    val title = note.ifEmpty { e.title }
+    val title = note.ifEmpty { own(e.title) }
     // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie: die Zeile wäre zu lang (Audit 5)
     val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()
     val sub = listOfNotNull(
         extra,
-        if (upcoming) "Vorerfasst" else null,
+        if (upcoming) tr("Vorerfasst") else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
-        if (showCategory && note.isNotEmpty() && !upcoming) e.title else null,
+        if (showCategory && note.isNotEmpty() && !upcoming) own(e.title) else null,
     ).joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -64,11 +66,11 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
             )
             // Rückzahlung einer geteilten Zahlung
             if (e.linked > 0) Text(
-                if (e.linked < e.amount) "Davon Rückzahlung " + amountText(hide, e.linked, withCurrency = false) else "Rückzahlung",
+                if (e.linked < e.amount) tr("Davon Rückzahlung {0}", amountText(hide, e.linked, withCurrency = false)) else tr("Rückzahlung"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
             if (e.fromGoal > 0) Text(
-                "Aus Sparziel " + amountText(hide, e.fromGoal, withCurrency = false), style = MaterialTheme.typography.bodySmall,
+                tr("Aus Sparziel {0}", amountText(hide, e.fromGoal, withCurrency = false)), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
         }
@@ -96,7 +98,7 @@ internal fun OwnAmount(amount: String, total: String?, color: Color, original: S
     Column(horizontalAlignment = Alignment.End) {
         Text(amount, style = MaterialTheme.typography.bodyLarge, color = color, softWrap = false)
         if (total != null) Text(
-            "von $total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false,
+            tr("von {0}", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false,
         )
         if (original != null) Text(original, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
     }
