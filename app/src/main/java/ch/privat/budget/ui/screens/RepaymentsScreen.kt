@@ -2,20 +2,19 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubPage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.Entry
@@ -50,31 +48,30 @@ fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onOpen: (En
     val open = openRepayments(state.entries)
     var picked by rememberSaveable { mutableStateOf(longArrayOf()) }
     val chosen = open.filter { it.id in picked }
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text(tr("Offene Rückzahlungen")) }, onBack = onBack)
-        if (open.isEmpty()) {
-            EmptyState(tr("Keine offenen Rückzahlungen"), "")
-            return
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(
-                money(open.sumOf { it.openRefund }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            )
-            AppCard {
-                open.forEachIndexed { i, e ->
-                    if (i > 0) RowDivider()
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        RefundRow(e, e.openRefund, e.id in picked, onOpen = { onOpen(e) }) { on -> picked = if (on) picked + e.id else picked.filter { it != e.id }.toLongArray() }
-                    }
+    SubPage(
+        tr("Offene Rückzahlungen"), onBack, top = SheetTop.card,
+        header = if (open.isEmpty()) null else {
+            { SubFigure(if (open.size == 1) tr("1 Zahlung") else tr("{0} Zahlungen", open.size), money(open.sumOf { it.openRefund })) }
+        },
+        footer = if (open.isEmpty()) null else {
+            {
+                Button(
+                    onClick = { onReceive(chosen.map { it.id }.toSet()) },
+                    enabled = chosen.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
+                ) { Text(if (chosen.isEmpty()) tr("Erhalten") else tr("{0} erhalten", money(chosen.sumOf { it.openRefund })), maxLines = 1, softWrap = false) }
+            }
+        },
+    ) {
+        if (open.isEmpty()) EmptyState(tr("Keine offenen Rückzahlungen"), "")
+        else AppCard {
+            open.forEachIndexed { i, e ->
+                if (i > 0) RowDivider()
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    RefundRow(e, e.openRefund, e.id in picked, onOpen = { onOpen(e) }) { on -> picked = if (on) picked + e.id else picked.filter { it != e.id }.toLongArray() }
                 }
             }
         }
-        Button(
-            onClick = { onReceive(chosen.map { it.id }.toSet()) },
-            enabled = chosen.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp).height(52.dp),
-        ) { Text(if (chosen.isEmpty()) tr("Erhalten") else tr("{0} erhalten", money(chosen.sumOf { it.openRefund })), maxLines = 1, softWrap = false) }
     }
 }
 

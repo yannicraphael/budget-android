@@ -10,9 +10,7 @@ import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.InputSheet
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,10 +28,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.AppIcons
@@ -58,8 +53,6 @@ import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.LocalHideAmounts
 import ch.privat.budget.ui.amountText
 import ch.privat.budget.ui.theme.Gold
-import ch.privat.budget.ui.theme.Navy
-import ch.privat.budget.ui.theme.NavyLine
 import ch.privat.budget.ui.theme.OnNavyMuted
 import ch.privat.budget.ui.theme.Positive
 import ch.privat.budget.util.Btc
@@ -450,63 +443,21 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
     val price = state.price
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(onClick = if (state.btcCount == 0) onAddBtc else null) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
-                Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    state.btcValue?.let { fmt(it, withCurrency = false) } ?: "–",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                // Gewinn/Verlust nur für Bitcoin mit bekanntem Kaufbetrag, sonst wäre ein Startbestand ohne Betrag reiner "Gewinn"
-                val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
-                if (value != null && state.btcInvested > 0) {
-                    val diff = value - state.btcInvested
-                    val pct = diff * 1000 / state.btcInvested
-                    Text(
-                        (if (diff >= 0) "+" else "-") + ch.privat.budget.util.percent("${kotlin.math.abs(pct) / 10}.${kotlin.math.abs(pct) % 10}"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        }
+        // Wert, Investiert, Ø Kaufkurs und Gewinn stehen im Kopf der Bitcoin-Seite
         if (state.btcCount == 0) {
-            Text(
-                tr("Noch keine Käufe"),
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            )
-        } else {
-            // Bitcoin-Details (B8), eine Angabe pro Zeile. Startbestand ohne Betrag zählt beim Kurs nicht mit.
-            val satsWithCost = state.btcCostSats
-            val avg = Btc.averagePrice(state.btcInvested, satsWithCost)
-            val value = state.price.price?.let { Btc.valueRappen(satsWithCost, it.rappenPerBtc) }
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                DetailRow(tr("Investiert"), fmt(state.btcInvested))
-                if (avg != null) DetailRow(tr("Ø Kaufkurs"), fmt(avg))
+            Text(tr("Noch keine Käufe"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
+            RowDivider()
+        } else if (state.btcAppRest > 0 || state.btcSales > 0) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 if (state.btcAppRest > 0) DetailRow(tr("Guthaben bei Bitpanda"), fmt(state.btcAppRest))
-                if (value != null && state.btcInvested > 0) {
-                    val diff = value - state.btcInvested
-                    // Prozent steht schon oben neben dem Wert
-                    DetailRow(
-                        if (diff >= 0) tr("Gewinn seit Start") else tr("Verlust seit Start"),
-                        (if (diff >= 0) "+" else "-") + fmt(kotlin.math.abs(diff)),
-                        if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
-                    )
-                }
                 // Verkäufe (F12): dieser Teil ist in Franken gesichert und schwankt nicht mehr mit dem Kurs
                 if (state.btcSales > 0) {
                     val r = state.btcRealized
                     DetailRow(if (r >= 0) tr("Gewinn aus Verkäufen") else tr("Verlust aus Verkäufen"), (if (r >= 0) "+" else "-") + fmt(kotlin.math.abs(r)))
                 }
             }
+            RowDivider()
         }
-        RowDivider()
         price.keyHint?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
         }

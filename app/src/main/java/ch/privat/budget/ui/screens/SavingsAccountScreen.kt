@@ -1,6 +1,11 @@
 package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SubAction
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubListPage
+import ch.privat.budget.ui.components.SubPage
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
 import androidx.compose.foundation.clickable
@@ -8,18 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,66 +59,58 @@ fun SavingsAccountScreen(
 ) {
     var adjust by remember { mutableStateOf(false) }
     val today = LocalDate.now().toEpochDay()
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = { Text(tr("Sparkonto"), style = MaterialTheme.typography.titleMedium) },
-            onBack = onBack,
-            actions = { if (state.savings != null) TextButton(onClick = { adjust = true }) { Text(tr("Abgleichen")) } },
-        )
-        if (state.savings == null) {
-            EmptyState(tr("Kein Sparkonto"), "")
-            return
+    if (state.savings == null) {
+        SubPage(tr("Sparkonto"), onBack) { EmptyState(tr("Kein Sparkonto"), "") }
+        return
+    }
+    // Aus Sicht des Sparkontos: was vom Lohnkonto kommt, ist hier ein Eingang
+    val shown = state.transfers.map { it.copy(title = if (it.incoming) tr("Aufs Lohnkonto") else tr("Vom Lohnkonto"), incoming = !it.incoming) }
+    val pre = shown.filter { it.date > today }.sumOf { it.signed }
+    SubListPage(
+        tr("Sparkonto"), onBack, top = SheetTop.card,
+        actions = { SubAction(tr("Abgleichen")) { adjust = true } },
+        header = {
+            SubFigure(
+                tr("Stand heute"), money(state.savingsBalance),
+                listOfNotNull(if (pre != 0L) tr("Vorerfasst {0}{1}", if (pre > 0) "+" else "-", money(kotlin.math.abs(pre), withCurrency = false)) else null),
+            )
+        },
+    ) {
+        item {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), softWrap = false) }
+                SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), softWrap = false) }
+            }
         }
-        // Aus Sicht des Sparkontos: was vom Lohnkonto kommt, ist hier ein Eingang
-        val shown = state.transfers.map { it.copy(title = if (it.incoming) tr("Aufs Lohnkonto") else tr("Vom Lohnkonto"), incoming = !it.incoming) }
-        LazyColumn(Modifier.fillMaxSize()) {
+        // Welche Ziele das Guthaben füllt, der Reihe nach (frühester Termin zuerst)
+        if (goals.isNotEmpty()) item {
+            val free = ch.privat.budget.util.SavingsAccount.unassigned(goals, state.savingsBalance)
+            SectionLabel(tr("Verteilt auf die Sparziele"))
+            AppCard {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    goals.forEach { g -> DetailRow(g.name, money(g.saved, withCurrency = false)) { onOpenGoal(g.id) } }
+                    if (free > 0) DetailRow(tr("Ohne Ziel"), money(free, withCurrency = false))
+                }
+            }
+        }
+        if (shown.isEmpty()) {
             item {
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
-                    Text(tr("Stand heute"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FitText(money(state.savingsBalance), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                    val pre = shown.filter { it.date > today }.sumOf { it.signed }
-                    if (pre != 0L) Text(
-                        tr("Vorerfasst {0}{1}", if (pre > 0) "+" else "-", money(kotlin.math.abs(pre), withCurrency = false)),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), softWrap = false) }
-                        SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), softWrap = false) }
-                    }
+                Text(
+                    tr("Noch keine Überträge"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+        } else item {
+            SectionLabel(tr("Überträge"))
+            AppCard {
+                shown.forEachIndexed { i, e ->
+                    if (i > 0) RowDivider()
+                    ch.privat.budget.ui.components.SwipeBookingRow(
+                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true,
+                        onDelete = onDelete, onDuplicate = {},
+                    ) { onOpen(e) }
                 }
             }
-            // Welche Ziele das Guthaben füllt, der Reihe nach (frühester Termin zuerst)
-            if (goals.isNotEmpty()) item {
-                val free = ch.privat.budget.util.SavingsAccount.unassigned(goals, state.savingsBalance)
-                SectionLabel(tr("Verteilt auf die Sparziele"))
-                AppCard {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        goals.forEach { g -> DetailRow(g.name, money(g.saved, withCurrency = false)) { onOpenGoal(g.id) } }
-                        if (free > 0) DetailRow(tr("Ohne Ziel"), money(free, withCurrency = false))
-                    }
-                }
-            }
-            if (shown.isEmpty()) {
-                item {
-                    Text(
-                        tr("Noch keine Überträge"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
-                    )
-                }
-            } else item {
-                SectionLabel(tr("Überträge"))
-                AppCard {
-                    shown.forEachIndexed { i, e ->
-                        if (i > 0) RowDivider()
-                        ch.privat.budget.ui.components.SwipeBookingRow(
-                            e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true,
-                            onDelete = onDelete, onDuplicate = {},
-                        ) { onOpen(e) }
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(32.dp)) }
         }
     }
     if (adjust) SavingsBalanceSheet(state.savingsBalance, onDismiss = { adjust = false }, onSave = onSetBalance, onBook = onBookDifference)

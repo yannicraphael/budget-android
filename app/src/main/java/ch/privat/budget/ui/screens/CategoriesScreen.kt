@@ -5,6 +5,13 @@ package ch.privat.budget.ui.screens
 import ch.privat.budget.util.ownToStored
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
+import androidx.compose.foundation.layout.heightIn
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.theme.Brand
+import ch.privat.budget.ui.components.SubBar
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubPage
 import ch.privat.budget.ui.components.FormSegments
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
@@ -23,27 +30,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,33 +81,39 @@ fun CategoriesScreen(
     val visible = list.filter { !it.archived }
     val hidden = list.filter { it.archived }
 
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text(tr("Kategorien und Budgets")) }, onBack = onClose)
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                listOf(BookingKind.EXPENSE to tr("Ausgaben"), BookingKind.INCOME to tr("Einnahmen")).forEachIndexed { i, (k, l) ->
-                    SegmentedButton(
-                        selected = kind == k,
-                        onClick = { kind = k },
-                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    ) { Text(l) }
-                }
+    SubPage(
+        tr("Kategorien und Budgets"), onClose, top = SheetTop.card,
+        header = {
+            Box(Modifier.padding(top = 4.dp, end = 12.dp)) {
+                FormSegments(listOf(BookingKind.EXPENSE to tr("Ausgaben"), BookingKind.INCOME to tr("Einnahmen")), kind, onHeader = true) { kind = it }
             }
+            if (kind == BookingKind.EXPENSE && budgetPlan != null) {
+                // Balken: Anteil der Budgets am verteilbaren Geld
+                val over = budgetPlan.rest < 0
+                Spacer(Modifier.height(8.dp))
+                SubFigure(
+                    if (over) tr("Zu viel verteilt") else tr("Noch zu verteilen"), ch.privat.budget.ui.moneyWhole(kotlin.math.abs(budgetPlan.rest)),
+                    listOf(tr("Budgets {0} von {1}", ch.privat.budget.ui.moneyWhole(budgetPlan.budgets), ch.privat.budget.ui.moneyWhole(budgetPlan.distributable))),
+                )
+                SubBar(
+                    if (budgetPlan.distributable > 0) budgetPlan.budgets.toFloat() / budgetPlan.distributable else if (budgetPlan.budgets > 0) 1f else 0f,
+                    if (over) Brand.colors.onHeaderNegative else Brand.colors.onHeader,
+                )
+            }
+        },
+    ) {
+        if (kind == BookingKind.EXPENSE) {
+            // Budgetplan (Yannic, 18.12.2026): Budgets aus dem Geld, das nach Fixkosten, Bitcoin und Sparziel bleibt
+            BudgetPlanCard(budgetPlan, onOpenFixed, onOpenPlan, onSuggest = { suggestion = vm.budgetSuggestion() })
             Spacer(Modifier.height(12.dp))
-            if (kind == BookingKind.EXPENSE) {
-                // Budgetplan (Yannic, 18.12.2026): Budgets aus dem Geld, das nach Fixkosten, Bitcoin und Sparziel bleibt
-                BudgetPlanCard(budgetPlan, onOpenFixed, onOpenPlan, onSuggest = { suggestion = vm.budgetSuggestion() })
-                Spacer(Modifier.height(12.dp))
-            }
-            CategoryCard(visible, kind, fixedByCat, onClick = { editing = it })
-            SecondaryButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
-                Text(tr("Neue Kategorie"))
-            }
-            if (hidden.isNotEmpty()) {
-                SectionLabel(tr("Ausgeblendet"))
-                CategoryCard(hidden, kind, fixedByCat, onClick = { editing = it })
-            }
+        }
+        CategoryCard(visible, kind, fixedByCat, onClick = { editing = it })
+        SecondaryButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()) {
+            Text(tr("Neue Kategorie"))
+        }
+        if (hidden.isNotEmpty()) {
+            SectionLabel(tr("Ausgeblendet"))
+            CategoryCard(hidden, kind, fixedByCat, onClick = { editing = it })
         }
     }
 
@@ -159,57 +163,49 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
             }
             return@AppCard
         }
-        val over = p.rest < 0
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
-            Text(if (over) tr("Zu viel verteilt") else tr("Noch zu verteilen"), style = MaterialTheme.typography.bodyMedium, color = muted)
-            Text(
-                ch.privat.budget.ui.moneyWhole(kotlin.math.abs(p.rest)),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            // Balken: Anteil der Budgets am verteilbaren Geld
-            val share = if (p.distributable > 0) (p.budgets.toFloat() / p.distributable).coerceIn(0f, 1f) else if (p.budgets > 0) 1f else 0f
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                Box(
-                    Modifier.fillMaxWidth(share).height(6.dp).clip(RoundedCornerShape(3.dp))
-                        .background(if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            var showFixed by rememberSaveable { mutableStateOf(false) }
-            PlanLine(tr("Lohn"), p.salary, "")
-            if (p.salary13 > 0) PlanLine(tr("13. Monatslohn, ein Zwölftel"), p.salary13, "+")
-            if (p.bonus > 0) PlanLine(tr("Bonus, ein Zwölftel"), p.bonus, "+")
-            if (p.fixed.isNotEmpty()) {
-                PlanLine(
-                    tr("Fixkosten ({0})", p.fixed.size), p.fixedTotal, "-", open = showFixed,
-                    onClick = { showFixed = !showFixed },
-                )
-                androidx.compose.animation.AnimatedVisibility(showFixed) {
-                    Column(Modifier.padding(start = 12.dp)) {
-                        p.fixed.forEach { f -> PlanLine(f.name, f.perMonth, "", small = true, onClick = { onOpenFixed(f.id) }) }
+        // Betrag und Balken stehen im Kopf der Seite, die Herleitung klappt auf
+        var open by rememberSaveable { mutableStateOf(false) }
+        var showFixed by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("So setzt es sich zusammen"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            FoldChevron(open)
+        }
+        androidx.compose.animation.AnimatedVisibility(open) {
+            Column {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    PlanLine(tr("Lohn"), p.salary, "")
+                    if (p.salary13 > 0) PlanLine(tr("13. Monatslohn, ein Zwölftel"), p.salary13, "+")
+                    if (p.bonus > 0) PlanLine(tr("Bonus, ein Zwölftel"), p.bonus, "+")
+                    if (p.fixed.isNotEmpty()) {
+                        PlanLine(
+                            tr("Fixkosten ({0})", p.fixed.size), p.fixedTotal, "-", open = showFixed,
+                            onClick = { showFixed = !showFixed },
+                        )
+                        androidx.compose.animation.AnimatedVisibility(showFixed) {
+                            Column(Modifier.padding(start = 12.dp)) {
+                                p.fixed.forEach { f -> PlanLine(f.name, f.perMonth, "", small = true, onClick = { onOpenFixed(f.id) }) }
+                            }
+                        }
                     }
+                    if (p.btc > 0) PlanLine(tr("Bitcoin-Sparplan"), p.btc, "-")
+                    if (p.saving > 0) PlanLine(if (p.btc > 0) tr("Rest vom Sparziel") else tr("Monats-Sparziel"), p.saving, "-")
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    PlanLine(tr("Verteilbar"), p.distributable, "", bold = true)
+                    if (p.budgetsYearly > 0) {
+                        PlanLine(tr("Monatsbudgets"), p.budgetsMonthly, "-")
+                        PlanLine(tr("Jahresbudgets, ein Zwölftel"), p.budgetsYearly, "-")
+                    } else PlanLine(tr("Budgets"), p.budgets, "-")
                 }
+                HowItWorks(
+                    tr("Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet (jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. Bitcoin zählt als Teil des Sparziels. Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht."),
+                    inset = 16.dp,
+                )
             }
-            if (p.btc > 0) PlanLine(tr("Bitcoin-Sparplan"), p.btc, "-")
-            if (p.saving > 0) PlanLine(if (p.btc > 0) tr("Rest vom Sparziel") else tr("Monats-Sparziel"), p.saving, "-")
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            PlanLine(tr("Verteilbar"), p.distributable, "", bold = true)
-            if (p.budgetsYearly > 0) {
-                PlanLine(tr("Monatsbudgets"), p.budgetsMonthly, "-")
-                PlanLine(tr("Jahresbudgets, ein Zwölftel"), p.budgetsYearly, "-")
-            } else PlanLine(tr("Budgets"), p.budgets, "-")
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            HowItWorks(
-                tr("Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet (jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. Bitcoin zählt als Teil des Sparziels. Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht."),
-                Modifier.weight(1f), inset = 20.dp,
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-            TextButton(onClick = onSuggest) { Text(tr("Budgets vorschlagen")) }
+        RowDivider()
+        Row(Modifier.fillMaxWidth().clickable(onClick = onSuggest).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Budgets vorschlagen"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
         }
     }
 }

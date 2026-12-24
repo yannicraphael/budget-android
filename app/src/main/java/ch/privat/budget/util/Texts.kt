@@ -129,8 +129,6 @@ internal object Texts {
     private fun MutableMap<String, Pair<String, String>>.t5() {
         t("Lohn", "Salary", "Sueldo")
         t("Bitcoin-Kauf", "Bitcoin purchase", "Compra de Bitcoin")
-        t("1 Zahlung", "1 payment", "1 pago")
-        t("{0} Zahlungen", "{0} payments", "{0} pagos")
         t("Monatsrückblick", "Monthly review", "Resumen del mes")
         t("Lohn eingegangen?", "Salary received?", "¿Ya llegó tu sueldo?")
         t("{0} fällig", "{0} due", "Pendiente: {0}")
@@ -360,6 +358,8 @@ internal object Texts {
         t("Rückzahlung", "Repayment", "Reembolso")
         t("Aus Sparziel {0}", "From savings goal {0}", "De meta de ahorro {0}")
         t("von {0}", "of {0}", "de {0}")
+        t("1 Zahlung", "1 payment", "1 pago")
+        t("{0} Zahlungen", "{0} payments", "{0} pagos")
     }
 
     // ui/components/Form.kt
@@ -466,14 +466,12 @@ internal object Texts {
         t("{0} Kategorien", "{0} categories", "{0} categorías")
         t("{0} entfernen", "Remove {0}", "Quitar {0}")
         t("Zurücksetzen", "Reset", "Restablecer")
-        t("1 Buchung anzeigen", "Show 1 transaction", "Mostrar 1 movimiento")
-        t("{0} Buchungen anzeigen", "Show {0} transactions", "Mostrar {0} movimientos")
-        t("Art", "Type", "Tipo")
+        t("Treffer", "Matches", "Resultados")
+        t("{0} anzeigen", "Show {0}", "Mostrar {0}")
         t("Zeitraum", "Period", "Periodo")
         t("Von", "From", "Desde")
         t("Bis", "To", "Hasta")
         t("Kategorien", "Categories", "Categorías")
-        t("Betrag", "Amount", "Monto")
         t("Ab CHF", "From CHF", "Desde CHF")
         t("Bis CHF", "Up to CHF", "Hasta CHF")
     }
@@ -524,6 +522,8 @@ internal object Texts {
         t("Mein Plan", "My plan", "Mi plan")
         t("Zu viel verteilt", "Too much allocated", "Repartiste de más")
         t("Noch zu verteilen", "Still to allocate", "Falta por repartir")
+        t("Budgets {0} von {1}", "Budgets {0} of {1}", "Presupuestos {0} de {1}")
+        t("So setzt es sich zusammen", "How it adds up", "Cómo se compone")
         t("13. Monatslohn, ein Zwölftel", "13th salary, one twelfth", "Aguinaldo, 1/12")
         t("Bonus, ein Zwölftel", "Bonus, one twelfth", "Bono, 1/12")
         t("Fixkosten ({0})", "Fixed costs ({0})", "Gastos fijos ({0})")
@@ -744,8 +744,6 @@ internal object Texts {
         t("Ohne Kategorie", "No category", "Sin categoría")
         t("Keine Buchungen", "No transactions", "Sin movimientos")
         t("In diesem Zeitraum ist nichts gebucht.", "Nothing was recorded in this period.", "No hay nada registrado en este periodo.")
-        t("Ein {0}", "In {0}", "Entró {0}")
-        t("Aus {0}", "Out {0}", "Salió {0}")
         t("Aus Sparzielen bezahlt {0}", "Paid from savings goals {0}", "Pagado con metas de ahorro {0}")
         t("Budget ändern", "Change budget", "Cambiar presupuesto")
         t("Budget", "Budget", "Presupuesto")
@@ -774,7 +772,6 @@ internal object Texts {
         t("Budget in CHF (freiwillig)", "Budget in CHF (optional)", "Presupuesto en CHF (opcional)")
         t("Anlass löschen", "Delete event", "Eliminar evento")
         t("Anlass gelöscht", "Event deleted", "Evento eliminado")
-        t("Ausgegeben {0}", "Spent {0}", "Gastado {0}")
         t("Noch {0} von {1}", "{0} of {1} left", "Quedan {0} de {1}")
         t("{0} über dem Budget von {1}", "{0} over the budget of {1}", "{0} sobre el presupuesto de {1}")
         t("Bezeichnung mit «{0}» im Zeitraum", "Description with ‘{0}’ in this period", "Descripción con “{0}” en el periodo")
@@ -825,6 +822,7 @@ internal object Texts {
         t("Sichern", "Back up", "Respaldar")
         t("Noch keine Käufe", "No purchases yet", "Aún no hay compras")
         t("Investiert", "Invested", "Invertido")
+        t("Wert heute", "Value today", "Valor hoy")
         t("Ø Kaufkurs", "Avg. purchase price", "Precio promedio de compra")
         t("Guthaben bei Bitpanda", "Balance at Bitpanda", "Saldo en Bitpanda")
         t("Gewinn seit Start", "Profit since start", "Ganancia desde el inicio")
@@ -882,7 +880,6 @@ internal object Texts {
 
     // ui/screens/PlanScreen.kt
     private fun MutableMap<String, Pair<String, String>>.t33() {
-        t("Dein Monat", "Your month", "Tu mes")
         t("Trag zuerst deinen Monatslohn ein", "First enter your monthly salary", "Primero ingresa tu sueldo mensual")
         t("Daraus rechnet die App, was pro Monat zum Sparen bleibt.", "The app uses it to work out what is left to save each month.", "Con eso la app calcula cuánto te queda para ahorrar al mes.")
         t("Bleibt pro Monat im Schnitt", "Left per month on average", "Queda al mes en promedio")

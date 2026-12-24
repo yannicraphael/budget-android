@@ -4,6 +4,15 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.components.headerSwitcherWidth
+import ch.privat.budget.ui.components.SubStats
+import ch.privat.budget.ui.components.SubStat
+import ch.privat.budget.ui.components.SubLine
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SubAction
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubListPage
+import ch.privat.budget.ui.components.SubPage
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,22 +28,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,13 +46,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.money
-import ch.privat.budget.ui.theme.Gold
 import ch.privat.budget.util.Dates
 import java.time.LocalDate
 import java.time.YearMonth
@@ -125,47 +125,35 @@ fun FilteredBookingsScreen(
     val shown = state.entries.filter { e ->
         BookingsPart.matches(part, e) && e.date <= until && inMonth(e) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId)
     }
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = {
-                Text(
-                    listOfNotNull(BookingsPart.title(part), cat?.label, month?.let { if (andLater) tr("ab {0}", Dates.month(it)) else Dates.month(it) }).joinToString(", "),
-                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            },
-            onBack = onBack,
-        )
-        if (shown.isEmpty()) {
-            EmptyState(tr("Keine Buchungen"), tr("In diesem Zeitraum ist nichts gebucht."))
-            return
-        }
-        LazyColumn(Modifier.fillMaxSize()) {
-            item {
-                // Wie unter Monat: bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben
-                val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
-                val income = shown.sumOf { it.savingsIncome } + btc.coerceAtLeast(0)
-                val fromGoals = shown.sumOf { it.fromGoal }
-                val out = shown.sumOf { it.savingsExpense } + (-btc).coerceAtLeast(0)
-                Text(
-                    listOfNotNull(
-                        if (byPay && month != null) state.pay.label(month) else null,
-                        if (shown.size == 1) tr("1 Buchung") else tr("{0} Buchungen", shown.size),
-                        listOfNotNull(if (income > 0) tr("Ein {0}", money(income)) else null, if (out > 0) tr("Aus {0}", money(out)) else null).joinToString("   ").ifEmpty { null },
-                        if (fromGoals > 0) tr("Aus Sparzielen bezahlt {0}", money(fromGoals)) else null,
-                    ).joinToString("\n"),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
-                )
+    // Bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben (wie unter Monat)
+    val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
+    val income = shown.sumOf { it.savingsIncome } + btc.coerceAtLeast(0)
+    val out = shown.sumOf { it.savingsExpense } + (-btc).coerceAtLeast(0)
+    val fromGoals = shown.sumOf { it.fromGoal }
+    SubListPage(
+        listOfNotNull(BookingsPart.title(part), cat?.label, month?.let { if (andLater) tr("ab {0}", Dates.month(it)) else Dates.month(it) }).joinToString(", "),
+        onBack, top = SheetTop.card,
+        header = if (shown.isEmpty()) null else {
+            {
+                val count = if (shown.size == 1) tr("1 Buchung") else tr("{0} Buchungen", shown.size)
+                val period = if (byPay && month != null) state.pay.label(month) else null
+                // Nur eine Richtung: ein grosser Betrag. Beide: Einnahmen und Ausgaben nebeneinander
+                if (income > 0 && out > 0) {
+                    SubLine(listOfNotNull(count, period).joinToString("\n"))
+                    SubStats(listOf(SubStat(tr("Einnahmen"), money(income, withCurrency = false)), SubStat(tr("Ausgaben"), money(out, withCurrency = false))))
+                } else SubFigure(count, money(maxOf(income, out).takeIf { it > 0 } ?: fromGoals), listOfNotNull(period))
+                if (fromGoals > 0 && (income > 0 || out > 0)) SubLine(tr("Aus Sparzielen bezahlt {0}", money(fromGoals)), modifier = Modifier.padding(top = 8.dp))
             }
-            item {
-                AppCard {
-                    shown.forEachIndexed { i, e ->
-                        if (i > 0) RowDivider()
-                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
-                    }
+        },
+    ) {
+        if (shown.isEmpty()) item { EmptyState(tr("Keine Buchungen"), tr("In diesem Zeitraum ist nichts gebucht.")) }
+        else item {
+            AppCard {
+                shown.forEachIndexed { i, e ->
+                    if (i > 0) RowDivider()
+                    ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                 }
             }
-            item { Spacer(Modifier.height(32.dp)) }
         }
     }
 }
@@ -229,143 +217,133 @@ fun CategoryScreen(
 
     if (pickMonth) MonthPickerSheet(first, last, month, onPick = { monthText = it.toString() }) { pickMonth = false }
     if (editing && cat != null) editSheet(cat) { editing = false }
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = { Text(cat?.label ?: tr("Kategorie"), maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack = onBack,
-            actions = { if (cat != null) TextButton(onClick = { editing = true }) { Text(if (budget != null) tr("Budget ändern") else tr("Budget"), maxLines = 1, softWrap = false) } },
-        )
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+    SubPage(
+        cat?.label ?: tr("Kategorie"), onBack, scroll = scroll, top = if (budget != null) SheetTop.card else SheetTop.title,
+        actions = { if (cat != null) SubAction(if (budget != null) tr("Budget ändern") else tr("Budget")) { editing = true } },
+        header = {
             MonthSwitcher(
                 label = Dates.month(month), sub = if (pay.active) pay.label(month) else null,
                 canPrev = month > first, canNext = month < last,
                 onPrev = { monthText = month.minusMonths(1).toString() }, onNext = { monthText = month.plusMonths(1).toString() },
+                modifier = Modifier.headerSwitcherWidth(), onHeader = true,
                 onPick = if (first < last) ({ pickMonth = true }) else null,
             )
-            AppCard(Modifier.padding(top = 8.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = if (budget == null && fixedPaid <= 0) 16.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Ausgegeben"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
-                    Text(money(spent), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-                if (fixedPaid > 0) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = if (budget == null) 16.dp else 4.dp)) {
-                    Text(tr("Davon Fixkosten"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
-                    Text(money(fixedPaid, withCurrency = false), style = MaterialTheme.typography.bodyMedium, color = muted)
-                }
-                if (cat != null && budget != null) {
-                    val today = LocalDate.now()
-                    val current = month == now
-                    if (cat.budgetYearly) {
-                        val year = budgetYearOf(month, state)
-                        BudgetRow(
-                            tr("Jahresbudget {0}", year), spentInBudgetYear(state, month)[categoryId] ?: 0, budget, yearly = true,
-                            elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)) else null,
-                        ) { editing = true }
-                    } else BudgetRow(
-                        tr("Monatsbudget"), ch.privat.budget.util.BudgetPlan.beyondFixed(spent, fixedPaid), budget,
-                        elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, pay.start(month), pay.end(month)) else null,
-                    ) { editing = true }
-                }
+            SubFigure(tr("Ausgegeben"), money(spent), listOfNotNull(if (fixedPaid > 0) tr("Davon Fixkosten") + " " + money(fixedPaid) else null))
+        },
+    ) {
+        if (cat != null && budget != null) AppCard {
+            val today = LocalDate.now()
+            val current = month == now
+            if (cat.budgetYearly) {
+                val year = budgetYearOf(month, state)
+                BudgetRow(
+                    tr("Jahresbudget {0}", year), spentInBudgetYear(state, month)[categoryId] ?: 0, budget, yearly = true,
+                    elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)) else null,
+                ) { editing = true }
+            } else BudgetRow(
+                tr("Monatsbudget"), ch.privat.budget.util.BudgetPlan.beyondFixed(spent, fixedPaid), budget,
+                elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, pay.start(month), pay.end(month)) else null,
+            ) { editing = true }
+        }
+        SectionLabel(tr("Buchungen im {0}", Dates.month(month).substringBefore(" ")))
+        AppCard {
+            if (inMonth.isEmpty()) Text(tr("Keine Buchungen"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
+            inMonth.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEachIndexed { i, e ->
+                if (i > 0) RowDivider()
+                ch.privat.budget.ui.components.SwipeBookingRow(
+                    e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,
+                ) { onOpen(e) }
             }
-            SectionLabel(tr("Buchungen im {0}", Dates.month(month).substringBefore(" ")))
+        }
+        if (later.isNotEmpty()) {
+            SectionLabel(tr("Vorerfasst ab {0}", Dates.month(now.plusMonths(1)).substringBefore(" ")))
             AppCard {
-                if (inMonth.isEmpty()) Text(tr("Keine Buchungen"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
-                inMonth.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEachIndexed { i, e ->
+                later.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
                     ch.privat.budget.ui.components.SwipeBookingRow(
-                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,
+                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,
                     ) { onOpen(e) }
                 }
             }
-            if (later.isNotEmpty()) {
-                SectionLabel(tr("Vorerfasst ab {0}", Dates.month(now.plusMonths(1)).substringBefore(" ")))
-                AppCard {
-                    later.forEachIndexed { i, e ->
-                        if (i > 0) RowDivider()
-                        ch.privat.budget.ui.components.SwipeBookingRow(
-                            e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,
-                        ) { onOpen(e) }
-                    }
-                }
-            }
+        }
 
-            SectionLabel(tr("Letzte 12 Monate"))
+        SectionLabel(tr("Letzte 12 Monate"))
+        AppCard {
+            Row(Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Ø pro Monat"), style = MaterialTheme.typography.bodySmall, color = muted)
+                    Text(avg?.let { money(it) } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Zusammen"), style = MaterialTheme.typography.bodySmall, color = muted)
+                    Text(money(months.sumOf { it.second }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (lineBudget != null) Text(
+                tr("Gestrichelt: Budget {0}", money(lineBudget)), style = MaterialTheme.typography.bodySmall, color = muted,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+            )
+            val maxV = maxOf(months.maxOf { it.second }, lineBudget ?: 0L, 1L)
+            // Beschreibung für Screenreader (Audit 2, F4)
+            val peak = months.maxByOrNull { it.second }
+            val chartText = tr("Säulen: Ausgaben in {0} der letzten 12 Monate{1}{2}", cat?.label ?: tr("dieser Kategorie"), peak?.takeIf { it.second > 0 }?.let { tr(", am meisten {0}", money(it.second)) } ?: "", avg?.let { tr(", Durchschnitt {0}", money(it)) } ?: "")
+            Canvas(
+                Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+                    .semantics { contentDescription = chartText }
+                    .pointerInput(months, first) {
+                        detectTapGestures { o ->
+                            val m = months[(o.x / (size.width / months.size.toFloat())).toInt().coerceIn(0, months.lastIndex)].first
+                            if (m >= first) choose(m)
+                        }
+                    },
+            ) {
+                val slot = size.width / months.size
+                val w = slot * 0.6f
+                drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                months.forEachIndexed { i, (m, v) ->
+                    val h = size.height * v.coerceAtLeast(0) / maxV
+                    if (h > 0) drawRoundRect(
+                        if (m == month) navy else navy.copy(alpha = 0.45f),
+                        topLeft = Offset(i * slot + (slot - w) / 2, size.height - h), size = Size(w, h),
+                        cornerRadius = CornerRadius(3.dp.toPx()),
+                    )
+                }
+                if (lineBudget != null) {
+                    val y = size.height - size.height * lineBudget / maxV
+                    drawLine(muted, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                months.forEach { (m, _) ->
+                    Text(
+                        m.month.getDisplayName(TextStyle.NARROW_STANDALONE, ch.privat.budget.util.Lang.locale),
+                        style = MaterialTheme.typography.labelSmall, color = if (m == month) MaterialTheme.colorScheme.onSurface else muted,
+                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            // Nur Monate, seit du SpendSense nutzt: davor wäre «0» irreführend
+            months.reversed().filter { (m, _) -> firstData == null || m >= firstData }.forEach { (m, v) ->
+                RowDivider()
+                Row(Modifier.fillMaxWidth().clickable { choose(m) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(Dates.month(m), style = MaterialTheme.typography.bodyLarge, fontWeight = if (m == month) FontWeight.SemiBold else null, modifier = Modifier.weight(1f))
+                    Text(
+                        money(v), style = MaterialTheme.typography.bodyLarge,
+                        color = if (monthOverBudget(cat, v, fixedByMonth[m] ?: 0)) MaterialTheme.colorScheme.error else if (v == 0L) muted else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                }
+            }
+        }
+        val fixed = plan.fixedCosts.filter { it.categoryId == categoryId }
+        if (fixed.isNotEmpty()) {
+            SectionLabel(tr("Fixkosten in dieser Kategorie"))
             AppCard {
-                Row(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Ø pro Monat"), style = MaterialTheme.typography.bodySmall, color = muted)
-                        Text(avg?.let { money(it) } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Zusammen"), style = MaterialTheme.typography.bodySmall, color = muted)
-                        Text(money(months.sumOf { it.second }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                if (lineBudget != null) Text(
-                    tr("Gestrichelt: Budget {0}", money(lineBudget)), style = MaterialTheme.typography.bodySmall, color = muted,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-                )
-                val maxV = maxOf(months.maxOf { it.second }, lineBudget ?: 0L, 1L)
-                // Beschreibung für Screenreader (Audit 2, F4)
-                val peak = months.maxByOrNull { it.second }
-                val chartText = tr("Säulen: Ausgaben in {0} der letzten 12 Monate{1}{2}", cat?.label ?: tr("dieser Kategorie"), peak?.takeIf { it.second > 0 }?.let { tr(", am meisten {0}", money(it.second)) } ?: "", avg?.let { tr(", Durchschnitt {0}", money(it)) } ?: "")
-                Canvas(
-                    Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp, vertical = 8.dp)
-                        .semantics { contentDescription = chartText }
-                        .pointerInput(months, first) {
-                            detectTapGestures { o ->
-                                val m = months[(o.x / (size.width / months.size.toFloat())).toInt().coerceIn(0, months.lastIndex)].first
-                                if (m >= first) choose(m)
-                            }
-                        },
-                ) {
-                    val slot = size.width / months.size
-                    val w = slot * 0.6f
-                    drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-                    months.forEachIndexed { i, (m, v) ->
-                        val h = size.height * v.coerceAtLeast(0) / maxV
-                        if (h > 0) drawRoundRect(
-                            if (m == month) navy else navy.copy(alpha = 0.45f),
-                            topLeft = Offset(i * slot + (slot - w) / 2, size.height - h), size = Size(w, h),
-                            cornerRadius = CornerRadius(3.dp.toPx()),
-                        )
-                    }
-                    if (lineBudget != null) {
-                        val y = size.height - size.height * lineBudget / maxV
-                        drawLine(muted, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                    months.forEach { (m, _) ->
-                        Text(
-                            m.month.getDisplayName(TextStyle.NARROW_STANDALONE, ch.privat.budget.util.Lang.locale),
-                            style = MaterialTheme.typography.labelSmall, color = if (m == month) MaterialTheme.colorScheme.onSurface else muted,
-                            textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                // Nur Monate, seit du SpendSense nutzt: davor wäre «0» irreführend
-                months.reversed().filter { (m, _) -> firstData == null || m >= firstData }.forEach { (m, v) ->
-                    RowDivider()
-                    Row(Modifier.fillMaxWidth().clickable { choose(m) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(Dates.month(m), style = MaterialTheme.typography.bodyLarge, fontWeight = if (m == month) FontWeight.SemiBold else null, modifier = Modifier.weight(1f))
-                        Text(
-                            money(v), style = MaterialTheme.typography.bodyLarge,
-                            color = if (monthOverBudget(cat, v, fixedByMonth[m] ?: 0)) MaterialTheme.colorScheme.error else if (v == 0L) muted else MaterialTheme.colorScheme.onSurface,
-                        )
-                        Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-                    }
+                fixed.forEachIndexed { i, f ->
+                    if (i > 0) RowDivider()
+                    AssumptionRow(f.name, intervalName(f.intervalMonths), "-" + money(f.at(YearMonth.now()).let { it.own(it.amount) }, withCurrency = false), { onOpenFixed(f.id) })
                 }
             }
-            val fixed = plan.fixedCosts.filter { it.categoryId == categoryId }
-            if (fixed.isNotEmpty()) {
-                SectionLabel(tr("Fixkosten in dieser Kategorie"))
-                AppCard {
-                    fixed.forEachIndexed { i, f ->
-                        if (i > 0) RowDivider()
-                        AssumptionRow(f.name, intervalName(f.intervalMonths), "-" + money(f.at(YearMonth.now()).let { it.own(it.amount) }, withCurrency = false), { onOpenFixed(f.id) })
-                    }
-                }
-            }
-            Spacer(Modifier.height(32.dp))
         }
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.material3.FloatingActionButton
@@ -138,7 +137,10 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     androidx.compose.runtime.LaunchedEffect(locked, state.loaded) {
         if (!locked && state.loaded) appear.targetState = true
     }
-    val onMainTab = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
+    // Filter der Buchungen: eine ganze Seite innerhalb des Bereichs, ohne Navigation und «+»
+    var filterOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(current?.route) { if (current != null && current?.route != Tab.Bookings.route) filterOpen = false }
+    val onMainTab = !filterOpen && Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
     // Meldungen gehören zu den Hauptbereichen: Wer gleich die nächste Buchung öffnet, soll den
     // Knopf «Speichern» nicht unter einer Meldung suchen (gefunden durch den Ablauf-Test F21)
     androidx.compose.runtime.LaunchedEffect(onMainTab) {
@@ -199,9 +201,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         onShortcutHandled()
     }
 
-    // Alle vier Bereiche haben einen nachtblauen Kopf (Audit 2): dort helle Symbole in der Statusleiste
-    val onOverview = onMainTab
-    // Auch die Erfassungsseiten (Buchung, Fixkost) haben ihn
+    // Erfassungsseiten haben unten feste Knöpfe
     val onForm = current?.route?.let { it.startsWith("edit") || it.startsWith("fixedEdit") } == true
     val dark = ch.privat.budget.ui.theme.LocalDarkTheme.current
     val view = LocalView.current
@@ -209,7 +209,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         SideEffect {
             val window = (view.context as Activity).window
             val c = WindowCompat.getInsetsController(window, view)
-            c.isAppearanceLightStatusBars = (!(onOverview || onForm) || setupActive) && !locked && !dark
+            // Jede Seite hat einen nachtblauen Kopf (Yannic, 24.12.2026): helle Symbole in der Statusleiste
+            c.isAppearanceLightStatusBars = false
             c.isAppearanceLightNavigationBars = !dark
         }
     }
@@ -369,7 +370,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year?y=$it") },
                 )
             }
-            page(Tab.Bookings.route) { BookingsScreen(state, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
+            page(Tab.Bookings.route) { BookingsScreen(state, filterOpen = filterOpen, onFilterOpen = { filterOpen = it }, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
                 onOpenPartFrom = { m, part -> navController.navigate("month?m=$m&t=$part&later=1") },
                 onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             page(Tab.Month.route) {

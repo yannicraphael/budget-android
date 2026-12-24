@@ -231,6 +231,9 @@ class AppFlowTest {
             tab("Übersicht"); waitFor("Frei bis zum Lohn", substring = true); scanLayout(prefix + "Übersicht")
             tab("Buchungen"); rule.waitForIdle(); scanLayout(prefix + "Buchungen")
             tab("Monat"); waitFor("Gespart im ", substring = true); scanLayout(prefix + "Monat")
+            tab("Buchungen"); clickIcon("Suchen und filtern"); waitFor("Suchen"); scanLayout(prefix + "Suche")
+            click("Filter"); waitFor("Zurücksetzen"); scanLayout(prefix + "Filter"); clickIcon("Abbrechen")
+            waitFor("Suchen"); clickIcon("Suche schliessen")
             tab("Vermögen"); waitFor("Planen"); scanLayout(prefix + "Vermögen")
             click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); clickIcon("Zurück")
             click("Jahresübersicht"); rule.waitForIdle(); scanLayout(prefix + "Jahresübersicht")
@@ -593,7 +596,7 @@ class AppFlowTest {
             waitFor("Anlässe")
             waitFor("40.00 / 500.00")
             click("Sardinien")
-            waitFor("Ausgegeben CHF 40.00")
+            waitFor("CHF 40.00")
             clickIcon("Zurück")
             waitFor("Anlässe")
         }
@@ -602,6 +605,7 @@ class AppFlowTest {
             tab("Monat")
             click("Bearbeiten")
             waitFor("Noch zu verteilen")
+            click("So setzt es sich zusammen")
             waitFor("Verteilbar")
             // Fixkost in der Kategorie: das Budget gilt für alles darüber
             waitFor("Fixkosten CHF 380 / Mt.")

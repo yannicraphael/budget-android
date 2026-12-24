@@ -1,17 +1,20 @@
 package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.tr
+import kotlin.math.abs
+import ch.privat.budget.util.percent
+import ch.privat.budget.ui.theme.Brand
+import ch.privat.budget.ui.components.SubStats
+import ch.privat.budget.ui.components.SubStat
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SheetTop
+import ch.privat.budget.ui.components.SubPage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,45 +51,70 @@ fun BitcoinScreen(
 ) {
     var editOpening by remember { mutableStateOf(false) }
     val moves = state.entries.filter { it.type == EntryType.BTC }.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(
-            title = { Text("Bitcoin") }, onBack = onBack,
-            actions = { IconButton(onClick = onAdd) { Icon(AppIcons.Plus, contentDescription = tr("Bitcoin-Kauf erfassen")) } },
-        )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(8.dp))
-            BitcoinCard(state, onAddBtc = onAdd, onRefresh = onRefresh)
-            moves.groupBy { LocalDate.ofEpochDay(it.date).year }.forEach { (year, list) ->
-                val bought = list.filter { it.isBtcBuy }.sumOf { it.amount }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    SectionLabel("$year", Modifier.weight(1f))
-                    if (bought > 0) Text(
-                        tr("Gekauft {0}", money(bought, withCurrency = false)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                        modifier = Modifier.padding(end = 24.dp, bottom = 8.dp),
-                    )
-                }
-                AppCard {
-                    list.forEachIndexed { i, e ->
-                        if (i > 0) RowDivider()
-                        MoveRow(
-                            Dates.relative(LocalDate.ofEpochDay(e.date)), e.signedSats,
-                            (if (e.sale) "+" else "-") + money(e.amount, withCurrency = false), Btc.averagePrice(e.amount, e.sats), sale = e.sale,
-                            upcoming = e.date > LocalDate.now().toEpochDay(),
-                        ) { onOpen(e) }
-                    }
+    SubPage(
+        "Bitcoin", onBack, top = SheetTop.card,
+        actions = { IconButton(onClick = onAdd) { Icon(AppIcons.Plus, contentDescription = tr("Bitcoin-Kauf erfassen")) } },
+        header = { BitcoinHeader(state) },
+    ) {
+        BitcoinCard(state, onAddBtc = onAdd, onRefresh = onRefresh)
+        moves.groupBy { LocalDate.ofEpochDay(it.date).year }.forEach { (year, list) ->
+            val bought = list.filter { it.isBtcBuy }.sumOf { it.amount }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                SectionLabel("$year", Modifier.weight(1f))
+                if (bought > 0) Text(
+                    tr("Gekauft {0}", money(bought, withCurrency = false)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(end = 24.dp, bottom = 8.dp),
+                )
+            }
+            AppCard {
+                list.forEachIndexed { i, e ->
+                    if (i > 0) RowDivider()
+                    MoveRow(
+                        Dates.relative(LocalDate.ofEpochDay(e.date)), e.signedSats,
+                        (if (e.sale) "+" else "-") + money(e.amount, withCurrency = false), Btc.averagePrice(e.amount, e.sats), sale = e.sale,
+                        upcoming = e.date > LocalDate.now().toEpochDay(),
+                    ) { onOpen(e) }
                 }
             }
-            state.btcOpening?.let { o ->
-                SectionLabel(tr("Vor SpendSense"))
-                AppCard {
-                    MoveRow(tr("Startbestand"), o.sats, if (o.chfAmount > 0) "-" + money(o.chfAmount, withCurrency = false) else "", if (o.chfAmount > 0) Btc.averagePrice(o.chfAmount, o.sats) else null) { editOpening = true }
-                }
+        }
+        state.btcOpening?.let { o ->
+            SectionLabel(tr("Vor SpendSense"))
+            AppCard {
+                MoveRow(tr("Startbestand"), o.sats, if (o.chfAmount > 0) "-" + money(o.chfAmount, withCurrency = false) else "", if (o.chfAmount > 0) Btc.averagePrice(o.chfAmount, o.sats) else null) { editOpening = true }
             }
-            Spacer(Modifier.height(32.dp))
         }
     }
     if (editOpening) BtcOpeningDialog(
         current = state.btcOpening, priceRappenPerBtc = state.price.price?.rappenPerBtc, onDismiss = { editOpening = false }, onSave = onSaveOpening,
+    )
+}
+
+/** Kopf der Seite: Wert heute, Menge, darunter Investiert, Ø Kaufkurs und Gewinn (B8, ohne Startbestand ohne Kaufbetrag) */
+@Composable
+private fun BitcoinHeader(state: UiState) {
+    val colors = Brand.colors
+    SubFigure(
+        tr("Wert heute"), state.btcValue?.let { money(it) } ?: "–",
+        listOf(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats)),
+    )
+    if (state.btcCount == 0) return
+    val invested = state.btcInvested
+    val gain = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }?.takeIf { invested > 0 }?.minus(invested)
+    SubStats(
+        listOfNotNull(
+            SubStat(tr("Investiert"), money(invested, withCurrency = false)),
+            Btc.averagePrice(invested, state.btcCostSats)?.let { SubStat(tr("Ø Kaufkurs"), money(it, withCurrency = false)) },
+            gain?.let { g ->
+                val up = g >= 0
+                val sign = if (up) "+" else "-"
+                val color = if (up) colors.onHeaderIncome else colors.onHeaderNegative
+                val pct = abs(g) * 1000 / invested
+                SubStat(
+                    if (up) tr("Gewinn seit Start") else tr("Verlust seit Start"), sign + money(abs(g), withCurrency = false), color,
+                    sign + percent("${pct / 10}.${pct % 10}"), color,
+                )
+            },
+        ),
     )
 }
 

@@ -5,6 +5,9 @@ package ch.privat.budget.ui.screens
 import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
+import ch.privat.budget.ui.components.headerSwitcherWidth
+import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SubPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -12,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,15 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,14 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.LocalHideAmounts
 import ch.privat.budget.ui.PlanState
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.money
-import ch.privat.budget.ui.theme.Gold
-import ch.privat.budget.ui.theme.Navy
-import ch.privat.budget.ui.theme.OnNavyMuted
 import ch.privat.budget.ui.theme.Positive
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.YearPlan
@@ -175,124 +168,112 @@ fun YearScreen(
     val soFar = months.filter { it.kind == YearPlan.Kind.PAST }.sumOf { it.saved }
     val hasFuture = months.any { it.kind != YearPlan.Kind.PAST }
 
-    Column(Modifier.fillMaxSize()) {
-        AppTopBar(title = { Text(tr("Jahresübersicht"), style = MaterialTheme.typography.titleMedium) }, onBack = onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            // Jahreswahl mit Pfeilen wie die Monatswahl (Audit 2, F2): zurück nur bis zum Jahr der ersten Buchung
-            val firstYear = state.entries.minOfOrNull { it.date }?.let { java.time.LocalDate.ofEpochDay(it).year } ?: today.year
+    // Jahreswahl mit Pfeilen wie die Monatswahl (Audit 2, F2): zurück nur bis zum Jahr der ersten Buchung
+    val firstYear = state.entries.minOfOrNull { it.date }?.let { java.time.LocalDate.ofEpochDay(it).year } ?: today.year
+    SubPage(
+        tr("Jahresübersicht"), onBack,
+        header = {
             MonthSwitcher(
                 label = "$year", sub = null,
                 canPrev = year > minOf(firstYear, today.year), canNext = year < today.year + 4,
                 onPrev = { year-- }, onNext = { year++ },
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.headerSwitcherWidth(), onHeader = true,
             )
-
-            // Jahrestotal
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(ch.privat.budget.ui.theme.Brand.colors.hero, CardShape).padding(24.dp),
-            ) {
-                Text(
-                    if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart {0}", year) else tr("Gespart {0}, voraussichtlich", year),
-                    style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
-                )
-                Spacer(Modifier.height(8.dp))
-                FitText(if (p == null || !hasFuture) money(if (p == null) soFar else total) else ch.privat.budget.ui.moneyWhole(total), style = MaterialTheme.typography.displaySmall, color = Color.White)
-                if (hasFuture && p != null && months.any { it.kind == YearPlan.Kind.PAST }) {
-                    Spacer(Modifier.height(4.dp))
+            SubFigure(
+                if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart {0}", year) else tr("Gespart {0}, voraussichtlich", year),
+                if (p == null || !hasFuture) money(if (p == null) soFar else total) else ch.privat.budget.ui.moneyWhole(total),
+                // F1: vergangene Monate sind Lohnmonate, also bis Ende des letzten abgeschlossenen Lohnmonats
+                listOfNotNull(
+                    if (hasFuture && p != null && months.any { it.kind == YearPlan.Kind.PAST }) tr("Bis Ende {0} gebucht: {1}", Dates.month(state.currentPeriod.minusMonths(1)).substringBefore(" "), money(soFar))
+                    else null,
+                ),
+            )
+        },
+    ) {
+        if (hasFuture && p == null) {
+            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(tr("Kommende Monate planen"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        // F1: vergangene Monate sind Lohnmonate, also bis Ende des letzten abgeschlossenen Lohnmonats
-                        tr("Bis Ende {0} gebucht: {1}", Dates.month(state.currentPeriod.minusMonths(1)).substringBefore(" "), money(soFar)),
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f),
+                        tr("Für die kommenden Monate fehlen Lohn und Fixkosten in Mein Plan."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (hasFuture && p == null) {
-                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(tr("Kommende Monate planen"), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            tr("Für die kommenden Monate fehlen Lohn und Fixkosten in Mein Plan."),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            val missing = plan.fixedCosts.count { it.missingDate() }
-            if (p != null && missing > 0) {
-                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            if (missing == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", missing),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            tr("Gleichmässig verteilt. Termin in Mein Plan eintragen ›"),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // Budget, das wohl die Fixkosten selbst deckt: zählt im Plan ein zweites Mal
-            if (p != null && doubled.isNotEmpty()) {
-                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenCategories) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            if (doubled.size == 1) tr("Budget «{0}» zählt doppelt", doubled[0].label) else tr("{0} Budgets zählen doppelt", doubled.size),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›")
-                            else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›", doubled.joinToString { it.label }),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            // Beide Konten reichen nicht: ehrlich sagen statt nur ein Minus in den Details zeigen
-            if (shortMonth != null) {
-                AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            tr("Im {0} fehlen {1}", Dates.month(shortMonth).substringBefore(" "), ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash)),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen ›"),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // Tabelle
-            Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp)) {
-                val st = MaterialTheme.typography.labelSmall
-                val c = MaterialTheme.colorScheme.onSurfaceVariant
-                Text(tr("Monat"), style = st, color = c, modifier = Modifier.width(48.dp))
-                Text(tr("Ein"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                Text(tr("Aus"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                Text(tr("Gespart"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-            }
-            AppCard {
-                // Leere Monate vor der ersten Buchung weglassen (Audit 5)
-                val from = months.indexOfFirst { it.kind != YearPlan.Kind.PAST || it.income != 0L || it.expenses != 0L || it.btc != 0L }.coerceAtLeast(0)
-                months.drop(from).forEachIndexed { i, m ->
-                    if (i > 0) RowDivider()
-                    Box(if (m.month == startMonth) Modifier.bringIntoViewRequester(startRow) else Modifier) { MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0,
-                        links = DetailLinks({ onOpenPart(m.month, it) }, { name -> plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } } }, onOpenPlan, onOpenCategories, onOpenSavings), onOpenMonth = { onOpenMonth(m.month) }) {
-                        open = if (open == m.month.toString()) null else m.month.toString()
-                    } }
-                }
-            }
-            // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
-            HowItWorks(
-                tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch, was von den Budgets übrig ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen."),
-            )
-            Spacer(Modifier.height(32.dp))
         }
+
+        val missing = plan.fixedCosts.count { it.missingDate() }
+        if (p != null && missing > 0) {
+            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        if (missing == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", missing),
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        tr("Gleichmässig verteilt. Termin in Mein Plan eintragen ›"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Budget, das wohl die Fixkosten selbst deckt: zählt im Plan ein zweites Mal
+        if (p != null && doubled.isNotEmpty()) {
+            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenCategories) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        if (doubled.size == 1) tr("Budget «{0}» zählt doppelt", doubled[0].label) else tr("{0} Budgets zählen doppelt", doubled.size),
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›")
+                        else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›", doubled.joinToString { it.label }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        // Beide Konten reichen nicht: ehrlich sagen statt nur ein Minus in den Details zeigen
+        if (shortMonth != null) {
+            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        tr("Im {0} fehlen {1}", Dates.month(shortMonth).substringBefore(" "), ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash)),
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen ›"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Tabelle
+        Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp)) {
+            val st = MaterialTheme.typography.labelSmall
+            val c = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(tr("Monat"), style = st, color = c, modifier = Modifier.width(48.dp))
+            Text(tr("Ein"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            Text(tr("Aus"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            Text(tr("Gespart"), style = st, color = c, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+        }
+        AppCard {
+            // Leere Monate vor der ersten Buchung weglassen (Audit 5)
+            val from = months.indexOfFirst { it.kind != YearPlan.Kind.PAST || it.income != 0L || it.expenses != 0L || it.btc != 0L }.coerceAtLeast(0)
+            months.drop(from).forEachIndexed { i, m ->
+                if (i > 0) RowDivider()
+                Box(if (m.month == startMonth) Modifier.bringIntoViewRequester(startRow) else Modifier) { MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0,
+                    links = DetailLinks({ onOpenPart(m.month, it) }, { name -> plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } } }, onOpenPlan, onOpenCategories, onOpenSavings), onOpenMonth = { onOpenMonth(m.month) }) {
+                    open = if (open == m.month.toString()) null else m.month.toString()
+                } }
+            }
+        }
+        // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
+        HowItWorks(
+            tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch, was von den Budgets übrig ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen."),
+        )
     }
 }
 
