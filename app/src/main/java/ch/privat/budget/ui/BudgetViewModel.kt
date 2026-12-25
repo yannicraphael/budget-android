@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -922,12 +923,22 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _snack.value = Snack(
                     if (booked != null) tr("«{0}» gebucht", item.title) else tr("«{0}» übersprungen", item.title),
                     undo = {
-                        booked?.let { db.bookings().delete(it) }
+                        booked?.let { db.bookings().delete(it); awaitGone(listOf(it)) }
                         if (settingKey != null) db.settings().put(Setting(settingKey, oldSetting ?: ""))
                         oldFixed?.let { f -> db.fixedCosts().all().firstOrNull { it.id == f.id }?.let { cur -> db.fixedCosts().update(cur.copy(nextDue = f.nextDue)) } }
                     },
                 )
             }
+        }
+    }
+
+    /**
+     * Wartet, bis gelöschte Buchungen auch aus [state] verschwunden sind. Käme der alte Termin vorher zurück, hielte
+     * das Abhaken (F9) die eben gelöschte Buchung für die Zahlung und rückte ihn gleich wieder weiter.
+     */
+    private suspend fun awaitGone(ids: List<Long>) {
+        kotlinx.coroutines.withTimeoutOrNull(3_000) {
+            state.first { st -> st.entries.none { it.id in ids && (it.type == EntryType.EXPENSE || it.type == EntryType.INCOME) } }
         }
     }
 
@@ -959,10 +970,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             _snack.value = Snack(
                 tr("{0} Fixkosten gebucht", booked.size),
                 undo = {
+                    db.withTransaction { booked.forEach { (id, _) -> db.bookings().delete(id) } }
+                    awaitGone(booked.map { (id, _) -> id })
                     db.withTransaction {
                         val now = db.fixedCosts().all()
-                        booked.forEach { (id, f) ->
-                            db.bookings().delete(id)
+                        booked.forEach { (_, f) ->
                             now.firstOrNull { it.id == f.id }?.let { db.fixedCosts().update(it.copy(nextDue = f.nextDue)) }
                         }
                     }
