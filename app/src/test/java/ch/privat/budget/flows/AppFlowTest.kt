@@ -805,9 +805,9 @@ class AppFlowTest {
         }
         step("Auswertung nach Geschäft, Monat und Jahr") {
             val today = java.time.LocalDate.now()
-            vm().saveBooking(null, "EXPENSE", 311_000, today, categoryId("Diverses"), "Kiosk+Bar 5% - Heft")
-            vm().saveBooking(null, "EXPENSE", 101_000, today, categoryId("Diverses"), "kiosk+bar 5%")
-            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note.startsWith("kiosk", ignoreCase = true) } == 2 }
+            vm().saveBooking(null, "EXPENSE", 311_000, today, categoryId("Diverses"), "Imbiss+Bar 5% - Heft")
+            vm().saveBooking(null, "EXPENSE", 101_000, today, categoryId("Diverses"), "imbiss+bar 5%")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note.startsWith("imbiss", ignoreCase = true) } == 2 }
             tab("Monat")
             click("Auswertung")
             click("Geschäft")
@@ -821,8 +821,8 @@ class AppFlowTest {
             waitFor("CHF 4'120.00")
             clickIcon("Zurück")
             clickIcon("Zurück")
-            vm().state.value.entries.filter { it.note.startsWith("kiosk", ignoreCase = true) }.forEach { vm().deleteBooking(it.id) }
-            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note.startsWith("kiosk", ignoreCase = true) } }
+            vm().state.value.entries.filter { it.note.startsWith("imbiss", ignoreCase = true) }.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note.startsWith("imbiss", ignoreCase = true) } }
         }
         step("Fällig: überspringen beim Erfassen, alle Fixkosten zusammen buchen") {
             val today = java.time.LocalDate.now()
