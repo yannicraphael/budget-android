@@ -46,4 +46,4 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 2. Erfassen: 2, 20, 21 (**umgesetzt**)
 3. Fixkosten zusammen buchen: 10 (**umgesetzt**, ohne die drei Punkte; «Überspringen» steht beim Erfassen)
 4. Auswertung: 11, 13, 16 (**umgesetzt**)
-5. Dokumente: 18, 19
+5. Dokumente: 18, 19 (**umgesetzt**)
