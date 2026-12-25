@@ -23,9 +23,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -204,50 +205,29 @@ fun YearScreen(
 
         val missing = plan.fixedCosts.count { it.missingDate() }
         if (p != null && missing > 0) {
-            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        if (missing == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", missing),
-                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        tr("Gleichmässig verteilt. Termin in Mein Plan eintragen ›"),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            WarnCard(
+                if (missing == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", missing),
+                tr("Gleichmässig verteilt. Termin in Mein Plan eintragen"),
+                onOpenPlan,
+            )
         }
 
         // Budget, das wohl die Fixkosten selbst deckt: zählt im Plan ein zweites Mal
         if (p != null && doubled.isNotEmpty()) {
-            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenCategories) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        if (doubled.size == 1) tr("Budget «{0}» zählt doppelt", doubled[0].label) else tr("{0} Budgets zählen doppelt", doubled.size),
-                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›")
-                        else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen ›", doubled.joinToString { it.label }),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            WarnCard(
+                if (doubled.size == 1) tr("Budget «{0}» zählt doppelt", doubled[0].label) else tr("{0} Budgets zählen doppelt", doubled.size),
+                if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen")
+                else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen", doubled.joinToString { it.label }),
+                onOpenCategories,
+            )
         }
         // Beide Konten reichen nicht: ehrlich sagen statt nur ein Minus in den Details zeigen
         if (shortMonth != null) {
-            AppCard(Modifier.padding(top = 8.dp), onClick = onOpenPlan) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        tr("Im {0} fehlen {1}", Dates.month(shortMonth).substringBefore(" "), ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash)),
-                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen ›"),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            WarnCard(
+                tr("Im {0} fehlen {1}", Dates.month(shortMonth).substringBefore(" "), ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash)),
+                tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen"),
+                onOpenPlan,
+            )
         }
 
         // Tabelle
@@ -334,7 +314,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
         balance.forEach { (title, lines) ->
             Text(title, style = MaterialTheme.typography.labelMedium, color = muted)
             lines.forEach { (label, amount) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                     Spacer(Modifier.width(8.dp))
                     Text(if (title.startsWith(tr("Voraussichtlich am {0}", ""))) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -349,8 +329,9 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             DetailLine(tr("Ausgaben"), m.expenses, "-") { links.part(BookingsPart.EXPENSE) }
             if (m.btc != 0L) DetailLine(if (m.btc > 0) tr("In Bitcoin angelegt") else tr("Aus Bitcoin verkauft"), kotlin.math.abs(m.btc)) { links.part(BookingsPart.BTC) }
             // B39: direkt zu den Buchungen dieses Monats
-            TextButton(onClick = onOpenMonth, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
-                Text(tr("Buchungen ansehen ›"), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth().clickable(onClick = onOpenMonth).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Buchungen ansehen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(14.dp))
             }
         }
         if (m.kind != YearPlan.Kind.PAST && planned) {

@@ -37,6 +37,15 @@ class PayPeriods(salaryDates: List<LocalDate>, private val salaryDay: Int?) {
 
     fun of(epochDay: Long): YearMonth = of(LocalDate.ofEpochDay(epochDay))
 
+    /**
+     * Erster Lohnmonat, der sich mit anderen vergleichen lässt: Wer mitten im Monat beginnt, hat dort nur einen Teil der Ausgaben erfasst.
+     * [first] = Tag der ersten Buchung; bis zwei Tage nach Beginn gilt der Monat noch als ganz.
+     */
+    fun firstWhole(first: Long): YearMonth {
+        val m = of(first)
+        return if (first <= start(m).toEpochDay() + 2) m else m.plusMonths(1)
+    }
+
     /** z. B. "20. Nov. – 21. Dez." */
     fun label(m: YearMonth): String = start(m).format(fmt) + " – " + end(m).format(fmt)
 

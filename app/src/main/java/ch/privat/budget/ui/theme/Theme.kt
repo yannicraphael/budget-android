@@ -32,6 +32,10 @@ private val LightColors = lightColorScheme(
     surfaceContainerHighest = Color(0xFFEEF0F3),
     outline = Color(0xFFD9DCE2),
     outlineVariant = Line,
+    // Meldungen mit «Rückgängig»: Nachtblau statt Schwarz
+    inverseSurface = Navy,
+    inverseOnSurface = Color.White,
+    inversePrimary = Color.White,
     error = Negative,
 )
 
@@ -59,6 +63,9 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF26324D),
     outline = Color(0xFF34405C),
     outlineVariant = Color(0xFF2A3650),
+    inverseSurface = Color(0xFF2E4069),
+    inverseOnSurface = Color(0xFFE6E8EE),
+    inversePrimary = Color.White,
     error = Color(0xFFE59A85),
 )
 

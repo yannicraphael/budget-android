@@ -78,10 +78,7 @@ fun GoalsSection(
     var showClosed by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
 
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel(tr("Sparziele"), Modifier.weight(1f))
-        TextButton(onClick = { creating = true }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text(tr("Neues Ziel")) }
-    }
+    SectionHeader(tr("Sparziele"), tr("Neues Ziel")) { creating = true }
     if (goals.isEmpty() && closed.isEmpty()) {
         AppCard(onClick = { creating = true }) {
             Column(Modifier.padding(16.dp)) {

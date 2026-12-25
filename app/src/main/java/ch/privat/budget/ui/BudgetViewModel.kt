@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import ch.privat.budget.BudgetApplication
 import ch.privat.budget.BuildConfig
+import ch.privat.budget.data.AutoBackupFolder
 import ch.privat.budget.data.Backup
 import ch.privat.budget.data.BackupCrypto
 import ch.privat.budget.data.BackupKeyStore
@@ -132,7 +133,7 @@ internal fun monthReview(st: UiState, month: YearMonth): ch.privat.budget.util.M
         val income = e.type == EntryType.INCOME && !e.isRefund
         ch.privat.budget.util.MonthReview.Item(e.date, income, if (income) e.savingsIncome else e.savingsExpense, e.refundCategoryId?.let { names[it] } ?: e.title)
     }
-    return ch.privat.budget.util.MonthReview.compute(items, month) { st.pay.of(it) }
+    return ch.privat.budget.util.MonthReview.compute(items, month, st.firstWholeMonth) { st.pay.of(it) }
 }
 
 /** Ausgaben pro Kategorie (eigener Anteil, Rückerstattungen mit Kategorie abgezogen) */
@@ -212,6 +213,8 @@ data class UiState(
 ) {
     /** Wert des Bitcoin-Bestands in Rappen, null wenn noch nie ein Kurs geladen wurde */
     val btcValue: Long? get() = price.price?.let { Btc.valueRappen(btcSats, it.rappenPerBtc) }
+    /** Erster ganz erfasster Lohnmonat: Vergleiche und Vorschläge beginnen hier. null = noch keine Buchung */
+    val firstWholeMonth: YearMonth? get() = entries.minOfOrNull { it.date }?.let { pay.firstWhole(it) }
     val netWorth: Long get() = balance + savingsBalance + (btcValue ?: btcInvested)
     /** Alles Geld auf den Konten (Lohn- und Sparkonto) */
     val cashTotal: Long get() = balance + savingsBalance
@@ -1183,7 +1186,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val error = try {
                 val json = protect(Backup.export(db, BuildConfig.VERSION_NAME))
-                withContext(Dispatchers.IO) { writeAutoBackup(tree, "SpendSense-Auto-${LocalDate.now()}.json", json) }
+                withContext(Dispatchers.IO) { AutoBackupFolder(getApplication<Application>().contentResolver, tree).save(LocalDate.now().toString(), json) }
                 null
             } catch (e: PasswordKeyLost) {
                 e.message
@@ -1199,34 +1202,6 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             }
             ed.apply()
             _auto.value = loadAutoState()
-        }
-    }
-
-    private fun writeAutoBackup(tree: Uri, fileName: String, json: String) {
-        val dc = android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID
-        val resolver = getApplication<Application>().contentResolver
-        val treeId = android.provider.DocumentsContract.getTreeDocumentId(tree)
-        val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
-        // Bisherige automatische Sicherungen auflisten (nur eigene Dateien "SpendSense-Auto-…")
-        val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
-        val own = mutableListOf<Pair<String, String>>() // name, documentId
-        resolver.query(children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, dc), null, null, null)?.use { c ->
-            while (c.moveToNext()) {
-                val n = c.getString(0) ?: continue
-                if (n.startsWith("SpendSense-Auto-") && n.endsWith(".json")) own += n to c.getString(1)
-            }
-        }
-        // Gleicher Tag: alte Datei ersetzen statt "(1)" anzuhängen
-        own.firstOrNull { it.first == fileName }?.let {
-            android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it.second))
-            own.remove(it)
-        }
-        val file = android.provider.DocumentsContract.createDocument(resolver, parent, "application/json", fileName)
-            ?: error(tr("Datei konnte nicht angelegt werden"))
-        resolver.openOutputStream(file, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: error(tr("Datei konnte nicht geöffnet werden"))
-        // Nur die neuesten 8 behalten (Name enthält das Datum, darum alphabetisch = zeitlich)
-        own.sortedByDescending { it.first }.drop(7).forEach {
-            runCatching { android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, it.second)) }
         }
     }
 
@@ -1836,7 +1811,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val bp = budgetPlan.value ?: return emptyList<ch.privat.budget.util.BudgetPlan.Suggestion>() to 0
         val now = LocalDate.now()
         val cur = st.pay.of(now.toEpochDay())
-        val first = st.entries.minOfOrNull { st.pay.of(it.date) } ?: return emptyList<ch.privat.budget.util.BudgetPlan.Suggestion>() to 0
+        val first = st.firstWholeMonth ?: return emptyList<ch.privat.budget.util.BudgetPlan.Suggestion>() to 0
         val months = (1..3).map { cur.minusMonths(it.toLong()) }.filter { it >= first }
         val fixed = plan.value.fixedCosts
         val perMonth = months.map { m ->
@@ -1867,7 +1842,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             "$y" to (st.entries.filter { it.date <= now.toEpochDay() && LocalDate.ofEpochDay(it.date).year == y }.spentByCategory()[categoryId] ?: 0)
         }
         val cur = st.pay.of(now.toEpochDay())
-        return (3 downTo 1).map { cur.minusMonths(it.toLong()) }.filter { it >= st.pay.of(first) }.map { m ->
+        return (3 downTo 1).map { cur.minusMonths(it.toLong()) }.filter { it >= st.pay.firstWhole(first) }.map { m ->
             val range = st.pay.start(m).toEpochDay()..st.pay.end(m).toEpochDay()
             val spent = st.entries.filter { it.date in range }.spentByCategory()[categoryId] ?: 0
             val paid = fixedPaidInPeriod(st, plan.value.fixedCosts, m, now)[categoryId] ?: 0

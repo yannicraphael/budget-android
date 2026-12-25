@@ -123,13 +123,13 @@ fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth
     var selected by remember(bars.size, start) { mutableIntStateOf(bars.indexOfFirst { it.month == start }.takeIf { it >= 0 } ?: bars.lastIndex) }
     val maxV = max(1L, bars.maxOf { max(it.income, it.expenses) })
 
-    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
         val sel = bars[selected.coerceIn(0, bars.lastIndex)]
         Text(Dates.month(sel.month), style = MaterialTheme.typography.titleMedium)
         // Antippen zeigt die Buchungen des gewählten Monats
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Legend(incomeColor, tr("Einnahmen {0} ›", ch.privat.budget.ui.money(sel.income, withCurrency = false))) { onOpen(sel.month, BookingsPart.INCOME) }
-            Legend(expenseColor, tr("Ausgaben {0} ›", ch.privat.budget.ui.money(sel.expenses, withCurrency = false))) { onOpen(sel.month, BookingsPart.EXPENSE) }
+            Legend(incomeColor, tr("Einnahmen {0}", ch.privat.budget.ui.money(sel.income, withCurrency = false))) { onOpen(sel.month, BookingsPart.INCOME) }
+            Legend(expenseColor, tr("Ausgaben {0}", ch.privat.budget.ui.money(sel.expenses, withCurrency = false))) { onOpen(sel.month, BookingsPart.EXPENSE) }
         }
         Text(
             (if (sel.month == current) tr("Bisher gespart ") else tr("Gespart ")) + ch.privat.budget.ui.money(sel.saved),
@@ -185,7 +185,7 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = muted)
-    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
         if (points.size < 2) {
             Text(
                 if (points.isEmpty()) tr("Kurve ab dem ersten Bitcoin-Kurs")
@@ -259,5 +259,6 @@ private fun Legend(color: Color, text: String, onClick: () -> Unit) {
         Box(Modifier.size(10.dp).background(color, CircleShape))
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(12.dp))
     }
 }

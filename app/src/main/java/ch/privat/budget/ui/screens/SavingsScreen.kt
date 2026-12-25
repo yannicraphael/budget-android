@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,7 +69,6 @@ fun SavingsScreen(
     onOpenProjection: () -> Unit,
     onOpenYear: () -> Unit = {},
     onOpenPlan: () -> Unit = {},
-    onOpenMonth: (YearMonth) -> Unit = {},
     /** Kategorie-Seite für einen Lohnmonat */
     onOpenCategory: (Long, YearMonth) -> Unit = { _, _ -> },
     /** Buchungen eines Lohnmonats, nur eine Art ([BookingsPart]) */
@@ -224,27 +222,16 @@ fun SavingsScreen(
                 val fromGoals = inMonth.sumOf { it.fromGoal }
                 if (fromGoals > 0) {
                     Spacer(Modifier.height(8.dp))
-                    Text(tr("Aus Sparzielen bezahlt {0} ›", ch.privat.budget.ui.money(fromGoals)), style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.GOAL) }.padding(vertical = 8.dp))
-                }
-                // B39: direkt zu den Buchungen dieses Monats
-                if (inMonth.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    androidx.compose.foundation.layout.Box(
-                        Modifier.heightIn(min = 48.dp).clickable { onOpenMonth(month) },
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(tr("Buchungen ansehen ›"), style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.GOAL) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Aus Sparzielen bezahlt {0}", ch.privat.budget.ui.money(fromGoals)), style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = Color.White.copy(alpha = 0.8f))
+                        androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(start = 6.dp).size(14.dp))
                     }
                 }
             }
         }) {
 
         if (showCalc) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel(tr("Rechnung zu «Gespart»"), Modifier.weight(1f))
-                TextButton(onClick = { showCalc = false }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text(tr("Schliessen")) }
-            }
+            SectionHeader(tr("Rechnung zu «Gespart»"), tr("Schliessen")) { showCalc = false }
             AppCard {
                 SavedDetails(
                     state, plan, income, expenses, monthRest, expected ?: saved,
@@ -256,10 +243,7 @@ fun SavingsScreen(
         // Budgets: Monats- und Jahresbudgets je als eigener Block (Yannic: Jahresbudgets gingen im gemeinsamen Block unter)
         @Composable
         fun budgetHeader(title: String, edit: Boolean) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel(title, Modifier.weight(1f))
-                if (edit) TextButton(onClick = onEditCategories, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text(tr("Bearbeiten")) }
-            }
+            SectionHeader(title, if (edit) tr("Bearbeiten") else null, onEditCategories)
         }
         @Composable
         fun budgetCard(content: @Composable () -> Unit) {
@@ -272,7 +256,7 @@ fun SavingsScreen(
         if (budgeted.isEmpty()) {
             budgetHeader(tr("Budgets"), true)
             budgetCard {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(tr("Noch keine Budgets"), style = MaterialTheme.typography.titleMedium)
                     Text(
                         budgetPlan?.let { tr("{0} pro Monat verteilbar", ch.privat.budget.ui.moneyWhole(it.distributable)) } ?: tr("Monats- oder Jahresbudget pro Kategorie"),
@@ -293,14 +277,14 @@ fun SavingsScreen(
                         tr("{0} mehr verteilt als verfügbar", ch.privat.budget.ui.moneyWhole(-budgetPlan.rest)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onEditCategories).padding(horizontal = 20.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onEditCategories).padding(horizontal = 16.dp, vertical = 10.dp),
                     )
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    RowDivider()
                 }
                 OverBudgetLine(monthBudgets.size, monthBudgets.filter { budgetSpent(it) > budgetOf(it) }) { onOpenCategory(it, month) }
                 if (monthBudgets.size > 1) {
                     BudgetRow(tr("Alle Monatsbudgets"), monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed, onClick = onEditCategories)
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    RowDivider()
                 }
                 monthBudgets.forEach { c ->
                     BudgetRow(c.label, budgetSpent(c), budgetOf(c), elapsed = monthElapsed) { onOpenCategory(c.id, month) }
@@ -313,7 +297,7 @@ fun SavingsScreen(
                 OverBudgetLine(yearBudgets.size, yearBudgets.filter { (spentInYear[it.id] ?: 0) > budgetOf(it) }) { onOpenCategory(it, month) }
                 if (yearBudgets.size > 1) {
                     BudgetRow(tr("Alle Jahresbudgets"), yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true, elapsed = yearElapsed, onClick = onEditCategories)
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    RowDivider()
                 }
                 yearBudgets.forEach { c ->
                     BudgetRow(c.label, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true, elapsed = yearElapsed) { onOpenCategory(c.id, month) }
@@ -332,21 +316,18 @@ fun SavingsScreen(
         val shownOccasions = ch.privat.budget.util.Occasions.shownIn(occasions, pay.start(month), pay.end(month), isCurrent)
         var newOccasion by rememberSaveable { mutableStateOf(false) }
         if (shownOccasions.isNotEmpty() || isCurrent) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel(tr("Anlässe"), Modifier.weight(1f))
-                if (shownOccasions.isNotEmpty() && isCurrent) TextButton(onClick = { newOccasion = true }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text(tr("Neu")) }
-            }
+            SectionHeader(tr("Anlässe"), if (shownOccasions.isNotEmpty() && isCurrent) tr("Neu") else null) { newOccasion = true }
             budgetCard {
                 if (shownOccasions.isEmpty()) NewOccasionRow { newOccasion = true }
                 val occItems = remember(state.entries) { ch.privat.budget.ui.occasionItems(state.entries) }
                 shownOccasions.forEachIndexed { i, o ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    if (i > 0) RowDivider()
                     val spent = ch.privat.budget.util.Occasions.spent(o, occItems)
                     val range = ch.privat.budget.util.Occasions.range(o, today)
                     if (o.budget != null) {
                         BudgetRow(o.name, spent, o.budget, elapsed = ch.privat.budget.util.BudgetStatus.elapsed(today, o.from, o.to), sub = range) { onOpenOccasion(o.id) }
                     } else {
-                        Row(Modifier.fillMaxWidth().clickable { onOpenOccasion(o.id) }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { onOpenOccasion(o.id) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(o.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                                 Text(range, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
@@ -444,15 +425,15 @@ private fun OverBudgetLine(count: Int, over: List<ch.privat.budget.data.Category
     Text(
         (if (over.size == 1) tr("1 Budget überschritten") else tr("{0} Budgets überschritten", over.size)) + (if (over.size <= 2) ": " + over.joinToString(", ") { it.label } else ""),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.padding(horizontal = 20.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.padding(horizontal = 16.dp, vertical = 10.dp),
     )
     if (open && over.size > 1) over.forEach { c ->
-        Text(
-            c.label + " ›", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().clickable { onOpenCategory(c.id) }.padding(start = 32.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
-        )
+        Row(Modifier.fillMaxWidth().clickable { onOpenCategory(c.id) }.padding(start = 32.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(c.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        }
     }
-    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    RowDivider()
 }
 
 @Composable
@@ -524,7 +505,7 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
     // Rot erst über 100 %; sonst bleibt der Balken ruhig und die Zeitmarke zeigt, wo man stehen sollte
     val color = if (status == ch.privat.budget.util.BudgetStatus.Level.OVER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val left = budget - spent
-    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name,
@@ -638,17 +619,14 @@ private fun FixedMonthCard(
     val done = items.filter { it.done }.sumOf { it.mine }
     val fmt = ch.privat.budget.util.Lang.date("d. MMMM")
     // Der Plan steuert fast alle Rechnungen: auch von hier erreichbar, nicht nur unter Vermögen (Audit 5)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel(tr("Fixkosten im {0}", Dates.month(month).substringBefore(" ")), Modifier.weight(1f))
-        TextButton(onClick = onOpenPlan, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text(tr("Mein Plan")) }
-    }
+    SectionHeader(tr("Fixkosten im {0}", Dates.month(month).substringBefore(" ")), tr("Mein Plan"), onOpenPlan)
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = CardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(vertical = 8.dp)) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Bezahlt"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(
@@ -666,7 +644,7 @@ private fun FixedMonthCard(
                     gapSize = 0.dp,
                 )
             }
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            RowDivider()
             // Erledigtes ist zugeklappt; ein geänderter Betrag bleibt sichtbar, bis er übernommen oder abgelehnt ist
             fun asks(i: ch.privat.budget.util.FixedMonth.Item) = i.changed &&
                 settings[ch.privat.budget.data.SettingKeys.AMOUNT_KEPT_PREFIX + i.cost.id + "." + (i.month ?: month)] != i.amount.toString()
@@ -679,7 +657,7 @@ private fun FixedMonthCard(
                     return@forEach
                 }
                 Row(
-                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else 12.dp),
+                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CheckMark(it.done)
@@ -716,7 +694,7 @@ private fun FixedMonthCard(
                 }
                 // F29: neuen Betrag übernehmen oder ablehnen. Eigene Zeile, bündig mit dem Namen, damit Haken, Name und Betrag auf einer Höhe bleiben
                 if (asks(it)) Row(
-                    Modifier.padding(start = 56.dp, end = 20.dp, bottom = 6.dp),
+                    Modifier.padding(start = 52.dp, end = 16.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
@@ -750,7 +728,7 @@ private fun CheckMark(done: Boolean) {
 private fun SettledRow(count: Int, sum: Long, open: Boolean, onToggle: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) tr("Zuklappen") else tr("Aufklappen"), onClick = onToggle).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) tr("Zuklappen") else tr("Aufklappen"), onClick = onToggle).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CheckMark(true)

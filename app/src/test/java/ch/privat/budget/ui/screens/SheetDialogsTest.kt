@@ -76,6 +76,7 @@ class SheetDialogsTest {
         },
         d("Sparziel pro Monat") { SavingsTargetDialog(null, {}, {}) },
         d("Bitcoin-Startbestand") { BtcOpeningDialog(null, 8_000_000_00, {}, { _, _ -> }) },
+        d("Stand vor SpendSense") { StartValuesSheet(ch.privat.budget.ui.UiState(), {}, {}, {}) },
         d("Startsaldo Lohnkonto") { OpeningBalanceDialog(100_000, {}, {}) },
         d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}) },
         d("Sicherung mit Passwort") { SetBackupPasswordDialog({}, {}) },
