@@ -192,6 +192,8 @@ fun <T> FormSegments(options: List<Pair<T, String>>, selected: T?, onHeader: Boo
 @Composable
 fun CategoryPicker(
     categories: List<Category>, selectedId: Long?, title: String = tr("Kategorie"), error: String? = null, first: Int = 6,
+    /** Zeile unter den Kacheln */
+    footer: (@Composable () -> Unit)? = null,
     onSelect: (Long?) -> Unit,
 ) {
     val feedback = rememberFeedback()
@@ -216,7 +218,29 @@ fun CategoryPicker(
             }
         }
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        footer?.invoke()
     }
+}
+
+/** Kleines Betragsfeld in einer Zeile, rechtsbündig */
+@Composable
+fun InlineAmountField(value: String, description: String, onValueChange: (String) -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End)
+    androidx.compose.foundation.text.BasicTextField(
+        value = value, onValueChange = onValueChange, singleLine = true, textStyle = style,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        modifier = Modifier.semantics { text = AnnotatedString(description) },
+        decorationBox = { field ->
+            Box(
+                Modifier.width(104.dp).clip(RoundedCornerShape(Radius.chip)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 9.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                if (value.isEmpty()) Text("0.00", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                field()
+            }
+        },
+    )
 }
 
 /** Eine Kachel; [modifier] bringt Breite und Antippen mit */

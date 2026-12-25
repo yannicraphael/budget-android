@@ -167,7 +167,7 @@ class AppFlowTest {
         if (income) click("Einnahme")
         type("Betrag in CHF", amount)
         category(category)
-        type("Bezeichnung", note.ifEmpty { category })
+        type(if (income) "Bezeichnung" else "Geschäft", note.ifEmpty { category })
         click("Speichern")
         waitGone("Neue Buchung")
     }
@@ -423,9 +423,9 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "12")
-            type("Bezeichnung", "C")
-            // Vorschlag zeigt Notiz und Kategorie der letzten Verwendung
-            click("Coop · Lebensmittel")
+            type("Geschäft", "C")
+            // Das Geschäft wählt die Kategorie der letzten Verwendung
+            click("Coop")
             click("Speichern")
             waitGone("Neue Buchung")
             tab("Monat")
@@ -500,8 +500,8 @@ class AppFlowTest {
             category("Diverses")
             // Auch die Bezeichnung ist Pflicht
             click("Speichern")
-            waitFor("Bezeichnung fehlt")
-            type("Bezeichnung", "Kiosk")
+            waitFor("Geschäft fehlt")
+            type("Geschäft", "Kiosk")
             click("Speichern")
             waitGone("Neue Buchung")
         }
@@ -675,7 +675,7 @@ class AppFlowTest {
             waitFor("Neue Buchung")
             type("Betrag in CHF", "200")
             category("Wohnen")
-            type("Bezeichnung", "Strom Test")
+            type("Geschäft", "Strom Test")
             waitFor("CHF 130.00")
             waitFor("CHF 70.00")
             scanLayout("Erfassen mit Anteil aus Mein Plan")
@@ -777,12 +777,36 @@ class AppFlowTest {
             vm().bookDifference(1_250, savings = true)
             rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
         }
+        step("Geschäft und Was, Einkauf auf zwei Kategorien aufteilen") {
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "87.30")
+            type("Geschäft", "coop")
+            type("Was (freiwillig)", "Geburtstag")
+            // Kategorie kommt vom Geschäft
+            click("Auf zweite Kategorie aufteilen")
+            category("Diverses")
+            waitFor("Lebensmittel")
+            type("Betrag der zweiten Kategorie", "25")
+            waitFor("62.30")
+            scanLayout("Einkauf aufteilen")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note == "coop - Geburtstag" } == 2 }
+            val parts = vm().state.value.entries.filter { it.note == "coop - Geburtstag" }
+            assertEquals(mapOf(categoryId("Lebensmittel") to 6_230L, categoryId("Diverses") to 2_500L), parts.associate { it.categoryId to it.amount })
+            // In der Liste steht das Geschäft als Titel, darunter was es war
+            waitFor("Geburtstag · Lebensmittel", substring = true)
+            parts.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "coop - Geburtstag" } }
+        }
         step("Speichern und nächste behält das Formular offen") {
             tab("Übersicht")
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "4")
-            type("Bezeichnung", "Beleg Test")
+            type("Geschäft", "Beleg Test")
             category("Diverses")
             click("Und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
@@ -807,7 +831,7 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in MXN", "350")
-            type("Bezeichnung", "Tacos")
+            type("Geschäft", "Tacos")
             category("Diverses")
             // Ohne Internet noch kein Kurs: wird nicht gespeichert
             click("Speichern")
@@ -820,7 +844,7 @@ class AppFlowTest {
             waitFor("Neue Buchung")
             type("Betrag in USD", "100")
             waitFor("= CHF 86.50")
-            type("Bezeichnung", "Museum")
+            type("Geschäft", "Museum")
             category("Diverses")
             click("Speichern")
             waitGone("Neue Buchung")

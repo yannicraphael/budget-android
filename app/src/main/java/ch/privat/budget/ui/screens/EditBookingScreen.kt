@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import ch.privat.budget.ui.AppIcons
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.selectable
@@ -96,7 +97,23 @@ fun EditBookingScreen(
     var amountText by rememberSaveable { mutableStateOf("") }
     var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var note by rememberSaveable { mutableStateOf("") }
+    // Ausgaben: «Geschäft» und «Was» als zwei Felder (Yannic 25.12.2026), gespeichert als ein Text. Alles andere nutzt nur das erste Feld.
+    var name by rememberSaveable { mutableStateOf("") }
+    var what by rememberSaveable { mutableStateOf("") }
+    val note = ch.privat.budget.util.BookingName.join(name, what)
+    val setNote: (String, String) -> Unit = { text, forKind ->
+        val (shop, rest) = if (forKind == BookingKind.EXPENSE) ch.privat.budget.util.BookingName.split(text) else text to ""
+        name = shop; what = rest
+    }
+    // Kategorie der letzten Buchung beim selben Geschäft, bis er selbst eine wählt
+    var categoryAuto by rememberSaveable { mutableStateOf(false) }
+    var categoryTouched by rememberSaveable { mutableStateOf(false) }
+    // Einkauf auf eine zweite Kategorie aufteilen: ergibt zwei Buchungen
+    var split by rememberSaveable { mutableStateOf(false) }
+    var splitText by rememberSaveable { mutableStateOf("") }
+    var splitCategory by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Für welche der beiden Kategorien die Kacheln offen sind (0 = zu)
+    var splitPick by rememberSaveable { mutableStateOf(0) }
     var hadNote by rememberSaveable { mutableStateOf(true) }
     var loaded by rememberSaveable { mutableStateOf(isNew) }
     var showDate by remember { mutableStateOf(false) }
@@ -154,7 +171,7 @@ fun EditBookingScreen(
                 toSavings = t.toAccountId == state.savings?.id
                 amountText = Money.format(t.amount, withCurrency = false)
                 dateEpoch = t.date
-                note = t.note
+                name = t.note
             }
             loaded = true
         } else if (bookingId != null && !loaded) {
@@ -164,7 +181,7 @@ fun EditBookingScreen(
                 dateEpoch = b.date
                 categoryId = b.categoryId
                 presetCategory = b.categoryId
-                note = b.note
+                setNote(b.note, b.kind)
                 hadNote = b.note.isNotBlank()
                 val foreign = b.foreignAmount
                 if (foreign != null && foreign > 0 && b.currency != null) {
@@ -188,7 +205,7 @@ fun EditBookingScreen(
                 amountText = Money.format(p.chfAmount, withCurrency = false)
                 satsText = Btc.format(p.sats, withUnit = false)
                 dateEpoch = p.date
-                note = p.note
+                name = p.note
             }
             loaded = true
         } else if (isNew && kind == EntryType.TRANSFER) {
@@ -197,7 +214,7 @@ fun EditBookingScreen(
             // «Bezahlen» bei einem Sparziel
             payGoal = vm.prefillGoal
             vm.prefillGoal = null
-            goals.firstOrNull { it.id == payGoal }?.let { note = it.name }
+            goals.firstOrNull { it.id == payGoal }?.let { setNote(it.name, BookingKind.EXPENSE) }
             amountFocus.requestFocus()
         } else if (isNew && vm.prefillRefund != null) {
             // «Erhalten» unter Offene Rückzahlungen: Betrag und Ausgaben vorbelegt, Kategorie die zuletzt benutzte Rückerstattung
@@ -209,7 +226,7 @@ fun EditBookingScreen(
             refundFor = ids.toLongArray()
             val paidFor = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }
             val sum = paidFor.sumOf { it.openRefund }
-            note = (tr("Rückzahlung {0}", paidFor.singleOrNull()?.let { it.note.trim().ifEmpty { own(it.title) } } ?: "")).trim()
+            name = (tr("Rückzahlung {0}", paidFor.singleOrNull()?.let { it.note.trim().ifEmpty { own(it.title) } } ?: "")).trim()
             if (sum > 0) amountText = Money.format(sum, withCurrency = false)
             val refundCats = categories.filter { it.kind == BookingKind.INCOME && it.isRefund }.map { it.id }
             categoryId = state.entries.firstOrNull { it.type == EntryType.INCOME && it.categoryId in refundCats }?.categoryId ?: refundCats.firstOrNull()
@@ -224,7 +241,7 @@ fun EditBookingScreen(
                 categoryId = p.categoryId
                 presetCategory = p.categoryId
                 // Lohn, 13. Monatslohn und Fixkost bringen ihre Bezeichnung mit
-                if (p.type != EntryType.BTC) note = p.title
+                if (p.type != EntryType.BTC) setNote(p.title, p.type)
                 loadShare(p.sharePct, p.shareAmount)
                 shareTouched = true
             }
@@ -238,7 +255,7 @@ fun EditBookingScreen(
 
     // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
     var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    fun values() = arrayListOf(amountText, note, satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal", "$currency $ownRate")
+    fun values() = arrayListOf(amountText, ch.privat.budget.util.BookingName.join(name, what), satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal", "$currency $ownRate", "$split $splitText $splitCategory")
     LaunchedEffect(loaded) {
         // Ein Bild später: dann hat das Laden oben die Felder gefüllt
         if (loaded && base == null) { androidx.compose.runtime.withFrameNanos { }; base = values() }
@@ -322,7 +339,12 @@ fun EditBookingScreen(
     // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
     val categoryOk = !isNew || kind != BookingKind.EXPENSE || categoryId != null
     // Bezeichnung ist Pflicht (Yannic 24.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
-    val noteOk = !plain || note.isNotBlank() || (!isNew && !hadNote)
+    val noteOk = !plain || name.isNotBlank() || (!isNew && !hadNote)
+    // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten
+    val canSplit = isNew && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
+    val splitting = split && canSplit
+    val splitAmount = if (splitting) ch.privat.budget.util.AmountExpr.eval(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
+    val splitOk = !splitting || (splitAmount != null && splitCategory != null)
     // Beim Bearbeiten eines Verkaufs ist seine eigene Menge wieder verfügbar
     val ownSaleSats = remember(btcId, state.entries) { state.entries.firstOrNull { it.type == EntryType.BTC && it.id == btcId && it.sale }?.sats ?: 0L }
     val available = state.btcSats + ownSaleSats
@@ -336,7 +358,21 @@ fun EditBookingScreen(
         (listOfNotNull(ofKind.firstOrNull { it.id == presetCategory }) + recent + ofKind).distinct()
     }
 
+    // Schon benutzte Namen; bei Ausgaben zählt nur das Geschäft, sonst wäre «Migros - Brot» etwas anderes als «Migros - Kuchen»
+    val uses = remember(state.entries) {
+        state.entries.filter { it.type == EntryType.EXPENSE || it.type == EntryType.INCOME }.map {
+            ch.privat.budget.util.NoteSuggest.Use(it.type, if (it.type == EntryType.EXPENSE) ch.privat.budget.util.BookingName.shop(it.note) else it.note, it.categoryId, it.date)
+        }
+    }
+    LaunchedEffect(name, kind, uses) {
+        if (!isNew || kind != BookingKind.EXPENSE || categoryTouched || (categoryId != null && !categoryAuto)) return@LaunchedEffect
+        val known = ch.privat.budget.util.NoteSuggest.categoryOf(uses, kind, name)?.takeIf { id -> visibleCategories.any { it.id == id } }
+        categoryId = known
+        categoryAuto = known != null
+    }
+
     val noteFocus = remember { FocusRequester() }
+    val whatFocus = remember { FocusRequester() }
     val title = when {
         isTransfer && transferId == null -> tr("Neuer Übertrag")
         isTransfer -> tr("Übertrag bearbeiten")
@@ -364,10 +400,11 @@ fun EditBookingScreen(
                     if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                     onClose()
                 } else feedback.reject()
-            } else if (amount != null && categoryOk && shareOk && noteOk) {
+            } else if (amount != null && categoryOk && shareOk && noteOk && splitOk) {
                 saving = true
                 feedback.confirm()
-                vm.saveBooking(bookingId, kind, amount, LocalDate.ofEpochDay(dateEpoch), categoryId, note,
+                if (splitAmount != null) vm.saveBooking(null, kind, splitAmount, LocalDate.ofEpochDay(dateEpoch), splitCategory, note)
+                vm.saveBooking(bookingId, kind, amount - (splitAmount ?: 0), LocalDate.ofEpochDay(dateEpoch), categoryId, note,
                     sharePct = if (ownShare != null) sharePct else null, shareAmount = if (ownShare != null) shareRappen else null,
                     refundCategoryId = if (refunding && refundFor.isEmpty()) refundCategoryId else null,
                     refundFor = if (kind == BookingKind.INCOME) refundFor.toSet() else emptySet(),
@@ -382,7 +419,9 @@ fun EditBookingScreen(
                 }
                 if (next) {
                     fromDue = null
-                    amountText = ""; note = ""; categoryId = null; ownRate = null
+                    amountText = ""; name = ""; what = ""; categoryId = null; ownRate = null
+                    categoryAuto = false; categoryTouched = false
+                    split = false; splitText = ""; splitCategory = null; splitPick = 0
                     shared = false; shareChf = false; shareText = "50"; payGoal = null
                     shareAuto = false; shareTouched = false
                     // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
@@ -411,8 +450,9 @@ fun EditBookingScreen(
             }
             if (options.isNotEmpty()) FormSegments(options, kind, onHeader = true) { k ->
                 if (kind != k) {
+                    setNote(note, k)
                     kind = k
-                    categoryId = null
+                    categoryId = null; categoryAuto = false; categoryTouched = false
                     if (k == EntryType.BTC && amountText.isBlank()) state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false) }
                 }
             }
@@ -431,7 +471,7 @@ fun EditBookingScreen(
                 },
                 focusRequester = amountFocus,
                 // Nach dem Betrag gleich weiter zur Bezeichnung
-                onDone = { if (plain && note.isBlank()) noteFocus.requestFocus() else focusManager.clearFocus() },
+                onDone = { if (plain && name.isBlank()) noteFocus.requestFocus() else focusManager.clearFocus() },
                 currency = if (foreign) currency else ch.privat.budget.util.Fx.HOME,
                 onCurrency = if (plain) ({ focusManager.clearFocus(); pickCurrency = true }) else null,
                 converted = if (foreign && amount != null) "= " + Money.format(amount) else null,
@@ -450,7 +490,7 @@ fun EditBookingScreen(
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(favorites.size) { i ->
                     val f = favorites[i]
-                    val name = f.note.ifBlank { categories.firstOrNull { it.id == f.categoryId }?.label ?: if (f.kind == BookingKind.INCOME) tr("Einnahme") else tr("Ausgabe") }
+                    val label = f.note.ifBlank { categories.firstOrNull { it.id == f.categoryId }?.label ?: if (f.kind == BookingKind.INCOME) tr("Einnahme") else tr("Ausgabe") }
                     androidx.compose.foundation.layout.Box(
                         Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surface)
@@ -461,13 +501,14 @@ fun EditBookingScreen(
                                     currency = ch.privat.budget.util.Fx.HOME
                                     amountText = Money.format(f.amount, withCurrency = false)
                                     categoryId = f.categoryId
-                                    note = name
+                                    setNote(label, f.kind)
+                                    categoryAuto = false
                                 },
                                 onLongClick = { feedback.longPress(); removeFavorite = f },
                             )
                             .heightIn(min = 48.dp).padding(horizontal = 14.dp),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) { Text(name + " " + Money.format(f.amount, withCurrency = false), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                    ) { Text(label + " " + Money.format(f.amount, withCurrency = false), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 }
             }
         }
@@ -511,49 +552,110 @@ fun EditBookingScreen(
         // Bezeichnung (Yannic 24.12.2026, früher «Notiz»): Pflicht, weil sie in allen Listen der Titel ist.
         // Vor der Kategorie, weil ein Vorschlag die Kategorie gleich mitwählt.
         val noteField: @Composable () -> Unit = {
+            val shop = kind == BookingKind.EXPENSE
             FormField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text(if (plain) tr("Bezeichnung") else tr("Bezeichnung (freiwillig)")) },
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(if (shop) tr("Geschäft") else if (plain) tr("Bezeichnung") else tr("Bezeichnung (freiwillig)")) },
                 singleLine = true,
                 isError = triedSave && !noteOk,
-                supportingText = if (triedSave && !noteOk) { { Text(tr("Bezeichnung fehlt")) } } else null,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
+                supportingText = if (triedSave && !noteOk) { { Text(if (shop) tr("Geschäft fehlt") else tr("Bezeichnung fehlt")) } } else null,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = if (shop) androidx.compose.ui.text.input.ImeAction.Next else androidx.compose.ui.text.input.ImeAction.Done,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { whatFocus.requestFocus() }, onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.focusRequester(noteFocus),
             )
         }
         if (plain) {
             noteField()
-            // Vorschläge (B43): nur Bezeichnungen, die schon mehrmals verwendet wurden; übernimmt die Kategorie von damals
-            val uses = remember(state.entries) {
-                state.entries.filter { it.type != EntryType.BTC }
-                    .map { ch.privat.budget.util.NoteSuggest.Use(it.type, it.note, it.categoryId, it.date) }
-            }
-            val suggestions = if (!isNew) emptyList() else remember(uses, kind, note) { ch.privat.budget.util.NoteSuggest.suggest(uses, kind, note) }
+            // Vorschläge (B43): nur Namen, die schon mehrmals verwendet wurden; übernimmt die Kategorie von damals
+            val suggestions = if (!isNew) emptyList() else remember(uses, kind, name) { ch.privat.budget.util.NoteSuggest.suggest(uses, kind, name) }
             // Anlass (E5): läuft am gewählten Tag ein Anlass, schlägt die App seinen Namen vor
             val occasions by vm.occasions.collectAsStateWithLifecycle()
             val active = ch.privat.budget.util.Occasions.activeOn(occasions, LocalDate.ofEpochDay(dateEpoch))
                 .filter { !note.contains(it.name, ignoreCase = true) }
             if (suggestions.isNotEmpty() || active.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 suggestions.forEach { sg ->
-                    val catName = visibleCategories.firstOrNull { it.id == sg.categoryId }?.label
                     androidx.compose.material3.SuggestionChip(
                         onClick = {
-                            note = sg.note
-                            if (catName != null) categoryId = sg.categoryId
+                            name = sg.note
+                            // Ausgaben wählen die Kategorie über das Geschäft (siehe oben)
+                            if (kind != BookingKind.EXPENSE && visibleCategories.any { it.id == sg.categoryId }) categoryId = sg.categoryId
                         },
-                        label = { Text(if (catName != null) sg.note + " · " + catName else sg.note) },
+                        label = { Text(sg.note, maxLines = 1) },
                     )
                 }
                 active.forEach { o ->
                     androidx.compose.material3.SuggestionChip(
-                        onClick = { note = (note.trim() + " " + o.name).trim() },
+                        onClick = {
+                            if (kind == BookingKind.EXPENSE && name.isNotBlank()) what = (what.trim() + " " + o.name).trim()
+                            else name = (name.trim() + " " + o.name).trim()
+                        },
                         label = { Text(tr("Anlass: {0}", o.name), maxLines = 1, softWrap = false) },
                     )
                 }
             }
-            CategoryPicker(visibleCategories, categoryId, error = if (triedSave && !categoryOk) tr("Kategorie fehlt") else null) { categoryId = it }
+            if (kind == BookingKind.EXPENSE) FormField(
+                value = what,
+                onValueChange = { what = it },
+                label = { Text(tr("Was (freiwillig)")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
+                modifier = Modifier.focusRequester(whatFocus),
+            )
+            val categoryError = if (triedSave && !categoryOk) tr("Kategorie fehlt") else null
+            val pick: (Long?) -> Unit = { categoryId = it; categoryAuto = false; categoryTouched = true }
+            if (!splitting) CategoryPicker(
+                visibleCategories, categoryId, error = categoryError,
+                footer = if (!canSplit) null else ({
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { split = true; splitPick = if (categoryId == null) 1 else 2 },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Icon(AppIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp).size(16.dp))
+                        Text(tr("Auf zweite Kategorie aufteilen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    }
+                }),
+                onSelect = pick,
+            ) else {
+                FormCard(
+                    tr("Kategorie"),
+                    action = {
+                        Text(
+                            tr("Nicht aufteilen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { split = false; splitText = ""; splitCategory = null; splitPick = 0 }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    },
+                ) {
+                    val rest = amount?.minus(splitAmount ?: 0)
+                    SplitRow(visibleCategories.firstOrNull { it.id == categoryId }, tr("Kategorie wählen"), open = splitPick == 1, onClick = { splitPick = if (splitPick == 1) 0 else 1 }) {
+                        Text(rest?.let { Money.format(it, withCurrency = false) } ?: "–", style = MaterialTheme.typography.bodyLarge, softWrap = false)
+                    }
+                    SplitRow(visibleCategories.firstOrNull { it.id == splitCategory }, tr("Zweite Kategorie"), open = splitPick == 2, onClick = { splitPick = if (splitPick == 2) 0 else 2 }) {
+                        ch.privat.budget.ui.components.InlineAmountField(splitText, tr("Betrag der zweiten Kategorie")) { splitText = it }
+                    }
+                    val error = when {
+                        splitText.isNotBlank() && amount != null && splitAmount == null -> tr("Muss kleiner als der Betrag sein")
+                        !triedSave -> null
+                        !categoryOk || splitCategory == null -> tr("Kategorie fehlt")
+                        splitAmount == null -> tr("Betrag fehlt")
+                        else -> null
+                    }
+                    if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    else if (amount != null) Text(
+                        tr("Zusammen {0}", Money.format(amount, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (splitPick == 1) CategoryPicker(visibleCategories.filter { it.id != splitCategory }, categoryId, error = categoryError) {
+                    pick(it); if (it != null) splitPick = if (splitCategory == null) 2 else 0
+                }
+                if (splitPick == 2) CategoryPicker(visibleCategories.filter { it.id != categoryId }, splitCategory, title = tr("Zweite Kategorie")) {
+                    splitCategory = it; if (it != null) splitPick = 0
+                }
+            }
         }
 
         // Datum: meist heute, oft gestern, sonst Kalender
@@ -713,6 +815,29 @@ fun EditBookingScreen(
 
 /** Textknöpfe im Formular stehen auf derselben Linie wie die Felder */
 internal val flushPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 8.dp)
+
+/** Aufgeteilter Einkauf: Kategorie mit ihrem Betrag, Antippen öffnet die Kacheln */
+@Composable
+private fun SplitRow(category: ch.privat.budget.data.Category?, empty: String, open: Boolean, onClick: () -> Unit, amount: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick).heightIn(min = 52.dp).padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        if (category != null) Icon(
+            ch.privat.budget.ui.CategoryIcons.forCategory(category.name, category.icon).vector, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 12.dp).size(20.dp),
+        )
+        Text(
+            category?.label ?: empty, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            color = if (category == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f, fill = false),
+        )
+        FoldChevron(open)
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        amount()
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(end = 6.dp))
+    }
+}
 
 @Composable
 private fun ShareLine(label: String, amount: Long) {
