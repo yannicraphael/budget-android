@@ -1,0 +1,55 @@
+# Backlog
+
+Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. Stand: 25. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
+
+## Gewählt von Yannic
+
+| Nr. | Was | Vorgabe von Yannic | Aufwand |
+|---|---|---|---|
+| 1 | Kategorie-Kacheln: nur Buchungen bis heute zählen als «zuletzt benutzt» | «Alltag zuerst» wie im Entwurf | klein |
+| 2 | Kategorie wählt sich selbst, wenn die Bezeichnung bekannt ist | mit dem Entwurf zu Nr. 1 gutgeheissen | klein |
+| 4 | Übersicht meldet eine gescheiterte automatische Sicherung, neue Datei zuerst schreiben, dann alte löschen | wie im Entwurf | klein |
+| 5 | Monatsvergleich, Rückblick und Durchschnitt nur mit ganzen Lohnmonaten | wie empfohlen | klein |
+| 7 | Meldungen in Nachtblau, hell und dunkel | «unbedingt», Dauer bleibt bei etwa 4 Sekunden | klein |
+| 9 | Tests für Mitteilungs-Lauf, Ordner-Sicherung und Reihenfolge der Kursquellen | wie empfohlen | mittel |
+| 10 | Alle fälligen Fixkosten auf einmal buchen, gemeinsames «Rückgängig» | **Knopf unterhalb der Liste**, nicht oberhalb | klein |
+| 11 | Auswertung nach Bezeichnung | genau wie im Entwurf | klein |
+| 13 | Auswertung übers ganze Jahr, Umschalter Monat / Jahr | gewählt, obwohl als «Später» eingestuft | klein |
+| 15 | «Buchungen ansehen» im Kopf von Monat entfernen | wie im Entwurf | klein |
+| 16 | «Ausgaben ohne Budget» als Vermerk in der Rangliste | genau wie im Entwurf | klein |
+| 17 | «Kontostand abgleichen» unter Planung, einmalige Startwerte hinter eine Zeile | wie im Entwurf | klein |
+| 18 | Web-Vorschau beenden (`preview/`, Regeln in `CLAUDE.md`) | «brauche ich wirklich nicht» | klein |
+| 19 | Entscheide aus `CLAUDE.md` nach `docs/entscheidungen.md` verschieben, in `CLAUDE.md` nur gültige Regeln | «unbedingt» | mittel |
+
+## Vorgeschlagen, Entscheid offen
+
+| Nr. | Was | Aufwand |
+|---|---|---|
+| 8 | Mitteilungen nachholen, wenn Android den täglichen Lauf über Mitternacht verschiebt | klein |
+| 20 | Bezeichnung in zwei Felder teilen: «Geschäft» (Pflicht) und «Was» (freiwillig) | mittel |
+| 21 | Einkauf auf eine zweite Kategorie aufteilen, ergibt zwei Buchungen | mittel |
+| 22 | Symbole auch auf der Seite Kategorien und Budgets | klein |
+| 23 | Zweitknöpfe überall gleich: hellblau statt teils mit Rand | klein |
+| 24 | Umschalter in den Einstellungen wie auf den anderen Seiten (`FormSegments`) | klein |
+| 25 | Ränder und Abstände angleichen, Textpfeile «›» durch das Pfeil-Symbol ersetzen | mittel |
+
+**Zu Nr. 20:** Gespeichert wird weiterhin ein Text in `note` («Geschäft - Was»), getrennt am ersten « - ». Keine Datenbank-Änderung, Sicherung und Suche bleiben gleich, bestehende Buchungen in dieser Form funktionieren sofort. Vorschläge, Kategorie-Vorwahl (Nr. 2) und Auswertung (Nr. 11) rechnen mit dem Geschäft. Heute vergleicht `NoteSuggest` den ganzen Text, darum gilt «Migros - Brot» als etwas anderes als «Migros - Kuchen». Beim Umsetzen prüfen: Abgleich der Fixkosten über den Namen, Anlässe, Rückzahlungen, Favoriten, Bezeichnungen, die selbst « - » enthalten.
+
+**Zu Nr. 21:** Zwei Buchungen mit gleichem Geschäft und Datum, keine zweite Kategorie an derselben Buchung (sonst zählt der Betrag doppelt). Keine Datenbank-Änderung. Vorerst nicht kombinierbar mit Kosten teilen, Sparziel und Fremdwährung.
+
+**Zu Nr. 25:** Aktionen neben Titeln («Bearbeiten», «Neues Ziel») stehen zu weit rechts und nicht auf der Höhe des Titels. Karten haben innen teils 16, teils 20 dp Rand. Im aufgeklappten Monat der Jahresübersicht sind die Zeilenabstände ungleich.
+
+## Vorerst nicht
+
+| Nr. | Was | Wieder ansehen |
+|---|---|---|
+| 12 | Erinnerung, wenn 3 Tage nichts erfasst ist | falls Ausgaben vergessen gehen |
+| 14 | Fehlerbericht nach einem Absturz | falls wieder ein Absturz vorkommt |
+
+## Reihenfolge
+
+1. Kleine Mängel: 1, 4, 5, 7, 9, 15, 17 (dazu 8 und 22 bis 25, falls gewählt)
+2. Erfassen: 2 (dazu 20 und 21, falls gewählt)
+3. Fixkosten zusammen buchen: 10
+4. Auswertung: 11, 13, 16
+5. Dokumente: 18, 19
