@@ -931,6 +931,46 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Alle fälligen Fixkosten zusammen buchen, mit einem gemeinsamen «Rückgängig» (Nr. 10) */
+    fun bookAllDue(items: List<DueItem>) {
+        viewModelScope.launch {
+            val accountId = accountId() ?: return@launch
+            val booked = mutableListOf<Pair<Long, FixedCost>>()
+            // In einem Schritt: sonst könnte die Buchung der ersten Fixkost eine ähnliche zweite von selbst abhaken
+            db.withTransaction {
+                items.filter { it.kind == DueKind.FIXED && it.amount > 0 }.forEach { item ->
+                    val f = db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId } ?: return@forEach
+                    val due = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@forEach
+                    val day = f.dueDay ?: return@forEach
+                    // Schon abgehakt (z. B. doppelt getippt)
+                    if (f.payDate(due) != item.date) return@forEach
+                    db.fixedCosts().update(f.copy(nextDue = Recurring.nextDue(due, day, f.intervalMonths).toEpochDay()))
+                    val id = db.bookings().insert(
+                        Booking(
+                            accountId = accountId, categoryId = item.categoryId, kind = item.type, amount = item.amount,
+                            date = item.date.toEpochDay(), note = item.title,
+                            sharePct = item.sharePct, shareAmount = item.shareAmount,
+                        )
+                    )
+                    booked += id to f
+                }
+            }
+            if (booked.isEmpty()) return@launch
+            _snack.value = Snack(
+                tr("{0} Fixkosten gebucht", booked.size),
+                undo = {
+                    db.withTransaction {
+                        val now = db.fixedCosts().all()
+                        booked.forEach { (id, f) ->
+                            db.bookings().delete(id)
+                            now.firstOrNull { it.id == f.id }?.let { db.fixedCosts().update(it.copy(nextDue = f.nextDue)) }
+                        }
+                    }
+                },
+            )
+        }
+    }
+
     /** Kategorie merken, die beim Lohn gewählt wurde (über "Ändern"), damit die nächste Erinnerung sie vorschlägt. */
     fun rememberSalaryCategory(categoryId: Long?) {
         if (categoryId == null) return

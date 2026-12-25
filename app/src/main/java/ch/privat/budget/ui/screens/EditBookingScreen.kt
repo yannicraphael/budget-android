@@ -481,7 +481,12 @@ fun EditBookingScreen(
             )
         },
         footer = {
-            if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text(tr("Und nächste"), maxLines = 1, softWrap = false) }
+            // Fälliger Posten: diesmal nicht buchen (Yannic 25.12.2026, vorher im Menü der Übersicht)
+            val skip = fromDue
+            if (skip != null) FormDismiss(
+                onClick = { if (!saving) { saving = true; vm.handleDue(skip, book = false, undoable = true); onClose() } }, modifier = Modifier.weight(1f),
+            ) { Text(tr("Überspringen"), maxLines = 1, softWrap = false) }
+            else if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text(tr("Und nächste"), maxLines = 1, softWrap = false) }
             FormConfirm(onClick = { save(false) }, modifier = Modifier.weight(1f)) { Text(tr("Speichern"), maxLines = 1, softWrap = false) }
         },
     ) {

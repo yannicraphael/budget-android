@@ -344,6 +344,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     autoBackupFailed = autoBackup.error != null,
                     due = due,
                     onBookDue = { feedback.confirm(); vm.handleDue(it, book = true, undoable = true) },
+                    onBookAllDue = { feedback.confirm(); vm.bookAllDue(it) },
                     onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
                     onEditDue = { d ->
                         vm.prefill = d

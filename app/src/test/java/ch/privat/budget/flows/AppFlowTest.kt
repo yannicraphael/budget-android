@@ -801,6 +801,37 @@ class AppFlowTest {
             parts.forEach { vm().deleteBooking(it.id) }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "coop - Geburtstag" } }
         }
+        step("Fällig: überspringen beim Erfassen, alle Fixkosten zusammen buchen") {
+            val today = java.time.LocalDate.now()
+            val names = listOf("Fällig Eins", "Fällig Zwei")
+            fun fixed(n: String) = vm().plan.value.fixedCosts.firstOrNull { it.name == n }
+            fun booked() = vm().state.value.entries.count { it.note in names }
+            // Fast gleicher Betrag in derselben Kategorie: jede braucht trotzdem ihre eigene Buchung
+            vm().saveFixedCost(null, names[0], 231_000, 1, categoryId("Diverses"), today)
+            vm().saveFixedCost(null, names[1], 232_000, 1, categoryId("Diverses"), today)
+            tab("Übersicht")
+            waitFor("2 Fixkosten")
+            waitFor("-4'630.00")
+            scanLayout("Fällig")
+            click("Alle buchen")
+            rule.waitUntil(10_000) { booked() == 2 }
+            waitFor("2 Fixkosten gebucht")
+            waitGone("Alle buchen")
+            click("Rückgängig")
+            waitFor("Alle buchen")
+            rule.waitUntil(10_000) { booked() == 0 && names.all { fixed(it)?.nextDue == today.toEpochDay() } }
+            // Eine einzeln überspringen: Zeile antippen, «Überspringen» unten
+            click(names[0])
+            waitFor("Neue Buchung")
+            click("Überspringen")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { fixed(names[0])!!.nextDue!! > today.toEpochDay() }
+            assertEquals(0, booked())
+            // Mit nur einer fälligen Fixkost braucht es die Karte nicht
+            waitGone("Alle buchen")
+            names.forEach { vm().deleteFixedCost(fixed(it)!!) }
+            rule.waitUntil(10_000) { names.all { fixed(it) == null } }
+        }
         step("Speichern und nächste behält das Formular offen") {
             tab("Übersicht")
             clickIcon("Buchung erfassen")
