@@ -382,10 +382,7 @@ internal object Texts {
     // ui/screens/AnalysisScreen.kt
     private fun MutableMap<String, Pair<String, String>>.t14() {
         t("Auswertung", "Analysis", "Análisis")
-        t("Ausgaben nach Kategorie", "Expenses by category", "Gastos por categoría")
-        t("Keine Ausgaben in diesem Monat", "No expenses this month", "Sin gastos este mes")
         t("Verändert gegenüber {0}", "Changed compared with {0}", "Cambios respecto a {0}")
-        t("Ausgaben ohne Budget", "Expenses without a budget", "Gastos sin presupuesto")
         t("Letzte 12 Monate", "Last 12 months", "Últimos 12 meses")
     }
 
@@ -645,6 +642,12 @@ internal object Texts {
         t("Bezeichnung", "Description", "Descripción")
         t("Bezeichnung (freiwillig)", "Description (optional)", "Descripción (opcional)")
         t("Geschäft", "Shop", "Comercio")
+        t("Jahr", "Year", "Año")
+        t("ohne Budget", "no budget", "sin presupuesto")
+        t("1 Mal", "1 time", "1 vez")
+        t("{0} Mal", "{0} times", "{0} veces")
+        t("Ohne Bezeichnung", "No description", "Sin descripción")
+        t("Keine Ausgaben", "No expenses", "Sin gastos")
         t("Geschäft fehlt", "Shop missing", "Falta el comercio")
         t("Was (freiwillig)", "What (optional)", "Qué (opcional)")
         t("Auf zweite Kategorie aufteilen", "Split with a second category", "Dividir con otra categoría")

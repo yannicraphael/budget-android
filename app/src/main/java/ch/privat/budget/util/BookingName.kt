@@ -9,6 +9,9 @@ object BookingName {
 
     fun shop(note: String): String = split(note).first
 
+    /** Zum Vergleichen: gleiches Geschäft, Gross/klein egal */
+    fun key(note: String): String = shop(note).lowercase()
+
     fun split(note: String): Pair<String, String> {
         val t = note.trim()
         val i = t.indexOf(SEP)

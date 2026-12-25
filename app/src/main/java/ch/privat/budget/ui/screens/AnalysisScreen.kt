@@ -1,10 +1,17 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.util.Lang
+import ch.privat.budget.util.ShopRanking
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.headerSwitcherWidth
 import ch.privat.budget.ui.components.SubFigure
+import ch.privat.budget.ui.components.SheetTop
 import ch.privat.budget.ui.components.SubPage
+import ch.privat.budget.ui.components.FormSegments
+import ch.privat.budget.ui.EntryType
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,11 +37,22 @@ import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.spentByCategory
 import ch.privat.budget.ui.money
 import ch.privat.budget.util.Dates
+import java.time.LocalDate
 import java.time.YearMonth
 
-/** Auswertung (Audit 5, vorher unten auf Monat): Ausgaben nach Kategorie, Ausgaben ohne Budget und die letzten 12 Monate, von Lohn zu Lohn. */
+/**
+ * Auswertung (Audit 5, ausgebaut am 25.12.2026, Nr. 11, 13 und 16): Ausgaben eines Lohnmonats oder eines Kalenderjahrs,
+ * nach Kategorie oder nach Geschäft, darunter die letzten 12 Monate.
+ */
 @Composable
-fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOpenCategory: (Long, YearMonth) -> Unit, onOpenPart: (YearMonth, String) -> Unit, onBack: () -> Unit) {
+fun AnalysisScreen(
+    state: UiState, plan: PlanState, startMonth: YearMonth?, onOpenCategory: (Long, YearMonth) -> Unit, onOpenPart: (YearMonth, String) -> Unit,
+    /** Buchungen eines Jahres: Kategorie (null = ohne Kategorie) */
+    onOpenYearCategory: (Int, Long?) -> Unit,
+    /** Buchungen bei einem Geschäft (leer = ohne Bezeichnung) in einem Lohnmonat oder Jahr */
+    onOpenShop: (YearMonth?, Int?, String) -> Unit,
+    onBack: () -> Unit,
+) {
     val pay = state.pay
     var monthText by rememberSaveable { mutableStateOf(startMonth?.toString()) }
     val month = monthText?.let { YearMonth.parse(it) }?.coerceAtMost(state.currentPeriod) ?: state.currentPeriod
@@ -42,27 +60,43 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
     val last = state.currentPeriod
     var pickMonth by remember { mutableStateOf(false) }
     if (pickMonth) MonthPickerSheet(first, last, month, onPick = { monthText = it.toString() }) { pickMonth = false }
+    var byYear by rememberSaveable { mutableStateOf(false) }
+    var byShop by rememberSaveable { mutableStateOf(false) }
+    val thisYear = LocalDate.now().year
+    var year by rememberSaveable { mutableStateOf(thisYear) }
+    val firstYear = minOf(state.entries.minOfOrNull { LocalDate.ofEpochDay(it.date).year } ?: thisYear, thisYear)
 
-    val expenses = state.entries.filter { pay.of(it.date) == month }.spentByCategory()
+    val entries = state.entries.filter { if (byYear) LocalDate.ofEpochDay(it.date).year == year else pay.of(it.date) == month }
     val cats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
     // Ausgaben ohne Kategorie haben keine eigene Seite: dort die Buchungen zeigen
-    fun open(id: Long?) = if (id != null) onOpenCategory(id, month) else onOpenPart(month, BookingsPart.NO_CATEGORY)
-    val byCategory = expenses.map { (id, sum) ->
+    fun open(id: Long?) = when {
+        byYear -> onOpenYearCategory(year, id)
+        id != null -> onOpenCategory(id, month)
+        else -> onOpenPart(month, BookingsPart.NO_CATEGORY)
+    }
+    // «ohne Budget» gilt für das, was über die Fixkosten der Kategorie hinausgeht; im Jahr nur für Kategorien ganz ohne Fixkosten
+    val fixedByCat = if (byYear) emptyMap() else paidFixedByCategory(fixedItemsOf(state, plan, month))
+    val byCategory = entries.spentByCategory().map { (id, sum) ->
         val cat = cats.firstOrNull { it.id == id }
         val name = cat?.name ?: "Ohne Kategorie"
-        CategorySum(id, name, CategoryIcons.forCategory(name, cat?.icon).vector, sum)
+        val noBudget = (cat?.monthlyBudget ?: 0) <= 0 && sum > (fixedByCat[id] ?: 0) && !(byYear && plan.fixedCosts.any { it.categoryId == id })
+        RankItem(id, own(name), CategoryIcons.forCategory(name, cat?.icon).vector, sum, if (noBudget) tr("ohne Budget") else null)
     }.filter { it.amount > 0 }
-    // Was über die Fixkosten der Kategorie hinausgeht und kein Budget hat
-    val fixedByCat = paidFixedByCategory(fixedItemsOf(state, plan, month))
-    val unbudgeted = byCategory
-        .filter { c -> (cats.firstOrNull { it.id == c.id }?.monthlyBudget ?: 0) <= 0 }
-        .map { CategorySum(it.id, it.name, it.icon, it.amount - (fixedByCat[it.id] ?: 0)) }
-        .filter { it.amount > 0 }.sortedByDescending { it.amount }
+    val ranking = if (!byShop) byCategory else ShopRanking.compute(
+        entries.filter { it.inExpenseCategory }.map { ShopRanking.Use(it.note, it.date, it.expenseCategoryId, it.savingsExpense, purchase = it.type == EntryType.EXPENSE) }
+    ).map { RankItem(null, it.name.ifEmpty { tr("Ohne Bezeichnung") }, null, it.amount, if (it.count == 1) tr("1 Mal") else tr("{0} Mal", it.count), shop = it.name) }
 
     SubPage(
-        tr("Auswertung"), onBack,
+        tr("Auswertung"), onBack, top = SheetTop.card,
         header = {
-            MonthSwitcher(
+            FormSegments(listOf(false to tr("Monat"), true to tr("Jahr")), byYear, onHeader = true) { byYear = it }
+            if (byYear) MonthSwitcher(
+                label = year.toString(),
+                sub = Lang.date("d. MMM").let { f -> LocalDate.of(year, 1, 1).format(f) + " – " + LocalDate.of(year, 12, 31).format(f) },
+                canPrev = year > firstYear, canNext = year < thisYear,
+                onPrev = { year-- }, onNext = { year++ },
+                modifier = Modifier.headerSwitcherWidth(), onHeader = true,
+            ) else MonthSwitcher(
                 label = Dates.month(month),
                 sub = if (pay.active) pay.label(month) else null,
                 canPrev = month > first, canNext = month < last,
@@ -74,52 +108,45 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
             SubFigure(tr("Ausgaben"), money(byCategory.sumOf { it.amount }))
         },
     ) {
-        SectionLabel(tr("Ausgaben nach Kategorie"))
-        if (byCategory.isEmpty()) AppCard {
-            Text(tr("Keine Ausgaben in diesem Monat"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-        } else ChartCard { ExpenseRanking(byCategory, ::open) }
-
-        // Wie im Monatsrückblick, für jeden abgeschlossenen Monat: der laufende wäre gegen einen ganzen Monat immer tiefer
-        val review = remember(state.entries, state.allCategories, pay, month) { if (month < state.currentPeriod) ch.privat.budget.ui.monthReview(state, month) else null }
-        if (review != null && review.changes.isNotEmpty()) {
-            SectionLabel(tr("Verändert gegenüber {0}", Dates.month(month.minusMonths(1)).substringBefore(" ")))
-            AppCard {
-                review.changes.forEachIndexed { i, c ->
-                    if (i > 0) RowDivider()
-                    val id = cats.firstOrNull { it.name == c.name }?.id
-                    Row(Modifier.fillMaxWidth().clickable { open(id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(
-                            (if (c.delta > 0) "+" else "-") + money(kotlin.math.abs(c.delta), withCurrency = false), style = MaterialTheme.typography.bodyLarge,
-                            color = if (c.delta > 0) MaterialTheme.colorScheme.error else ch.privat.budget.ui.theme.Positive, softWrap = false, modifier = Modifier.padding(start = 8.dp),
-                        )
-                        Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(14.dp))
-                    }
+        FormSegments(listOf(false to tr("Kategorie"), true to tr("Geschäft")), byShop) { byShop = it }
+        Spacer(Modifier.height(12.dp))
+        if (ranking.isEmpty()) AppCard {
+            Text(tr("Keine Ausgaben"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+        } else ChartCard {
+            // Eigener Zustand je Ansicht: sonst bliebe eine lange Liste nach dem Umschalten aufgeklappt
+            androidx.compose.runtime.key(byShop, byYear, month, year) {
+                ExpenseRanking(ranking) { r ->
+                    if (r.shop == null) open(r.id) else onOpenShop(if (byYear) null else month, if (byYear) year else null, r.shop)
                 }
             }
         }
-
-        if (unbudgeted.isNotEmpty()) {
-            SectionLabel(tr("Ausgaben ohne Budget"))
-            AppCard {
-                unbudgeted.forEachIndexed { i, c ->
-                    if (i > 0) RowDivider()
-                    Row(
-                        Modifier.fillMaxWidth().clickable { open(c.id) }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(own(c.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text(money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge)
-                        Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+        // Vergleich und Verlauf gehören zum Monat
+        if (!byYear) {
+            // Wie im Monatsrückblick, für jeden abgeschlossenen Monat: der laufende wäre gegen einen ganzen Monat immer tiefer
+            val review = remember(state.entries, state.allCategories, pay, month) { if (month < state.currentPeriod) ch.privat.budget.ui.monthReview(state, month) else null }
+            if (review != null && review.changes.isNotEmpty()) {
+                SectionLabel(tr("Verändert gegenüber {0}", Dates.month(month.minusMonths(1)).substringBefore(" ")))
+                AppCard {
+                    review.changes.forEachIndexed { i, c ->
+                        if (i > 0) RowDivider()
+                        val id = cats.firstOrNull { it.name == c.name }?.id
+                        Row(Modifier.fillMaxWidth().clickable { open(id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(
+                                (if (c.delta > 0) "+" else "-") + money(kotlin.math.abs(c.delta), withCurrency = false), style = MaterialTheme.typography.bodyLarge,
+                                color = if (c.delta > 0) MaterialTheme.colorScheme.error else ch.privat.budget.ui.theme.Positive, softWrap = false, modifier = Modifier.padding(start = 8.dp),
+                            )
+                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+                        }
                     }
                 }
             }
-        }
 
-        val bars = remember(state.entries, pay) { lastMonths(state, 12) }
-        if (bars.any { it.income > 0 || it.expenses > 0 }) {
-            SectionLabel(tr("Letzte 12 Monate"))
-            ChartCard { MonthBars(bars, start = month, current = state.currentPeriod, onOpen = onOpenPart) }
+            val bars = remember(state.entries, pay) { lastMonths(state, 12) }
+            if (bars.any { it.income > 0 || it.expenses > 0 }) {
+                SectionLabel(tr("Letzte 12 Monate"))
+                ChartCard { MonthBars(bars, start = month, current = state.currentPeriod, onOpen = onOpenPart) }
+            }
         }
     }
 }

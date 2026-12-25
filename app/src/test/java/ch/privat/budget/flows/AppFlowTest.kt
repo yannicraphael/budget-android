@@ -242,7 +242,9 @@ class AppFlowTest {
             click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); clickIcon("Zurück")
             tab("Monat")
             runCatching { click(if (exists("Budgets festlegen")) "Budgets festlegen" else "Bearbeiten"); waitFor("Kategorien und Budgets"); scanLayout(prefix + "Kategorien"); clickIcon("Zurück") }
-            click("Auswertung"); waitFor("Ausgaben nach Kategorie"); scanLayout(prefix + "Auswertung"); clickIcon("Zurück")
+            click("Auswertung"); waitFor("Geschäft"); scanLayout(prefix + "Auswertung")
+            click("Geschäft"); rule.waitForIdle(); scanLayout(prefix + "Auswertung Geschäft")
+            click("Jahr"); rule.waitForIdle(); scanLayout(prefix + "Auswertung Jahr"); clickIcon("Zurück")
             tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout(prefix + "Einstellungen")
             scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             rule.waitForIdle()
@@ -800,6 +802,27 @@ class AppFlowTest {
             waitFor("Geburtstag · Lebensmittel", substring = true)
             parts.forEach { vm().deleteBooking(it.id) }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "coop - Geburtstag" } }
+        }
+        step("Auswertung nach Geschäft, Monat und Jahr") {
+            val today = java.time.LocalDate.now()
+            vm().saveBooking(null, "EXPENSE", 311_000, today, categoryId("Diverses"), "Kiosk+Bar 5% - Heft")
+            vm().saveBooking(null, "EXPENSE", 101_000, today, categoryId("Diverses"), "kiosk+bar 5%")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note.startsWith("kiosk", ignoreCase = true) } == 2 }
+            tab("Monat")
+            click("Auswertung")
+            click("Geschäft")
+            waitFor("4'120.00")
+            click("Jahr")
+            waitFor("2 Mal")
+            waitFor("4'120.00")
+            // Die Buchungen dahinter: beide Schreibweisen, auch mit Sonderzeichen im Namen
+            click("4'120.00")
+            waitFor("2 Buchungen")
+            waitFor("CHF 4'120.00")
+            clickIcon("Zurück")
+            clickIcon("Zurück")
+            vm().state.value.entries.filter { it.note.startsWith("kiosk", ignoreCase = true) }.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note.startsWith("kiosk", ignoreCase = true) } }
         }
         step("Fällig: überspringen beim Erfassen, alle Fixkosten zusammen buchen") {
             val today = java.time.LocalDate.now()
