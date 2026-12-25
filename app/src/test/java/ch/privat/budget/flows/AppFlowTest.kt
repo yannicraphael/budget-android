@@ -669,6 +669,38 @@ class AppFlowTest {
             waitFor("Mein Anteil CHF 130.00", substring = true)
             scanLayout("Mein Plan mit Anteil")
             clickIcon("Zurück")
+            // Über «+» erfasst: der Anteil aus Mein Plan ist ausgefüllt
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "200")
+            category("Wohnen")
+            type("Bezeichnung", "Strom Test")
+            waitFor("CHF 130.00")
+            waitFor("CHF 70.00")
+            scanLayout("Erfassen mit Anteil aus Mein Plan")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Strom Test" && it.own == 13_000L } }
+            // Ältere Buchung ohne Anteil: erst das Ankreuzen bei der Rückzahlung gibt ihr den Anteil
+            val power = vm().state.value.entries.first { it.note == "Strom Test" }
+            vm().saveBooking(power.id, "EXPENSE", 20_000, java.time.LocalDate.now(), categoryId("Wohnen"), "Strom Test")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.id == power.id && it.own == null } }
+            vm().saveBooking(null, "INCOME", 7_000, java.time.LocalDate.now(), refund.id, "Rückzahlung Strom")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Rückzahlung Strom" } }
+            tab("Buchungen")
+            click("Rückzahlung Strom")
+            waitFor("Buchung bearbeiten")
+            click("Fixkosten ohne Anteil")
+            waitFor("70.00")
+            scanLayout("Rückzahlung für ältere Fixkost")
+            click("Strom Test")
+            click("Speichern")
+            waitGone("Buchung bearbeiten")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.id == power.id && it.own == 13_000L && it.openRefund == 0L } }
+            assertEquals(7_000L, vm().state.value.entries.first { it.note == "Rückzahlung Strom" }.linked)
+            vm().state.value.entries.filter { it.note == "Strom Test" || it.note == "Rückzahlung Strom" }.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Strom Test" || it.note == "Rückzahlung Strom" } }
             vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Strom Test" })
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Strom Test" } }
             tab("Übersicht")

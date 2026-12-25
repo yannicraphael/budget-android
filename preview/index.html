@@ -688,7 +688,11 @@ const fxChf=v=>fxOn()&&v>0?(f.fix!=null?f.fix:Math.round(v*FX[f.cur])):v;
 const amtChf=()=>fxChf(calc(f.amt));
 const fxLine=()=>{const v=calc(f.amt);return(isExpr(f.amt)&&v!=null?"= "+(fxOn()?f.cur+" "+num(v)+" · ":chf(v)):"")+(fxOn()?(v>0?chf(fxChf(v)):"")+(f.fix!=null?" · Fester Betrag":" · Beispielkurs"):"")};
 function curDlg(set){dialog(`<h3>${set?"Startwährung beim Erfassen":"Währung wählen"}</h3>${[["CHF","Schweizer Franken"],["EUR","Euro"],["MXN","Mexikanischer Peso"],["USD","US-Dollar"]].map(([k,n])=>`<button class="arow" data-a="${set?"curs":"curp"}" data-cur="${k}" style="width:100%"><span class="t">${k}<small>${n}</small></span>${(set?db.cur||"CHF":f.cur)===k?"✓":""}</button>`).join("")}<div class="acts"><button data-a="x">Abbrechen</button></div>`)}
+// Geteilte Fixkost über «+», Favorit oder «Fällig»: Anteil aus Mein Plan ausgefüllt, eigene Eingaben gehen vor (25.12.2026)
+function autoShare(){if(f.id||f.sht1||f.kind!=="EXPENSE")return;const v=amtChf(),x=v>0&&db.fixed.find(x=>own(x,x.amount)<x.amount&&fixAmt(x,f.date.slice(0,7))>0&&(!x.cat||f.cat===x.cat)&&Math.abs(v-x.amount)*10<=x.amount);
+ if(x){f.sh=true;f.shc=x.sa>0;f.sht=f.shc?num(own(x,v)):String(x.sh);f.shA=true}else if(f.shA){f.sh=f.shc=f.shA=false;f.sht="50"}}
 function drawEdit(){
+  autoShare();
   const ok=(calc(f.amt)||0)>0,bt=f.kind==="BTC",sok=(bparse(f.sats||"")||0)>0,own=f.id&&f.sale0?f.sats0:0,av=btcSats()+own,tm=bt&&f.sale&&sok&&bparse(f.sats)>av,yd=iso(new Date(Date.now()-864e5)),od=f.od||(f.date!==today()&&f.date!==yd);
   const opts=!f.id?[["EXPENSE","Ausgabe"],["INCOME","Einnahme"],["BTC","Bitcoin"]]:bt?[]:[["EXPENSE","Ausgabe"],["INCOME","Einnahme"]];
   const cs=recentCats(f.kind),vis=f.allc||cs.length<=6?cs:[...cs.slice(0,6)];if(f.cat&&!vis.includes(f.cat))vis[5]=f.cat;
@@ -728,7 +732,7 @@ edit.addEventListener("click",e=>{const c=e.target.closest("[data-dtcat]");if(c)
  else if(a==="edit"){closeEdit();if(d.k==="fix"){fixDlg(d.id);fixMonth=true}else if(d.k==="goal")goalDlg(d.id);else{openCats();catDlg(db.cats.find(y=>y.name===d.id&&y.kind==="EXPENSE").id)}}});
 edit.addEventListener("input",e=>{if(e.target.id==="scR"){const v=+e.target.value;$(e.target.id+"l").textContent=(v>0?"+":"")+v+" %"}});
 edit.addEventListener("change",e=>{if(e.target.id==="scR"){db[e.target.id]=+e.target.value;store();const sc=edit.querySelector("div[style*='overflow-y']"),y=sc?sc.scrollTop:0;openProj();const sc2=edit.querySelector("div[style*='overflow-y']");if(sc2)sc2.scrollTop=y}});
-edit.addEventListener("input",e=>{{const m={subal:"bal",susal:"sal",suday:"day",subtc:"btc",suinv:"inv"}[e.target.id];if(m)su[m]=e.target.value}if(e.target.id==="sht"){f.sht=e.target.value;shDraw()}if(e.target.id==="amt"){f.amt=e.target.value;shDraw();const r=$("amtres");f.fix=null;if(r)r.textContent=fxLine()}if(e.target.id==="nt"){f.note=e.target.value;const g=$("nsug");if(g)g.innerHTML=nsugHtml();const og=$("occsug");if(og)og.innerHTML=occChips()}if(e.target.id==="dt"&&e.target.value){f.date=e.target.value;const og=$("occsug");if(og)og.innerHTML=occChips()}if(e.target.id==="sats")f.sats=e.target.value;if(e.target.id==="amt"&&f.kind==="BTC"&&((calc(f.amt)||0)>0)!==!!edit.querySelector('[data-a="est"]')){const p=e.target.selectionStart;drawEdit();const a=$("amt");a.focus();a.setSelectionRange(p,p)}});
+edit.addEventListener("input",e=>{{const m={subal:"bal",susal:"sal",suday:"day",subtc:"btc",suinv:"inv"}[e.target.id];if(m)su[m]=e.target.value}if(e.target.id==="sht"){f.sht1=true;f.sht=e.target.value;shDraw()}if(e.target.id==="amt"){f.amt=e.target.value;shDraw();const r=$("amtres");f.fix=null;if(r)r.textContent=fxLine()}if(e.target.id==="nt"){f.note=e.target.value;const g=$("nsug");if(g)g.innerHTML=nsugHtml();const og=$("occsug");if(og)og.innerHTML=occChips()}if(e.target.id==="dt"&&e.target.value){f.date=e.target.value;const og=$("occsug");if(og)og.innerHTML=occChips()}if(e.target.id==="sats")f.sats=e.target.value;if(e.target.id==="amt"&&f.kind==="BTC"&&((calc(f.amt)||0)>0)!==!!edit.querySelector('[data-a="est"]')){const p=e.target.selectionStart;drawEdit();const a=$("amt");a.focus();a.setSelectionRange(p,p)}});
 function pchartAt(e){const c=e.target.closest&&e.target.closest("[data-a=pchart]");if(!c)return;const rc=c.getBoundingClientRect(),n=+c.dataset.n,i=Math.max(0,Math.min(n-1,Math.round((e.clientX-rc.left)/rc.width*(n-1))));if(i!==projSel){projSel=i;reProj()}}
 edit.addEventListener("pointerdown",pchartAt);edit.addEventListener("pointermove",e=>{if(e.buttons)pchartAt(e)});
 edit.addEventListener("click",e=>{const op=e.target.closest("[data-op]");if(op){e.preventDefault();const i=$("amt");f.amt=(i.value.trim()+op.dataset.op);i.value=f.amt;i.focus();return}const mbs=e.target.closest("[data-mb]");if(mbs){f={fromYear:1};openMonth(mbs.dataset.mb,null,1);return}
@@ -776,10 +780,10 @@ edit.addEventListener("click",e=>{const op=e.target.closest("[data-op]");if(op){
   else if(b.dataset.ck){ck=b.dataset.ck;openCats()}
   else if(b.dataset.cat)catDlg(+b.dataset.cat);
   else if(b.dataset.a==="newcat")catDlg(null);
-  else if(b.dataset.a==="shsw"){f.sh=!f.sh;drawEdit()}
+  else if(b.dataset.a==="shsw"){f.sht1=true;f.sh=!f.sh;f.sht??="50";drawEdit()}
   else if(b.dataset.a==="gosw"){f.gid=fGoals().some(g=>g.id===f.gid)?null:fGoals()[0].id;drawEdit()}
   else if(b.dataset.gop){f.gid=+b.dataset.gop;drawEdit()}
-  else if(b.dataset.shc!==undefined){const o=fOwn();f.shc=b.dataset.shc==="1";f.sht=f.shc?(o===null?"":num(o)):"50";drawEdit()}
+  else if(b.dataset.shc!==undefined){f.sht1=true;const o=fOwn();f.shc=b.dataset.shc==="1";f.sht=f.shc?(o===null?"":num(o)):"50";drawEdit()}
   else if(b.dataset.a==="bsug")bsugDlg();
   else if(b.dataset.a==="exp")dialog(`<h3>Speicherort wählen</h3><p>In der echten App öffnet sich hier die Dateiauswahl deines Handys (z. B. Downloads oder Google Drive). Die Datei heisst SpendSense-Sicherung-${today()}.json.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="expok">Speichern</button></div>`);
   else if(b.dataset.a==="pwsw"){if(db.pwOn)dialog(`<h3>Passwort-Schutz ausschalten?</h3><p>Neue Sicherungen sind dann wieder ohne Passwort lesbar. Bisherige Sicherungen mit Passwort brauchen beim Wiederherstellen weiterhin das alte Passwort.</p><div class="btns"><button data-a="close">Abbrechen</button><button data-a="pwoff">Ausschalten</button></div>`);else pwDlg()}

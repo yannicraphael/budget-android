@@ -139,4 +139,27 @@ class FixedMonthTest {
             assertEquals(1, free(abo, setOf(7L to YearMonth.of(2027, 1))).fixedCount)
         }
     }
+
+    /** Yannic 25.12.2026: Anteil aus Mein Plan auch, wenn die Fixkost über «+» erfasst wird */
+    @Test
+    fun anteilFuerSelbstErfassteFixkost() {
+        val rent = FixedCost(id = 1, name = "Miete", amount = 200_000, intervalMonths = 1, categoryId = 1, sharePct = 65, dueDay = 1, nextDue = LocalDate.of(2027, 1, 1).toEpochDay())
+        val parking = FixedCost(id = 2, name = "Parkplatz", amount = 12_000, intervalMonths = 1, categoryId = 1, dueDay = 1, nextDue = LocalDate.of(2027, 1, 1).toEpochDay())
+        val power = FixedCost(id = 3, name = "Strom", amount = 30_000, intervalMonths = 3, categoryId = 1, shareAmount = 20_000, dueDay = 15, nextDue = LocalDate.of(2027, 2, 15).toEpochDay())
+        val all = listOf(rent, parking, power)
+        fun share(date: LocalDate, amount: Long, category: Long? = 1, note: String = "", taken: Set<Pair<Long, YearMonth>> = emptySet()) =
+            FixedMonth.costOf(all, FixedMonth.Booking(0, date, amount, category, note), taken)?.shareFor(amount)
+        // Auch vergangene Zahlungen (Termin schon weitergerückt)
+        assertEquals(65 to null, share(LocalDate.of(2026, 11, 30), 200_000))
+        assertEquals(65 to null, share(LocalDate.of(2026, 12, 2), 205_000))
+        // Anteil in CHF wächst mit dem Betrag; mit dem Namen gilt auch ein anderer Betrag
+        assertEquals(null to 22_000L, share(LocalDate.of(2026, 11, 14), 33_000))
+        assertEquals(null to 24_000L, share(LocalDate.of(2026, 11, 14), 36_000, note = "Strom"))
+        // Nicht geteilt, andere Kategorie, falscher Monat, weit weg vom Termin, schon bezahlt
+        assertEquals(null, share(LocalDate.of(2026, 12, 1), 12_000))
+        assertEquals(null, share(LocalDate.of(2026, 12, 1), 200_000, category = 5))
+        assertEquals(null, share(LocalDate.of(2026, 12, 14), 30_000))
+        assertEquals(null, share(LocalDate.of(2026, 12, 14), 200_000))
+        assertEquals(null, share(LocalDate.of(2026, 12, 1), 200_000, taken = setOf(1L to YearMonth.of(2026, 12))))
+    }
 }

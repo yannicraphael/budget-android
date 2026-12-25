@@ -106,6 +106,30 @@ object FixedMonth {
     fun settled(booked: Set<Pair<Long, YearMonth>>, items: List<Item>, due: Set<Pair<Long, YearMonth>>): Set<Pair<Long, YearMonth>> =
         booked + (items.filter { it.status != Status.OPEN }.mapNotNull { i -> i.month?.let { i.cost.id to it } } - due)
 
+    /**
+     * Zu welcher Fixkost eine einzelne Zahlung gehört, mit Betrag und Anteil ihres Monats (Yannic 25.12.2026: der Anteil aus Mein Plan gilt
+     * auch, wenn er die Fixkost über «+» erfasst). Gleiche Reihenfolge und Tage wie [bookedOn], bei anderem Betrag nur mit dem Namen.
+     * Ohne Termin muss Name oder Betrag genau stimmen. [taken] = Zahlungen, die schon eine Buchung haben.
+     */
+    fun costOf(fixed: List<FixedCost>, b: Booking, taken: Set<Pair<Long, YearMonth>> = emptySet()): FixedCost? {
+        val month = YearMonth.from(b.date)
+        val payments = fixed.flatMap { f ->
+            val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
+            (if (next == null) listOf(month) else listOf(month.minusMonths(1), month, month.plusMonths(1)))
+                .filter { cm -> f.activeIn(cm) && (f.id to cm) !in taken }
+                .mapNotNull<YearMonth, Pair<FixedCost, Long?>> { cm ->
+                    if (next == null) return@mapNotNull f.at(cm) to null
+                    val diff = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(next), cm)
+                    if (Math.floorMod(diff, f.intervalMonths.coerceAtLeast(1).toLong()) != 0L) null
+                    else f.at(cm) to b.date.toEpochDay() - f.payDate(Recurring.dayIn(cm, f.dueDay ?: next.dayOfMonth)).toEpochDay()
+                }
+        }
+        for (level in listOf(Match.NAME, Match.EXACT, Match.CLOSE, Match.LOOSE_NAME)) payments.filter { (f, days) ->
+            (if (days == null) level == Match.NAME || level == Match.EXACT else days in (if (level.loose) -5L else -10L)..5L) && fits(f, f.amount, b, level)
+        }.minByOrNull { (_, days) -> kotlin.math.abs(days ?: 0) }?.let { return it.first }
+        return null
+    }
+
     /** Fällige Zahlung: Fixkost mit dem Betrag ihres Monats */
     private data class Due(val cost: FixedCost, val amount: Long, val date: LocalDate?, val month: YearMonth)
 
