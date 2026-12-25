@@ -1400,6 +1400,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         refundFor: Set<Long> = emptySet(), absorbRest: Boolean = false,
         goalId: Long? = null, goalAmount: Long = 0,
         currency: String? = null, foreignAmount: Long? = null,
+        /** Ältere Fixkosten ohne Anteil, die diese Einnahme zurückzahlt: sie bekommen dabei ihren Anteil (Prozent oder CHF) */
+        adoptShares: Map<Long, Pair<Int?, Long?>> = emptyMap(),
     ) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
@@ -1423,6 +1425,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.repayments().deleteForRefund(bookingId)
                 if (!expense) {
                     db.repayments().deleteForExpense(bookingId)
+                    adoptShares.filterKeys { it in refundFor }.forEach { (e, share) ->
+                        db.bookings().get(e)?.takeIf { it.sharePct == null && it.shareAmount == null }
+                            ?.let { db.bookings().update(it.copy(sharePct = share.first, shareAmount = share.second)) }
+                    }
                     absorbed = linkRepayments(bookingId, amount, refundFor, absorbRest)
                 }
             }

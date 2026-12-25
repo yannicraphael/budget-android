@@ -658,6 +658,7 @@ internal object Texts {
         t("Aus dem Sparziel", "From the savings goal", "De la meta de ahorro")
         t("Zählt als Ausgabe", "Counts as an expense", "Cuenta como gasto")
         t("Rückzahlung für", "Repayment for", "Reembolso de")
+        t("Fixkosten ohne Anteil", "Fixed costs without a share", "Gastos fijos sin tu parte")
         t("Es fehlen {0}", "{0} missing", "Faltan {0}")
         t("Bleibt offen", "Stays open", "Queda pendiente")
         t("Rest übernehme ich", "I cover the rest", "Yo asumo el resto")
