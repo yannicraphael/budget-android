@@ -343,7 +343,7 @@ fun SavingsScreen(
         // Diagramme und Ausgaben ohne Budget stehen auf einer eigenen Seite (Audit 5): Monat bleibt kurz
         if (state.entries.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
-            AppCard { PlanLink(tr("Auswertung"), tr("Kategorien und letzte 12 Monate"), null) { onOpenAnalysis(month) } }
+            AppCard { PlanLink(tr("Auswertung"), tr("Nach Kategorie oder Geschäft"), null) { onOpenAnalysis(month) } }
         }
         }
     }

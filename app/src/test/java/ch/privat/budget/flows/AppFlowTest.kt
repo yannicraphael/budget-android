@@ -808,6 +808,8 @@ class AppFlowTest {
             vm().saveBooking(null, "EXPENSE", 311_000, today, categoryId("Diverses"), "Imbiss+Bar 5% - Heft")
             vm().saveBooking(null, "EXPENSE", 101_000, today, categoryId("Diverses"), "imbiss+bar 5%")
             rule.waitUntil(10_000) { vm().state.value.entries.count { it.note.startsWith("imbiss", ignoreCase = true) } == 2 }
+            // Der Hinweis «Gelöscht» vom vorherigen Schritt liegt sonst über den Knöpfen unten
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
             tab("Monat")
             click("Auswertung")
             click("Geschäft")
@@ -832,6 +834,8 @@ class AppFlowTest {
             // Fast gleicher Betrag in derselben Kategorie: jede braucht trotzdem ihre eigene Buchung
             vm().saveFixedCost(null, names[0], 231_000, 1, categoryId("Diverses"), today)
             vm().saveFixedCost(null, names[1], 232_000, 1, categoryId("Diverses"), today)
+            // Der Hinweis «Gelöscht» vom vorherigen Schritt liegt sonst über den Knöpfen unten
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
             tab("Übersicht")
             waitFor("2 Fixkosten")
             waitFor("-4'630.00")

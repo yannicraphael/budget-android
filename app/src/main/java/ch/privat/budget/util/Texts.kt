@@ -1119,7 +1119,7 @@ internal object Texts {
         t("Lohn, Fixkosten und Sparziel", "Salary, fixed costs and savings goal", "Sueldo, gastos fijos y meta de ahorro")
         t("Anlässe", "Events", "Eventos")
         t("Neu", "New", "Nuevo")
-        t("Kategorien und letzte 12 Monate", "Categories and last 12 months", "Categorías y últimos 12 meses")
+        t("Nach Kategorie oder Geschäft", "By category or shop", "Por categoría o comercio")
         t("Lohn und Fixkosten eintragen", "Enter salary and fixed costs", "Agregar sueldo y gastos fijos")
         t("Jahresübersicht", "Year overview", "Resumen del año")
         t("1 Budget überschritten", "1 budget exceeded", "1 presupuesto excedido")
