@@ -51,7 +51,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 
 ## Erfassen
 
-- Bezeichnung ist Pflicht bei neuen Ausgaben und Einnahmen. Ausgaben haben zwei Felder, «Geschäft» und «Was» (freiwillig), gespeichert als ein Text «Geschäft - Was» in `note` (`util/BookingName.kt`).
+- Bezeichnung ist Pflicht bei neuen Ausgaben und Einnahmen. Ausgaben haben zwei Felder, «Bezeichnung» (meist das Geschäft, z. B. Migros) und «Details» (freiwillig), gespeichert als ein Text «Bezeichnung - Details» in `note` (`util/BookingName.kt`).
 - `bookings.amount` ist immer CHF, Fremdwährung (EUR, MXN, USD) steht dazu in `currency`/`foreignAmount`. Bewusst unauffällig.
 - Aufteilen auf zwei Kategorien ergibt zwei Buchungen, nie eine zweite Kategorie an derselben.
 

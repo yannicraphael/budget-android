@@ -20,14 +20,14 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 | 17 | «Kontostand abgleichen» unter Planung, einmalige Startwerte hinter eine Zeile | wie im Entwurf | klein |
 | 18 | Web-Vorschau beenden (`preview/`, Regeln in `CLAUDE.md`) | «brauche ich wirklich nicht» | klein |
 | 19 | Entscheide aus `CLAUDE.md` nach `docs/entscheidungen.md` verschieben, in `CLAUDE.md` nur gültige Regeln | «unbedingt» | mittel |
-| 20 | Bezeichnung in zwei Felder teilen: «Geschäft» (Pflicht) und «Was» (freiwillig) | wie im Entwurf | mittel |
+| 20 | Bezeichnung in zwei Felder teilen: «Bezeichnung» (Pflicht) und «Details» (freiwillig) | wie im Entwurf | mittel |
 | 21 | Einkauf auf eine zweite Kategorie aufteilen, ergibt zwei Buchungen | wie im Entwurf | mittel |
 | 22 | Symbole auch auf der Seite Kategorien und Budgets | wie im Entwurf | klein |
 | 23 | Zweitknöpfe überall gleich: hellblau statt teils mit Rand | wie im Entwurf | klein |
 | 24 | Umschalter in den Einstellungen wie auf den anderen Seiten (`FormSegments`) | wie im Entwurf | klein |
 | 25 | Ränder und Abstände angleichen, Textpfeile «›» durch das Pfeil-Symbol ersetzen | wie im Entwurf | mittel |
 
-**Zu Nr. 20:** Gespeichert wird weiterhin ein Text in `note` («Geschäft - Was»), getrennt am ersten « - ». Keine Datenbank-Änderung, Sicherung und Suche bleiben gleich, bestehende Buchungen in dieser Form funktionieren sofort. Vorschläge, Kategorie-Vorwahl (Nr. 2) und Auswertung (Nr. 11) rechnen mit dem Geschäft. Heute vergleicht `NoteSuggest` den ganzen Text, darum gilt «Migros - Brot» als etwas anderes als «Migros - Kuchen». Beim Umsetzen prüfen: Abgleich der Fixkosten über den Namen, Anlässe, Rückzahlungen, Favoriten, Bezeichnungen, die selbst « - » enthalten.
+**Zu Nr. 20:** Gespeichert wird weiterhin ein Text in `note` («Bezeichnung - Details»), getrennt am ersten « - ». Keine Datenbank-Änderung, Sicherung und Suche bleiben gleich, bestehende Buchungen in dieser Form funktionieren sofort. Vorschläge, Kategorie-Vorwahl (Nr. 2) und Auswertung (Nr. 11) rechnen mit dem Geschäft. Heute vergleicht `NoteSuggest` den ganzen Text, darum gilt «Migros - Brot» als etwas anderes als «Migros - Kuchen». Beim Umsetzen prüfen: Abgleich der Fixkosten über den Namen, Anlässe, Rückzahlungen, Favoriten, Bezeichnungen, die selbst « - » enthalten.
 
 **Zu Nr. 21:** Zwei Buchungen mit gleichem Geschäft und Datum, keine zweite Kategorie an derselben Buchung (sonst zählt der Betrag doppelt). Keine Datenbank-Änderung. Vorerst nicht kombinierbar mit Kosten teilen, Sparziel und Fremdwährung.
 
