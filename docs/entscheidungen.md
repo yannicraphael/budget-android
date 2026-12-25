@@ -108,6 +108,8 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
 - **Datensicherung:** JSON-Datei (`data/Backup.kt`, Feld `format`) über die Android-Dateiauswahl; Import ersetzt alle Daten nach Rückfrage. Neue Tabellen/Spalten immer auch in Backup aufnehmen und beim Import optional lesen (ältere Sicherungen müssen einlesbar bleiben). Einstellungen hinter dem Zahnrad, Erinnerung auf der Übersicht nach 30 Tagen ohne Sicherung.
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
+- **«Bezeichnung» und «Details» (Yannic, 26.12.2026):** ersetzt «Geschäft» und «Was» beim Erfassen und in der Auswertung. «Geschäft» passte nicht für Steuern, Miete oder Privatpersonen; «Empfänger» gefiel ihm nicht.
+
 ## Fahrplan der ersten Etappen
 
 Erledigt: Etappe 1 (v1.0.4), Etappe 2 (v1.0.5), Etappe 3 (v1.0.6, DB-Version 2), Bitcoin-Startbestand (v1.0.8, DB-Version 3), Etappe 4 (v1.0.9), Etappe 5 (v1.0.10, DB-Version 4), Etappe 6 (v1.0.11/12, DB-Version 5), Design B + Sparprojektion (v1.0.15, DB-Version 6), immer hell (v1.0.16), Bitpanda-Kurs (v1.0.17), App-Sperre/Beträge verbergen/Symbol/Projektions-Schätzung (v1.0.19), Daueraufträge + Migrationstest (DB-Version 7, v1.0.22), Ersteinrichtung (v1.0.34).

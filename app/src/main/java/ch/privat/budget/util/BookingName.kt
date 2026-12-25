@@ -1,8 +1,8 @@
 package ch.privat.budget.util
 
 /**
- * Bezeichnung einer Ausgabe in zwei Teilen (Yannic 25.12.2026): Geschäft und, freiwillig, was gekauft wurde.
- * Gespeichert bleibt ein Text, «Geschäft - Was», getrennt am ersten « - ». So gelten auch die alten Buchungen, die er schon so schrieb.
+ * Bezeichnung einer Ausgabe in zwei Teilen (Yannic 25.12.2026): «Bezeichnung» (meist das Geschäft) und, freiwillig, «Details».
+ * Gespeichert bleibt ein Text, «Bezeichnung - Details», getrennt am ersten « - ». So gelten auch die alten Buchungen, die er schon so schrieb.
  */
 object BookingName {
     private const val SEP = " - "

@@ -108,7 +108,7 @@ fun AnalysisScreen(
             SubFigure(tr("Ausgaben"), money(byCategory.sumOf { it.amount }))
         },
     ) {
-        FormSegments(listOf(false to tr("Kategorie"), true to tr("Geschäft")), byShop) { byShop = it }
+        FormSegments(listOf(false to tr("Kategorie"), true to tr("Bezeichnung")), byShop) { byShop = it }
         Spacer(Modifier.height(12.dp))
         if (ranking.isEmpty()) AppCard {
             Text(tr("Keine Ausgaben"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))

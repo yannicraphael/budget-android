@@ -97,7 +97,7 @@ fun EditBookingScreen(
     var amountText by rememberSaveable { mutableStateOf("") }
     var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Ausgaben: «Geschäft» und «Was» als zwei Felder (Yannic 25.12.2026), gespeichert als ein Text. Alles andere nutzt nur das erste Feld.
+    // Ausgaben: «Bezeichnung» (meist das Geschäft) und «Details» als zwei Felder (Yannic 26.12.2026), gespeichert als ein Text. Alles andere nutzt nur das erste Feld.
     var name by rememberSaveable { mutableStateOf("") }
     var what by rememberSaveable { mutableStateOf("") }
     val note = ch.privat.budget.util.BookingName.join(name, what)
@@ -561,10 +561,10 @@ fun EditBookingScreen(
             FormField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text(if (shop) tr("Geschäft") else if (plain) tr("Bezeichnung") else tr("Bezeichnung (freiwillig)")) },
+                label = { Text(if (plain) tr("Bezeichnung") else tr("Bezeichnung (freiwillig)")) },
                 singleLine = true,
                 isError = triedSave && !noteOk,
-                supportingText = if (triedSave && !noteOk) { { Text(if (shop) tr("Geschäft fehlt") else tr("Bezeichnung fehlt")) } } else null,
+                supportingText = if (triedSave && !noteOk) { { Text(tr("Bezeichnung fehlt")) } } else null,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = if (shop) androidx.compose.ui.text.input.ImeAction.Next else androidx.compose.ui.text.input.ImeAction.Done,
@@ -605,7 +605,7 @@ fun EditBookingScreen(
             if (kind == BookingKind.EXPENSE) FormField(
                 value = what,
                 onValueChange = { what = it },
-                label = { Text(tr("Was (freiwillig)")) },
+                label = { Text(tr("Details")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focusManager.clearFocus() }),
