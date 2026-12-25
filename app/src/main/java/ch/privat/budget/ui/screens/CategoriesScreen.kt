@@ -155,7 +155,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard {
         if (p == null) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                 Text(tr("Verteilbar pro Monat"), style = MaterialTheme.typography.titleMedium)
                 Text(tr("Lohn fehlt in Mein Plan"), style = MaterialTheme.typography.bodyMedium, color = muted)
                 Spacer(Modifier.height(8.dp))
@@ -308,11 +308,13 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
     ) {
         Column {
             items.forEachIndexed { i, c ->
-                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                if (i > 0) RowDivider()
                 Row(
-                    Modifier.fillMaxWidth().clickable { onClick(c) }.padding(horizontal = 20.dp, vertical = 16.dp),
+                    Modifier.fillMaxWidth().clickable { onClick(c) }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    CategoryIconBox(ch.privat.budget.ui.CategoryIcons.forCategory(c.name, c.icon).vector, selected = false)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(c.label, style = MaterialTheme.typography.bodyLarge)
                         // Fixkosten in dieser Kategorie: das Budget gilt für alles darüber
@@ -327,7 +329,7 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                     }
                     if (kind == BookingKind.EXPENSE) Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Monat") } ?: tr("kein Budget"),
+                            c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

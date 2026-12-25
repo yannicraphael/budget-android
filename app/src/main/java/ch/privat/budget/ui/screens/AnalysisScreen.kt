@@ -76,7 +76,7 @@ fun AnalysisScreen(state: UiState, plan: PlanState, startMonth: YearMonth?, onOp
     ) {
         SectionLabel(tr("Ausgaben nach Kategorie"))
         if (byCategory.isEmpty()) AppCard {
-            Text(tr("Keine Ausgaben in diesem Monat"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+            Text(tr("Keine Ausgaben in diesem Monat"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         } else ChartCard { ExpenseRanking(byCategory, ::open) }
 
         // Wie im Monatsrückblick, für jeden abgeschlossenen Monat: der laufende wäre gegen einen ganzen Monat immer tiefer

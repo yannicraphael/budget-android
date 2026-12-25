@@ -27,12 +27,12 @@ object MonthReview {
     /** Eine Buchung für den Rückblick: type "INCOME"/"EXPENSE", Kategoriename */
     data class Item(val date: Long, val income: Boolean, val amount: Long, val category: String)
 
-    /** null, wenn im Monat nichts gebucht ist */
-    fun compute(items: List<Item>, month: YearMonth, periodOf: (Long) -> YearMonth = { YearMonth.from(LocalDate.ofEpochDay(it)) }): Result? {
+    /** null, wenn im Monat nichts gebucht ist. [firstWhole] = erster ganz erfasster Monat, mit einem früheren wird nicht verglichen. */
+    fun compute(items: List<Item>, month: YearMonth, firstWhole: YearMonth? = null, periodOf: (Long) -> YearMonth = { YearMonth.from(LocalDate.ofEpochDay(it)) }): Result? {
         fun of(m: YearMonth) = items.filter { periodOf(it.date) == m }
         val now = of(month)
         if (now.isEmpty()) return null
-        val prev = of(month.minusMonths(1))
+        val prev = if (firstWhole != null && month.minusMonths(1) < firstWhole) emptyList() else of(month.minusMonths(1))
         val nowCat = now.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
         val prevCat = prev.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
         // Vergleich nur, wenn es den Vormonat gibt; kleine Schwankungen unter CHF 20 interessieren nicht

@@ -331,13 +331,7 @@ fun EditBookingScreen(
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
     val visibleCategories = remember(categories, kind, state.entries, presetCategory) {
         val ofKind = categories.filter { it.kind == kind }
-        val recentIds = state.entries.asSequence()
-            .filter { it.type == kind && it.categoryId != null }
-            .sortedByDescending { it.date }
-            .mapNotNull { it.categoryId }
-            .distinct()
-            .take(4)
-            .toList()
+        val recentIds = recentCategories(state.entries, kind, LocalDate.now())
         val recent = recentIds.mapNotNull { id -> ofKind.firstOrNull { it.id == id } }
         (listOfNotNull(ofKind.firstOrNull { it.id == presetCategory }) + recent + ofKind).distinct()
     }
@@ -727,3 +721,13 @@ private fun ShareLine(label: String, amount: Long) {
         Text(Money.format(amount), style = MaterialTheme.typography.bodyMedium, softWrap = false)
     }
 }
+
+/** Die zuletzt benutzten Kategorien (höchstens 4). Vorerfasstes zählt erst an seinem Tag, sonst verdrängen Miete und Steuern vom nächsten Monat den Alltag. */
+internal fun recentCategories(entries: List<ch.privat.budget.ui.Entry>, kind: String, today: LocalDate): List<Long> =
+    entries.asSequence()
+        .filter { it.type == kind && it.categoryId != null && it.date <= today.toEpochDay() }
+        .sortedByDescending { it.date }
+        .mapNotNull { it.categoryId }
+        .distinct()
+        .take(4)
+        .toList()

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +60,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     var lockInfo by remember { mutableStateOf<String?>(null) }
     val state by vm.state.collectAsStateWithLifecycle()
     var adjustBalance by remember { mutableStateOf(false) }
+    var editStart by remember { mutableStateOf(false) }
     var editOpening by remember { mutableStateOf(false) }
     var editBtcOpening by remember { mutableStateOf(false) }
     val bitpandaKey by vm.bitpandaKey.collectAsStateWithLifecycle()
@@ -122,33 +122,14 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             Column(Modifier.padding(16.dp)) {
                 Text(tr("Hell oder dunkel"), style = MaterialTheme.typography.titleMedium)
                 androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-                androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("light" to tr("Hell"), "dark" to tr("Dunkel"), "system" to tr("System")).forEachIndexed { i, (key, label) ->
-                        SegmentedButton(
-                            selected = themeMode == key,
-                            onClick = { vm.setThemeMode(key) },
-                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = 3),
-                            colors = androidx.compose.material3.SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-                        ) { Text(label) }
-                    }
-                }
+                ch.privat.budget.ui.components.FormSegments(listOf("light" to tr("Hell"), "dark" to tr("Dunkel"), "system" to tr("System")), themeMode) { vm.setThemeMode(it) }
                 // Sprache (Yannic 24.12.2026); die Namen stehen in ihrer eigenen Sprache
                 val context = androidx.compose.ui.platform.LocalContext.current
                 Text(tr("Sprache"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
-                androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    Lang.languages.forEachIndexed { i, (key, label) ->
-                        SegmentedButton(
-                            selected = Lang.code == key,
-                            onClick = {
-                                if (Lang.code != key) {
-                                    vm.setLanguage(key)
-                                    ch.privat.budget.ui.applyLanguage(context)
-                                }
-                            },
-                            shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = Lang.languages.size),
-                            colors = androidx.compose.material3.SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-                            icon = {},
-                        ) { Text(label, maxLines = 1, softWrap = false) }
+                ch.privat.budget.ui.components.FormSegments(Lang.languages, Lang.code) { key ->
+                    if (Lang.code != key) {
+                        vm.setLanguage(key)
+                        ch.privat.budget.ui.applyLanguage(context)
                     }
                 }
             }
@@ -160,21 +141,13 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             StartRow(tr("Mein Plan"), tr("Lohn, Fixkosten, Bitcoin-Sparplan, Sparziel"), onOpenPlan)
             RowDivider()
             StartRow(tr("Kategorien und Budgets"), tr("Umbenennen, Symbol, Monats- oder Jahresbudget"), onOpenCategories)
+            RowDivider()
+            StartRow(tr("Kontostand abgleichen"), tr("An den Stand der Bank angleichen")) { adjustBalance = true }
         }
 
         SectionLabel(tr("Startwerte"))
         AppCard {
-            StartRow(tr("Kontostand abgleichen"), tr("An den Stand der Bank angleichen")) { adjustBalance = true }
-            RowDivider()
-            StartRow(
-                tr("Startsaldo Lohnkonto"),
-                tr("Vor SpendSense: {0}", ch.privat.budget.ui.money(state.account?.openingBalance ?: 0)),
-            ) { editOpening = true }
-            RowDivider()
-            StartRow(
-                tr("Bitcoin von vor SpendSense"),
-                state.btcOpening?.let { if (ch.privat.budget.ui.LocalHideAmounts.current) "•••• BTC" else ch.privat.budget.util.Btc.format(it.sats) } ?: tr("Noch nicht eingetragen"),
-            ) { editBtcOpening = true }
+            StartRow(tr("Stand vor SpendSense"), tr("Startsaldo und Bitcoin")) { editStart = true }
             // Fremdwährungen sind die Ausnahme, darum nur eine Zeile (Yannic 24.12.2026)
             RowDivider()
             StartRow(tr("Startwährung beim Erfassen"), startCurrency) { pickCurrency = true }
@@ -241,7 +214,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             shape = CardShape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     tr("Alle Daten als eine Datei, zum Wiederherstellen nach einem Handywechsel."),
                     style = MaterialTheme.typography.bodyMedium,
@@ -284,7 +257,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
 
         SectionLabel(tr("Automatisch sichern"))
         AppCard {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (auto.folder == null) {
                     Text(
                         tr("Beim Öffnen in einen Ordner, höchstens einmal pro Woche. Die letzten 8 bleiben."),
@@ -320,7 +293,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             shape = CardShape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("SpendSense, Version {0}", BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                 Text(
                     tr("Alle Daten bleiben auf diesem Handy. Internet nur für den Bitcoin-Kurs (Bitpanda, Ersatz CoinGecko und Kraken) und die Wechselkurse (Europäische Zentralbank). Gesendet wird höchstens dein Bitpanda-Schlüssel, und nur an Bitpanda."),
@@ -337,6 +310,11 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     }
 
     if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = vm::setOpeningBalance, btcAppRest = state.btcAppRest, onBook = { vm.bookDifference(it) })
+    if (editStart) StartValuesSheet(
+        state,
+        onOpening = { editStart = false; editOpening = true },
+        onBtc = { editStart = false; editBtcOpening = true },
+    ) { editStart = false }
     if (editOpening) OpeningBalanceDialog(state.account?.openingBalance ?: 0, onDismiss = { editOpening = false }, onSave = vm::setOpeningBalance)
     if (editBtcOpening) BtcOpeningDialog(
         current = state.btcOpening,
@@ -402,6 +380,27 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
 }
 
 private val keyDateFmt get() = Lang.date("d. MMMM yyyy")
+
+/** Stand vor der ersten Buchung: wird einmal eingetragen und selten gebraucht, darum beides hinter einer Zeile */
+@Composable
+internal fun StartValuesSheet(state: ch.privat.budget.ui.UiState, onOpening: () -> Unit, onBtc: () -> Unit, onDismiss: () -> Unit) {
+    ch.privat.budget.ui.components.InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Stand vor SpendSense")) },
+        text = {
+            Column(Modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                StartRow(tr("Startsaldo Lohnkonto"), ch.privat.budget.ui.money(state.account?.openingBalance ?: 0), onOpening)
+                RowDivider()
+                StartRow(
+                    "Bitcoin",
+                    state.btcOpening?.let { if (ch.privat.budget.ui.LocalHideAmounts.current) "•••• BTC" else ch.privat.budget.util.Btc.format(it.sats) } ?: tr("Noch nicht eingetragen"),
+                    onBtc,
+                )
+            }
+        },
+        confirmButton = { ch.privat.budget.ui.components.FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+    )
+}
 
 @Composable
 private fun StartRow(title: String, subtitle: String, onClick: () -> Unit) {

@@ -115,10 +115,7 @@ fun PlanScreen(
             )
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            SectionLabel(tr("Fixkosten"), Modifier.weight(1f))
-            TextButton(onClick = { onOpenFixed(null, false) }, modifier = Modifier.padding(end = 12.dp)) { Text(tr("Hinzufügen")) }
-        }
+        SectionHeader(tr("Fixkosten"), tr("Hinzufügen")) { onOpenFixed(null, false) }
         if (missing > 0) {
             Text(
                 if (missing == 1) tr("1 Fixkost hat keinen Termin.") else tr("{0} Fixkosten haben keinen Termin.", missing),

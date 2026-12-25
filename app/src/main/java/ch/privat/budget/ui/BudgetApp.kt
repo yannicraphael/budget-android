@@ -249,7 +249,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             androidx.compose.material3.SnackbarHost(
                 snackHost,
                 Modifier.padding(bottom = if (onForm) 88.dp else 0.dp),
-            )
+            ) { data -> androidx.compose.material3.Snackbar(data, shape = androidx.compose.foundation.shape.RoundedCornerShape(ch.privat.budget.ui.theme.Radius.field)) }
         },
         floatingActionButton = {
             // Goldener Knopf auf allen Hauptseiten (Yannic, 16.12.2026): Erfassen ist die häufigste Aktion
@@ -341,6 +341,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     lastBackup = lastBackup,
                     lastManualBackup = lastManualBackup,
                     autoBackupOn = autoBackup.folder != null,
+                    autoBackupFailed = autoBackup.error != null,
                     due = due,
                     onBookDue = { feedback.confirm(); vm.handleDue(it, book = true, undoable = true) },
                     onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
@@ -380,7 +381,6 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenProjection = { navController.navigate("projection") },
                     onOpenYear = { navController.navigate("year") },
                     onOpenPlan = { navController.navigate("plan") },
-                    onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                     onOpenCategory = ::openCategory,
                     onOpenAnalysis = { m -> navController.navigate("analysis?m=$m") },
                     goals = goals,
@@ -408,7 +408,6 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenProjection = { navController.navigate("projection") },
                     onOpenYear = { navController.navigate("year") },
                     onOpenPlan = { navController.navigate("plan") },
-                    onOpenMonth = { m -> navController.navigate("month?m=$m&p=1") },
                     onOpenCategory = ::openCategory,
                     goals = goals,
                     onSaveGoal = vm::saveGoal,

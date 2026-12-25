@@ -12,7 +12,7 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 | 5 | Monatsvergleich, Rückblick und Durchschnitt nur mit ganzen Lohnmonaten | wie empfohlen | klein |
 | 7 | Meldungen in Nachtblau, hell und dunkel | «unbedingt», Dauer bleibt bei etwa 4 Sekunden | klein |
 | 9 | Tests für Mitteilungs-Lauf, Ordner-Sicherung und Reihenfolge der Kursquellen | wie empfohlen | mittel |
-| 10 | Alle fälligen Fixkosten auf einmal buchen, gemeinsames «Rückgängig» | **Knopf unterhalb der Liste**, nicht oberhalb | klein |
+| 10 | Alle fälligen Fixkosten auf einmal buchen, gemeinsames «Rückgängig» | **Knopf unterhalb der Liste**, ruhiger als im ersten Entwurf und klar getrennt von der untersten Fixkost | klein |
 | 11 | Auswertung nach Bezeichnung | genau wie im Entwurf | klein |
 | 13 | Auswertung übers ganze Jahr, Umschalter Monat / Jahr | gewählt, obwohl als «Später» eingestuft | klein |
 | 15 | «Buchungen ansehen» im Kopf von Monat entfernen | wie im Entwurf | klein |
@@ -20,18 +20,12 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 | 17 | «Kontostand abgleichen» unter Planung, einmalige Startwerte hinter eine Zeile | wie im Entwurf | klein |
 | 18 | Web-Vorschau beenden (`preview/`, Regeln in `CLAUDE.md`) | «brauche ich wirklich nicht» | klein |
 | 19 | Entscheide aus `CLAUDE.md` nach `docs/entscheidungen.md` verschieben, in `CLAUDE.md` nur gültige Regeln | «unbedingt» | mittel |
-
-## Vorgeschlagen, Entscheid offen
-
-| Nr. | Was | Aufwand |
-|---|---|---|
-| 8 | Mitteilungen nachholen, wenn Android den täglichen Lauf über Mitternacht verschiebt | klein |
-| 20 | Bezeichnung in zwei Felder teilen: «Geschäft» (Pflicht) und «Was» (freiwillig) | mittel |
-| 21 | Einkauf auf eine zweite Kategorie aufteilen, ergibt zwei Buchungen | mittel |
-| 22 | Symbole auch auf der Seite Kategorien und Budgets | klein |
-| 23 | Zweitknöpfe überall gleich: hellblau statt teils mit Rand | klein |
-| 24 | Umschalter in den Einstellungen wie auf den anderen Seiten (`FormSegments`) | klein |
-| 25 | Ränder und Abstände angleichen, Textpfeile «›» durch das Pfeil-Symbol ersetzen | mittel |
+| 20 | Bezeichnung in zwei Felder teilen: «Geschäft» (Pflicht) und «Was» (freiwillig) | wie im Entwurf | mittel |
+| 21 | Einkauf auf eine zweite Kategorie aufteilen, ergibt zwei Buchungen | wie im Entwurf | mittel |
+| 22 | Symbole auch auf der Seite Kategorien und Budgets | wie im Entwurf | klein |
+| 23 | Zweitknöpfe überall gleich: hellblau statt teils mit Rand | wie im Entwurf | klein |
+| 24 | Umschalter in den Einstellungen wie auf den anderen Seiten (`FormSegments`) | wie im Entwurf | klein |
+| 25 | Ränder und Abstände angleichen, Textpfeile «›» durch das Pfeil-Symbol ersetzen | wie im Entwurf | mittel |
 
 **Zu Nr. 20:** Gespeichert wird weiterhin ein Text in `note` («Geschäft - Was»), getrennt am ersten « - ». Keine Datenbank-Änderung, Sicherung und Suche bleiben gleich, bestehende Buchungen in dieser Form funktionieren sofort. Vorschläge, Kategorie-Vorwahl (Nr. 2) und Auswertung (Nr. 11) rechnen mit dem Geschäft. Heute vergleicht `NoteSuggest` den ganzen Text, darum gilt «Migros - Brot» als etwas anderes als «Migros - Kuchen». Beim Umsetzen prüfen: Abgleich der Fixkosten über den Namen, Anlässe, Rückzahlungen, Favoriten, Bezeichnungen, die selbst « - » enthalten.
 
@@ -46,10 +40,10 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 | 12 | Erinnerung, wenn 3 Tage nichts erfasst ist | falls Ausgaben vergessen gehen |
 | 14 | Fehlerbericht nach einem Absturz | falls wieder ein Absturz vorkommt |
 
-## Reihenfolge
+## Reihenfolge und Stand
 
-1. Kleine Mängel: 1, 4, 5, 7, 9, 15, 17 (dazu 8 und 22 bis 25, falls gewählt)
-2. Erfassen: 2 (dazu 20 und 21, falls gewählt)
+1. Kleine Mängel und Design: 1, 4, 5, 7, 9, 15, 17, 22 bis 25 (**umgesetzt**)
+2. Erfassen: 2, 20, 21
 3. Fixkosten zusammen buchen: 10
 4. Auswertung: 11, 13, 16
 5. Dokumente: 18, 19

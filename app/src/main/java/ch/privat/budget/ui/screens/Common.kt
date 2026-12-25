@@ -61,6 +61,32 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Abschnittstitel mit einer Aktion rechts: beide auf derselben Grundlinie, die Aktion endet am selben Rand, an dem links der Titel beginnt. */
+@Composable
+fun SectionHeader(text: String, action: String? = null, onAction: () -> Unit = {}) {
+    if (action == null) return SectionLabel(text)
+    Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
+        SectionLabel(text, Modifier.weight(1f).alignByBaseline())
+        androidx.compose.material3.TextButton(onClick = onAction, modifier = Modifier.alignByBaseline()) {
+            Text(action, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Warnung mit Pfeil: führt dorthin, wo sich das Problem beheben lässt */
+@Composable
+internal fun WarnCard(title: String, text: String, onClick: () -> Unit) {
+    AppCard(Modifier.padding(top = 8.dp), onClick = onClick) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        }
+    }
+}
+
 /** Weisse Karte auf grauem Grund, wie in Banking-Apps. */
 @Composable
 fun AppCard(
@@ -234,7 +260,7 @@ fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selecte
 
 /** Rechenerklärung, die erst nach Antippen von «So wird gerechnet» aufklappt (Audit 2, G8). */
 @Composable
-fun HowItWorks(text: String, modifier: Modifier = Modifier, /** Rand des umgebenden Textes: 24 auf der Seite, 20 in einer Karte */ inset: androidx.compose.ui.unit.Dp = 24.dp) {
+fun HowItWorks(text: String, modifier: Modifier = Modifier, /** Rand des umgebenden Textes: 24 auf der Seite, 16 in einer Karte */ inset: androidx.compose.ui.unit.Dp = 24.dp) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier.padding(vertical = 4.dp)) {
         Row(
@@ -261,15 +287,10 @@ internal fun FoldChevron(open: Boolean, tint: androidx.compose.ui.graphics.Color
     Icon(AppIcons.Chevron, contentDescription = null, tint = tint, modifier = Modifier.padding(start = 6.dp).size(16.dp).rotate(if (open) -90f else 90f))
 }
 
-/** Zweiter Knopf neben dem Hauptknopf: Rahmen, Schrift in Nachtblau (grau wirkte er gesperrt, Audit 6) */
+/** Zweiter Knopf neben dem Hauptknopf: hellblaue Fläche wie überall in der App, nie ein Rahmen */
 @Composable
 internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    androidx.compose.material3.OutlinedButton(
-        onClick = onClick, modifier = modifier,
-        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-        // Der übliche Rahmen ist auf hellem Grund kaum zu sehen
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline), content = content,
-    )
+    androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = modifier, content = content)
 }
 
 /** Einzelner Posten hinter einer Zeile der Rechnung */

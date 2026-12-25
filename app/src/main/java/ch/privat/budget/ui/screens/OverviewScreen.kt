@@ -78,6 +78,8 @@ fun OverviewScreen(
     lastBackup: Long?,
     lastManualBackup: Long? = null,
     autoBackupOn: Boolean = false,
+    /** Die letzte automatische Sicherung ist fehlgeschlagen */
+    autoBackupFailed: Boolean = false,
     due: List<ch.privat.budget.ui.DueItem> = emptyList(),
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onEditDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
@@ -217,10 +219,7 @@ fun OverviewScreen(
             ) {
                 // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen als erste Karte
                 if (free != null && showFreeDetails) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        SectionLabel(tr("Rechnung bis zum Lohn"), Modifier.weight(1f))
-                        TextButton(onClick = { showFreeDetails = false }, modifier = Modifier.padding(top = 12.dp, end = 8.dp)) { Text(tr("Schliessen")) }
-                    }
+                    SectionHeader(tr("Rechnung bis zum Lohn"), tr("Schliessen")) { showFreeDetails = false }
                     AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments, onOpenBitcoin) }
                 }
 
@@ -229,7 +228,15 @@ fun OverviewScreen(
                 val month = 30L * 24 * 60 * 60 * 1000
                 val ref = if (autoBackupOn) lastManualBackup else lastBackup
                 val backupDue = state.entries.isNotEmpty() && (ref == null || System.currentTimeMillis() - ref > month)
-                if (backupDue) {
+                if (autoBackupOn && autoBackupFailed) {
+                    // Wichtiger als die Erinnerung an die Kopie: ohne Hinweis fiele es erst in den Einstellungen auf
+                    Spacer(Modifier.height(16.dp))
+                    HintCard(
+                        tr("Sicherung fehlgeschlagen"),
+                        lastBackup?.let { tr("Letzte Sicherung am {0}", backupDate(it)) } ?: tr("Noch nie gesichert."),
+                        onOpenSettings, action = tr("Beheben"), alert = true,
+                    )
+                } else if (backupDue) {
                     Spacer(Modifier.height(16.dp))
                     HintCard(
                         if (autoBackupOn) tr("Kopie ausserhalb des Handys") else tr("Daten sichern"),
@@ -338,10 +345,7 @@ fun OverviewScreen(
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
                 if (recent.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                        SectionLabel(tr("Letzte Bewegungen"), Modifier.weight(1f))
-                        TextButton(onClick = onShowAll, modifier = Modifier.padding(end = 12.dp)) { Text(tr("Alle")) }
-                    }
+                    SectionHeader(tr("Letzte Bewegungen"), tr("Alle"), onShowAll)
                     AppCard {
                         recent.forEachIndexed { i, e ->
                             if (i > 0) RowDivider()
@@ -390,21 +394,24 @@ private fun HeaderLink(label: String, amount: String, description: String, onCli
 private val GoldOnNavy = Color(0xFFE8C96A)
 
 @Composable
-private fun HintCard(title: String, text: String, onClick: () -> Unit) {
+private fun HintCard(title: String, text: String, onClick: () -> Unit, action: String = tr("Sichern"), alert: Boolean = false) {
     // Schmales Band statt Karte (Audit 4): Hinweis links, Knopf rechts
     AppCard(onClick = onClick) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onClick) { Text(tr("Sichern")) }
+            TextButton(onClick = onClick) { Text(action) }
         }
     }
 }
 
+
+private fun backupDate(at: Long): String =
+    Dates.long(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
 
 private const val DUE_VISIBLE = 3
 

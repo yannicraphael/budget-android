@@ -8,6 +8,7 @@ Was hier steht, wird nicht erneut vorgeschlagen, ausser Yannic fragt danach. Die
 |---|---|---|
 | 3 | «Rückgängig» 10 statt 4 Sekunden anzeigen | 4 Sekunden reichen Yannic. Die Farbe wird trotzdem angepasst (Nr. 7) |
 | 6 | App fest auf Hochformat stellen | Yannics Handy ist ohnehin im Hochformat fixiert. Darum auch kein eigenes Querformat |
+| 8 | Mitteilungen nachholen, wenn Android den täglichen Lauf über Mitternacht verschiebt | Yannic braucht es nicht |
 
 ## Am 25. Dezember 2026 abgelehnte Ideen aus ähnlichen Apps
 

@@ -15,7 +15,11 @@ import kotlin.math.roundToLong
  * Holt den Bitcoin-Kurs in CHF. Es werden keine Buchungen oder Beträge gesendet, nur eine Kursabfrage.
  * Mit eingetragenem Bitpanda-Schlüssel geht dieser an Bitpanda (und nur dorthin). Läuft nie im Hintergrund.
  */
-class PriceService(context: Context) {
+class PriceService(
+    context: Context,
+    /** Abruf einer Adresse, mit Bitpanda-Schlüssel oder ohne (in Tests ersetzt) */
+    private val get: (url: String, key: String?) -> String = ::httpGet,
+) {
     private val prefs = context.getSharedPreferences("btc_price", Context.MODE_PRIVATE)
 
     companion object {
@@ -56,7 +60,7 @@ class PriceService(context: Context) {
 
     /** Öffentlicher Kurs-Ticker von Bitpanda, liefert u. a. {"BTC":{"CHF":"…","USD":"…"}}. Ergebnis: (CHF, USD) */
     private fun fromBitpanda(): Pair<Double, Double?>? = runCatching {
-        val btc = JSONObject(get("https://api.bitpanda.com/v1/ticker")).getJSONObject("BTC")
+        val btc = JSONObject(get("https://api.bitpanda.com/v1/ticker", null)).getJSONObject("BTC")
         btc.getString("CHF").toDouble() to btc.optString("USD").toDoubleOrNull()
     }.getOrNull()?.takeIf { it.first > 0 }
 
@@ -140,7 +144,7 @@ class PriceService(context: Context) {
      */
     private fun chfPerEur(): Double? {
         val fresh = runCatching {
-            val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,eur,usd")).getJSONObject("bitcoin")
+            val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,eur,usd", null)).getJSONObject("bitcoin")
             val usd = b.optDouble("usd")
             if (usd > 0) prefs.edit().putFloat("usdPerChf", (usd / b.getDouble("chf")).toFloat()).apply()
             b.getDouble("chf") / b.getDouble("eur")
@@ -154,34 +158,34 @@ class PriceService(context: Context) {
     }
 
     private fun fromCoinGecko(): Pair<Double, Double?>? = runCatching {
-        val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,usd")).getJSONObject("bitcoin")
+        val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,usd", null)).getJSONObject("bitcoin")
         b.getDouble("chf") to b.optDouble("usd").takeIf { !it.isNaN() }
     }.getOrNull()?.takeIf { it.first > 0 }
 
     private fun fromKraken(): Pair<Double, Double?>? = runCatching { krakenLast("XBTCHF") to null }.getOrNull()?.takeIf { it.first > 0 }
 
     private fun krakenLast(pair: String): Double {
-        val result = JSONObject(get("https://api.kraken.com/0/public/Ticker?pair=$pair")).getJSONObject("result")
+        val result = JSONObject(get("https://api.kraken.com/0/public/Ticker?pair=$pair", null)).getJSONObject("result")
         return result.getJSONObject(result.keys().next()).getJSONArray("c").getString(0).toDouble()
     }
+}
 
-    /** [key] geht nur an die Bitpanda-Schnittstelle, ohne Weiterleitungen */
-    private fun get(url: String, key: String? = null): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        if (key != null) {
-            require(c.url.protocol == "https" && c.url.host == BitpandaApi.HOST)
-            c.instanceFollowRedirects = false
-            c.setRequestProperty("x-api-key", key)
-        }
-        c.connectTimeout = 8000
-        c.readTimeout = 8000
-        c.setRequestProperty("Accept", "application/json")
-        c.setRequestProperty("User-Agent", "SpendSense")
-        return try {
-            if (c.responseCode !in 200..299) throw BitpandaApi.HttpError(c.responseCode)
-            c.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            c.disconnect()
-        }
+/** [key] geht nur an die Bitpanda-Schnittstelle, ohne Weiterleitungen */
+private fun httpGet(url: String, key: String?): String {
+    val c = URL(url).openConnection() as HttpURLConnection
+    if (key != null) {
+        require(c.url.protocol == "https" && c.url.host == BitpandaApi.HOST)
+        c.instanceFollowRedirects = false
+        c.setRequestProperty("x-api-key", key)
+    }
+    c.connectTimeout = 8000
+    c.readTimeout = 8000
+    c.setRequestProperty("Accept", "application/json")
+    c.setRequestProperty("User-Agent", "SpendSense")
+    return try {
+        if (c.responseCode !in 200..299) throw BitpandaApi.HttpError(c.responseCode)
+        c.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        c.disconnect()
     }
 }

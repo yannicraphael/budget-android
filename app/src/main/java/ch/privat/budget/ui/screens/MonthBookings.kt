@@ -67,10 +67,10 @@ internal fun categoryByMonth(
     return (n - 1 downTo 0).map { k -> now.minusMonths(k.toLong()).let { it to (sums[it] ?: 0L) } }
 }
 
-/** Durchschnitt der abgeschlossenen Monate ab dem ersten Monat mit Daten (laufender Monat zählt nicht). null = noch keiner. */
-internal fun completedAverage(months: List<Pair<YearMonth, Long>>, firstData: YearMonth?, now: YearMonth): Long? {
-    if (firstData == null) return null
-    val done = months.filter { (m, _) -> m < now && m >= firstData }
+/** Durchschnitt der abgeschlossenen Monate ab dem ersten ganz erfassten Monat (laufender Monat zählt nicht). null = noch keiner. */
+internal fun completedAverage(months: List<Pair<YearMonth, Long>>, firstWhole: YearMonth?, now: YearMonth): Long? {
+    if (firstWhole == null) return null
+    val done = months.filter { (m, _) -> m < now && m >= firstWhole }
     return if (done.isEmpty()) null else done.sumOf { it.second } / done.size
 }
 
@@ -197,7 +197,7 @@ fun CategoryScreen(
     fun choose(m: YearMonth) { monthText = m.toString(); scope.launch { scroll.animateScrollTo(0) } }
 
     val months = remember(state.entries, pay, categoryId) { categoryByMonth(state.entries, categoryId, now) { pay.of(it) } }
-    val avg = completedAverage(months, firstData, now)
+    val avg = completedAverage(months, state.firstWholeMonth, now)
     val hasFixed = plan.fixedCosts.any { it.categoryId == categoryId }
     // Bezahlte Fixkosten der Kategorie pro Monat: das Budget gilt nur für das, was darüber hinausgeht
     val fixedByMonth = remember(state.entries, plan.fixedCosts, pay, categoryId, month) {
