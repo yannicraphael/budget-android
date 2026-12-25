@@ -297,6 +297,8 @@ data class FixedCost(
         else -> a
     }
     val shared: Boolean get() = shareChf || (shareAmount == null && sharePct in 1..99)
+    /** Mein Anteil für eine Buchung über [a] Rappen: Prozent oder CHF, null = nicht geteilt */
+    fun shareFor(a: Long): Pair<Int?, Long?>? = if (!shared) null else if (shareChf) null to own(a) else sharePct to null
 
     /** Tatsächlicher Zahltag zu einem Termin (Daueraufträge am Wochenende am Freitag davor) */
     fun payDate(nominal: java.time.LocalDate): java.time.LocalDate =

@@ -113,6 +113,9 @@ fun EditBookingScreen(
     var shared by rememberSaveable { mutableStateOf(false) }
     var shareChf by rememberSaveable { mutableStateOf(false) }
     var shareText by rememberSaveable { mutableStateOf("50") }
+    // Anteil aus Mein Plan vorbelegt (Yannic 25.12.2026); sobald er selbst etwas ändert, bleibt seine Eingabe
+    var shareAuto by rememberSaveable { mutableStateOf(false) }
+    var shareTouched by rememberSaveable { mutableStateOf(!isNew) }
     // Rückerstattung: welche geteilten Ausgaben sie zurückzahlt, sonst welche Kategorie sie entlastet
     var refundFor by rememberSaveable { mutableStateOf(longArrayOf()) }
     var ownLinks by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
@@ -223,6 +226,7 @@ fun EditBookingScreen(
                 // Lohn, 13. Monatslohn und Fixkost bringen ihre Bezeichnung mit
                 if (p.type != EntryType.BTC) note = p.title
                 loadShare(p.sharePct, p.shareAmount)
+                shareTouched = true
             }
             vm.prefill = null
             amountFocus.requestFocus()
@@ -264,6 +268,23 @@ fun EditBookingScreen(
     val amount = if (!foreign) typed else if (typed != null && rate != null) ch.privat.budget.util.Fx.toChf(typed, rate) else null
     val shareRappen = if (shareChf) Money.parse(shareText) else null
     val sharePct = if (shareChf) null else shareText.trim().toIntOrNull()
+    // Fixkost über «+» oder einen Favoriten erfasst: derselbe Anteil wie über «Fällig»
+    val plan by vm.plan.collectAsStateWithLifecycle()
+    val planShare = remember(plan.fixedCosts, state.entries, kind, amount, dateEpoch, categoryId, note, shareTouched) {
+        if (shareTouched || kind != BookingKind.EXPENSE || amount == null || plan.fixedCosts.none { it.shared }) null else {
+            val date = LocalDate.ofEpochDay(dateEpoch)
+            val taken = ch.privat.budget.util.FixedMonth.booked(
+                plan.fixedCosts, state.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }, date.plusDays(45),
+            )
+            ch.privat.budget.util.FixedMonth.costOf(plan.fixedCosts, ch.privat.budget.util.FixedMonth.Booking(0, date, amount, categoryId, note), taken)
+                ?.shareFor(amount)
+        }
+    }
+    LaunchedEffect(planShare, shareTouched) {
+        if (shareTouched) return@LaunchedEffect
+        if (planShare != null) { loadShare(planShare.first, planShare.second); shareAuto = true }
+        else if (shareAuto) { shared = false; shareChf = false; shareText = "50"; shareAuto = false }
+    }
     val sharing = shared && kind == BookingKind.EXPENSE
     val ownShare = if (sharing && amount != null) ch.privat.budget.util.Share.own(amount, sharePct, shareRappen) else null
     val shareOk = !sharing || amount == null || ownShare != null
@@ -281,8 +302,17 @@ fun EditBookingScreen(
         state.entries.filter { it.type == EntryType.EXPENSE && it.own != null }
             .map { it to it.openRefund + (ownLinks[it.id] ?: 0) }.filter { it.second > 0 }
     }
+    // Ältere Fixkosten ohne Anteil (Yannic 25.12.2026): ankreuzen gibt ihnen den Anteil aus Mein Plan, von selbst ändert sich nichts
+    val olderShared = remember(state.entries, plan.fixedCosts, kind, dateEpoch) {
+        if (kind != BookingKind.INCOME || plan.fixedCosts.none { it.shared }) emptyList()
+        else state.entries.filter { it.type == EntryType.EXPENSE && it.own == null && it.goalId == null && it.date in dateEpoch - 62..dateEpoch + 5 }
+            .mapNotNull { e -> ch.privat.budget.util.FixedMonth.costOf(plan.fixedCosts, e.forFixed)?.shareFor(e.amount)?.let { e to it } }
+    }
+    fun olderOpen(e: ch.privat.budget.ui.Entry, share: Pair<Int?, Long?>) =
+        ch.privat.budget.util.Share.open(e.amount, ch.privat.budget.util.Share.own(e.amount, share.first, share.second), 0)
     val refunding = kind == BookingKind.INCOME && (categories + state.allCategories).any { it.id == categoryId && it.isRefund }
-    val linkedOpen = openShared.filter { it.first.id in refundFor }.sumOf { it.second }
+    val linkedOpen = openShared.filter { it.first.id in refundFor }.sumOf { it.second } +
+        olderShared.filter { it.first.id in refundFor }.sumOf { (e, share) -> olderOpen(e, share) }
     val restOpen = if (amount != null && refundFor.isNotEmpty()) linkedOpen - amount else 0
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val isBtc = kind == EntryType.BTC
@@ -344,6 +374,7 @@ fun EditBookingScreen(
                     absorbRest = absorbRest && restOpen > 0,
                     goalId = paying?.first, goalAmount = fromGoal,
                     currency = if (foreign) currency else null, foreignAmount = if (foreign) typed else null,
+                    adoptShares = olderShared.associate { (e, share) -> e.id to share },
                 )
                 fromDue?.let {
                     if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
@@ -353,6 +384,7 @@ fun EditBookingScreen(
                     fromDue = null
                     amountText = ""; note = ""; categoryId = null; ownRate = null
                     shared = false; shareChf = false; shareText = "50"; payGoal = null
+                    shareAuto = false; shareTouched = false
                     // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
                     refundFor = longArrayOf(); absorbRest = false; refundCategoryId = null; receiving = false; presetCategory = null
                     triedSave = false; saving = false
@@ -537,11 +569,11 @@ fun EditBookingScreen(
 
         if (kind == BookingKind.EXPENSE) FormCard {
             // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF
-            FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it }
+            FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it; shareTouched = true }
             if (shared) {
                 ShareInput(
-                    shareText, shareChf, error = !shareOk, onText = { shareText = it },
-                    onChf = { chf -> shareText = if (chf) ownShare?.let { Money.format(it, withCurrency = false) } ?: "" else "50"; shareChf = chf },
+                    shareText, shareChf, error = !shareOk, onText = { shareText = it; shareTouched = true },
+                    onChf = { chf -> shareTouched = true; shareText = if (chf) ownShare?.let { Money.format(it, withCurrency = false) } ?: "" else "50"; shareChf = chf },
                 )
                 if (amount != null && ownShare != null) Column {
                     ShareLine(tr("Mein Anteil"), ownShare)
@@ -570,14 +602,29 @@ fun EditBookingScreen(
         }
 
         // Rückerstattung: offene Rückzahlungen abhaken oder eine Kategorie entlasten
-        if (kind == BookingKind.INCOME && ((refunding && (openShared.isNotEmpty() || refundFor.isEmpty())) || refundFor.isNotEmpty())) FormCard {
-            if (openShared.isNotEmpty()) {
+        if (kind == BookingKind.INCOME && ((refunding && (openShared.isNotEmpty() || olderShared.isNotEmpty() || refundFor.isEmpty())) || refundFor.isNotEmpty())) FormCard {
+            if (openShared.isNotEmpty() || olderShared.isNotEmpty()) {
+                val toggle = { id: Long, on: Boolean ->
+                    feedback.tick()
+                    refundFor = if (on) refundFor + id else refundFor.filter { it != id }.toLongArray()
+                }
                 Text(tr("Rückzahlung für"), style = MaterialTheme.typography.titleSmall)
                 Column {
                     openShared.forEach { (e, open) ->
-                        RefundRow(e, open, e.id in refundFor) { on ->
-                            feedback.tick()
-                            refundFor = if (on) refundFor + e.id else refundFor.filter { it != e.id }.toLongArray()
+                        RefundRow(e, open, e.id in refundFor) { on -> toggle(e.id, on) }
+                    }
+                    if (olderShared.isNotEmpty()) {
+                        var showOlder by rememberSaveable { mutableStateOf(false) }
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { showOlder = !showOlder },
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text(tr("Fixkosten ohne Anteil"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                            FoldChevron(showOlder)
+                        }
+                        // Angekreuztes bleibt auch zugeklappt sichtbar
+                        olderShared.filter { showOlder || it.first.id in refundFor }.forEach { (e, share) ->
+                            RefundRow(e, olderOpen(e, share), e.id in refundFor) { on -> toggle(e.id, on) }
                         }
                     }
                 }
