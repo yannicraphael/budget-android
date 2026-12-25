@@ -63,8 +63,6 @@ object AppIcons {
     val MonthTab = line("MonthTab", "M5,4h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z", "M3,10h18", "M8,2v4", "M16,2v4")
     /** Hinweis: Kreis mit Ausrufezeichen (Warnzeile im Kopf) */
     val Warning = line("Warning", "M12,3a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z", "M12,8v5M12,16.5v0.5")
-    /** Menü mit weiteren Aktionen (drei Punkte senkrecht) */
-    val More = line("More", "M12,5v0.5M12,12v0.5M12,19v0.5", width = 2.6f)
     /** Papierkorb (Wischen zum Löschen) */
     val Trash = line("Trash", "M4,7h16M9,7V4h6v3M6,7l1,13h10l1,-13M10,11v6M14,11v6")
     /** Kopieren (Wischen: heute nochmals) */

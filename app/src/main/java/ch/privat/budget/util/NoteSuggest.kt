@@ -3,6 +3,7 @@ package ch.privat.budget.util
 /**
  * Notiz-Vorschläge beim Erfassen (B43). Vorgeschlagen wird nur, was schon mehrmals
  * als Notiz verwendet wurde (Yannics Wunsch), damit Tippfehler und Einzelfälle nicht auftauchen.
+ * Bei Ausgaben steht in [Use.note] nur das Geschäft (siehe [BookingName]).
  */
 object NoteSuggest {
     const val MIN_USES = 3
@@ -11,6 +12,13 @@ object NoteSuggest {
     data class Suggestion(val note: String, val categoryId: Long?, val uses: Int)
 
     private fun key(s: String) = s.trim().lowercase()
+
+    /** Kategorie der letzten Buchung mit genau diesem Namen, null wenn er neu ist */
+    fun categoryOf(uses: List<Use>, type: String, name: String): Long? {
+        val k = key(name)
+        if (k.isEmpty()) return null
+        return uses.filter { it.type == type && it.categoryId != null && key(it.note) == k }.maxByOrNull { it.date }?.categoryId
+    }
 
     /** [uses] beliebig sortiert; [typed] ist der bisher eingegebene Text. */
     fun suggest(uses: List<Use>, type: String, typed: String, limit: Int = 3, minUses: Int = MIN_USES): List<Suggestion> {

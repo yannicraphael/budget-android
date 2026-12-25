@@ -81,6 +81,7 @@ object BookingsPart {
     const val BTC = "btc"
     const val GOAL = "goal"
     const val NO_CATEGORY = "nocat"
+    const val NO_NAME = "noname"
 
     fun title(part: String?): String? = when (part) {
         INCOME -> tr("Einnahmen")
@@ -88,6 +89,7 @@ object BookingsPart {
         BTC -> "Bitcoin"
         GOAL -> tr("Aus Sparzielen")
         NO_CATEGORY -> tr("Ohne Kategorie")
+        NO_NAME -> tr("Ohne Bezeichnung")
         else -> null
     }
 
@@ -98,6 +100,7 @@ object BookingsPart {
         BTC -> e.type == ch.privat.budget.ui.EntryType.BTC
         GOAL -> e.fromGoal > 0
         NO_CATEGORY -> e.inExpenseCategory && e.expenseCategoryId == null
+        NO_NAME -> e.inExpenseCategory && e.note.isBlank()
         else -> true
     }
 }
@@ -112,6 +115,8 @@ fun FilteredBookingsScreen(
     onDelete: (Entry) -> Unit = {}, onDuplicate: (Entry) -> Unit = {}, part: String? = null,
     /** true = alles ab [month] (Seite «Ab …» unter Buchungen) */
     andLater: Boolean = false,
+    /** Kalenderjahr statt Monat und nur ein Geschäft (Auswertung) */
+    year: Int? = null, shop: String? = null,
 ) {
     val cat = state.allCategories.firstOrNull { it.id == categoryId }
     // Wie der Kopf der Buchungen: im laufenden Kalendermonat nur bis heute
@@ -120,10 +125,11 @@ fun FilteredBookingsScreen(
     val byPay = payPeriod && state.pay.active
     val inMonth = { e: Entry ->
         val m = if (byPay) state.pay.of(e.date) else YearMonth.from(LocalDate.ofEpochDay(e.date))
-        month == null || m == month || (andLater && m > month)
+        if (year != null) LocalDate.ofEpochDay(e.date).year == year else month == null || m == month || (andLater && m > month)
     }
     val shown = state.entries.filter { e ->
-        BookingsPart.matches(part, e) && e.date <= until && inMonth(e) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId)
+        BookingsPart.matches(part, e) && e.date <= until && inMonth(e) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId) &&
+            (shop == null || (e.inExpenseCategory && ch.privat.budget.util.BookingName.key(e.note) == ch.privat.budget.util.BookingName.key(shop)))
     }
     // Bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben (wie unter Monat)
     val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
@@ -131,7 +137,7 @@ fun FilteredBookingsScreen(
     val out = shown.sumOf { it.savingsExpense } + (-btc).coerceAtLeast(0)
     val fromGoals = shown.sumOf { it.fromGoal }
     SubListPage(
-        listOfNotNull(BookingsPart.title(part), cat?.label, month?.let { if (andLater) tr("ab {0}", Dates.month(it)) else Dates.month(it) }).joinToString(", "),
+        listOfNotNull(BookingsPart.title(part), cat?.label, shop, year?.toString(), month?.let { if (andLater) tr("ab {0}", Dates.month(it)) else Dates.month(it) }).joinToString(", "),
         onBack, top = SheetTop.card,
         header = if (shown.isEmpty()) null else {
             {

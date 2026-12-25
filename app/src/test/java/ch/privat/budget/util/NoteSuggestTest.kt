@@ -40,4 +40,18 @@ class NoteSuggestTest {
         val all = uses("Coop", 3) + uses("Coop Pronto", 6)
         assertEquals(listOf("Coop Pronto", "Coop"), NoteSuggest.suggest(all, "EXPENSE", "co").map { it.note })
     }
+
+    @Test fun categoryOfKnownShop() {
+        val all = listOf(Use("EXPENSE", "Migros", 1, 5), Use("EXPENSE", "migros", 4, 9), Use("EXPENSE", "Migros", null, 10), Use("INCOME", "Migros", 8, 11))
+        assertEquals(4L, NoteSuggest.categoryOf(all, "EXPENSE", " MIGROS "))
+        assertEquals(null, NoteSuggest.categoryOf(all, "EXPENSE", "Mig"))
+        assertEquals(null, NoteSuggest.categoryOf(all, "EXPENSE", ""))
+    }
+
+    @Test fun shopAndWhat() {
+        assertEquals("Migros" to "Brot - dunkel", BookingName.split("Migros - Brot - dunkel"))
+        assertEquals("Coop-Pronto" to "", BookingName.split(" Coop-Pronto "))
+        assertEquals("- Rest" to "", BookingName.split("- Rest"))
+        listOf("Migros - Brot", "Migros", "Strom - EWZ - Dez.").forEach { n -> BookingName.split(n).let { (s, w) -> assertEquals(n, BookingName.join(s, w)) } }
+    }
 }

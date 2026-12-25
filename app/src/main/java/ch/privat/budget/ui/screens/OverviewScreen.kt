@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
@@ -84,6 +85,7 @@ fun OverviewScreen(
     onBookDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onEditDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
     onSkipDue: (ch.privat.budget.ui.DueItem) -> Unit = {},
+    onBookAllDue: (List<ch.privat.budget.ui.DueItem>) -> Unit = {},
     free: ch.privat.budget.util.FreeToSpend.Result? = null,
     review: ch.privat.budget.util.MonthReview.Result? = null,
     onDismissReview: (YearMonth) -> Unit = {},
@@ -256,7 +258,7 @@ fun OverviewScreen(
                     AppCard {
                         shown.forEachIndexed { i, d ->
                             if (i > 0) RowDivider()
-                            DueRow(d, onBookDue, { if (it.kind == ch.privat.budget.ui.DueKind.GOAL) goalDue = it else onEditDue(it) }, onSkipDue)
+                            DueRow(d, onBookDue, { if (it.kind == ch.privat.budget.ui.DueKind.GOAL) goalDue = it else onEditDue(it) })
                         }
                         if (due.size > DUE_VISIBLE) {
                             RowDivider()
@@ -274,6 +276,12 @@ fun OverviewScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
+                    }
+                    // Nur Fixkosten mit festem Betrag; Lohn, Bitcoin und Sparziele bleiben einzeln (Nr. 10)
+                    val fixedDue = due.filter { it.kind == ch.privat.budget.ui.DueKind.FIXED && it.amount > 0 }
+                    if (fixedDue.size > 1) {
+                        Spacer(Modifier.height(12.dp))
+                        DueAllCard(fixedDue) { onBookAllDue(fixedDue) }
                     }
                 }
 
@@ -360,7 +368,7 @@ fun OverviewScreen(
     }
 
     if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest, onBook = onBookDifference)
-    goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }, onSave = { a -> onSaveGoalDue(d, a) }, toSavings = state.savings != null) }
+    goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }, onSave = { a -> onSaveGoalDue(d, a) }, toSavings = state.savings != null, onSkip = { onSkipDue(d) }) }
 
 }
 
@@ -516,15 +524,14 @@ private fun fmt(rappen: Long, withCurrency: Boolean = true) = amountText(LocalHi
 private val dueDateFmt get() = Lang.date("d. MMM")
 
 /**
- * Eine fällige Buchung (Audit 3, A3): Zeile antippen = Ändern, ein Knopf für die Hauptaktion,
- * «Überspringen» im Menü. So bleibt die Liste ruhig, auch am Lohntag mit vielen Posten.
+ * Eine fällige Buchung (Yannic 25.12.2026): Zeile antippen = Ändern oder Überspringen auf der Erfassen-Seite,
+ * ein Knopf für die Hauptaktion, bündig unter dem Betrag. Kein Menü, so bleibt alles auf einer Linie.
  */
 @Composable
 private fun DueRow(
     d: ch.privat.budget.ui.DueItem,
     onBook: (ch.privat.budget.ui.DueItem) -> Unit,
     onEdit: (ch.privat.budget.ui.DueItem) -> Unit,
-    onSkip: (ch.privat.budget.ui.DueItem) -> Unit,
 ) {
     val btc = d.type == ch.privat.budget.ui.EntryType.BTC
     val income = d.type == ch.privat.budget.data.BookingKind.INCOME
@@ -549,11 +556,26 @@ private fun DueRow(
         },
         onPrimary = { if (direct) onBook(d) else onEdit(d) },
         onOpen = { onEdit(d) },
-        menu = listOfNotNull(
-            if (direct) tr("Ändern") to { onEdit(d) } else null,
-            tr("Überspringen") to { onSkip(d) },
-        ),
     )
+}
+
+/** Alle fälligen Fixkosten auf einmal buchen, als eigene Karte unter der Liste (Nr. 10) */
+@Composable
+private fun DueAllCard(fixed: List<ch.privat.budget.ui.DueItem>, onBook: () -> Unit) {
+    val own = fixed.sumOf { it.own }
+    val total = fixed.sumOf { it.amount }
+    AppCard {
+        DueRowLayout(
+            title = tr("{0} Fixkosten", fixed.size),
+            sub = tr("Alle zusammen"),
+            amount = "-" + fmt(own, withCurrency = false),
+            total = if (own != total) fmt(total, withCurrency = false) else null,
+            amountColor = MaterialTheme.colorScheme.onSurface,
+            primary = tr("Alle buchen"),
+            onPrimary = onBook,
+            onOpen = null,
+        )
+    }
 }
 
 @Composable
@@ -565,40 +587,31 @@ private fun DueRowLayout(
     amountColor: Color,
     primary: String,
     onPrimary: () -> Unit,
-    onOpen: () -> Unit,
-    menu: List<Pair<String, () -> Unit>>,
+    onOpen: (() -> Unit)?,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Ändern"), onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp)) {
-        Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Column(
+        Modifier.fillMaxWidth()
+            .then(if (onOpen != null) Modifier.clickable(onClickLabel = tr("Ändern"), onClick = onOpen) else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (amount != null) ch.privat.budget.ui.components.OwnAmount(amount, total, amountColor)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            // Alle Knöpfe gleich breit, auch «Alle buchen»
             androidx.compose.material3.FilledTonalButton(
                 onClick = onPrimary,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                modifier = Modifier.heightIn(min = 36.dp),
-            ) { Text(primary) }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(AppIcons.More, contentDescription = tr("Weitere Aktionen für {0}", title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    menu.forEach { (label, action) ->
-                        androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { menuOpen = false; action() })
-                    }
-                }
-            }
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 36.dp),
+            ) { Text(primary, maxLines = 1, softWrap = false) }
         }
     }
 }
 
 @Composable
-internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit, toSavings: Boolean = false) {
+internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> Unit, onSave: (Long) -> Unit, toSavings: Boolean = false, onSkip: () -> Unit = {}) {
     var text by remember { mutableStateOf(if (d.amount > 0) ch.privat.budget.util.Money.format(d.amount, withCurrency = false) else "") }
     val amount = ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
@@ -619,7 +632,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
             }
         },
         confirmButton = { FormConfirm(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (toSavings) tr("Übertragen") else tr("Zurücklegen")) } },
-        dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
+        dismissButton = { FormDismiss(onClick = { onSkip(); onDismiss() }) { Text(tr("Überspringen")) } },
     )
 }
 

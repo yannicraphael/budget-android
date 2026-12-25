@@ -317,38 +317,21 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(c.label, style = MaterialTheme.typography.bodyLarge)
-                        // Fixkosten in dieser Kategorie: das Budget gilt für alles darüber
-                        fixedByCat[c.id]?.takeIf { it > 0 && kind == BookingKind.EXPENSE }?.let {
-                            Text(
-                                tr("Fixkosten {0} / Mt.", ch.privat.budget.ui.moneyWhole(it)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                    if (kind == BookingKind.EXPENSE) Column(horizontalAlignment = Alignment.End) {
-                        Text(
+                        // Alles unter dem Namen: neben einem langen Namen hat der Betrag bei 384 dp keinen Platz
+                        val lines = if (kind == BookingKind.EXPENSE) listOfNotNull(
                             c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        c.budgetExpected?.takeIf { (c.monthlyBudget ?: 0) > 0 }?.let {
-                            Text(
-                                tr("Rechne mit {0}", ch.privat.budget.ui.moneyWhole(it)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                softWrap = false,
-                            )
+                            c.budgetExpected?.takeIf { (c.monthlyBudget ?: 0) > 0 }?.let { tr("Rechne mit {0}", ch.privat.budget.ui.moneyWhole(it)) },
+                            // Fixkosten in dieser Kategorie: das Budget gilt für alles darüber
+                            fixedByCat[c.id]?.takeIf { it > 0 }?.let { tr("Fixkosten {0} / Mt.", ch.privat.budget.ui.moneyWhole(it)) },
+                        ) else listOfNotNull(if (c.isRefund) tr("Rückerstattung") else null)
+                        lines.forEach {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
                         }
-                    } else if (c.isRefund) {
-                        Text(
-                            tr("Rückerstattung"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            softWrap = false,
-                        )
                     }
+                    Icon(
+                        ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp).size(14.dp),
+                    )
                 }
             }
         }

@@ -344,6 +344,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     autoBackupFailed = autoBackup.error != null,
                     due = due,
                     onBookDue = { feedback.confirm(); vm.handleDue(it, book = true, undoable = true) },
+                    onBookAllDue = { feedback.confirm(); vm.bookAllDue(it) },
                     onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
                     onEditDue = { d ->
                         vm.prefill = d
@@ -534,6 +535,11 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     startMonth = entry.arguments?.getString("m")?.let { java.time.YearMonth.parse(it) },
                     onOpenCategory = ::openCategory,
                     onOpenPart = ::openPart,
+                    onOpenYearCategory = { y, id -> navController.navigate("month?y=$y&" + (id?.let { "cat=$it" } ?: "t=${ch.privat.budget.ui.screens.BookingsPart.NO_CATEGORY}")) },
+                    onOpenShop = { m, y, shop ->
+                        val time = if (m != null) "m=$m&p=1" else "y=$y"
+                        navController.navigate("month?$time&" + if (shop.isEmpty()) "t=${ch.privat.budget.ui.screens.BookingsPart.NO_NAME}" else "shop=" + android.net.Uri.encode(shop))
+                    },
                 ) { navController.popBackStack() }
             }
             page("year?y={y}&m={m}", arguments = listOf(
@@ -553,8 +559,10 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 ) { navController.popBackStack() }
             }
             page(
-                "month?m={m}&cat={cat}&p={p}&t={t}&later={later}",
+                "month?m={m}&cat={cat}&p={p}&t={t}&later={later}&y={y}&shop={shop}",
                 arguments = listOf(
+                    navArgument("y") { type = NavType.IntType; defaultValue = 0 },
+                    navArgument("shop") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("t") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("later") { type = NavType.IntType; defaultValue = 0 },
                     navArgument("p") { type = NavType.IntType; defaultValue = 0 },
@@ -571,6 +579,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     payPeriod = entry.arguments?.getInt("p") == 1,
                     part = entry.arguments?.getString("t"),
                     andLater = entry.arguments?.getInt("later") == 1,
+                    year = entry.arguments?.getInt("y")?.takeIf { it > 0 },
+                    shop = entry.arguments?.getString("shop"),
                     onDelete = ::deleteEntry,
                     onDuplicate = ::duplicateEntry,
                 )

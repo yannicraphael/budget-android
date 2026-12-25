@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -922,12 +923,63 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _snack.value = Snack(
                     if (booked != null) tr("«{0}» gebucht", item.title) else tr("«{0}» übersprungen", item.title),
                     undo = {
-                        booked?.let { db.bookings().delete(it) }
+                        booked?.let { db.bookings().delete(it); awaitGone(listOf(it)) }
                         if (settingKey != null) db.settings().put(Setting(settingKey, oldSetting ?: ""))
                         oldFixed?.let { f -> db.fixedCosts().all().firstOrNull { it.id == f.id }?.let { cur -> db.fixedCosts().update(cur.copy(nextDue = f.nextDue)) } }
                     },
                 )
             }
+        }
+    }
+
+    /**
+     * Wartet, bis gelöschte Buchungen auch aus [state] verschwunden sind. Käme der alte Termin vorher zurück, hielte
+     * das Abhaken (F9) die eben gelöschte Buchung für die Zahlung und rückte ihn gleich wieder weiter.
+     */
+    private suspend fun awaitGone(ids: List<Long>) {
+        kotlinx.coroutines.withTimeoutOrNull(3_000) {
+            state.first { st -> st.entries.none { it.id in ids && (it.type == EntryType.EXPENSE || it.type == EntryType.INCOME) } }
+        }
+    }
+
+    /** Alle fälligen Fixkosten zusammen buchen, mit einem gemeinsamen «Rückgängig» (Nr. 10) */
+    fun bookAllDue(items: List<DueItem>) {
+        viewModelScope.launch {
+            val accountId = accountId() ?: return@launch
+            val booked = mutableListOf<Pair<Long, FixedCost>>()
+            // In einem Schritt: sonst könnte die Buchung der ersten Fixkost eine ähnliche zweite von selbst abhaken
+            db.withTransaction {
+                items.filter { it.kind == DueKind.FIXED && it.amount > 0 }.forEach { item ->
+                    val f = db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId } ?: return@forEach
+                    val due = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@forEach
+                    val day = f.dueDay ?: return@forEach
+                    // Schon abgehakt (z. B. doppelt getippt)
+                    if (f.payDate(due) != item.date) return@forEach
+                    db.fixedCosts().update(f.copy(nextDue = Recurring.nextDue(due, day, f.intervalMonths).toEpochDay()))
+                    val id = db.bookings().insert(
+                        Booking(
+                            accountId = accountId, categoryId = item.categoryId, kind = item.type, amount = item.amount,
+                            date = item.date.toEpochDay(), note = item.title,
+                            sharePct = item.sharePct, shareAmount = item.shareAmount,
+                        )
+                    )
+                    booked += id to f
+                }
+            }
+            if (booked.isEmpty()) return@launch
+            _snack.value = Snack(
+                tr("{0} Fixkosten gebucht", booked.size),
+                undo = {
+                    db.withTransaction { booked.forEach { (id, _) -> db.bookings().delete(id) } }
+                    awaitGone(booked.map { (id, _) -> id })
+                    db.withTransaction {
+                        val now = db.fixedCosts().all()
+                        booked.forEach { (_, f) ->
+                            now.firstOrNull { it.id == f.id }?.let { db.fixedCosts().update(it.copy(nextDue = f.nextDue)) }
+                        }
+                    }
+                },
+            )
         }
     }
 

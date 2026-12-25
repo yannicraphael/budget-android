@@ -28,7 +28,7 @@ import ch.privat.budget.util.Btc
 
 /**
  * Eine Buchung in einer Liste (Audit 3, A2: dieselbe Zeile überall).
- * Symbol der Kategorie, Notiz als Titel (sonst Kategorie), darunter Zusatz (Datum) · BTC-Menge · Kategorie, rechts der Betrag.
+ * Symbol der Kategorie, Geschäft als Titel (sonst Kategorie), darunter Zusatz (Datum) · BTC-Menge · Was · Kategorie, rechts der Betrag.
  * Das Datum steht zuerst, damit ein langer Kategoriename es nicht abschneidet (Audit 6).
  */
 @Composable
@@ -43,7 +43,8 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         e.type == EntryType.TRANSFER -> CategoryIcons.of("piggy") ?: CategoryIcons.forCategory("Sparen", null)
         else -> CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
     }
-    val note = e.note.trim()
+    // Ausgaben: Geschäft als Titel, was gekauft wurde in der Zeile darunter (Yannic 25.12.2026)
+    val (note, what) = if (e.type == EntryType.EXPENSE) ch.privat.budget.util.BookingName.split(e.note) else e.note.trim() to ""
     val title = note.ifEmpty { own(e.title) }
     // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie: die Zeile wäre zu lang (Audit 5)
     val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()
@@ -51,6 +52,7 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         extra,
         if (upcoming) tr("Vorerfasst") else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
+        what.ifEmpty { null },
         if (showCategory && note.isNotEmpty() && !upcoming) own(e.title) else null,
     ).joinToString(" · ")
     Row(

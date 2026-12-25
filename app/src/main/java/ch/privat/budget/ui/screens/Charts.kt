@@ -2,7 +2,6 @@
 
 package ch.privat.budget.ui.screens
 
-import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.theme.Gold
@@ -63,43 +62,49 @@ fun chartPalette(): List<Color> = if (ch.privat.budget.ui.theme.LocalDarkTheme.c
     listOf(Color(0xFF14213D), Gold, Color(0xFF4C6A92), Color(0xFFB08D57), Color(0xFF8FA9C9), Color(0xFF2B3A5C), Color(0xFFC9D0DC))
 }
 
-/** Eine Kategorie in der Auswertung */
-class CategorySum(val id: Long?, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val amount: Long)
+/** Eine Kategorie ([id], [icon]) oder ein Geschäft in der Auswertung; [sub] steht klein unter dem Balken, [shop] leer = ohne Bezeichnung */
+class RankItem(val id: Long?, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val amount: Long, val sub: String? = null, val shop: String? = null)
 
-/** Ausgaben nach Kategorie als Rangliste: der Balken vergleicht mit der grössten Kategorie, die Prozente gelten vom Ganzen. */
+private const val RANKING_VISIBLE = 10
+
+/** Ausgaben als Rangliste: der Balken vergleicht mit dem grössten Eintrag. Lange Listen zeigen zuerst die 10 grössten. */
 @Composable
-fun ExpenseRanking(items: List<CategorySum>, onOpen: (Long?) -> Unit) {
+fun ExpenseRanking(items: List<RankItem>, onOpen: (RankItem) -> Unit) {
     val sorted = items.filter { it.amount > 0 }.sortedByDescending { it.amount }
-    val total = sorted.sumOf { it.amount }.coerceAtLeast(1)
+    var showAll by remember { mutableStateOf(false) }
     val biggest = sorted.firstOrNull()?.amount ?: 1L
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        sorted.forEachIndexed { i, c ->
+        (if (showAll) sorted else sorted.take(RANKING_VISIBLE)).forEachIndexed { i, c ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().clickable { onOpen(c.id) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clickable { onOpen(c) }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CategoryIconBox(c.icon, selected = false)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                if (c.icon != null) CategoryIconBox(c.icon, selected = false)
+                Column(Modifier.weight(1f).padding(start = if (c.icon != null) 12.dp else 0.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                     }
-                    // Prozente neben dem Balken, damit lange Namen Platz haben
-                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val pct = (c.amount * 100.0 / total).roundToInt()
-                    Box(Modifier.weight(1f).height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
                         Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                     }
-                    Text(if (pct == 0) "< " + ch.privat.budget.util.percent(1) else ch.privat.budget.util.percent(pct), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 44.dp))
-                    }
+                    if (c.sub != null) Text(c.sub, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 4.dp))
                 }
                 Icon(
                     ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null,
                     tint = muted, modifier = Modifier.padding(start = 10.dp).size(14.dp),
                 )
             }
+        }
+        if (sorted.size > RANKING_VISIBLE) {
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                if (showAll) tr("Weniger anzeigen") else tr("Alle {0} anzeigen", sorted.size),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().clickable { showAll = !showAll }.padding(16.dp),
+            )
         }
     }
 }
