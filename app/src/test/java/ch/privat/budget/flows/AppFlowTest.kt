@@ -371,6 +371,7 @@ class AppFlowTest {
             vm().saveCategory(food.id, food.name, food.kind, 60_000)
             waitFor("87.40 / 600.00")
             waitFor("Noch CHF 512.60 übrig")
+            waitFor("Heute") // Beschriftung der Zeitmarke
         }
         step("Fixkosten erscheinen unter Sparen als Abhakliste") {
             vm().saveFixedCost(null, "Krankenkasse", 38_000, 1, categoryId("Krankenkasse & Gesundheit"), null)

@@ -1,6 +1,6 @@
 # Backlog
 
-Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. Stand: 25. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
+Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. Stand: 26. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
 
 ## Gewählt von Yannic
 
@@ -47,3 +47,4 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 3. Fixkosten zusammen buchen: 10 (**umgesetzt**, ohne die drei Punkte; «Überspringen» steht beim Erfassen)
 4. Auswertung: 11, 13, 16 (**umgesetzt**)
 5. Dokumente: 18, 19 (**umgesetzt**)
+6. Nachtrag vom 26. Dezember 2026: Strich auf den Budgetbalken mit «Heute» beschriftet, Zeile «Über Plan» entfernt (**umgesetzt**)

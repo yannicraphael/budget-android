@@ -244,11 +244,11 @@ fun CategoryScreen(
                 val year = budgetYearOf(month, state)
                 BudgetRow(
                     tr("Jahresbudget {0}", year), spentInBudgetYear(state, month)[categoryId] ?: 0, budget, yearly = true,
-                    elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)) else null,
+                    elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)) else null, markLabel = true,
                 ) { editing = true }
             } else BudgetRow(
                 tr("Monatsbudget"), ch.privat.budget.util.BudgetPlan.beyondFixed(spent, fixedPaid), budget,
-                elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, pay.start(month), pay.end(month)) else null,
+                elapsed = if (current) ch.privat.budget.util.BudgetStatus.elapsed(today, pay.start(month), pay.end(month)) else null, markLabel = true,
             ) { editing = true }
         }
         SectionLabel(tr("Buchungen im {0}", Dates.month(month).substringBefore(" ")))

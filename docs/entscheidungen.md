@@ -109,6 +109,7 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
 - **Kommunikation:** Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache.
 
 - **«Bezeichnung» und «Details» (Yannic, 26.12.2026):** ersetzt «Geschäft» und «Was» beim Erfassen und in der Auswertung. «Geschäft» passte nicht für Steuern, Miete oder Privatpersonen; «Empfänger» gefiel ihm nicht.
+- **Strich auf den Budgetbalken (Yannic, 26.12.2026, keine DB-Änderung; ersetzt den Hinweis «Über Plan»):** Der Strich zeigt, wie weit Lohnmonat, Jahr oder Anlass heute ist. «Heute» steht einmal pro Block über dem ersten Balken, auf dem gefüllten Balken hat der Strich einen hellen Rand. Die Textzeile «Über Plan» entfällt, der Strich zeigt dasselbe. Abgelehnt: Strich weglassen (Yannic: er spart Text), «Tag 5 von 31» beim Titel, zwei Töne statt Strich.
 
 ## Fahrplan der ersten Etappen
 
