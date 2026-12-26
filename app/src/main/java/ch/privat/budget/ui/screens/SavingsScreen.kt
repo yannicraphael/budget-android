@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.components.ScrollTabPage
@@ -283,11 +284,11 @@ fun SavingsScreen(
                 }
                 OverBudgetLine(monthBudgets.size, monthBudgets.filter { budgetSpent(it) > budgetOf(it) }) { onOpenCategory(it, month) }
                 if (monthBudgets.size > 1) {
-                    BudgetRow(tr("Alle Monatsbudgets"), monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed, onClick = onEditCategories)
+                    BudgetRow(tr("Alle Monatsbudgets"), monthBudgets.sumOf { budgetSpent(it) }, monthBudgets.sumOf { budgetOf(it) }, bold = true, elapsed = monthElapsed, markLabel = true, onClick = onEditCategories)
                     RowDivider()
                 }
                 monthBudgets.forEach { c ->
-                    BudgetRow(c.label, budgetSpent(c), budgetOf(c), elapsed = monthElapsed) { onOpenCategory(c.id, month) }
+                    BudgetRow(c.label, budgetSpent(c), budgetOf(c), elapsed = monthElapsed, markLabel = monthBudgets.size == 1) { onOpenCategory(c.id, month) }
                 }
             }
         }
@@ -296,11 +297,11 @@ fun SavingsScreen(
             budgetCard {
                 OverBudgetLine(yearBudgets.size, yearBudgets.filter { (spentInYear[it.id] ?: 0) > budgetOf(it) }) { onOpenCategory(it, month) }
                 if (yearBudgets.size > 1) {
-                    BudgetRow(tr("Alle Jahresbudgets"), yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true, elapsed = yearElapsed, onClick = onEditCategories)
+                    BudgetRow(tr("Alle Jahresbudgets"), yearBudgets.sumOf { spentInYear[it.id] ?: 0 }, yearBudgets.sumOf { budgetOf(it) }, bold = true, yearly = true, elapsed = yearElapsed, markLabel = true, onClick = onEditCategories)
                     RowDivider()
                 }
                 yearBudgets.forEach { c ->
-                    BudgetRow(c.label, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true, elapsed = yearElapsed) { onOpenCategory(c.id, month) }
+                    BudgetRow(c.label, spentInYear[c.id] ?: 0, budgetOf(c), yearly = true, elapsed = yearElapsed, markLabel = yearBudgets.size == 1) { onOpenCategory(c.id, month) }
                 }
             }
         }
@@ -320,12 +321,14 @@ fun SavingsScreen(
             budgetCard {
                 if (shownOccasions.isEmpty()) NewOccasionRow { newOccasion = true }
                 val occItems = remember(state.entries) { ch.privat.budget.ui.occasionItems(state.entries) }
+                // «Heute» steht nur beim ersten Anlass, der gerade läuft
+                val firstRunning = shownOccasions.firstOrNull { it.budget != null && ch.privat.budget.util.BudgetStatus.elapsed(today, it.from, it.to) != null }
                 shownOccasions.forEachIndexed { i, o ->
                     if (i > 0) RowDivider()
                     val spent = ch.privat.budget.util.Occasions.spent(o, occItems)
                     val range = ch.privat.budget.util.Occasions.range(o, today)
                     if (o.budget != null) {
-                        BudgetRow(o.name, spent, o.budget, elapsed = ch.privat.budget.util.BudgetStatus.elapsed(today, o.from, o.to), sub = range) { onOpenOccasion(o.id) }
+                        BudgetRow(o.name, spent, o.budget, elapsed = ch.privat.budget.util.BudgetStatus.elapsed(today, o.from, o.to), sub = range, markLabel = o == firstRunning) { onOpenOccasion(o.id) }
                     } else {
                         Row(Modifier.fillMaxWidth().clickable { onOpenOccasion(o.id) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -499,11 +502,10 @@ private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier,
 }
 
 @Composable
-internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, elapsed: Float? = null, sub: String? = null, onClick: (() -> Unit)? = null) {
+internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = false, fromPlan: Boolean = false, yearly: Boolean = false, elapsed: Float? = null, sub: String? = null, markLabel: Boolean = false, onClick: (() -> Unit)? = null) {
     val ratio = if (budget > 0) spent.toFloat() / budget else 0f
-    val status = ch.privat.budget.util.BudgetStatus.level(spent, budget, elapsed)
     // Rot erst über 100 %; sonst bleibt der Balken ruhig und die Zeitmarke zeigt, wo man stehen sollte
-    val color = if (status == ch.privat.budget.util.BudgetStatus.Level.OVER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val color = if (budget > 0 && spent > budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val left = budget - spent
     Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -520,7 +522,7 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
             )
         }
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        Spacer(Modifier.height(8.dp))
+        if (markLabel && elapsed != null) MarkLabel(elapsed) else Spacer(Modifier.height(8.dp))
         // Balken wächst beim Öffnen von 0 und gleitet beim Monatswechsel zum neuen Wert (Audit 3, B3)
         val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
         androidx.compose.runtime.LaunchedEffect(ratio) {
@@ -539,12 +541,17 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
                 gapSize = 0.dp,
                 drawStopIndicator = {},
             )
-            // Zeitmarke: so weit ist der Zeitraum heute
+            // Zeitmarke: so weit ist der Zeitraum heute. Über dem gefüllten Balken mit hellem Rand, sonst geht sie darin unter
             if (elapsed != null) {
                 val markColor = MaterialTheme.colorScheme.onSurface
+                val edgeColor = MaterialTheme.colorScheme.surface
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-                    val x = size.width * elapsed.coerceIn(0f, 1f)
-                    drawLine(markColor, androidx.compose.ui.geometry.Offset(x, -2.dp.toPx()), androidx.compose.ui.geometry.Offset(x, size.height + 2.dp.toPx()), strokeWidth = 2.dp.toPx())
+                    val half = 1.dp.toPx()
+                    val x = (size.width * elapsed).coerceIn(half, size.width - half)
+                    val top = androidx.compose.ui.geometry.Offset(x, -2.dp.toPx())
+                    val bottom = androidx.compose.ui.geometry.Offset(x, size.height + 2.dp.toPx())
+                    if (size.width * shown.value > x) drawLine(edgeColor, top, bottom, strokeWidth = 6.dp.toPx())
+                    drawLine(markColor, top, bottom, strokeWidth = 2.dp.toPx())
                 }
             }
         }
@@ -555,13 +562,26 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
-        if (status == ch.privat.budget.util.BudgetStatus.Level.AHEAD && elapsed != null) {
-            Text(
-                tr("Über Plan: {0} % ausgegeben, {1} % {2} um", (ratio * 100).roundToInt(), (elapsed * 100).roundToInt(), if (yearly) tr("des Jahres") else if (sub != null) tr("der Zeit") else tr("des Monats")),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
     }
+}
+
+/** «Heute» mittig über der Zeitmarke, am Rand bündig mit dem Balken. Nur einmal pro Block. */
+@Composable
+private fun MarkLabel(elapsed: Float) {
+    Text(
+        tr("Heute"),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp).layout { measurable, constraints ->
+            val label = measurable.measure(constraints.copy(minWidth = 0))
+            val room = (constraints.maxWidth - label.width).coerceAtLeast(0)
+            layout(constraints.maxWidth, label.height) {
+                label.place((constraints.maxWidth * elapsed - label.width / 2f).roundToInt().coerceIn(0, room), 0)
+            }
+        },
+    )
 }
 
 /** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, nur wenn beides positiv ist. */
