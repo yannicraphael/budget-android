@@ -917,6 +917,7 @@ class AppFlowTest {
             vm().saveFixedCost(null, "Fitness Test", 6_000, 1, categoryId("Diverses"), today.plusMonths(1))
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.any { it.name == "Fitness Test" } }
             val cost = vm().plan.value.fixedCosts.first { it.name == "Fitness Test" }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
             tab("Vermögen")
             click("Mein Plan")
             click("Fitness Test")

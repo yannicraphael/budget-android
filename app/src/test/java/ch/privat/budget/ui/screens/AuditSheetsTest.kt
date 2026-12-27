@@ -33,9 +33,9 @@ class AuditSheetsTest {
     private val cat = Category(id = 1, name = "Lebensmittel", kind = "EXPENSE", monthlyBudget = 60_000)
     private val jan = YearMonth.now().plusMonths(1)
     private val sheets: List<Triple<String, String?, @Composable () -> Unit>> = listOf(
-        Triple("Lohn", null, { SalaryDialog(plan.copy(salary13Amount = 580_000, salary13Latest = 640_000, salary13Earlier = listOf(ch.privat.budget.util.AmountSteps.Step(jan, 580_000))), {}, { _, _, _, _, _, _, _ -> }, {}) }),
         Triple("Kategorie", null, { CategoryDialog(cat.copy(monthlyBudget = 75_000, budgetEarlier = cat.budgetEarlierFrom(jan)), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {}, available = { 120_000 }, spentHelp = { listOf("November" to 55_000L) }) }),
         Triple("Beenden", null, { MonthPickerSheet(YearMonth.now().minusMonths(1), YearMonth.now().plusYears(10), YearMonth.now(), {}, title = "Letzte Zahlung", nearestFirst = true) {} }),
+        Triple("Lohn2", null, { SalaryDialog(plan.copy(salary13Amount = 580_000, salary13Latest = 640_000, salary13Earlier = listOf(ch.privat.budget.util.AmountSteps.Step(jan, 580_000))), {}, { _, _, _, _, _, _, _ -> }, {}) }),
     )
 
     @Test
@@ -46,7 +46,7 @@ class AuditSheetsTest {
         sheets.forEachIndexed { i, (name, input, _) ->
             try {
                 rule.runOnIdle { index = i }
-                rule.mainClock.advanceTimeBy(1500)
+                repeat(4) { rule.mainClock.advanceTimeBy(700); rule.waitForIdle(); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
                 if (input != null) { rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(input); rule.mainClock.advanceTimeBy(800) }
                 val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
                 if (d == null) Shots.note("Fenster $name fehlt") else rule.runOnUiThread { Shots.save("5-Fenster-$name", d.window!!.decorView) }

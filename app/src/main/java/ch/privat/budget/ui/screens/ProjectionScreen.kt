@@ -751,6 +751,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                         supportingText = { Text(if (!ok13) tr("Ungültiger Betrag") else tr("Leer = wie Monatslohn")) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (askFrom13) Spacer(Modifier.height(12.dp))
                     if (askFrom13) ValidFrom(from13, preset13, before = { m ->
                         ch.privat.budget.util.AmountSteps.thirteenth(plan.salary13Earlier, plan.salary13Latest, m.minusMonths(1))?.let { Money.format(it, withCurrency = false) } ?: tr("wie Monatslohn")
                     }) { from13 = it }
