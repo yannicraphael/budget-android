@@ -361,8 +361,10 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
                 Text(tr("Lohnerhöhung pro Jahr"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Text(pct(raise), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
+            val slider = remember { androidx.compose.material3.SliderState(raise, 9, 0f..5f) }
+            slider.value = raise
             androidx.compose.material3.Slider(
-                value = raise, onValueChange = { raise = Math.round(it * 2) / 2f }, valueRange = 0f..5f, steps = 9,
+                state = slider, onValueChange = { v: Float -> raise = Math.round(v * 2) / 2f },
                 onValueChangeFinished = { onSet(raise.toDouble(), plan.scenarioBtcPrice) },
                 thumb = { androidx.compose.foundation.layout.Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)) },
                 track = { st ->
