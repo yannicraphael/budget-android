@@ -523,6 +523,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onBack = { if (!deleted || !navController.popBackStack("fixed/{id}", inclusive = true)) navController.popBackStack() },
                     onSave = vm::saveFixedCost,
                     onDelete = { deleted = true; vm.deleteFixedCost(it) },
+                    onEnd = vm::endFixedCost,
                     askDate = back.arguments?.getBoolean("askDate") ?: false,
                 )
             }

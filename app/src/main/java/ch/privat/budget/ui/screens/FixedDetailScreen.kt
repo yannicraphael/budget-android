@@ -64,13 +64,15 @@ fun FixedDetailScreen(
     val now = YearMonth.now()
     val f = cost.at(now)
     val next = f.nextDue?.let { f.payDate(LocalDate.ofEpochDay(it)) }
+    // Kommt nach der letzten Zahlung keine mehr?
+    val more = f.activeIn(f.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) } ?: now)
     SubPage(
         cost.name, onBack, top = SheetTop.card,
         actions = { SubAction(tr("Bearbeiten")) { onEdit(false) } },
         header = {
             SubFigure(
                 ((if (f.shared) tr("Mein Anteil, ") else "") + intervalName(f.intervalMonths)).replaceFirstChar { it.uppercase() }, money(f.own(f.amount)),
-                listOfNotNull(if (f.shared) tr("von {0}", money(f.amount)) else null, next?.takeIf { f.activeIn(now) }?.let { tr("Nächste Zahlung {0}", Dates.long(it)) }),
+                listOfNotNull(if (f.shared) tr("von {0}", money(f.amount)) else null, next?.takeIf { more }?.let { tr("Nächste Zahlung {0}", Dates.long(it)) }),
             )
         },
     ) {
@@ -78,7 +80,7 @@ fun FixedDetailScreen(
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 // Der Termin steht im Kopf, hier nur, wenn es keinen gibt
                 when {
-                    !f.activeIn(now) -> DetailRow(tr("Nächste Zahlung"), tr("Beendet"))
+                    !more -> DetailRow(tr("Nächste Zahlung"), tr("Beendet"))
                     next == null -> DetailRow(tr("Nächste Zahlung"), tr("Termin fehlt"), MaterialTheme.colorScheme.error) { onEdit(true) }
                 }
                 cost.changeAfter(now)?.let { DetailRow(tr("Ab {0}", Dates.month(it)), money(cost.own(cost.amount), withCurrency = false)) }

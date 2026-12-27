@@ -41,7 +41,7 @@ class BackupRoundTripTest {
         source.accounts().setOpeningBalance(account.id, 250_000)
         val cats = source.categories().all()
         val food = cats.first { it.name == "Lebensmittel" }
-        source.categories().insert(food.copy(id = 0, name = "Haustier", monthlyBudget = 5_000, budgetExpected = 3_000))
+        source.categories().insert(food.copy(id = 0, name = "Haustier", monthlyBudget = 5_000, budgetExpected = 3_000, budgetEarlier = "2027-01:4000::"))
         source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 8_740, date = 20_000, note = "Coop"))
         source.bookings().insert(Booking(accountId = account.id, categoryId = null, kind = BookingKind.INCOME, amount = 520_000, date = 20_001))
         val refundCat = cats.first { it.name == "Rückerstattung" }
@@ -55,7 +55,7 @@ class BackupRoundTripTest {
         source.btc().insert(BtcPurchase(accountId = account.id, chfAmount = 5_000, sats = 40_000, date = 20_003, isSale = true))
         source.btcMonthPrices().upsert(BtcMonthPrice("2026-12", 8_000_000_00, 1L))
         source.fixedCosts().insert(FixedCost(name = "Miete", amount = 185_000, intervalMonths = 1, categoryId = food.id, dueDay = 22, nextDue = 20_010, endMonth = "2028-06", standingOrder = true, earlier = "2027-01:180000:100:"))
-        source.settings().insertAll(listOf(Setting("salary", "520000"), Setting("savingsTarget", "pct:20")))
+        source.settings().insertAll(listOf(Setting("salary", "520000"), Setting("salary13Earlier", "2027-01:480000:100:"), Setting("savingsTarget", "pct:20")))
         source.goals().insert(SavingsGoal(name = "Ferien", target = 300_000, saved = 120_000, targetMonth = "2027-07", closedAt = 5L))
         val paid = source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 12_000, date = 20_006, goalId = 1, goalAmount = 10_000))
         source.bookings().insert(Booking(accountId = account.id, categoryId = food.id, kind = BookingKind.EXPENSE, amount = 1_511, date = 20_007, note = "Tacos", currency = "MXN", foreignAmount = 35_000, fixedId = 1, fixedMonth = "2024-10"))

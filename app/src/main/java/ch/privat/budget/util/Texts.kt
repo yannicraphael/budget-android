@@ -1032,6 +1032,7 @@ internal object Texts {
         t("Monatslohn", "Monthly salary", "Sueldo mensual")
         t("Netto pro Monat aufs Lohnkonto.", "Net per month into the current account.", "Neto al mes en la cuenta de nómina.")
         t("Betrag 13. Monatslohn", "13th salary amount", "Monto del aguinaldo")
+        t("13. Lohn ab {0}: {1}", "13th salary from {0}: {1}", "Aguinaldo desde {0}: {1}")
         t("wie Monatslohn", "same as monthly salary", "igual al sueldo mensual")
         t("Leer = wie Monatslohn", "Blank = same as monthly salary", "Vacío = igual al sueldo mensual")
         t("Mit Durchschnitt rechnen", "Use average", "Calcular con el promedio")
@@ -1050,10 +1051,11 @@ internal object Texts {
         t("Immer genau am Tag, auch am Wochenende.", "Always on the exact day, even at weekends.", "Siempre el día exacto, también en fin de semana.")
         t(" Diesmal {0}.", " This time {0}.", " Esta vez {0}.")
         t("Unbefristet", "No end date", "Sin fecha final")
+        t("Fixkost beenden", "End fixed cost", "Terminar gasto fijo")
+        t("«{0}» läuft bis {1}", "‘{0}’ runs until {1}", "“{0}” vigente hasta {1}")
         t("Fixkost löschen", "Delete fixed cost", "Eliminar gasto fijo")
         t("Änderungen verwerfen?", "Discard changes?", "¿Descartar los cambios?")
         t("Deine Änderungen an dieser Fixkost gehen verloren.", "Your changes to this fixed cost will be lost.", "Se perderán tus cambios en este gasto fijo.")
-        t("Monat der letzten Zahlung (Tag egal)", "Month of the last payment (any day)", "Mes del último pago (cualquier día)")
     }
 
     // ui/screens/RepaymentsScreen.kt

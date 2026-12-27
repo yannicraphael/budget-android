@@ -50,7 +50,22 @@ data class Category(
      * Gleiche Einheit wie das Budget (Monat oder Jahr), null = ganzes Budget, 0 = reine Obergrenze.
      */
     val budgetExpected: Long? = null,
+    /** Frühere Budgets (DB-Version 22, [ch.privat.budget.util.BudgetSteps]): das Budget oben gilt erst nach dem letzten Schritt. null = für alle Monate */
+    val budgetEarlier: String? = null,
 ) {
+    val budgetSteps: List<ch.privat.budget.util.BudgetSteps.Step> get() = ch.privat.budget.util.BudgetSteps.parse(budgetEarlier)
+    /** Kategorie mit dem Budget, das im Monat [m] gilt */
+    fun budgetAt(m: java.time.YearMonth): Category =
+        if (budgetEarlier == null) this
+        else ch.privat.budget.util.BudgetSteps.at(budgetSteps, m)?.let { copy(monthlyBudget = it.budget, budgetExpected = it.expected, budgetYearly = it.yearly, budgetEarlier = null) } ?: this
+    /** Frühere Budgets, wenn ab [from] ein neues gilt */
+    fun budgetEarlierFrom(from: java.time.YearMonth?): String? = ch.privat.budget.util.BudgetSteps.let { s ->
+        s.encode(s.change(budgetSteps, ch.privat.budget.util.BudgetSteps.Step(from ?: java.time.YearMonth.now(), monthlyBudget, budgetExpected, budgetYearly), from))
+    }
+    /** Ab wann ein schon eingetragenes neues Budget gilt, null = keine Änderung nach [now] */
+    fun budgetChangeAfter(now: java.time.YearMonth): java.time.YearMonth? = budgetSteps.lastOrNull()?.until?.takeIf { it > now }
+    /** Hat oder hatte ein Budget */
+    val everBudget: Boolean get() = (monthlyBudget ?: 0) > 0 || budgetSteps.any { (it.budget ?: 0) > 0 }
     /** Budget-Anteil pro Monat (Maximum), für das Verteilen im Budgetplan */
     val budgetPerMonth: Long get() = (monthlyBudget ?: 0).let { if (budgetYearly) it / 12 else it }
     /** Womit Jahresübersicht, Projektion und Monatsprognose rechnen, in der Einheit des Budgets */
@@ -333,6 +348,7 @@ object SettingKeys {
     const val SALARY_EARLIER = "salaryEarlier" // Frühere Monatslöhne (AmountSteps), leer = galt schon immer
     const val SALARY_AVG = "salaryAverage" // "1" = Projektion mit Durchschnitt der letzten 3 Lohnbuchungen
     const val SALARY_13 = "salary13"     // "1" = 13. Monatslohn
+    const val SALARY_13_EARLIER = "salary13Earlier" // frühere Beträge des 13. Monatslohns (AmountSteps, 0 = wie der Monatslohn)
     const val SALARY_13_AMOUNT = "salary13Amount" // Betrag des 13. Monatslohns in Rappen ("" = wie der Monatslohn; ohne PK-Abzug meist mehr)
     const val SALARY_13_MONTH = "salary13Month" // Monat des 13. Monatslohns 1–12 (Standard 12 = Dezember; Yannic 19.12.2026: wählbar wie beim Bonus)
     const val SALARY_DAY = "salaryDay"   // Lohntag im Monat ("" = keine Erinnerung)

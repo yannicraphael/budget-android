@@ -24,6 +24,9 @@ object AmountSteps {
     /** Schritt, der im Monat [m] gilt; null = der neueste Betrag */
     fun at(steps: List<Step>, m: YearMonth): Step? = steps.sortedBy { it.until }.firstOrNull { m < it.until }
 
+    /** 13. Monatslohn im Monat [m]: [latest] ist der neueste Betrag. null (gespeichert als 0) = wie der Monatslohn */
+    fun thirteenth(steps: List<Step>, latest: Long?, m: YearMonth): Long? = at(steps, m).let { if (it == null) latest else it.amount.takeIf { a -> a > 0 } }
+
     /**
      * Neuer Betrag ab [from]: davor bleibt alles, wie es war; spätere Änderungen fallen weg.
      * [latest] = bisheriger neuester Betrag. null = der neue Betrag gilt für alle Monate.

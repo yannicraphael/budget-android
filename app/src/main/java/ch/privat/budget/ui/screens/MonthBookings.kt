@@ -186,7 +186,7 @@ fun CategoryScreen(
     /** Fenster «Kategorie bearbeiten» */
     editSheet: @Composable (ch.privat.budget.data.Category, () -> Unit) -> Unit = { _, _ -> },
 ) {
-    val cat = state.allCategories.firstOrNull { it.id == categoryId }
+    val latest = state.allCategories.firstOrNull { it.id == categoryId }
     // Wie unter Monat: von Lohn zu Lohn
     val pay = state.pay
     val now = state.currentPeriod
@@ -198,6 +198,8 @@ fun CategoryScreen(
     val last = now
     var pickMonth by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    // Mit dem Budget, das im gewählten Monat gilt
+    val cat = latest?.budgetIn(month, state)
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     fun choose(m: YearMonth) { monthText = m.toString(); scope.launch { scroll.animateScrollTo(0) } }
@@ -222,7 +224,7 @@ fun CategoryScreen(
     val grid = MaterialTheme.colorScheme.outlineVariant
 
     if (pickMonth) MonthPickerSheet(first, last, month, onPick = { monthText = it.toString() }) { pickMonth = false }
-    if (editing && cat != null) editSheet(cat) { editing = false }
+    if (editing && latest != null) editSheet(latest) { editing = false }
     SubPage(
         cat?.label ?: tr("Kategorie"), onBack, scroll = scroll, top = if (budget != null) SheetTop.card else SheetTop.title,
         actions = { if (cat != null) SubAction(if (budget != null) tr("Budget ändern") else tr("Budget")) { editing = true } },
@@ -335,7 +337,7 @@ fun CategoryScreen(
                     Text(Dates.month(m), style = MaterialTheme.typography.bodyLarge, fontWeight = if (m == month) FontWeight.SemiBold else null, modifier = Modifier.weight(1f))
                     Text(
                         money(v), style = MaterialTheme.typography.bodyLarge,
-                        color = if (monthOverBudget(cat, v, fixedByMonth[m] ?: 0)) MaterialTheme.colorScheme.error else if (v == 0L) muted else MaterialTheme.colorScheme.onSurface,
+                        color = if (monthOverBudget(latest?.budgetAt(m), v, fixedByMonth[m] ?: 0)) MaterialTheme.colorScheme.error else if (v == 0L) muted else MaterialTheme.colorScheme.onSurface,
                     )
                     Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                 }

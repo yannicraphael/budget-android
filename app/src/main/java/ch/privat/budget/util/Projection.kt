@@ -65,7 +65,13 @@ object Projection {
         val priceMonths: Int? = null,
         /** Frühere Monatslöhne: [salary] gilt erst nach dem letzten Schritt */
         val salaryEarlier: List<AmountSteps.Step> = emptyList(),
+        /** Frühere Beträge des 13. Monatslohns: [salary13Amount] gilt erst nach dem letzten Schritt */
+        val salary13Earlier: List<AmountSteps.Step> = emptyList(),
+        /** Übrige Ausgaben vor schon eingetragenen neuen Budgets: [variablePerMonth] gilt erst nach dem letzten Schritt */
+        val variableEarlier: List<AmountSteps.Step> = emptyList(),
     ) {
+        fun salary13In(m: YearMonth): Long = AmountSteps.thirteenth(salary13Earlier, salary13Amount, m) ?: salaryIn(m)
+        fun variableIn(m: YearMonth): Long = AmountSteps.at(variableEarlier, m)?.amount ?: variablePerMonth
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
         /** Angenommene Erhöhungen bis [m]: ein Jahr mit eingetragenem neuem Lohn braucht keine Annahme (Audit 7, Nr. 5) */
         fun raisesUntil(m: YearMonth): Int =
@@ -92,11 +98,11 @@ object Projection {
             val m = i.start.plusMonths(k.toLong())
             val raise = Math.pow(1 + i.salaryRaisePct / 100, i.raisesUntil(m).toDouble())
             val salary = Math.round(i.salaryIn(m) * raise)
-            val salary13 = Math.round((i.salary13Amount ?: i.salaryIn(m)) * raise)
+            val salary13 = Math.round(i.salary13In(m) * raise)
             val income = salary + (if (i.salary13 && m.monthValue == i.month13) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
             val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
-            cash += income - fixed - i.variablePerMonth - i.btcPerMonth
+            cash += income - fixed - i.variableIn(m) - i.btcPerMonth
             // Einmalige Ausgabe im gewählten Monat (liegt sie im laufenden Monat, zählt sie im ersten Schritt)
             if (i.oneOff != 0L && i.oneOffMonth != null && (m == i.oneOffMonth || (k == 1 && !i.oneOffMonth.isAfter(i.start)))) cash -= i.oneOff
             // Rest des laufenden Monats kommt mit dem ersten Schritt dazu
@@ -125,7 +131,7 @@ object Projection {
 
     /** Durchschnittlich gespart pro Monat (über ein Jahr gerechnet, inkl. Bitcoin-Käufe). */
     fun savedPerMonth(i: Input): Long =
-        i.salaryIn(i.start) + (if (i.salary13) (i.salary13Amount ?: i.salaryIn(i.start)) / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variablePerMonth
+        i.salaryIn(i.start) + (if (i.salary13) i.salary13In(i.start) / 12 else 0) + i.bonus / 12 - i.fixedPerMonth - i.variableIn(i.start)
 
     /**
      * Hochrechnung des laufenden Monats auf einen ganzen Monat (z. B. am 10. von 31 Tagen: Betrag × 31 / 10).

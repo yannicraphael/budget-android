@@ -60,6 +60,8 @@ import ch.privat.budget.ui.BudgetViewModel
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.util.BudgetPlan
 import ch.privat.budget.util.Money
+import androidx.compose.runtime.key
+import java.time.YearMonth
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 
@@ -146,10 +148,11 @@ internal fun CategoryEditSheet(vm: BudgetViewModel, budgetPlan: BudgetPlan.Plan?
         category = e,
         kind = e?.kind ?: kind,
         onDismiss = onDismiss,
-        onSave = { name, budget, yearly, icon, refund, expected -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected) },
+        onSave = { name, budget, yearly, icon, refund, expected, earlier -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected, earlier) },
         onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
         // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
-        available = budgetPlan?.let { p -> p.rest + (e?.takeIf { !it.archived }?.let { c -> if (c.budgetYearly) (c.budgetPerMonth - (fixedByCat[c.id] ?: 0)).coerceAtLeast(0) else c.budgetPerMonth } ?: 0) },
+        available = { month -> if (budgetPlan == null) null else vm.budgetAvailable(e?.id, month) },
+        period = vm.state.value.currentPeriod,
         fixedPerMonth = e?.let { fixedByCat[it.id] } ?: 0,
         spentHelp = { yearly -> e?.let { vm.spentHelp(it.id, yearly) }.orEmpty() },
     )
@@ -305,6 +308,11 @@ private fun SuggestionSheet(
     )
 }
 
+/** Budget mit Einheit, z. B. «CHF 500.00 / Mt.» */
+@Composable
+private fun budgetLabel(c: Category): String =
+    c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget")
+
 @Composable
 private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Long, Long>, onClick: (Category) -> Unit) {
     Card(
@@ -323,10 +331,12 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(c.label, style = MaterialTheme.typography.bodyLarge)
+                        val now = c.budgetAt(YearMonth.now())
                         // Alles unter dem Namen: neben einem langen Namen hat der Betrag bei 384 dp keinen Platz
                         val lines = if (kind == BookingKind.EXPENSE) listOfNotNull(
-                            c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget"),
-                            c.budgetExpected?.takeIf { (c.monthlyBudget ?: 0) > 0 }?.let { tr("Rechne mit {0}", ch.privat.budget.ui.moneyWhole(it)) },
+                            budgetLabel(now),
+                            now.budgetExpected?.takeIf { (now.monthlyBudget ?: 0) > 0 }?.let { tr("Rechne mit {0}", ch.privat.budget.ui.moneyWhole(it)) },
+                            c.budgetChangeAfter(YearMonth.now())?.let { tr("Ab {0}: {1}", ch.privat.budget.util.Dates.month(it), budgetLabel(c)) },
                             // Fixkosten in dieser Kategorie: das Budget gilt für alles darüber
                             fixedByCat[c.id]?.takeIf { it > 0 }?.let { tr("Fixkosten {0} / Mt.", ch.privat.budget.ui.moneyWhole(it)) },
                         ) else listOfNotNull(if (c.isRefund) tr("Rückerstattung") else null)
@@ -349,10 +359,12 @@ internal fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, Long?, Boolean, String?, Boolean, Long?) -> Unit,
+    onSave: (String, Long?, Boolean, String?, Boolean, Long?, String?) -> Unit,
     onToggleHidden: (() -> Unit)?,
-    /** Budgetplan: noch zu verteilen ohne das bisherige Budget dieser Kategorie (null = kein Lohn in Mein Plan) */
-    available: Long? = null,
+    /** Budgetplan: in diesem Monat noch zu verteilen ohne das bisherige Budget dieser Kategorie (null = kein Lohn in Mein Plan) */
+    available: (YearMonth) -> Long? = { null },
+    /** Laufender Lohnmonat: ab hier gilt ein geändertes Budget, wenn nichts anderes gewählt ist */
+    period: YearMonth = YearMonth.now(),
     /** Fixkosten pro Monat in dieser Kategorie */
     fixedPerMonth: Long = 0,
     /** Bisher ausgegeben, als Schätzhilfe (pro Jahr oder pro Monat) */
@@ -376,6 +388,17 @@ internal fun CategoryDialog(
     var refundChoice by remember { mutableStateOf(category?.isRefund) }
     val refund = kind == BookingKind.INCOME && (refundChoice ?: ch.privat.budget.util.Refund.isRefundCategory(name))
     var yearly by remember { mutableStateOf(category?.budgetYearly ?: false) }
+    // Geändertes Budget: gilt ab einem Monat, frühere behalten das alte (wie Lohn und Fixkosten)
+    val planned = category?.budgetChangeAfter(YearMonth.now())
+    val preset = planned ?: if (yearly) YearMonth.of(period.year, 1) else period
+    var chosenFrom by remember { mutableStateOf<YearMonth?>(null) }
+    var allMonths by remember { mutableStateOf(false) }
+    val from = if (allMonths) null else chosenFrom ?: preset
+    val newBudget = budget?.takeIf { it > 0 }
+    val newExpected = expected?.takeIf { newBudget != null && it < newBudget }
+    val askFrom = category != null && kind == BookingKind.EXPENSE && category.everBudget && !budgetInvalid && (planned != null ||
+        newBudget != category.monthlyBudget || newExpected != category.budgetExpected || (newBudget != null && yearly != category.budgetYearly))
+    val earlier = if (askFrom) category?.budgetEarlierFrom(from) else category?.budgetEarlier
     // Symbol (nur auf der Buchungsseite sichtbar): gewähltes oder aus dem Namen erraten
     var iconKey by remember { mutableStateOf(category?.icon) }
     var showIcons by remember { mutableStateOf(false) }
@@ -419,8 +442,9 @@ internal fun CategoryDialog(
                                     yearly -> Text(tr("Gilt vom 1. Januar bis 31. Dezember"))
                                 }
                                 // Laufende Restanzeige (Budgetplan): warnt, blockiert aber nichts
-                                if (available != null && !budgetInvalid) {
-                                    val after = available - (budget ?: 0).let { if (yearly) (it / 12 - fixedPerMonth).coerceAtLeast(0) else it }
+                                val open = available(maxOf(from ?: YearMonth.now(), YearMonth.now()))
+                                if (open != null && !budgetInvalid) {
+                                    val after = open - (budget ?: 0).let { if (yearly) (it / 12 - fixedPerMonth).coerceAtLeast(0) else it }
                                     Text(
                                         if (after >= 0) tr("Danach noch zu verteilen: {0}", ch.privat.budget.ui.moneyWhole(after))
                                         else tr("{0} mehr als verteilbar", ch.privat.budget.ui.moneyWhole(-after)),
@@ -453,6 +477,9 @@ internal fun CategoryDialog(
                             }
                         }
                     }
+                }
+                if (askFrom && category != null) key(yearly) {
+                    ValidFrom(from, preset, before = { m -> budgetLabel(category.budgetAt(m.minusMonths(1))) }) { allMonths = it == null; if (it != null) chosenFrom = it }
                 }
                 val current = ch.privat.budget.ui.CategoryIcons.forCategory(name, iconKey)
                 Row(
