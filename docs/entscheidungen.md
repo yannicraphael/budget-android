@@ -120,6 +120,13 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
   - **Budgets und 13. Monatslohn gelten ab einem Monat**, wie Lohn und Fixkosten seit dem 23.12. Frühere Budgets stehen in `categories.budgetEarlier` (`util/BudgetSteps.kt`, mit «Rechne mit» und Einheit), frühere Beträge des 13. in den settings `salary13Earlier` (0 = wie der Monatslohn). Vorgabe: ab dem laufenden Lohnmonat, bei Jahresbudgets ab Januar. Ein erstes Budget gilt für alle Monate, die Frage erscheint nur bei einer Änderung. Jeder Monat zeigt das Budget, das damals galt; Jahresübersicht und Projektion rechnen jeden Monat mit seinem Budget. Vorgeschlagene Budgets gelten ab dem laufenden Lohnmonat.
   - **«Fixkost beenden»** steht über «Fixkost löschen» und setzt die letzte Zahlung (Vorgabe: die zuletzt bezahlte). Vergangene Monate behalten die Fixkost. «Letzte Zahlung» wählt nur noch einen Monat, nicht mehr einen Tag.
   - Das ist nicht das früher abgelehnte «Budgets pro Monat» (B14, eigener Betrag für jeden einzelnen Monat).
+- **Abschliessendes Audit, Paket 3: Darstellung (Yannic, 27.12.2026, umgesetzt am 28.12.2026, keine DB-Änderung):**
+  - **Rückfragen, Meldungen und Kalender als Fenster von unten** (`ui/components/AskSheet.kt`: `AskSheet`, `DateSheet`, `DateRangeSheet`), mit denselben Knöpfen wie Eingaben. Vorher standen graue Android-Fenster in der Mitte. Beim Verwerfen ist «Weiter bearbeiten» der Hauptknopf.
+  - **Auswahl statt Chips:** «Gilt ab», «Lohntag», «Monat» und «Bis wann?» sind Zeilen (`FormRow`), die ein Fenster öffnen. Aktionen wie Löschen, Beenden und Ausblenden stehen als Zeile mit Symbol am Ende (`FormAction`).
+  - **Übersicht:** Die Rechnung zu «Frei» endet mit der Summe. Fixkosten ohne Termin fehlen in der Rechnung und werden dort genannt.
+  - **Monat:** Bei den Fixkosten stehen Name und Betrag auf einer Linie, «Buchen» bündig darunter. **Vermögen:** Karte «Konten» mit jedem Konto auf einer Zeile (`AccountRow`). **Mein Plan:** Fixkosten nach Rhythmus gruppiert, je mit Summe.
+  - **Daten** überall gleich (`Dates.dayMonth`), das Jahr steht nur, wenn es nicht das laufende ist.
+  - Weiter: Balken beim Anlass im Kopf, eine einzige offene Rückzahlung ist schon angekreuzt, Aufklappen läuft überall gleich weich, Regler im App-Stil.
 
 ## Fahrplan der ersten Etappen
 
