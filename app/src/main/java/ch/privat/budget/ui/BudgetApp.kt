@@ -360,7 +360,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     yearReview = yearReview,
                     onDismissYearReview = vm::dismissYearReview,
                     onSaveGoalDue = { d, a -> vm.handleDue(d, book = true, amount = a) },
-                    fixedWithoutDate = plan.fixedCosts.count { it.missingDate() },
+                    fixedWithoutDate = plan.fixedCosts.filter { it.missingDate() }.map { it.id },
                     savingsTarget = plan.savingsTarget,
                     onSetOpeningBalance = vm::setOpeningBalance,
                     onOpenSavingsAccount = { navController.navigate("savings") },

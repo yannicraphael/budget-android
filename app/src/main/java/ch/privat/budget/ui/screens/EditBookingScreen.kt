@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormAction
+import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
@@ -25,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -717,7 +718,7 @@ fun EditBookingScreen(
                 if (paying != null) {
                     if (payable.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         payable.forEach { (id, name, _) ->
-                            FilterChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) })
+                            FilterChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) }, colors = chipColors())
                         }
                     }
                     Column {
@@ -790,18 +791,16 @@ fun EditBookingScreen(
         }
 
         if (!isNew) FormCard {
-            if (plain && bookingId != null) {
-                TextButton(onClick = { vm.duplicateBooking(bookingId); onClose() }, contentPadding = flushPadding) { Text(tr("Duplizieren (heute)")) }
-            }
+            if (plain && bookingId != null) FormAction(tr("Heute nochmals"), AppIcons.Copy) { vm.duplicateBooking(bookingId); onClose() }
             // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
-            TextButton(
-                onClick = {
-                    if (transferId != null) vm.deleteTransfer(transferId)
-                    else if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
-                    onClose()
-                },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = flushPadding,
-            ) { Text(if (isTransfer) tr("Übertrag löschen") else if (isBtc && sale) tr("Verkauf löschen") else if (isBtc) tr("Kauf löschen") else tr("Buchung löschen")) }
+            FormAction(
+                if (isTransfer) tr("Übertrag löschen") else if (isBtc && sale) tr("Verkauf löschen") else if (isBtc) tr("Kauf löschen") else tr("Buchung löschen"),
+                AppIcons.Trash, danger = true,
+            ) {
+                if (transferId != null) vm.deleteTransfer(transferId)
+                else if (btcId != null) vm.deleteBtc(btcId) else if (bookingId != null) vm.deleteBooking(bookingId)
+                onClose()
+            }
         }
     }
 

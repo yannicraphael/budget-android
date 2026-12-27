@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +40,7 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
                 Text(
                     tr("Kontostand vor der ersten Buchung in SpendSense."),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
                 )
                 FormField(
                     value = text,
@@ -87,7 +86,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     else tr("SpendSense zeigt {0}. ", Money.format(balance))) +
                         tr("Stand laut Bank-App heute."),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
                 )
                 FormField(
                     value = text,
@@ -99,7 +98,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     supportingText = {
                         when {
                             text.isNotBlank() && parsed == null -> Text(tr("Ungültiger Betrag"))
-                            diff != null && diff != 0L -> Text(tr("Unterschied: {0}{1}", if (diff > 0) "+" else "-", Money.format(kotlin.math.abs(diff))))
+                            diff != null && diff != 0L -> Text(tr("Unterschied: {0}{1}", if (diff > 0) "+" else "-", Money.format(kotlin.math.abs(diff), withCurrency = false)))
                             diff == 0L -> Text(tr("Stimmt schon überein"))
                         }
                     },

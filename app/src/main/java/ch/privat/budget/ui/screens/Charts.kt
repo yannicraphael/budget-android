@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -84,11 +83,11 @@ fun ExpenseRanking(items: List<RankItem>, onOpen: (RankItem) -> Unit) {
                 if (c.icon != null) CategoryIconBox(c.icon, selected = false)
                 Column(Modifier.weight(1f).padding(start = if (c.icon != null) 12.dp else 0.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                     }
-                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
-                        Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                        Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                     }
                     if (c.sub != null) Text(c.sub, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 4.dp))
                 }

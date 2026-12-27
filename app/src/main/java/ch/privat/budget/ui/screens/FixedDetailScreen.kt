@@ -72,7 +72,7 @@ fun FixedDetailScreen(
         header = {
             SubFigure(
                 ((if (f.shared) tr("Mein Anteil, ") else "") + intervalName(f.intervalMonths)).replaceFirstChar { it.uppercase() }, money(f.own(f.amount)),
-                listOfNotNull(if (f.shared) tr("von {0}", money(f.amount)) else null, next?.takeIf { more }?.let { tr("Nächste Zahlung {0}", Dates.long(it)) }),
+                listOfNotNull(if (f.shared) tr("von {0}", money(f.amount)) else null, next?.takeIf { more }?.let { tr("Nächste Zahlung {0}", Dates.dayMonth(it)) }),
             )
         },
     ) {

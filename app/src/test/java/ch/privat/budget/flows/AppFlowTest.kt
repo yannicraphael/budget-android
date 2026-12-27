@@ -219,7 +219,7 @@ class AppFlowTest {
         page("Kategorie") { tab("Monat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
         page("Fixkost") { tab("Monat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
         page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); waitFor("100'000.00", substring = true) }
-        page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Entnehmen") }
+        page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Abheben") }
         page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
         if (!exists("Übersicht")) clickIcon("Zurück")
     }
@@ -359,7 +359,7 @@ class AppFlowTest {
         }
         step("Buchung duplizieren und Kopie rückgängig machen") {
             click("Testnotiz", substring = true)
-            click("Duplizieren (heute)")
+            click("Heute nochmals")
             waitFor("Kopie für heute erstellt")
             click("Rückgängig")
             waitGone("Kopie für heute erstellt")
@@ -688,7 +688,7 @@ class AppFlowTest {
             scanLayout("Fixkosten mit Anteil")
             tab("Vermögen")
             click("Mein Plan")
-            waitFor("Mein Anteil CHF 130.00", substring = true)
+            waitFor("Mein Anteil von 200.00", substring = true)
             scanLayout("Mein Plan mit Anteil")
             clickIcon("Zurück")
             // Über «+» erfasst: der Anteil aus Mein Plan ist ausgefüllt
@@ -733,7 +733,7 @@ class AppFlowTest {
             waitFor("Buchung bearbeiten")
             clickIcon("Abbrechen")
             waitFor("Offene Rückzahlungen")
-            rule.onAllNodes(androidx.compose.ui.test.isToggleable()).onFirst().performClick()
+            // Die einzige offene ist schon gewählt
             waitFor("CHF 250.00 erhalten")
             scanLayout("Offene Rückzahlungen")
             click("CHF 250.00 erhalten")

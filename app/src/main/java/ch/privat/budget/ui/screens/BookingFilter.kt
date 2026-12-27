@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -214,9 +215,7 @@ internal fun BookingFilterPage(
         val uses = state.entries.groupingBy { it.categoryId }.eachCount()
         state.allCategories.sortedByDescending { uses[it.id] ?: 0 }
     }
-    val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    )
+    val chipColors = ch.privat.budget.ui.components.chipColors()
     FormPage(
         title = tr("Filter"), onClose = onDismiss,
         header = {
@@ -246,8 +245,8 @@ internal fun BookingFilterPage(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FormRow(tr("Von"), f.from?.let { Dates.long(it) } ?: tr("Wählen")) { pick = "from" }
-            FormRow(tr("Bis"), f.to?.let { Dates.long(it) } ?: tr("Wählen")) { pick = "to" }
+            FormRow(tr("Von"), f.from?.let { Dates.dayMonth(it) } ?: tr("Wählen")) { pick = "from" }
+            FormRow(tr("Bis"), f.to?.let { Dates.dayMonth(it) } ?: tr("Wählen")) { pick = "to" }
         }
         if (f.type != TypeFilter.BTC) CategoryMultiPicker(
             byUse.filter { f.type.type == null || it.kind == f.type.type }, f.categoryIds, tr("Kategorien"),

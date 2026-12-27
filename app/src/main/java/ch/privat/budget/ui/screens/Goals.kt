@@ -1,5 +1,8 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.components.FormAction
+import ch.privat.budget.ui.components.FormRow
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.theme.Brand
 import ch.privat.budget.ui.components.SubLine
@@ -28,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +71,7 @@ fun GoalsSection(
     onOpen: (Long) -> Unit,
     // Laufender Lohnmonat: vom 1. bis zum Lohn zählt noch der Vormonat, sonst wäre der Monatsbetrag zu hoch
     period: YearMonth = YearMonth.now(),
-    /** Sparkonto vorhanden: «zurückgelegt» kommt vom Kontostand, Einzahlen/Entnehmen sind Überträge */
+    /** Sparkonto vorhanden: «zurückgelegt» kommt vom Kontostand, Einzahlen/Abheben sind Überträge */
     savingsMode: Boolean = false,
     /** Schon aus den Zielen bezahlt (Ziel -> Rappen) und eingelöste Ziele; [goals] tragen den noch nötigen Betrag als target */
     spent: Map<Long, Long> = emptyMap(),
@@ -105,14 +107,18 @@ fun GoalsSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(tr("{0} eingelöst", closed.size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text(if (showClosed) tr("Schliessen") else tr("Anzeigen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    FoldChevron(showClosed)
                 }
-                if (showClosed) closed.forEach { g ->
-                    RowDivider()
-                    Row(Modifier.fillMaxWidth().clickable { onOpen(g.id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        Text(tr("Bezahlt {0}", money(spent[g.id] ?: 0, withCurrency = false)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.animation.AnimatedVisibility(showClosed) {
+                    Column {
+                        closed.forEach { g ->
+                            RowDivider()
+                            Row(Modifier.fillMaxWidth().clickable { onOpen(g.id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(g.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tr("Bezahlt {0}", money(spent[g.id] ?: 0, withCurrency = false)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }
@@ -173,7 +179,7 @@ private fun GoalProgress(g: SavingsGoal, paid: Long, period: YearMonth, title: S
     if (paid > 0) Text(tr("Davon bezahlt {0}", money(paid)), style = MaterialTheme.typography.bodySmall, color = muted)
 }
 
-/** Sparziel-Seite (Yannic 23.12.2026): Stand, Betrag pro Monat, Einzahlen/Bezahlen/Entnehmen und was schon aus dem Ziel bezahlt ist */
+/** Sparziel-Seite (Yannic 23.12.2026): Stand, Betrag pro Monat, Einzahlen/Bezahlen/Abheben und was schon aus dem Ziel bezahlt ist */
 @Composable
 fun GoalScreen(
     goal: SavingsGoal?,
@@ -214,7 +220,7 @@ fun GoalScreen(
             val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
             Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
             FilledTonalButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
-            FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Entnehmen"), maxLines = 1, softWrap = false) }
+            FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), maxLines = 1, softWrap = false) }
         }
         if (savingsMode && !closed) AppCard {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -252,6 +258,14 @@ internal fun GoalDialog(
     var targetText by remember { mutableStateOf(current?.let { Money.format(it.target, withCurrency = false) } ?: "") }
     var savedText by remember { mutableStateOf(current?.let { Money.format(it.saved, withCurrency = false) } ?: "") }
     var month by remember { mutableStateOf(current?.month) }
+    var pickMonth by remember { mutableStateOf(false) }
+    if (pickMonth) {
+        val now = YearMonth.now()
+        MonthPickerSheet(
+            minOf(now, month ?: now), maxOf(now.plusYears(10).withMonth(12), month ?: now), month ?: now.plusMonths(6), onPick = { month = it }, nearestFirst = true,
+            none = Triple(tr("Ohne Termin"), month == null) { month = null },
+        ) { pickMonth = false }
+    }
     val target = Money.parse(targetText)?.takeIf { it > 0 }
     val saved = if (savedText.isBlank()) 0L else Money.parse(savedText)
     InputSheet(
@@ -279,27 +293,12 @@ internal fun GoalDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(tr("Bis wann? (freiwillig)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val m = month
-                if (m == null) {
-                    TextButton(onClick = { month = YearMonth.now().plusMonths(6) }) { Text(tr("Termin wählen")) }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { if (m > YearMonth.now()) month = m.minusMonths(1) }) { Text("‹") }
-                        Text(Dates.month(m), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        TextButton(onClick = { month = m.plusMonths(1) }) { Text("›") }
-                    }
-                    TextButton(onClick = { month = null }) { Text(tr("Ohne Termin"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
+                Spacer(Modifier.height(4.dp))
+                FormRow(tr("Bis wann?"), month?.let { Dates.month(it) } ?: tr("Ohne Termin")) { pickMonth = true }
                 if (current != null) {
-                    TextButton(onClick = { onClose(current.id, current.closedAt == null); onDismiss() }) {
-                        Text(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"))
-                    }
-                    TextButton(onClick = { onDelete(current.id); onDismiss() }) {
-                        Text(tr("Ziel löschen"), color = MaterialTheme.colorScheme.error)
-                    }
+                    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    FormAction(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"), if (current.closedAt == null) AppIcons.Check else AppIcons.Refresh) { onClose(current.id, current.closedAt == null); onDismiss() }
+                    FormAction(tr("Ziel löschen"), AppIcons.Trash, danger = true) { onDelete(current.id); onDismiss() }
                 }
             }
         },
@@ -325,7 +324,7 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
                     savingsMode && isIn -> tr("Für «{0}» aufs Sparkonto", g.name)
                     savingsMode -> tr("Aus «{0}» aufs Lohnkonto", g.name)
                     isIn -> tr("Für «{0}» zurücklegen", g.name)
-                    else -> tr("Aus «{0}» entnehmen", g.name)
+                    else -> tr("Aus «{0}» abheben", g.name)
                 }
             )
         },
@@ -341,14 +340,12 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 if (isIn) goalPerMonth(g, period)?.takeIf { it > 0 }?.let { per ->
-                    TextButton(onClick = { text = Money.format(per, withCurrency = false) }) {
-                        Text(tr("Monatsbetrag übernehmen ({0})", Money.format(per)))
-                    }
+                    FormAction(tr("Monatsbetrag übernehmen ({0})", Money.format(per)), AppIcons.Check) { text = Money.format(per, withCurrency = false) }
                 }
             }
         },
         confirmButton = {
-            FormConfirm(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (isIn) tr("Einzahlen") else tr("Entnehmen")) }
+            FormConfirm(enabled = amount != null, onClick = { onSave(amount ?: 0); onDismiss() }) { Text(if (isIn) tr("Einzahlen") else tr("Abheben")) }
         },
         dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )

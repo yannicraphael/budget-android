@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.components.FormAction
+import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.SubPage
@@ -41,7 +44,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val stamp get() = Lang.date("d.M.yyyy, HH:mm")
+/** «23. Dez., 14:05», das Jahr nur, wenn es nicht das laufende ist */
+private fun stamp(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { Dates.dayMonth(it.toLocalDate()) + ", " + it.format(Lang.date("HH:mm")) }
 
 @Composable
 fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpenPlan: () -> Unit = {}, onClose: () -> Unit) {
@@ -157,7 +161,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 tr("Bitpanda-Schlüssel"),
                 bitpandaKey.hint() ?: when {
                     !bitpandaKey.set -> tr("Nicht eingetragen")
-                    bitpandaKey.expires != null -> tr("Gültig bis {0}", bitpandaKey.expires!!.format(keyDateFmt))
+                    bitpandaKey.expires != null -> tr("Gültig bis {0}", Dates.dayMonth(bitpandaKey.expires!!))
                     else -> tr("Eingetragen")
                 },
             ) { editKey = true }
@@ -219,7 +223,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    tr("Letzte Sicherung von Hand: {0}", lastManual?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: tr("noch nie")),
+                    tr("Letzte Sicherung von Hand: {0}", lastManual?.let { stamp(it) } ?: tr("noch nie")),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
@@ -249,7 +253,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                         onCheckedChange = { if (it) setPassword = true else confirmPasswordOff = true },
                     )
                 }
-                if (passwordOn) TextButton(onClick = { setPassword = true }) { Text(tr("Passwort ändern")) }
+                if (passwordOn) SecondaryButton(onClick = { setPassword = true }, modifier = Modifier.fillMaxWidth()) { Text(tr("Passwort ändern")) }
             }
         }
 
@@ -266,15 +270,15 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 } else {
                     Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        tr("Letzte automatische Sicherung: {0}", auto.lastAuto?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: tr("noch keine")),
+                        tr("Letzte automatische Sicherung: {0}", auto.lastAuto?.let { stamp(it) } ?: tr("noch keine")),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     auto.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { vm.autoBackupIfDue(force = true) }) { Text(tr("Jetzt sichern")) }
-                        TextButton(onClick = { folderLauncher.launch(null) }) { Text(tr("Anderer Ordner")) }
-                        TextButton(onClick = { vm.setAutoFolder(null) }) { Text(tr("Ausschalten"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column {
+                        FormAction(tr("Jetzt sichern"), AppIcons.Download) { vm.autoBackupIfDue(force = true) }
+                        FormAction(tr("Anderer Ordner"), AppIcons.Refresh) { folderLauncher.launch(null) }
+                        FormAction(tr("Ausschalten"), AppIcons.Close) { vm.setAutoFolder(null) }
                     }
                 }
                 Text(
@@ -360,7 +364,6 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     }
 }
 
-private val keyDateFmt get() = Lang.date("d. MMMM yyyy")
 
 /** Stand vor der ersten Buchung: wird einmal eingetragen und selten gebraucht, darum beides hinter einer Zeile */
 @Composable

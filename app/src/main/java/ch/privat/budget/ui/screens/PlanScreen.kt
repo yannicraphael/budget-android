@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.components.FormAction
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.SubLine
 import ch.privat.budget.ui.components.SubFigure
@@ -23,13 +26,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -69,7 +70,6 @@ fun PlanScreen(
     var editTarget by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val now = YearMonth.now()
-    val missing = plan.fixedCosts.count { it.missingDate(now) }
 
     SubPage(
         tr("Mein Plan"), onBack,
@@ -117,13 +117,6 @@ fun PlanScreen(
         }
 
         SectionHeader(tr("Fixkosten"), tr("Hinzufügen")) { onOpenFixed(null, false) }
-        if (missing > 0) {
-            Text(
-                if (missing == 1) tr("1 Fixkost hat keinen Termin.") else tr("{0} Fixkosten haben keinen Termin.", missing),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-            )
-        }
         if (plan.fixedWithoutCategory) {
             Text(
                 tr("Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst."),
@@ -139,33 +132,43 @@ fun PlanScreen(
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            // Fehlende Termine zuerst, beendete zuletzt
-            plan.fixedCosts.sortedWith(compareBy<FixedCost>({ !it.missingDate(now) }, { !it.activeIn(now) })).forEachIndexed { i, latest ->
-                if (i > 0) RowDivider()
-                val f = latest.at(now)
-                // Yannic: Betrag und nächste Zahlung je auf eigener Zeile, ohne Kategorie und Zahlungsart
-                AssumptionRow(
-                    f.name,
-                    listOfNotNull(
-                        // Geteilt: zuerst der eigene Anteil, dann der ganze Betrag (Yannic 23.12.2026)
-                        (if (f.shared) tr("Mein Anteil ") else "") + ch.privat.budget.ui.money(f.own(f.amount)) + " " + intervalName(f.intervalMonths),
-                        if (f.shared) tr("von {0}", ch.privat.budget.ui.money(f.amount)) else null,
-                        latest.changeAfter(now)?.let { tr("Ab {0}: {1}{2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), if (latest.shared) tr(" von {0}", ch.privat.budget.ui.money(latest.amount, withCurrency = false)) else "") },
-                        f.nextDue?.takeIf { f.activeIn(YearMonth.from(java.time.LocalDate.ofEpochDay(it))) }?.let {
-                            tr("Nächste Zahlung {0}", f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate))
-                        },
-                        f.end?.let { e -> if (f.activeIn(now)) tr("Läuft bis {0}", Dates.month(e)) else tr("Beendet") },
-                    ).joinToString("\n"),
-                    "-" + ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false),
-                    { onOpenFixed(f.id, f.missingDate(now)) },
-                    warning = if (f.missingDate(now)) tr("Termin fehlt") else null,
-                )
+            // Nach Rhythmus gruppiert, je mit Summe; ein Betrag pro Zeile, wie er abgebucht wird (Audit 7, Nr. 20)
+            val (active, ended) = plan.fixedCosts.partition { it.activeIn(now) }
+            val groups = active.groupBy { it.at(now).intervalMonths }.toSortedMap().map { (m, list) -> intervalName(m).replaceFirstChar { it.uppercase() } to list } +
+                (if (ended.isNotEmpty()) listOf(tr("Beendet") to ended) else emptyList())
+            groups.forEachIndexed { n, (title, list) ->
+                if (n > 0) RowDivider(Modifier.padding(top = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp)) {
+                    Text(title, style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.weight(1f))
+                    if (list !== ended && list.size > 1) Text("-" + ch.privat.budget.ui.money(list.sumOf { f -> f.at(now).let { it.own(it.amount) } }, withCurrency = false),
+                        style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.padding(end = 22.dp))
+                }
+                // Fehlende Termine zuerst, dann nach der nächsten Zahlung
+                list.sortedWith(compareBy<FixedCost>({ !it.missingDate(now) }, { it.nextDue ?: 0L })).forEachIndexed { i, latest ->
+                    if (i > 0) RowDivider()
+                    val f = latest.at(now)
+                    val next = f.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }?.takeIf { f.activeIn(YearMonth.from(it)) }
+                    AssumptionRow(
+                        f.name,
+                        listOfNotNull(
+                            next?.let { Dates.dayMonth(f.payDate(it)) },
+                            // Geteilt: gross der eigene Anteil, hier der ganze Betrag (Yannic 23.12.2026)
+                            if (f.shared) tr("Mein Anteil von {0}", ch.privat.budget.ui.money(f.amount, withCurrency = false)) else null,
+                            if (f.intervalMonths > 1) tr("{0} pro Monat", ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false)) else null,
+                            latest.changeAfter(now)?.let { tr("Ab {0}: {1}{2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), if (latest.shared) tr(" von {0}", ch.privat.budget.ui.money(latest.amount, withCurrency = false)) else "") },
+                            f.end?.let { e -> if (f.activeIn(now)) tr("Läuft bis {0}", Dates.month(e)) else tr("Beendet") },
+                        ).joinToString("\n"),
+                        "-" + ch.privat.budget.ui.money(f.own(f.amount), withCurrency = false),
+                        { onOpenFixed(f.id, f.missingDate(now)) },
+                        warning = if (f.missingDate(now)) tr("Termin fehlt") else null,
+                    )
+                }
             }
             if (plan.fixedCosts.isNotEmpty()) {
                 RowDivider()
                 Row(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(tr("Pro Monat umgerechnet"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
-                    Text("-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false), style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Pro Monat umgerechnet"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
                 }
             }
         }
@@ -263,7 +266,7 @@ internal fun SavingsTargetDialog(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text(tr("Kein Ziel")) }
+                if (current != null) FormAction(tr("Kein Ziel"), AppIcons.Close) { onSave(null); onDismiss() }
             }
         },
         confirmButton = {

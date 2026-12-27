@@ -44,7 +44,7 @@ class SheetDialogsTest {
         d("Fixkost") {
             FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Neuer Betrag gilt") {
+        d("Gilt ab") {
             FixedCostScreen(fixed.withAmountFrom(fixed.amount + 1_000, java.time.YearMonth.now().plusMonths(1)), listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
         d("Neue Fixkost") {
@@ -52,13 +52,13 @@ class SheetDialogsTest {
         },
         d("Kategorie bearbeiten") { CategoryDialog(cat.copy(budgetExpected = 60_000), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {}, spentHelp = { listOf("November" to 55_000L) }) },
         // Budget und 13. Monatslohn mit schon eingetragener Änderung (Audit 7, Nr. 12)
-        d("Neuer Betrag gilt") {
+        d("Gilt ab") {
             CategoryDialog(
                 cat.copy(monthlyBudget = 120_000, budgetEarlier = cat.budgetEarlierFrom(java.time.YearMonth.now().plusMonths(1))), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {},
                 available = { 90_000 },
             )
         },
-        d("Neuer Betrag gilt") {
+        d("Gilt ab") {
             SalaryDialog(
                 plan.copy(salary13 = true, salary13Amount = null, salary13Latest = 520_000, salary13Earlier = listOf(ch.privat.budget.util.AmountSteps.Step(java.time.YearMonth.now().plusMonths(1), 0))),
                 {}, { _, _, _, _, _, _, _ -> }, {},
@@ -72,7 +72,7 @@ class SheetDialogsTest {
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
         d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _, _, _ -> }, {}) },
-        d("Neuer Betrag gilt") {
+        d("Gilt ab") {
             SalaryDialog(
                 plan.copy(salary = 500_000, salaryLatest = 550_000, salaryEarlier = listOf(ch.privat.budget.util.AmountSteps.Step(java.time.YearMonth.now().plusMonths(1), 500_000))),
                 {}, { _, _, _, _, _, _, _ -> }, {},
@@ -108,6 +108,12 @@ class SheetDialogsTest {
         d("Keine") { FixedPickSheet(listOf(fixed, fixed.copy(id = 2, name = "Strom")), 1, 1, java.time.LocalDate.of(2026, 12, 18), {}, {}) },
         d("Währung") { CurrencySheet("CHF", "Währung", {}, {}) },
         d("MXN 350.00 in CHF") { ChfAmountSheet("MXN 350.00", 1_511, true, {}, {}) },
+        // Rückfragen, Kalender und Auswahl im selben Fenster (Audit 7, Nr. 17 und 18)
+        d("Eingaben verwerfen?") { ch.privat.budget.ui.components.AskSheet("Eingaben verwerfen?", {}, "Weiter bearbeiten", {}, other = "Verwerfen") },
+        d("Datum") { ch.privat.budget.ui.components.DateSheet("Datum", java.time.LocalDate.of(2026, 12, 23), {}) {} },
+        d("Zeitraum wählen") { ch.privat.budget.ui.components.DateRangeSheet("Zeitraum wählen", java.time.LocalDate.of(2026, 12, 23), java.time.LocalDate.of(2027, 1, 5), {}) { _, _ -> } },
+        d("Monat wählen") { YearMonthSheet(12, {}, {}) },
+        d("Kein Lohntag") { DayOfMonthSheet("Lohntag", 22, "Kein Lohntag", {}, {}) },
         d("Neuer Anlass") { OccasionSheet(null, {}, {}) },
         d("Anlass") {
             OccasionSheet(ch.privat.budget.util.Occasions.Occasion(1, "Sardinien", java.time.LocalDate.of(2027, 7, 5), java.time.LocalDate.of(2027, 7, 19), 250_000), {}, {}, {})

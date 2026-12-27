@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.ui.draw.rotate
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
@@ -35,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,7 +92,8 @@ fun OverviewScreen(
     yearReview: ch.privat.budget.util.YearReview.Result? = null,
     onDismissYearReview: (Int) -> Unit = {},
     onSaveGoalDue: (ch.privat.budget.ui.DueItem, Long) -> Unit = { _, _ -> },
-    fixedWithoutDate: Int = 0,
+    /** Fixkosten ohne Termin (Nummern) */
+    fixedWithoutDate: List<Long> = emptyList(),
     savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
     /** Bis zum nächsten Lohn voraussichtlich gespart (Audit 5), null = ohne Plan nicht bekannt */
     expectedSaved: Long? = null,
@@ -154,7 +155,7 @@ fun OverviewScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Frei bis zum Lohn"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                         Icon(AppIcons.Chevron, contentDescription = if (showFreeDetails) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
-                            tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                            tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showFreeDetails) -90f else 90f))
                     }
                     Spacer(Modifier.height(6.dp))
                     HeaderAmount(
@@ -165,8 +166,8 @@ fun OverviewScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (free.salaryPending) tr("bis zum Lohn vom {0}", free.payday.format(paydayShortFmt))
-                        else tr("bis {0}, noch {1}{2}{3}", free.payday.format(paydayShortFmt), free.days, if (free.days == 1L) tr(" Tag") else tr(" Tage"), if (free.perDay >= 100) tr("\netwa {0} pro Tag", ch.privat.budget.ui.moneyWhole(free.perDay)) else ""),
+                        if (free.salaryPending) tr("bis zum Lohn vom {0}", Dates.dayMonth(free.payday))
+                        else tr("bis {0}, noch {1}{2}{3}", Dates.dayMonth(free.payday), free.days, if (free.days == 1L) tr(" Tag") else tr(" Tage"), if (free.perDay >= 100) tr("\netwa {0} pro Tag", ch.privat.budget.ui.moneyWhole(free.perDay)) else ""),
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
@@ -178,8 +179,8 @@ fun OverviewScreen(
                     // Yannic 18.12.2026: nie ein Minusbetrag als frei, stattdessen die Lücke zu den Rücklagen
                     free.shortfall > 0 ->
                         HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + if (free.reserved > 0) tr(" unter deinen Rücklagen") else tr(" fehlen bis zum Lohn")) { showFreeDetails = true }
-                    fixedWithoutDate > 0 ->
-                        HeaderWarning(if (fixedWithoutDate == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", fixedWithoutDate), onOpenPlan)
+                    fixedWithoutDate.isNotEmpty() ->
+                        HeaderWarning(if (fixedWithoutDate.size == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", fixedWithoutDate.size)) { fixedWithoutDate.singleOrNull()?.let(onOpenFixed) ?: onOpenPlan() }
                     state.price.keyHint != null -> HeaderWarning(state.price.keyHint, onOpenSettings)
                 }
                 Spacer(Modifier.height(8.dp))
@@ -294,58 +295,27 @@ fun OverviewScreen(
 
                 SectionLabel(tr("Konten"))
                 AppCard {
-                    Row(
-                        // Antippen zeigt die Buchungen; Startwerte stehen in den Einstellungen (Yannics Wunsch)
-                        Modifier.fillMaxWidth().clickable(onClick = onShowAll).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(own(account?.name ?: "Lohnkonto"), style = MaterialTheme.typography.titleMedium)
-                            Text(tr("Kontostand"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(fmt(state.bankBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-                    }
+                    // Antippen zeigt die Buchungen; Startwerte stehen in den Einstellungen (Yannics Wunsch)
+                    AccountRow(own(account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onShowAll)
                     // Sparkonto (Yannic 19.12.2026): Antippen öffnet es mit den Überträgen
                     if (state.savings != null) {
                         RowDivider()
-                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenSavingsAccount).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(own(state.savings.name), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                                Text(tr("Kontostand"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(fmt(state.savingsBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-                        }
-                    }
-                    // Geteilte Zahlungen: was noch zurückkommt (nicht im Vermögen enthalten)
-                    val openBack = openRepayments(state.entries)
-                    if (openBack.isNotEmpty()) {
-                        RowDivider()
-                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenRepayments).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(tr("Rückzahlungen"), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                                Text(if (openBack.size == 1) tr("1 offen") else tr("{0} offen", openBack.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(fmt(openBack.sumOf { it.openRefund }, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-                        }
+                        AccountRow(own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
                     }
                     // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
                     if (state.btcAppRest > 0) {
                         RowDivider()
-                        Row(Modifier.fillMaxWidth().clickable(onClick = onOpenBitcoin).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Bitpanda", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                                Text(tr("Kontostand"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(fmt(state.btcAppRest, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-                        }
+                        AccountRow("Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
+                    }
+                    RowDivider()
+                    BitcoinRow(state, onOpenBitcoin)
+                    // Geteilte Zahlungen: was noch zurückkommt (nicht im Vermögen enthalten)
+                    val openBack = openRepayments(state.entries)
+                    if (openBack.isNotEmpty()) {
+                        RowDivider()
+                        AccountRow(tr("Rückzahlungen"), openBack.sumOf { it.openRefund }, if (openBack.size == 1) tr("1 offen") else tr("{0} offen", openBack.size), onClick = onOpenRepayments)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                BitcoinSummary(state, onOpenBitcoin)
 
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
@@ -402,52 +372,64 @@ private val GoldOnNavy = Color(0xFFE8C96A)
 private fun HintCard(title: String, text: String, onClick: () -> Unit, action: String = tr("Sichern"), alert: Boolean = false) {
     // Schmales Band statt Karte (Audit 4): Hinweis links, Knopf rechts
     AppCard(onClick = onClick) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onClick) { Text(action) }
+            SecondaryButton(onClick = onClick) { Text(action, maxLines = 1, softWrap = false) }
         }
     }
 }
 
 
 private fun backupDate(at: Long): String =
-    Dates.long(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
+    Dates.dayMonth(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
 
 private const val DUE_VISIBLE = 3
 
-private val timeFmt get() = Lang.date("d.M. HH:mm")
+private val timeFmt get() = Lang.date("d. MMM, HH:mm")
 
-/** Kurzfassung auf der Übersicht und unter Vermögen: Menge, Wert und Veränderung. Details, Kurs und Käufe stehen auf der Bitcoin-Seite. */
+/** Ein Konto in der Karte «Konten» (Übersicht und Vermögen) */
 @Composable
-internal fun BitcoinSummary(state: UiState, onOpen: () -> Unit) {
+internal fun AccountRow(name: String, amount: Long, sub: String? = null, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    AppCard(onClick = onOpen) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Bitcoin", style = MaterialTheme.typography.titleMedium)
-                Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(fmt(state.btcValue ?: state.btcInvested, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
-                if (value == null) Text(tr("ohne Kurs"), style = MaterialTheme.typography.bodySmall, color = muted)
-                if (value != null && state.btcInvested > 0) {
-                    val diff = value - state.btcInvested
-                    val pct = diff * 1000 / state.btcInvested
-                    Text(
-                        (if (diff >= 0) "+" else "-") + ch.privat.budget.util.percent("${kotlin.math.abs(pct) / 10}.${kotlin.math.abs(pct) % 10}"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-            Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted)
         }
+        Text(fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+    }
+}
+
+/** Bitcoin als Zeile der Karte «Konten»: Menge, Wert und Veränderung. Details, Kurs und Käufe stehen auf der Bitcoin-Seite. */
+@Composable
+internal fun BitcoinRow(state: UiState, onOpen: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Bitcoin", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(fmt(state.btcValue ?: state.btcInvested, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
+            if (value == null) Text(tr("ohne Kurs"), style = MaterialTheme.typography.bodySmall, color = muted)
+            if (value != null && state.btcInvested > 0) {
+                val diff = value - state.btcInvested
+                val pct = diff * 1000 / state.btcInvested
+                Text(
+                    (if (diff >= 0) "+" else "-") + ch.privat.budget.util.percent("${kotlin.math.abs(pct) / 10}.${kotlin.math.abs(pct) % 10}"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
     }
 }
 
@@ -466,7 +448,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
                 // Verkäufe (F12): dieser Teil ist in Franken gesichert und schwankt nicht mehr mit dem Kurs
                 if (state.btcSales > 0) {
                     val r = state.btcRealized
-                    DetailRow(if (r >= 0) tr("Gewinn aus Verkäufen") else tr("Verlust aus Verkäufen"), (if (r >= 0) "+" else "-") + fmt(kotlin.math.abs(r)))
+                    DetailRow(if (r >= 0) tr("Gewinn aus Verkäufen") else tr("Verlust aus Verkäufen"), (if (r >= 0) "+" else "-") + fmt(kotlin.math.abs(r), withCurrency = false))
                 }
             }
             RowDivider()
@@ -519,7 +501,6 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
 @Composable
 private fun fmt(rappen: Long, withCurrency: Boolean = true) = amountText(LocalHideAmounts.current, rappen, withCurrency)
 
-private val dueDateFmt get() = Lang.date("d. MMM")
 
 /**
  * Eine fällige Buchung (Yannic 25.12.2026): Zeile antippen = Ändern oder Überspringen auf der Erfassen-Seite,
@@ -537,7 +518,7 @@ private fun DueRow(
     val direct = d.amount > 0 && (goal || !btc)
     DueRowLayout(
         title = d.title,
-        sub = if (goal) tr("Nach dem Lohn") else d.date.format(dueDateFmt) + (if (d.more > 0) tr("\nDanach noch {0} weitere", d.more) else ""),
+        sub = if (goal) tr("Nach dem Lohn") else Dates.dayMonth(d.date) + (if (d.more > 0) tr("\nDanach noch {0} weitere", d.more) else ""),
         amount = if (d.amount > 0) (if (goal) "" else if (income) "+" else "-") + fmt(d.own, withCurrency = false) else null,
         // Geteilte Fixkost: abgebucht wird der ganze Betrag
         total = if (d.own != d.amount) fmt(d.amount, withCurrency = false) else null,
@@ -666,8 +647,8 @@ private fun YearReviewCard(
                 r.top.forEach { (n, a, id) -> YearLine(own(n), fmt(a, withCurrency = false), id?.let { { onOpenCategory(it) } }) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDismiss) { Text(tr("Erledigt")) }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            SecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(tr("Erledigt")) }
         }
     }
 }
@@ -687,12 +668,11 @@ private fun YearLine(label: String, value: String, onClick: (() -> Unit)?, color
     }
 }
 
-private val paydayShortFmt get() = Lang.date("d. MMM")
 
 /** Rechnung zu «Frei bis zum Lohn» (B25); Zeilen mit mehreren Posten klappen auf, jeder Posten lässt sich öffnen */
 @Composable
 private fun FreeDetails(
-    f: ch.privat.budget.util.FreeToSpend.Result, state: UiState, missingDates: Int,
+    f: ch.privat.budget.util.FreeToSpend.Result, state: UiState, missing: List<Long>,
     onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -709,19 +689,24 @@ private fun FreeDetails(
             CalcItem(i.name, i.amount, i.date, entry?.let { e -> { onOpen(e) } })
         })
         if (f.refund > 0) CalcLine(tr("Rückzahlung erwartet"), f.refund, "+", onClick = if (openRepayments(state.entries).isNotEmpty()) onOpenRepayments else null)
-        if (f.shortfall > 0) Text(
-            (if (f.reserved > 0) tr("Unter deinen Rücklagen: ") else tr("Fehlen bis zum Lohn: ")) + fmt(f.shortfall),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = note,
-        )
+        // Ergebnis: dieselbe Zahl wie im Kopf (Audit 7, Nr. 15)
+        RowDivider(Modifier.padding(vertical = 4.dp))
+        if (f.shortfall > 0) CalcLine(if (f.reserved > 0) tr("Unter deinen Rücklagen") else tr("Fehlen bis zum Lohn"), f.shortfall, "-", bold = true, error = true)
+        else CalcLine(tr("Frei"), f.free, "", bold = true)
         if (f.salaryPending) {
-            Text(tr("Lohn vom {0} noch nicht gebucht", f.payday.format(paydayShortFmt)), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
+            Text(tr("Lohn vom {0} noch nicht gebucht", Dates.dayMonth(f.payday)), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         } else if (f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
             Text(tr("Bis zum Lohn nichts geplant."), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         }
-        if (missingDates > 0) Text(
-            if (missingDates == 1) tr("1 Fixkost hat keinen Termin und fehlt hier.") else tr("{0} Fixkosten haben keinen Termin und fehlen hier.", missingDates),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable(onClick = onOpenPlan).then(note),
-        )
+        if (missing.isNotEmpty()) {
+            // Eine einzige öffnet sich gleich, mehrere stehen in «Mein Plan» zuoberst
+            val only = missing.singleOrNull()
+            Row(Modifier.fillMaxWidth().clickable { if (only != null) onOpenFixed(only) else onOpenPlan() }.heightIn(min = 40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (missing.size == 1) tr("1 Fixkost ohne Termin fehlt") else tr("{0} Fixkosten ohne Termin fehlen", missing.size),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+            }
+        }
     }
 }
 
@@ -780,15 +765,13 @@ private fun ReviewCard(
         // Kontostand-Check (B44): einmal im Monat mit der Bank vergleichen, damit Vergessenes früh auffällt
         Spacer(Modifier.height(12.dp))
         RowDivider()
-        Text(
-            tr("Lohnkonto laut SpendSense: {0}", fmt(balance)),
-            style = MaterialTheme.typography.bodySmall, color = muted,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onAdjustBalance) { Text(tr("Abgleichen")) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss) { Text(tr("Stimmt")) }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+            Text(tr("Lohnkonto"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(fmt(balance, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(onClick = onAdjustBalance, modifier = Modifier.weight(1f)) { Text(tr("Abgleichen"), maxLines = 1, softWrap = false) }
+            SecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(tr("Stimmt"), maxLines = 1, softWrap = false) }
         }
     }
 }

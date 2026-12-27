@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormConfirm
 import androidx.compose.animation.togetherWith
@@ -228,13 +229,19 @@ fun MonthSwitcher(
 @Composable
 fun MonthPickerSheet(
     from: java.time.YearMonth, to: java.time.YearMonth, selected: java.time.YearMonth, onPick: (java.time.YearMonth) -> Unit,
-    title: String = tr("Monat wählen"), nearestFirst: Boolean = false, onDismiss: () -> Unit,
+    title: String = tr("Monat wählen"), nearestFirst: Boolean = false,
+    /** Möglichkeit ohne Monat («Für alle Monate», «Unbefristet»): Text, gewählt, Aktion */
+    none: Triple<String, Boolean, () -> Unit>? = null,
+    onDismiss: () -> Unit,
 ) {
     ch.privat.budget.ui.components.InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
+                none?.let { (label, on, action) ->
+                    Row(Modifier.fillMaxWidth()) { PickCell(label, on) { action(); onDismiss() } }
+                }
                 for (y in if (nearestFirst) from.year..to.year else to.year downTo from.year) {
                     Text("$y", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                     (1..12).chunked(4).forEach { row ->
@@ -242,18 +249,7 @@ fun MonthPickerSheet(
                             row.forEach { mv ->
                                 val m = java.time.YearMonth.of(y, mv)
                                 val on = m in from..to
-                                Box(
-                                    Modifier.weight(1f).heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                                        .background(if (m == selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                                        .clickable(enabled = on) { onPick(m); onDismiss() },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        m.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, ch.privat.budget.util.Lang.locale).take(3),
-                                        style = MaterialTheme.typography.bodyLarge, maxLines = 1,
-                                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                                    )
-                                }
+                                PickCell(shortMonth(mv), m == selected && none?.second != true, enabled = on) { onPick(m); onDismiss() }
                             }
                         }
                     }
@@ -263,6 +259,57 @@ fun MonthPickerSheet(
         confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
     )
 }
+
+private fun shortMonth(m: Int): String =
+    java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, ch.privat.budget.util.Lang.locale).take(3)
+
+/** Feld einer Auswahl (Monat, Tag): gewählt = Nachtblau */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.PickCell(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.weight(1f).heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+        )
+    }
+}
+
+/** Monat im Jahr (13. Monatslohn, Bonus) */
+@Composable
+internal fun YearMonthSheet(selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) = ch.privat.budget.ui.components.InputSheet(
+    onDismissRequest = onDismiss,
+    title = { Text(tr("Monat wählen")) },
+    text = {
+        Column {
+            (1..12).chunked(4).forEach { row -> Row(Modifier.fillMaxWidth()) { row.forEach { m -> PickCell(shortMonth(m), m == selected) { onPick(m); onDismiss() } } } }
+        }
+    },
+    confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+)
+
+/** Tag im Monat (Lohntag), [none] = Text für «keiner» */
+@Composable
+internal fun DayOfMonthSheet(title: String, selected: Int?, none: String, onPick: (Int?) -> Unit, onDismiss: () -> Unit) = ch.privat.budget.ui.components.InputSheet(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = {
+        Column {
+            Row(Modifier.fillMaxWidth()) { PickCell(none, selected == null) { onPick(null); onDismiss() } }
+            (1..31).chunked(7).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { d -> PickCell("$d", d == selected) { onPick(d); onDismiss() } }
+                    if (row.size < 7) Spacer(Modifier.weight((7 - row.size).toFloat()))
+                }
+            }
+        }
+    },
+    confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+)
 
 /** Rechenerklärung, die erst nach Antippen von «So wird gerechnet» aufklappt (Audit 2, G8). */
 @Composable
@@ -313,13 +360,15 @@ fun CalcLine(
     label: String, amount: Long, sign: String = "-", items: List<CalcItem> = emptyList(), bold: Boolean = false,
     /** Schätzung: ganze Franken */
     whole: Boolean = false,
+    /** Ergebnis, das ein Problem zeigt */
+    error: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     var open by androidx.compose.runtime.saveable.rememberSaveable(label) { androidx.compose.runtime.mutableStateOf(false) }
     @Composable
     fun text(a: Long) = if (whole) ch.privat.budget.ui.moneyWhole(a, withCurrency = false) else ch.privat.budget.ui.money(a, withCurrency = false)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val color = if (bold) MaterialTheme.colorScheme.onSurface else muted
+    val color = if (error) MaterialTheme.colorScheme.error else if (bold) MaterialTheme.colorScheme.onSurface else muted
     val weight = if (bold) androidx.compose.ui.text.font.FontWeight.SemiBold else null
     val action: (() -> Unit)? = if (items.isNotEmpty()) ({ open = !open }) else onClick
     Row(

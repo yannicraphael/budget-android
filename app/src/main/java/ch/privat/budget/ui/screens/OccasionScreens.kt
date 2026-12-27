@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormAction
+import ch.privat.budget.ui.components.FormRow
+import ch.privat.budget.ui.components.SubBar
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.theme.Brand
 import ch.privat.budget.ui.components.SubLine
@@ -16,9 +19,7 @@ import ch.privat.budget.ui.components.FormField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +27,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,14 +80,10 @@ internal fun OccasionSheet(
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(tr("Zeitraum"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { pick = true }) {
-                    Text(Occasions.range(Occasions.Occasion(0, "", from, to), today), maxLines = 1, softWrap = false)
-                }
+                FormRow(tr("Zeitraum"), Occasions.range(Occasions.Occasion(0, "", from, to), today)) { pick = true }
                 AmountField(budgetText, { budgetText = it }, tr("Budget in CHF (freiwillig)"))
                 if (current != null && onDelete != null) {
-                    TextButton(onClick = { onDelete(current); onDismiss() }) { Text(tr("Anlass löschen"), color = MaterialTheme.colorScheme.error) }
+                    FormAction(tr("Anlass löschen"), AppIcons.Trash, danger = true) { onDelete(current); onDismiss() }
                 }
             }
         },
@@ -131,6 +127,7 @@ fun OccasionScreen(
             SubFigure(tr("Ausgegeben"), money(spent), listOf(Occasions.range(occasion)))
             occasion.budget?.let { b ->
                 val left = b - spent
+                SubBar(if (b > 0) spent.toFloat() / b else 0f, if (left >= 0) Brand.colors.onHeader else Brand.colors.onHeaderNegative)
                 SubLine(
                     if (left >= 0) tr("Noch {0} von {1}", money(left), money(b)) else tr("{0} über dem Budget von {1}", money(-left), money(b)),
                     if (left >= 0) Brand.colors.onHeaderMuted else Brand.colors.onHeaderNegative, Modifier.padding(top = 4.dp),
@@ -157,11 +154,11 @@ fun OccasionScreen(
     }
 }
 
-/** Zeile «Neuer Anlass» (nur im laufenden Lohnmonat, solange keiner ansteht) */
+/** Zeile, mit der man etwas anlegt («Neuer Anlass», «Sparkonto einrichten») */
 @Composable
-internal fun NewOccasionRow(onClick: () -> Unit) {
+internal fun NewRow(label: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("Neuer Anlass"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
     }
 }

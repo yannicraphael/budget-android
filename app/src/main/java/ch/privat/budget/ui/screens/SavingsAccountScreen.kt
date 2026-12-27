@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -29,10 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.SavingsGoal
-import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.components.InputSheet
@@ -172,20 +168,3 @@ internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (
     )
 }
 
-/** Zeile «Sparkonto» bzw. «Sparkonto einrichten» unter Vermögen */
-@Composable
-internal fun SavingsAccountRow(state: UiState, onOpen: () -> Unit, onSetup: () -> Unit) {
-    val has = state.savings != null
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = if (has) onOpen else onSetup).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(if (has) tr("Sparkonto") else tr("Sparkonto einrichten"), style = MaterialTheme.typography.titleMedium,
-                color = if (has) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
-            if (has) Text(tr("Kontostand"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (has) Text(money(state.savingsBalance, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-    }
-}

@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.Box
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.ShopRanking
 import ch.privat.budget.util.own
@@ -89,7 +90,8 @@ fun AnalysisScreen(
     SubPage(
         tr("Auswertung"), onBack, top = SheetTop.card,
         header = {
-            FormSegments(listOf(false to tr("Monat"), true to tr("Jahr")), byYear, onHeader = true) { byYear = it }
+            // Der Kopf hat rechts nur 12 dp Rand (für die Pfeile): 24 dp wie links
+            Box(Modifier.padding(end = 12.dp)) { FormSegments(listOf(false to tr("Monat"), true to tr("Jahr")), byYear, onHeader = true) { byYear = it } }
             if (byYear) MonthSwitcher(
                 label = year.toString(),
                 sub = Lang.date("d. MMM").let { f -> LocalDate.of(year, 1, 1).format(f) + " – " + LocalDate.of(year, 12, 31).format(f) },
@@ -108,7 +110,7 @@ fun AnalysisScreen(
             SubFigure(tr("Ausgaben"), money(byCategory.sumOf { it.amount }))
         },
     ) {
-        FormSegments(listOf(false to tr("Kategorie"), true to tr("Bezeichnung")), byShop) { byShop = it }
+        Box(Modifier.padding(horizontal = 16.dp)) { FormSegments(listOf(false to tr("Kategorie"), true to tr("Bezeichnung")), byShop) { byShop = it } }
         Spacer(Modifier.height(12.dp))
         if (ranking.isEmpty()) AppCard {
             Text(tr("Keine Ausgaben"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
@@ -130,7 +132,7 @@ fun AnalysisScreen(
                     review.changes.forEachIndexed { i, c ->
                         if (i > 0) RowDivider()
                         Row(Modifier.fillMaxWidth().clickable { open(c.categoryId) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(own(c.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             Text(
                                 (if (c.delta > 0) "+" else "-") + money(kotlin.math.abs(c.delta), withCurrency = false), style = MaterialTheme.typography.bodyLarge,
                                 color = if (c.delta > 0) MaterialTheme.colorScheme.error else ch.privat.budget.ui.theme.Positive, softWrap = false, modifier = Modifier.padding(start = 8.dp),
