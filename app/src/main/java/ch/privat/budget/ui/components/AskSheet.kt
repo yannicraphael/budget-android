@@ -13,6 +13,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.util.tr
 import java.time.Instant
@@ -40,6 +41,14 @@ fun AskSheet(
 private fun LocalDate.millis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 private fun Long.day(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
+/** Der Kalender braucht 360 dp: er nutzt auch den Rand des Fensters, sonst ist die letzte Spalte gequetscht */
+private fun Modifier.fullSheetWidth() = layout { measurable, constraints ->
+    val edge = 24.dp.roundToPx()
+    val wide = constraints.maxWidth + 2 * edge
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-edge, 0) }
+}
+
 /** Kalender für einen Tag */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +59,7 @@ fun DateSheet(title: String, date: LocalDate, onDismiss: () -> Unit, onPick: (Lo
         title = { Text(title) },
         text = {
             DatePicker(
-                state, modifier = Modifier.fillMaxWidth(), title = null, headline = null, showModeToggle = false,
+                state, modifier = Modifier.fullSheetWidth().fillMaxWidth(), title = null, headline = null, showModeToggle = false,
                 colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
             )
         },
@@ -72,7 +81,7 @@ fun DateRangeSheet(title: String, from: LocalDate, to: LocalDate, onDismiss: () 
         text = {
             // Feste Höhe: die Monatsliste scrollt selbst, das Fenster darf sie nicht unbegrenzt hoch machen
             DateRangePicker(
-                state, modifier = Modifier.fillMaxWidth().height(400.dp), title = null, headline = null, showModeToggle = false,
+                state, modifier = Modifier.fullSheetWidth().fillMaxWidth().height(400.dp), title = null, headline = null, showModeToggle = false,
                 colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
             )
         },

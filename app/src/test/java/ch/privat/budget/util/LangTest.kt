@@ -78,7 +78,7 @@ class LangTest {
         assertEquals("14 Dec 2026", Dates.dayMonth(d, LocalDate.of(2025, 1, 1)))
         Lang.set(Lang.ES)
         assertEquals("Diciembre 2026", Dates.month(YearMonth.of(2026, 12)))
-        assertEquals("14 dic 2026", Dates.dayMonth(d, LocalDate.of(2025, 1, 1)))
+        assertEquals("14 dic. 2026", Dates.dayMonth(d, LocalDate.of(2025, 1, 1)))
     }
 
     @Test
