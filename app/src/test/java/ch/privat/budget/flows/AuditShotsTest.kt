@@ -113,7 +113,7 @@ class AuditShotsTest {
         }
         v.setOpeningBalance(840_000)
         v.setSalary(620_000, true, 22, 580_000, 12)
-        v.setSavingsTarget(ch.privat.budget.util.SavingsTarget.Target(true, 20))
+        v.setSavingsTarget(ch.privat.budget.util.SavingsTarget.Target(false, 120_000))
         v.setBtcPlan(40_000, d(12, 22)); v.setBtcReminder(5)
         listOf(d(9, 22), d(10, 22), d(11, 20), d(12, 22)).forEach { v.saveBooking(null, "INCOME", 620_000, it, cat("Lohn", "INCOME").id, "") }
         val rent = cat("Wohnen").id
@@ -148,7 +148,7 @@ class AuditShotsTest {
         v.saveBooking(null, "EXPENSE", 27_500, LocalDate.of(2027, 4, 12), cat("Ferien & Reisen").id, "Anzahlung Hotel")
         v.saveBooking(null, "EXPENSE", 87_500, LocalDate.of(2027, 4, 30), cat("Steuern").id, "Steuern Rate 1")
         v.saveBooking(null, "EXPENSE", 87_500, LocalDate.of(2027, 9, 30), cat("Steuern").id, "Steuern Rate 2")
-        mapOf("Lebensmittel" to 60_000L, "Restaurant & Ausgang" to 25_000L, "Verkehr" to 12_000L, "Geschenke" to 3_000L).forEach { (n, b) -> val c = cat(n); v.saveCategory(c.id, c.name, c.kind, b) }
+        mapOf("Lebensmittel" to 70_000L, "Restaurant & Ausgang" to 25_000L, "Verkehr" to 12_000L, "Geschenke" to 3_000L).forEach { (n, b) -> val c = cat(n); v.saveCategory(c.id, c.name, c.kind, b) }
         cat("Ferien & Reisen").let { v.saveCategory(it.id, it.name, it.kind, 350_000, yearly = true) }
         cat("Kleidung").let { v.saveCategory(it.id, it.name, it.kind, 90_000, yearly = true) }
         v.setupSavings(350_000, false)
@@ -157,8 +157,8 @@ class AuditShotsTest {
         v.saveOccasion(ch.privat.budget.util.Occasions.Occasion(0, "Sardinien", d(12, 20), d(12, 30), 120_000))
         v.addFavorite("EXPENSE", cat("Restaurant & Ausgang").id, 450, "Kaffee"); v.addFavorite("EXPENSE", cat("Verkehr").id, 680, "Tram")
         rule.waitUntil(20_000) { v.state.value.savings != null && v.occasions.value.isNotEmpty() && v.state.value.entries.size > 60 }
-        v.saveTransfer(null, true, 50_000, d(12, 22), "")
-        Thread.sleep(1500); rule.waitForIdle()
+        v.saveTransfer(null, true, 80_000, d(12, 22), "")
+        Thread.sleep(6000); rule.waitForIdle()
     }
 
     private fun mainTabs(p: String) {
@@ -195,6 +195,7 @@ class AuditShotsTest {
     @Test
     fun bilder() {
         val ctx = ApplicationProvider.getApplicationContext<BudgetApplication>()
+        ctx.deleteDatabase("spendsense.db"); ctx.getSharedPreferences("ui", 0).edit().clear().commit()
         ctx.getSharedPreferences("ui", 0).edit().putBoolean("setupDone", true).commit()
         val now = System.currentTimeMillis()
         ctx.getSharedPreferences("backup", 0).edit().putLong("lastExport", now).putLong("lastManual", now).commit()
@@ -205,7 +206,6 @@ class AuditShotsTest {
         part("A") { mainTabs("n-") }
         part("Frei") { tab("Übersicht"); click("Frei bis zum Lohn"); shot("n-Frei"); click("Frei bis zum Lohn") }
         part("Gespart") { tab("Monat"); click("Gespart im", true); shot("n-Gespart"); click("Schliessen") }
-        part("Strom") { tab("Buchungen"); click("Strom"); shot("n-Strom") }
         part("Fixkost") { tab("Monat"); click("Strom"); shot("n-Fixkost") }
         val tall = "w384dp-h2600dp-xxhdpi"
         part("C") { config(tall, false); mainTabs("l-") }

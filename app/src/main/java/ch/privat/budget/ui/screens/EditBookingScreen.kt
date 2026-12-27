@@ -703,7 +703,7 @@ fun EditBookingScreen(
 
         if (kind == BookingKind.EXPENSE) FormCard {
             if (fixedChoice) {
-                ch.privat.budget.ui.components.FormRow(tr("Fixkost"), fixedMatch?.first?.name ?: tr("Keine")) { pickFixed = true }
+                ch.privat.budget.ui.components.FormRow(tr("Fixkost"), fixedMatch?.first?.name ?: tr("Keine"), ch.privat.budget.ui.CategoryIcons.of("repeat")?.vector) { pickFixed = true }
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF

@@ -313,11 +313,12 @@ fun HeaderSearchField(value: String, placeholder: String, onValueChange: (String
 
 /** Zeile «Beschriftung … Wert ›», öffnet beim Antippen eine Auswahl. */
 @Composable
-fun FormRow(label: String, value: String, onClick: () -> Unit) {
+fun FormRow(label: String, value: String, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 12.dp).size(20.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false)
         Text(
             value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End,
