@@ -58,7 +58,7 @@ fun PlanScreen(
     /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
     onOpenFixed: (Long?, Boolean) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
-    onSetBtcPlan: (Long?, Long?, java.time.LocalDate?) -> Unit,
+    onSetBtcPlan: (Long?, java.time.LocalDate?) -> Unit,
     onSetSavingsTarget: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -81,7 +81,7 @@ fun PlanScreen(
             } else {
                 SubFigure(
                     tr("Bleibt pro Monat im Schnitt"), ch.privat.budget.ui.moneyWhole(plan.savedPerMonth),
-                    listOf(tr("Lohn{0}{1}, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.", if (plan.salary13) tr(" mit 13. Monatslohn") else "", if (plan.bonusOn && plan.effectiveBonus > 0) tr(" und Bonus") else "")),
+                    listOfNotNull(plan.savedNext?.let { (m, v) -> tr("Ab {0}: {1}", Dates.month(m), ch.privat.budget.ui.moneyWhole(v)) }, tr("Lohn{0}{1}, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.", if (plan.salary13) tr(" mit 13. Monatslohn") else "", if (plan.bonusOn && plan.effectiveBonus > 0) tr(" und Bonus") else "")),
                 )
                 if (plan.btcPerMonth > 0) SubLine(tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth)), Gold, Modifier.padding(top = 8.dp))
             }
@@ -184,8 +184,7 @@ fun PlanScreen(
             RowDivider()
             AssumptionRow(
                 tr("Bitcoin-Sparplan"),
-                if (plan.btcMonthly != null) tr("Dauerauftrag am Lohntag{0}", plan.btcMonthlyFrom?.let { tr("\nAb {0}", ch.privat.budget.util.Dates.long(it)) } ?: "")
-                else if (plan.btcPerMonth > 0) tr("Wöchentlich {0}{1}", ch.privat.budget.ui.money(plan.btcWeekly ?: 0), if (plan.btcWeeklyOwn) "" else tr("\nWie dein letzter Kauf"))
+                if (plan.btcMonthly != null) tr("Dauerauftrag am Lohntag{0}", plan.btcMonthlyFrom?.let { tr("\nAb {0}", Dates.month(YearMonth.from(it))) } ?: "")
                 else tr("Kein Sparplan"),
                 if (plan.btcPerMonth > 0) tr("{0} / Mt.", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false)) else "–",
                 { editBtc = true },

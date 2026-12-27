@@ -64,7 +64,7 @@ object DueList {
                 // Daueraufträge am Wochenende: Erinnerung und Buchungsdatum am Freitag davor
                 val c = f.at(YearMonth.from(d))
                 items += DueItem(DueKind.FIXED, f.name, c.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more,
-                    sharePct = c.sharePct.takeIf { c.shared && c.shareAmount == null }, shareAmount = c.shareAmount.takeIf { c.shared })
+                    sharePct = c.sharePct.takeIf { c.shared && c.shareAmount == null }, shareAmount = c.shareAmount.takeIf { c.shared }, term = YearMonth.from(d))
             }
         }
         val weekday = settings[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()

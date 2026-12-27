@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 
 /** Monatsrückblick (B26): Vormonat im Vergleich zum Monat davor. */
 object MonthReview {
-    data class Change(val name: String, val before: Long, val now: Long) {
+    data class Change(val name: String, val before: Long, val now: Long, val categoryId: Long? = null) {
         val delta: Long get() = now - before
     }
 
@@ -24,8 +24,8 @@ object MonthReview {
         val prevRate: Int? get() = if (prevIncome > 0) ((prevIncome - prevExpenses) * 100.0 / prevIncome).roundToInt() else null
     }
 
-    /** Eine Buchung für den Rückblick: type "INCOME"/"EXPENSE", Kategoriename */
-    data class Item(val date: Long, val income: Boolean, val amount: Long, val category: String)
+    /** Eine Buchung für den Rückblick: type "INCOME"/"EXPENSE", Name und Id der Kategorie (Namen können doppelt vorkommen) */
+    data class Item(val date: Long, val income: Boolean, val amount: Long, val category: String, val categoryId: Long? = null)
 
     /** null, wenn im Monat nichts gebucht ist. [firstWhole] = erster ganz erfasster Monat, mit einem früheren wird nicht verglichen. */
     fun compute(items: List<Item>, month: YearMonth, firstWhole: YearMonth? = null, periodOf: (Long) -> YearMonth = { YearMonth.from(LocalDate.ofEpochDay(it)) }): Result? {
@@ -33,11 +33,11 @@ object MonthReview {
         val now = of(month)
         if (now.isEmpty()) return null
         val prev = if (firstWhole != null && month.minusMonths(1) < firstWhole) emptyList() else of(month.minusMonths(1))
-        val nowCat = now.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
-        val prevCat = prev.filter { !it.income }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
+        val nowCat = now.filter { !it.income }.groupBy { it.category to it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
+        val prevCat = prev.filter { !it.income }.groupBy { it.category to it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amount } }.filterValues { it > 0 }
         // Vergleich nur, wenn es den Vormonat gibt; kleine Schwankungen unter CHF 20 interessieren nicht
         val changes = if (prev.isEmpty()) emptyList() else (nowCat.keys + prevCat.keys)
-            .map { Change(it, prevCat[it] ?: 0, nowCat[it] ?: 0) }
+            .map { Change(it.first, prevCat[it] ?: 0, nowCat[it] ?: 0, it.second) }
             .filter { kotlin.math.abs(it.delta) >= 2000 }
             .sortedByDescending { kotlin.math.abs(it.delta) }
             .take(3)

@@ -24,9 +24,12 @@ object YearPlan {
         val fromGoal: Long = 0,
         /** Rückerstattung, die eine Ausgabenkategorie entlastet (z. B. Rücksendung): keine Rückzahlung für geteilte Fixkosten */
         val relief: Boolean = false,
+        /** Fest zugeordnete Fixkost und Monat des Termins, siehe [FixedMonth.Booking] */
+        val fixedId: Long? = null,
+        val fixedMonth: YearMonth? = null,
     ) {
         internal val matching: FixedMonth.Booking
-            get() = FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (openRefund != null || fromGoal > 0) counted else null)
+            get() = FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (openRefund != null || fromGoal > 0) counted else null, fixedId = fixedId, fixedMonth = fixedMonth)
     }
 
     data class Plan(
@@ -40,8 +43,8 @@ object YearPlan {
         /** Lohn-Kategorie: ein vorerfasster Lohn ersetzt den geplanten */
         val salaryCategoryId: Long? = null,
         /**
-         * Monatsbudgets pro Kategorie (Yannics Wahl): im laufenden Monat zählt als übrige Ausgaben nur noch,
-         * was in den Budgets übrig ist. Leer = Rest vom Durchschnitt.
+         * Budgets pro Kategorie und Monat: im laufenden Monat zählen die Monatsbudgets nur noch für die restlichen Tage ([budgetsAhead]).
+         * Leer = eigene Reserve ([variable]).
          */
         val budgets: Map<Long, Long> = emptyMap(),
         /** Betrag des 13. Monatslohns, null = wie der Monatslohn */
@@ -55,11 +58,16 @@ object YearPlan {
          * und nie mehr, als im Jahr noch übrig ist (Yannic 23.12.2026: Budgets zählten zu stark mit).
          */
         val yearBudgets: Map<Long, Long> = emptyMap(),
+        /** Alle Kategorien mit Jahresbudget: im laufenden Monat zählen sie erst mit einer Buchung */
+        val yearlyCategories: Set<Long> = yearBudgets.keys,
         /** Frühere Monatslöhne: [salary] gilt erst nach dem letzten Schritt */
         val salaryEarlier: List<AmountSteps.Step> = emptyList(),
     ) {
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
     }
+
+    /** Fixkost in einem Monat: Bezeichnung, Betrag, mit Termin?, [id] zum Öffnen (null = erwartete Rückzahlung) */
+    data class FixedItem(val name: String, val amount: Long, val scheduled: Boolean, val id: Long? = null)
 
     enum class Kind { PAST, CURRENT, FUTURE }
 
@@ -75,8 +83,8 @@ object YearPlan {
         val planFixed: Long,
         val planVariable: Long,
         val planBtc: Long,
-        /** Fixkosten dieses Monats einzeln (Name, Betrag, mit Termin?) */
-        val fixedItems: List<Triple<String, Long, Boolean>>,
+        /** Fixkosten dieses Monats einzeln */
+        val fixedItems: List<FixedItem>,
         /** Geplante Einnahmen einzeln (Lohn, 13. Monatslohn, Bonus) */
         val incomeItems: List<Pair<String, Long>> = emptyList(),
         /** Kommende Monate: schon vorerfasste Buchungen (Bezeichnung, Betrag mit Vorzeichen). Ersetzen passende Fixkosten bzw. den Lohn im Plan. */
@@ -113,16 +121,18 @@ object YearPlan {
     /** Was im laufenden Monat noch kommt: offener Lohn, offene Fixkosten, Rest der übrigen Ausgaben, Rest des Bitcoin-Sparplans. */
     data class Rest(
         val incomeItems: List<Pair<String, Long>>,
-        val fixedItems: List<Triple<String, Long, Boolean>>,
+        val fixedItems: List<FixedItem>,
         val variable: Long,
         val btc: Long,
         /** Offene Rückzahlungen geteilter Zahlungen: kommen aufs Lohnkonto, zählen aber nicht zum Gesparten (der fremde Teil war nie eine Ausgabe) */
         val refundCash: Long = 0,
-        /** Woraus [variable] besteht: Rest pro Budget (Kategorie, Betrag); leer bei eigener Reserve */
+        /** Woraus [variable] besteht: pro Budget (Kategorie, Betrag); leer bei eigener Reserve */
         val variableItems: List<Pair<Long, Long>> = emptyList(),
+        /** Restliche Tage des Monats samt heute, für die [variable] gilt */
+        val days: Long = 0,
     ) {
         val income: Long get() = incomeItems.sumOf { it.second }
-        val fixed: Long get() = fixedItems.sumOf { it.second }
+        val fixed: Long get() = fixedItems.sumOf { it.amount }
         /** Wirkung aufs Lohnkonto bis Monatsende (ohne schon vorerfasste Buchungen) */
         val cash: Long get() = income - fixed - variable - btc + refundCash
     }
@@ -174,7 +184,7 @@ object YearPlan {
     /**
      * Rest des Monats m im Zeitraum [from, to] (Yannic: «warum sollte mein Konto im Dezember ins Minus gehen?»).
      * Schon Gebuchtes zählt nicht nochmals: der Lohn nur, wenn er noch nicht erfasst ist, Fixkosten nur ohne passende Buchung,
-     * übrige Ausgaben nur, was vom Durchschnitt noch übrig ist (Ausgaben bis heute ohne bezahlte Fixkosten abgezogen).
+     * Budgets nur für die restlichen Tage (Yannic 27.12.2026: mit dem ganzen Rest aller Budgets war «Gespart, erwartet» viel zu tief).
      */
     fun rest(plan: Plan, m: YearMonth, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>): Rest {
         val inRange = bookings.filter { it.date in from.toEpochDay()..to.toEpochDay() }
@@ -189,24 +199,25 @@ object YearPlan {
         val elsewhere = bookedElsewhere(plan.fixed, from, to, bookings)
         val fixedOpen = overdue(plan.fixed, from, bookings) + items
             .filter { it.status == FixedMonth.Status.OPEN && (it.cost.id to it.month) !in elsewhere }
-            .map { Triple(it.cost.name, it.cost.own(it.amount), FixedSchedule.scheduled(it.cost)) }
+            .map { FixedItem(it.cost.name, it.cost.own(it.amount), FixedSchedule.scheduled(it.cost), it.cost.id) }
         val expected = items.filter { it.status != FixedMonth.Status.OPEN && it.cost.shared && it.own == null }.sumOf { it.amount - it.cost.own(it.amount) }
         val refunded = -exp.filter { it.amount < 0 && !it.relief }.sumOf { it.counted }
         val refundOpen = (expected - refunded).coerceAtLeast(0)
-        val fixedRest = if (refundOpen > 0) fixedOpen + Triple(REFUND_LABEL, -refundOpen, true) else fixedOpen
+        val fixedRest = if (refundOpen > 0) fixedOpen + FixedItem(REFUND_LABEL, -refundOpen, true) else fixedOpen
         val spent = variableSpent(plan.fixed, m, from, to, today, bookings)
         val bought = inRange.filter { it.btc && !it.sale }.sumOf { it.amount }
-        val budgetsLeft = if (plan.budgets.isEmpty()) emptyMap()
-            else budgetRests(plan.budgets, from, to, maxOf(today, to), bookings, fixedPaidByCategory(items, to), plan.yearBudgets, today.year)
+        val total = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1
+        val days = (java.time.temporal.ChronoUnit.DAYS.between(today, to) + 1).coerceIn(0, total)
+        val budgetsLeft = budgetsAhead(plan.budgets - plan.yearlyCategories, from, to, today, days, total, bookings, items)
         return Rest(
             incomeItems = income,
             fixedItems = fixedRest,
-            // Vorerfasste Buchungen des Monats zählen schon als Ausgabe und brauchen ihr Budget auf
             variable = if (plan.budgets.isNotEmpty()) budgetsLeft.values.sum()
-                else (plan.variable - spent).coerceAtLeast(0),
+                else minOf((plan.variable - spent).coerceAtLeast(0), plan.variable * days / total),
             btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
             refundCash = bookings.filter { it.date <= to.toEpochDay() }.sumOf { it.openRefund ?: 0 },
             variableItems = budgetsLeft.filterValues { it > 0 }.toList().sortedByDescending { it.second },
+            days = days,
         )
     }
 
@@ -214,7 +225,7 @@ object YearPlan {
         FixedMonth.bookedElsewhere(fixed, from, to, bookings.filter { !it.income && !it.btc }.map { it.matching })
 
     /** Überfällige Fixkosten: Termin vor [from], noch nicht gebucht (wie bei «Fällig» und «Frei bis zum Lohn»). Sie gehen noch vom Konto ab. */
-    private fun overdue(fixed: List<FixedCost>, from: LocalDate, bookings: List<Booking>): List<Triple<String, Long, Boolean>> {
+    private fun overdue(fixed: List<FixedCost>, from: LocalDate, bookings: List<Booking>): List<FixedItem> {
         val booked = FixedMonth.booked(fixed, bookings.filter { !it.income && !it.btc }.map { it.matching }, from)
         return fixed.flatMap { f ->
             val day = f.dueDay ?: return@flatMap emptyList()
@@ -222,7 +233,7 @@ object YearPlan {
             generateSequence(next) { Recurring.nextDue(it, day, f.intervalMonths) }
                 .takeWhile { f.payDate(it).isBefore(from) && f.activeIn(YearMonth.from(it)) }.take(24)
                 .map { YearMonth.from(it) }.filter { (f.id to it) !in booked }
-                .map { cm -> f.at(cm).let { Triple(f.name, it.own(it.amount), true) } }.toList()
+                .map { cm -> f.at(cm).let { FixedItem(f.name, it.own(it.amount), true, f.id) } }.toList()
         }
     }
 
@@ -241,30 +252,25 @@ object YearPlan {
     }
 
     /**
-     * Was in den Budgets bis heute noch übrig ist, pro Kategorie mindestens 0 (überzogenes Budget zählt 0).
-     * Ein Budget in einer Kategorie mit Fixkosten gilt nur für das, was darüber hinausgeht ([fixedPaid], Budgetplan 18.12.2026).
-     * [yearBudgets]: höchstens so viel, wie vom Jahresbudget im Jahr [year] noch übrig ist.
+     * Was von den Monatsbudgets in den restlichen [days] von [total] Tagen voraussichtlich noch ausgegeben wird, pro Kategorie:
+     * der Anteil dieser Tage, höchstens was im Budget noch übrig ist (Audit 7, Nr. 2). Vorerfasstes zählt schon als Ausgabe und
+     * deckt darum einen Teil davon. Ein Budget in einer Kategorie mit Fixkosten gilt nur für das, was darüber hinausgeht.
      */
-    fun budgetRest(
-        budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>,
-        fixedPaid: Map<Long, Long> = emptyMap(),
-        yearBudgets: Map<Long, Long> = emptyMap(),
-        year: Int = today.year,
-    ): Long = budgetRests(budgets, from, to, today, bookings, fixedPaid, yearBudgets, year).values.sum()
-
-    /** Wie [budgetRest], pro Kategorie */
-    fun budgetRests(
-        budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>,
-        fixedPaid: Map<Long, Long> = emptyMap(),
-        yearBudgets: Map<Long, Long> = emptyMap(),
-        year: Int = today.year,
+    fun budgetsAhead(
+        budgets: Map<Long, Long>, from: LocalDate, to: LocalDate, today: LocalDate, days: Long, total: Long,
+        bookings: List<Booking>, items: List<FixedMonth.Item> = emptyList(),
     ): Map<Long, Long> {
-        val t = today.toEpochDay()
-        val spent: Map<Long?, Long> = bookings.filter { !it.income && !it.btc && it.date <= t && it.date in from.toEpochDay()..to.toEpochDay() }
-            .groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.counted } }
+        val inRange = bookings.filter { !it.income && !it.btc && it.date in from.toEpochDay()..to.toEpochDay() }
+        fun spent(until: LocalDate): Map<Long, Long> {
+            val fixedPaid = fixedPaidByCategory(items, until)
+            val all = inRange.filter { it.date <= until.toEpochDay() }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.counted } }
+            return budgets.keys.associateWith { BudgetPlan.beyondFixed(all[it] ?: 0, fixedPaid[it] ?: 0) }
+        }
+        val whole = spent(maxOf(today, to))
+        val soFar = spent(today)
         return budgets.mapValues { (c, b) ->
-            val open = BudgetPlan.open(mapOf(c to b), spent, fixedPaid)
-            yearBudgets[c]?.let { minOf(open, (it - spentInYear(c, year, bookings)).coerceAtLeast(0)) } ?: open
+            val ahead = b * days / total - (whole.getValue(c) - soFar.getValue(c)).coerceAtLeast(0)
+            minOf(b - whole.getValue(c), ahead).coerceAtLeast(0)
         }
     }
 
@@ -293,18 +299,16 @@ object YearPlan {
         val left = plan.yearBudgets.entries.sumOf { (c, y) -> (y - spentInYear(c, m.year, bookings)).coerceAtLeast(0) }
         if (left <= 0) return 0
         val months = (1..12).map { YearMonth.of(m.year, it) }.filter { it > now }
-        // Der laufende Monat trägt seinen Teil schon selbst ([budgetRest])
-        val total = if (m.year == now.year) left * months.size / (months.size + 1) else left
         val extra = months.associateWith { x -> plannedIncome(plan, x).filter { it.first != "Lohn" }.sumOf { it.second } }
         val extras = extra.values.sum()
-        val covered = minOf(total, extras)
-        return (if (extras > 0) Math.round(covered.toDouble() * extra.getValue(m) / extras) else 0) + (total - covered) / months.size
+        val covered = minOf(left, extras)
+        return (if (extras > 0) Math.round(covered.toDouble() * extra.getValue(m) / extras) else 0) + (left - covered) / months.size
     }
 
     /** Bezahlte und bis [today] vorerfasste Fixkosten pro Kategorie, mit dem gebuchten Betrag */
     fun fixedPaidByCategory(items: List<FixedMonth.Item>, today: LocalDate): Map<Long, Long> =
-        items.filter { it.status != FixedMonth.Status.OPEN && it.cost.categoryId != null && (it.date == null || !it.date.isAfter(today)) }
-            .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
+        items.filter { it.status != FixedMonth.Status.OPEN && it.categoryId != null && (it.date == null || !it.date.isAfter(today)) }
+            .groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
 
     /** Stand am Monatsende: Lohnkonto, Sparkonto, alles zusammen mit Bitcoin; [toSavings] = im Monat aufs Sparkonto (negativ = von dort geholt),
      * [behind] = so viel liegt der Plan am Monatsende hinter dem Sparziel zurück */
@@ -421,9 +425,10 @@ object YearPlan {
                 pre.filter { !it.income }.map { it.matching },
                 today,
             ).filter { it.status != FixedMonth.Status.OPEN }
-            val matched = matchedItems.map { it.cost.id }.toSet()
-            val matchedByCategory = matchedItems.filter { it.cost.categoryId != null }
-                .groupBy { it.cost.categoryId!! }.mapValues { (_, x) -> x.sumOf { it.counted } }
+            // Mit Termin zählt der Monat des Termins: eine zu spät bezahlte Rate ersetzt nicht die nächste
+            val matched = matchedItems.mapNotNull { i -> i.month?.let { i.cost.id to it } }.toSet()
+            val matchedByCategory = matchedItems.filter { it.categoryId != null }
+                .groupBy { it.categoryId!! }.mapValues { (_, x) -> x.sumOf { it.counted } }
             val preByCategory = pre.filter { !it.income && it.categoryId != null }.groupBy { it.categoryId!! }
                 .mapValues { (c, x) -> BudgetPlan.beyondFixed(x.sumOf { it.counted }, matchedByCategory[c] ?: 0) }
             val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.counted else -it.counted) }.filter { it.second != 0L }
@@ -434,11 +439,11 @@ object YearPlan {
                 pre.filter { !it.income && it.amount < 0 && !it.relief }.sumOf { it.counted }).coerceAtLeast(0)
             val elsewhere = if (plan == null || kind != Kind.FUTURE) emptySet() else bookedElsewhere(plan.fixed, pay.start(m), pay.end(m), bookings)
             val items = if (openRest != null) openRest.fixedItems else if (plan == null || kind == Kind.PAST) emptyList() else plan.fixed
-                .filter { it.id !in matched }
-                .map { Triple(it.name, FixedSchedule.amountInPeriod(it, m, pay, own = true, skip = elsewhere), FixedSchedule.scheduled(it)) }
-                .filter { it.second > 0 }
-                .sortedByDescending { it.second }
-                .let { if (refund > 0) it + Triple(REFUND_LABEL, -refund, true) else it }
+                .filter { it.nextDue != null || (it.id to m) !in matched }
+                .map { FixedItem(it.name, FixedSchedule.amountInPeriod(it, m, pay, own = true, skip = elsewhere + matched), FixedSchedule.scheduled(it), it.id) }
+                .filter { it.amount > 0 }
+                .sortedByDescending { it.amount }
+                .let { if (refund > 0) it + FixedItem(REFUND_LABEL, -refund, true) else it }
             val incomeItems = if (openRest != null) openRest.incomeItems else if (plan == null || kind == Kind.PAST) emptyList()
                 else openIncome(plan, m, if (plan.salaryCategoryId == null) emptyList() else pre)
             val planIncome = incomeItems.sumOf { it.second }
@@ -449,7 +454,7 @@ object YearPlan {
                 expenses = l.filter { !it.income && !it.btc }.sumOf { it.counted },
                 btc = l.filter { it.btc && !it.sale }.sumOf { it.amount } - l.filter { it.btc && it.sale }.sumOf { it.amount },
                 planIncome = planIncome,
-                planFixed = items.sumOf { it.second },
+                planFixed = items.sumOf { it.amount },
                 planVariable = openRest?.variable ?: if (plan == null || kind == Kind.PAST) 0 else futureVariable(plan, preByCategory) + planYearly,
                 planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else (plan.btcPerMonth - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
                 fixedItems = items,

@@ -129,8 +129,7 @@ fun AnalysisScreen(
                 AppCard {
                     review.changes.forEachIndexed { i, c ->
                         if (i > 0) RowDivider()
-                        val id = cats.firstOrNull { it.name == c.name }?.id
-                        Row(Modifier.fillMaxWidth().clickable { open(id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { open(c.categoryId) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(own(c.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Text(
                                 (if (c.delta > 0) "+" else "-") + money(kotlin.math.abs(c.delta), withCurrency = false), style = MaterialTheme.typography.bodyLarge,

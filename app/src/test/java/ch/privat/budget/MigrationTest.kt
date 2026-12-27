@@ -176,6 +176,18 @@ class MigrationTest {
     }
 
     @Test
+    fun bookingsFromVersion20StayUnlinked() {
+        createOld("v20.db", 20) { d ->
+            d.execSQL("INSERT INTO accounts VALUES (1, 'Lohnkonto', 'CHECKING', 0, 0, 0)")
+            d.execSQL("INSERT INTO bookings (id, accountId, kind, amount, date, note, createdAt) VALUES (1, 1, 'EXPENSE', 9500, 20000, 'Strom', 1700000000000)")
+        }
+        val db = openCurrent("v20.db")
+        // Ältere Zahlungen erkennt die App weiter selbst
+        assertEquals(1L, count(db, "SELECT COUNT(*) FROM bookings WHERE amount = 9500 AND fixedId IS NULL AND fixedMonth IS NULL"))
+        db.close()
+    }
+
+    @Test
     fun budgetsFromVersion18CountFully() {
         createOld("v18.db", 18) { d ->
             d.execSQL("INSERT INTO categories (id, name, kind, sortOrder, archived, monthlyBudget, budgetYearly) VALUES (1, 'Ferien', 'EXPENSE', 0, 0, 600000, 1)")

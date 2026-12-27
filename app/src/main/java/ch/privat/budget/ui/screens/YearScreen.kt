@@ -69,6 +69,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (p
     salaryCategoryId = plan.salaryCategoryId,
     budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts),
     yearBudgets = if (plan.variableOverride == null) ch.privat.budget.ui.yearBudgetMap(state.categories, plan.fixedCosts) else emptyMap(),
+    yearlyCategories = ch.privat.budget.ui.yearlyCategories(state.categories),
     salary13Amount = plan.salary13Amount,
     bonusCategoryId = plan.bonusCategoryId,
     month13 = plan.month13,
@@ -245,20 +246,20 @@ fun YearScreen(
             months.drop(from).forEachIndexed { i, m ->
                 if (i > 0) RowDivider()
                 Box(if (m.month == startMonth) Modifier.bringIntoViewRequester(startRow) else Modifier) { MonthLine(m, p != null, open == m.month.toString(), balanceLines(m), pay.label(m.month).takeIf { pay.active }, toSavings = balances[m.month]?.toSavings ?: 0, behind = balances[m.month]?.behind ?: 0,
-                    links = DetailLinks({ onOpenPart(m.month, it) }, { name -> plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } } }, onOpenPlan, onOpenCategories, onOpenSavings), onOpenMonth = { onOpenMonth(m.month) }) {
+                    links = DetailLinks({ onOpenPart(m.month, it) }, onOpenFixed, onOpenPlan, onOpenCategories, onOpenSavings), onOpenMonth = { onOpenMonth(m.month) }) {
                     open = if (open == m.month.toString()) null else m.month.toString()
                 } }
             }
         }
         // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
         HowItWorks(
-            tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, übrige Ausgaben nur noch, was von den Budgets übrig ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen."),
+            tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen."),
         )
     }
 }
 
 /** Wohin die Zeilen eines aufgeklappten Monats führen */
-private class DetailLinks(val part: (String) -> Unit, val fixed: (String) -> (() -> Unit)?, val plan: () -> Unit, val categories: () -> Unit, val savings: () -> Unit)
+private class DetailLinks(val part: (String) -> Unit, val fixed: (Long) -> Unit, val plan: () -> Unit, val categories: () -> Unit, val savings: () -> Unit)
 
 @Composable
 private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, balance: List<Pair<String, List<Pair<String, Long>>>>, period: String?, toSavings: Long = 0, behind: Long = 0, links: DetailLinks, onOpenMonth: () -> Unit, onClick: () -> Unit) {
@@ -340,7 +341,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             Text(if (current) tr("Noch offen") else tr("Geplant"), style = MaterialTheme.typography.labelMedium, color = muted)
             // Geplantes ist geschätzt: ganze Franken wie in Mein Plan
             m.incomeItems.forEach { (n, a) -> DetailLine(own(n), a, "+", whole = true, links.plan) }
-            m.fixedItems.forEach { (n, a, sched) -> if (a < 0) DetailLine(own(n), -a, "+", whole = true, links.fixed(n)) else DetailLine(n + if (sched) "" else tr(" (verteilt)"), a, "-", whole = true, links.fixed(n)) }
+            m.fixedItems.forEach { (n, a, sched, id) -> if (a < 0) DetailLine(own(n), -a, "+", whole = true) else DetailLine(n + if (sched) "" else tr(" (verteilt)"), a, "-", whole = true, id?.let { { links.fixed(it) } }) }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
             if (!current || m.planVariable > 0) DetailLine(tr("Übrige Ausgaben"), m.planVariable - m.planYearly, "-", whole = true, links.categories)
             if (m.planYearly > 0) DetailLine(tr("Jahresbudgets"), m.planYearly, "-", whole = true, links.categories)

@@ -25,8 +25,8 @@ class AmountStepsTest {
         val item = FixedMonth.items(listOf(raised(jan)), nov, paid, today).single()
         assertTrue(item.done)
         assertEquals(false, item.changed)
-        // Ohne Monat (Korrektur für alle) gilt der neue Betrag auch rückwirkend, die alte Zahlung passt nicht mehr
-        assertTrue(FixedMonth.items(listOf(raised(null)), nov, paid, today).isEmpty())
+        // Ohne Monat (Korrektur für alle) gilt der neue Betrag auch rückwirkend: über den Namen erkannt, aber mit anderem Betrag
+        assertEquals(true, FixedMonth.items(listOf(raised(null)), nov, paid, today).single().changed)
     }
 
     @Test
@@ -71,9 +71,9 @@ class AmountStepsTest {
 
     @Test
     fun freeToSpendUsesTheAmountOfThePaymentMonth() {
-        val r = FreeToSpend.compute(today, 500_000, 22, listOf(raised(jan)), null, null, null, 0)
+        val r = FreeToSpend.compute(today, 500_000, 22, listOf(raised(jan)), 0)
         assertEquals(34_500, r.fixed)
-        val r2 = FreeToSpend.compute(today, 500_000, 22, listOf(raised(YearMonth.of(2027, 2))), null, null, null, 0)
+        val r2 = FreeToSpend.compute(today, 500_000, 22, listOf(raised(YearMonth.of(2027, 2))), 0)
         assertEquals(30_000, r2.fixed)
     }
 

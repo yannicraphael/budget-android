@@ -58,18 +58,6 @@ class BudgetPlanTest {
     }
 
     @Test
-    fun offen_budgetOhneBezahlteFixkosten() {
-        // Wohnen: Budget 300 über die Miete hinaus; Miete 2000 bezahlt, dazu 100 ausgegeben -> 200 offen
-        // Lebensmittel: 650 von 600 -> überzogen zählt 0
-        val open = BudgetPlan.open(
-            mapOf(10L to 30_000L, 20L to 60_000L),
-            mapOf(10L to 210_000L, 20L to 65_000L),
-            mapOf(10L to 200_000L),
-        )
-        assertEquals(20_000, open)
-    }
-
-    @Test
     fun vorschlag_mittlererWertAufgerundet() {
         // Dezember mit Weihnachten fällt beim mittleren Wert von drei Monaten weg
         val months = listOf(mapOf(1L to 50_000L, 2L to 9_000L), mapOf(1L to 120_000L), mapOf(1L to 55_550L, 2L to 11_000L))

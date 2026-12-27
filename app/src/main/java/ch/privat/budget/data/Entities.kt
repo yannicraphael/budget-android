@@ -90,6 +90,10 @@ data class Booking(
     /** Fremdwährung (DB-Version 20): Kürzel und Originalbetrag in Hundertsteln, null = CHF. [amount] ist immer der Betrag in CHF. */
     val currency: String? = null,
     val foreignAmount: Long? = null,
+    /** Fest zugeordnete Fixkost (DB-Version 21): null = die App erkennt sie am Betrag und Namen, 0 = gehört zu keiner */
+    val fixedId: Long? = null,
+    /** Monat des bezahlten Termins («JJJJ-MM»), null = der nächstgelegene */
+    val fixedMonth: String? = null,
 ) {
     /** Betrag mit Vorzeichen: Einnahmen positiv, Ausgaben negativ */
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
@@ -114,6 +118,8 @@ data class BookingWithCategory(
     val goalAmount: Long? = null,
     val currency: String? = null,
     val foreignAmount: Long? = null,
+    val fixedId: Long? = null,
+    val fixedMonth: String? = null,
 ) {
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
 }
@@ -335,8 +341,8 @@ object SettingKeys {
     const val SALARY13_DONE = "salary13Done" // letztes Jahr mit erledigtem 13. Monatslohn "YYYY"
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)
     const val BTC_DONE = "btcDone"       // letzter erledigter Kauftag (epochDay)
-    const val BTC_WEEKLY = "btcWeekly"   // eigener wöchentlicher Bitcoin-Betrag für die Projektion in Rappen ("" = letzter Kauf)
-    const val BTC_MONTHLY = "btcMonthly" // Bitcoin per Dauerauftrag: Betrag pro Monat in Rappen ("" = wöchentlicher Sparplan)
+    const val BTC_WEEKLY = "btcWeekly"   // früherer Wochenbetrag (bis Dez. 2026), gilt umgerechnet, bis ein Monatsbetrag gespeichert wird
+    const val BTC_MONTHLY = "btcMonthly" // Bitcoin per Dauerauftrag: Betrag pro Monat in Rappen ("" = kein Sparplan)
     const val BTC_MONTHLY_FROM = "btcMonthlyFrom" // erste Überweisung an die Kauf-App (epochDay)
     const val BONUS_ON = "bonusOn"       // "1" = jährlichen Bonus in der Projektion einrechnen
     const val BONUS = "bonus"            // eigener Bonus-Betrag pro Jahr in Rappen ("" = Durchschnitt der gebuchten Boni)

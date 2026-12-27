@@ -88,6 +88,16 @@ class ProjectionTest {
         assertEquals(plain[1].cash + 50_000, r[1].cash)
     }
 
+    /** Audit 7, Nr. 5: neuer Lohn ab Januar schon eingetragen, die angenommene Erhöhung kam dort noch obendrauf */
+    @Test fun eingetragenerLohnErsetztDieAnnahmeImSelbenJahr() {
+        val step = listOf(ch.privat.budget.util.AmountSteps.Step(YearMonth.of(2027, 1), 500_000))
+        val i = base.copy(salary = 520_000, salaryEarlier = step, salary13 = false)
+        val r = Projection.run(i.copy(salaryRaisePct = 10.0))
+        val plain = Projection.run(i)
+        assertEquals(plain[12].cash, r[12].cash)            // 2027: nur der eingetragene Lohn
+        assertEquals(plain[13].cash + 52_000, r[13].cash)   // ab 2028 die Annahme
+    }
+
     @Test fun btcTargetPriceOnlyEndCounts() {
         // Ohne Käufe: Wert am Ende = Bestand zum Zielkurs (heute 50'000, Ziel 100'000 -> doppelt)
         val r = Projection.run(base.copy(btcPerMonth = 0, btcPriceNow = 5_000_000, btcPriceEnd = 10_000_000))
