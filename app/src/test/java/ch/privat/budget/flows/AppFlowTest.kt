@@ -930,9 +930,10 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.first { it.id == cost.id }.let { it.activeIn(now) && !it.activeIn(now.plusMonths(1)) } }
             click("Rückgängig")
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.first { it.id == cost.id }.end == null }
+            clickIcon("Abbrechen")
+            repeat(3) { if (!exists("Übersicht")) clickIcon("Zurück") }
             vm().deleteFixedCost(cost)
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.id == cost.id } }
-            repeat(3) { if (!exists("Übersicht")) clickIcon("Zurück") }
         }
         step("Speichern und nächste behält das Formular offen") {
             tab("Übersicht")

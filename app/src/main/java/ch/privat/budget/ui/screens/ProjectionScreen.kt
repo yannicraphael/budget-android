@@ -681,7 +681,7 @@ internal fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, 
                 tr("Bis {0}: {1}", Dates.month(from.minusMonths(1)), before(from)),
                 style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { pick = true }) { Text(tr("Monat ändern"), softWrap = false) }
+            TextButton(onClick = { pick = true }, contentPadding = flushPadding) { Text(tr("Monat ändern"), softWrap = false) }
         }
     }
     if (pick) {
