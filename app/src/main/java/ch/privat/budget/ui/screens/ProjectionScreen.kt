@@ -665,7 +665,7 @@ internal fun AmountField(text: String, onChange: (String) -> Unit, label: String
 
 /** Ab wann ein neuer Betrag gilt: ab einem Monat (davor bleibt der alte) oder für alle Monate (Korrektur). [from] null = alle */
 @Composable
-private fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, before: (java.time.YearMonth) -> Long, onChange: (java.time.YearMonth?) -> Unit) {
+internal fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, before: @Composable (java.time.YearMonth) -> String, onChange: (java.time.YearMonth?) -> Unit) {
     var pick by remember { mutableStateOf(false) }
     // Letzter gewählter Monat, falls zwischendurch «Für alle Monate» gewählt wird
     var last by remember { mutableStateOf(from ?: preset) }
@@ -678,10 +678,10 @@ private fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, b
         }
         if (from != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr("Bis {0}: {1}", Dates.month(from.minusMonths(1)), Money.format(before(from), withCurrency = false)),
+                tr("Bis {0}: {1}", Dates.month(from.minusMonths(1)), before(from)),
                 style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { pick = true }) { Text(tr("Monat ändern"), softWrap = false) }
+            TextButton(onClick = { pick = true }, contentPadding = flushPadding) { Text(tr("Monat ändern"), softWrap = false) }
         }
     }
     if (pick) {
@@ -692,11 +692,11 @@ private fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, b
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?, Long?, Int, String?) -> Unit, onSetAverage: (Boolean) -> Unit) {
+internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, Boolean, Int?, Long?, Int, String?, String?) -> Unit, onSetAverage: (Boolean) -> Unit) {
     var useAvg by remember { mutableStateOf(plan.useSalaryAverage) }
     var text by remember { mutableStateOf(plan.salaryLatest?.takeIf { it > 0 }?.let { Money.format(it, withCurrency = false) } ?: "") }
     var thirteenth by remember { mutableStateOf(plan.salary13) }
-    var text13 by remember { mutableStateOf(plan.salary13Amount?.let { Money.format(it, withCurrency = false) } ?: "") }
+    var text13 by remember { mutableStateOf(plan.salary13Latest?.let { Money.format(it, withCurrency = false) } ?: "") }
     // Yannic 19.12.2026: Monat des 13. wählbar wie beim Bonus
     var month13 by remember { mutableStateOf(plan.month13) }
     val parsed13 = Money.parse(text13)
@@ -713,6 +713,12 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
     var from by remember { mutableStateOf<java.time.YearMonth?>(planned ?: nextSalary) }
     val askFrom = latest != null && parsed != null && (parsed != latest || planned != null)
     val latestStep = ch.privat.budget.util.AmountSteps.Step(now, latest ?: 0)
+    // Dasselbe für den 13. Monatslohn; leer = wie der Monatslohn (gespeichert als 0)
+    val planned13 = plan.salary13Earlier.lastOrNull()?.until?.takeIf { it > now }
+    val preset13 = planned13 ?: nextSalary
+    var from13 by remember { mutableStateOf<java.time.YearMonth?>(preset13) }
+    val new13 = parsed13?.takeIf { it > 0 }
+    val askFrom13 = plan.salary13 && thirteenth && latest != null && ok13 && (planned13 != null || new13 != plan.salary13Latest)
     InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(tr("Monatslohn")) },
@@ -726,7 +732,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 AmountField(text, { text = it }, tr("Betrag in CHF"))
                 if (askFrom) ValidFrom(
                     from, planned ?: nextSalary,
-                    before = { m -> (ch.privat.budget.util.AmountSteps.at(plan.salaryEarlier, m.minusMonths(1)) ?: latestStep).amount },
+                    before = { m -> Money.format((ch.privat.budget.util.AmountSteps.at(plan.salaryEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
                 ) { from = it }
                 Row(Modifier.fillMaxWidth().clickable { thirteenth = !thirteenth }, verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("13. Monatslohn"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -745,6 +751,10 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                         supportingText = { Text(if (!ok13) tr("Ungültiger Betrag") else tr("Leer = wie Monatslohn")) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (askFrom13) Spacer(Modifier.height(12.dp))
+                    if (askFrom13) ValidFrom(from13, preset13, before = { m ->
+                        ch.privat.budget.util.AmountSteps.thirteenth(plan.salary13Earlier, plan.salary13Latest, m.minusMonths(1))?.let { Money.format(it, withCurrency = false) } ?: tr("wie Monatslohn")
+                    }) { from13 = it }
                     Text(tr("In welchem Monat?"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..12).forEach { m ->
@@ -782,7 +792,9 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
         confirmButton = {
             FormConfirm(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = {
                 val steps = if (!askFrom) plan.salaryEarlier else ch.privat.budget.util.AmountSteps.change(plan.salaryEarlier, latestStep, from)
-                onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null, month13, ch.privat.budget.util.AmountSteps.encode(steps)); onSetAverage(useAvg); onDismiss() }) { Text(tr("Speichern")) }
+                val steps13 = if (!askFrom13) plan.salary13Earlier
+                    else ch.privat.budget.util.AmountSteps.change(plan.salary13Earlier, ch.privat.budget.util.AmountSteps.Step(now, plan.salary13Latest ?: 0), from13)
+                onSave(parsed, thirteenth, day, if (thirteenth) parsed13 else null, month13, ch.privat.budget.util.AmountSteps.encode(steps), ch.privat.budget.util.AmountSteps.encode(steps13)); onSetAverage(useAvg); onDismiss() }) { Text(tr("Speichern")) }
         },
         dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
@@ -826,11 +838,14 @@ internal fun FixedCostScreen(
     onBack: () -> Unit,
     onSave: (Long?, String, Long, Int, Long?, java.time.LocalDate?, java.time.YearMonth?, Boolean, Int, Long?, String?) -> Unit,
     onDelete: (FixedCost) -> Unit,
+    /** Fixkost beenden: letzte Zahlung in diesem Monat, Vergangenes bleibt */
+    onEnd: (FixedCost, java.time.YearMonth) -> Unit = { _, _ -> },
     /** F13: Termin fehlt -> Datumsauswahl gleich öffnen */
     askDate: Boolean = false,
 ) {
     var endMonth by remember { mutableStateOf(current?.end) }
     var pickEnd by remember { mutableStateOf(false) }
+    var ending by remember { mutableStateOf(false) }
     var nextDue by remember { mutableStateOf(current?.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }) }
     var pickDate by remember { mutableStateOf(askDate) }
     var name by remember { mutableStateOf(current?.name ?: "") }
@@ -901,7 +916,7 @@ internal fun FixedCostScreen(
         },
     ) {
         if (askFrom && current != null) FormCard {
-            ValidFrom(from, planned ?: nextPayment, before = { m -> current.at(m.minusMonths(1)).amount }) { from = it }
+            ValidFrom(from, planned ?: nextPayment, before = { m -> Money.format(current.at(m.minusMonths(1)).amount, withCurrency = false) }) { from = it }
         }
         FormField(
             value = name, onValueChange = { name = it }, label = { Text(tr("Bezeichnung")) }, placeholder = { Text(tr("z. B. Miete")) },
@@ -949,6 +964,7 @@ internal fun FixedCostScreen(
         }
         // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
         if (current != null) FormCard {
+            if (current.end == null) TextButton(onClick = { ending = true }, contentPadding = flushPadding) { Text(tr("Fixkost beenden")) }
             TextButton(onClick = { onDelete(current); onBack() }, contentPadding = flushPadding) { Text(tr("Fixkost löschen"), color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -979,28 +995,15 @@ internal fun FixedCostScreen(
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Abbrechen")) } },
         ) { androidx.compose.material3.DatePicker(state = pickerState) }
     }
-    if (pickEnd) {
-        val zone = java.time.ZoneOffset.UTC
-        val endState = androidx.compose.material3.rememberDatePickerState(
-            initialSelectedDateMillis = (endMonth ?: java.time.YearMonth.now().plusYears(1)).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
-        )
-        androidx.compose.material3.DatePickerDialog(
-            onDismissRequest = { pickEnd = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    endState.selectedDateMillis?.let {
-                        endMonth = java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate())
-                    }
-                    pickEnd = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pickEnd = false }) { Text(tr("Abbrechen")) } },
-        ) {
-            androidx.compose.material3.DatePicker(
-                state = endState,
-                title = { Text(tr("Monat der letzten Zahlung (Tag egal)"), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
-            )
-        }
+    // Letzte Zahlung: frühestens die, die schon bezahlt ist
+    if (pickEnd || ending) {
+        val paid = nextDue?.let { java.time.YearMonth.from(it).minusMonths(interval.toLong()) } ?: thisMonth
+        val selected = endMonth ?: paid
+        MonthPickerSheet(
+            minOf(paid, selected, thisMonth), maxOf(thisMonth.plusYears(10), selected), selected,
+            onPick = { if (ending && current != null) { onEnd(current, it); onBack() } else endMonth = it },
+            title = tr("Letzte Zahlung"), nearestFirst = true,
+        ) { pickEnd = false; ending = false }
     }
 }
 

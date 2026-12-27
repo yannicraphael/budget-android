@@ -116,6 +116,10 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
   - **Bitcoin-Sparplan nur noch pro Monat** (Yannic: «Pro Woche» ist überflüssig). Die Erinnerung am Kauftag bleibt und hat keinen Einfluss auf Rechnungen. Wer pro Woche geplant hatte, sieht den Betrag aufs Jahr gerechnet pro Monat.
   - Weiter: ist der Lohn früher als am Lohntag gebucht, rechnet «Frei» bis zum nächsten Lohn, Zahlungstag 29. bis 31. bleibt beim Bearbeiten, ein eingetragener neuer Lohn ersetzt die angenommene Erhöhung im selben Jahr, Beträge ab einem späteren Monat stehen als «Ab …» unter «Bleibt pro Monat» und «Du sparst», ohne Kurs zählt der Kaufpreis («ohne Kurs»), der Hinweis auf den fehlenden Lohn nennt das Datum, Duplizieren in Fremdwährung nimmt den Tageskurs.
   - **Abgelehnt:** Hinweis auf die Budgets unter «Frei bis zum Lohn» (Yannic will generell weniger Hinweistexte) und eine Seite «Beträge für 2027» (Fixkosten werden unterm Jahr fällig, Yannic passt sie einzeln an).
+- **Abschliessendes Audit, Paket 2: Beträge ab einem Monat (Yannic, 27.12.2026, DB-Version 22):**
+  - **Budgets und 13. Monatslohn gelten ab einem Monat**, wie Lohn und Fixkosten seit dem 23.12. Frühere Budgets stehen in `categories.budgetEarlier` (`util/BudgetSteps.kt`, mit «Rechne mit» und Einheit), frühere Beträge des 13. in den settings `salary13Earlier` (0 = wie der Monatslohn). Vorgabe: ab dem laufenden Lohnmonat, bei Jahresbudgets ab Januar. Ein erstes Budget gilt für alle Monate, die Frage erscheint nur bei einer Änderung. Jeder Monat zeigt das Budget, das damals galt; Jahresübersicht und Projektion rechnen jeden Monat mit seinem Budget. Vorgeschlagene Budgets gelten ab dem laufenden Lohnmonat.
+  - **«Fixkost beenden»** steht über «Fixkost löschen» und setzt die letzte Zahlung (Vorgabe: die zuletzt bezahlte). Vergangene Monate behalten die Fixkost. «Letzte Zahlung» wählt nur noch einen Monat, nicht mehr einen Tag.
+  - Das ist nicht das früher abgelehnte «Budgets pro Monat» (B14, eigener Betrag für jeden einzelnen Monat).
 
 ## Fahrplan der ersten Etappen
 

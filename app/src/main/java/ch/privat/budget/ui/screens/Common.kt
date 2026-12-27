@@ -221,15 +221,21 @@ fun MonthSwitcher(
 }
 
 
-/** Monatsauswahl: alle Monate von [from] bis [to] nach Jahr, neueste Jahre zuerst (Audit 5: weit entfernte Monate brauchten viele Tipps) */
+/**
+ * Monatsauswahl: alle Monate von [from] bis [to] nach Jahr, neueste Jahre zuerst (Audit 5: weit entfernte Monate brauchten viele Tipps).
+ * [nearestFirst] = älteste zuerst, wenn vor allem kommende Monate zur Wahl stehen.
+ */
 @Composable
-fun MonthPickerSheet(from: java.time.YearMonth, to: java.time.YearMonth, selected: java.time.YearMonth, onPick: (java.time.YearMonth) -> Unit, onDismiss: () -> Unit) {
+fun MonthPickerSheet(
+    from: java.time.YearMonth, to: java.time.YearMonth, selected: java.time.YearMonth, onPick: (java.time.YearMonth) -> Unit,
+    title: String = tr("Monat wählen"), nearestFirst: Boolean = false, onDismiss: () -> Unit,
+) {
     ch.privat.budget.ui.components.InputSheet(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Monat wählen")) },
+        title = { Text(title) },
         text = {
             Column {
-                for (y in to.year downTo from.year) {
+                for (y in if (nearestFirst) from.year..to.year else to.year downTo from.year) {
                     Text("$y", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                     (1..12).chunked(4).forEach { row ->
                         Row(Modifier.fillMaxWidth()) {

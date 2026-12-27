@@ -50,16 +50,32 @@ class SheetDialogsTest {
         d("Neue Fixkost") {
             FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Kategorie bearbeiten") { CategoryDialog(cat.copy(budgetExpected = 60_000), "EXPENSE", {}, { _, _, _, _, _, _ -> }, {}, spentHelp = { listOf("November" to 55_000L) }) },
+        d("Kategorie bearbeiten") { CategoryDialog(cat.copy(budgetExpected = 60_000), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {}, spentHelp = { listOf("November" to 55_000L) }) },
+        // Budget und 13. Monatslohn mit schon eingetragener Änderung (Audit 7, Nr. 12)
+        d("Neuer Betrag gilt") {
+            CategoryDialog(
+                cat.copy(monthlyBudget = 120_000, budgetEarlier = cat.budgetEarlierFrom(java.time.YearMonth.now().plusMonths(1))), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {},
+                available = { 90_000 },
+            )
+        },
+        d("Neuer Betrag gilt") {
+            SalaryDialog(
+                plan.copy(salary13 = true, salary13Amount = null, salary13Latest = 520_000, salary13Earlier = listOf(ch.privat.budget.util.AmountSteps.Step(java.time.YearMonth.now().plusMonths(1), 0))),
+                {}, { _, _, _, _, _, _, _ -> }, {},
+            )
+        },
+        d("Letzte Zahlung") {
+            MonthPickerSheet(java.time.YearMonth.now(), java.time.YearMonth.now().plusYears(10), java.time.YearMonth.now(), {}, title = "Letzte Zahlung", nearestFirst = true) {}
+        },
         d("Bitpanda-Schlüssel") { BitpandaKeyDialog(true, { ch.privat.budget.data.PriceService.KeyCheck.Failed("") }, {}, {}) },
-        d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _, _ -> }, null) },
+        d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _, _, _ -> }, null) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
-        d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _, _ -> }, {}) },
+        d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _, _, _ -> }, {}) },
         d("Neuer Betrag gilt") {
             SalaryDialog(
                 plan.copy(salary = 500_000, salaryLatest = 550_000, salaryEarlier = listOf(ch.privat.budget.util.AmountSteps.Step(java.time.YearMonth.now().plusMonths(1), 500_000))),
-                {}, { _, _, _, _, _, _ -> }, {},
+                {}, { _, _, _, _, _, _, _ -> }, {},
             )
         },
         d("Übrige Ausgaben") { VariableDialog(plan, {}, {}) },

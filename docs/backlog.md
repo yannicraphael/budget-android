@@ -54,5 +54,5 @@ Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. St
 Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern wie im Claude Doc https://claude.ai/artifact/J4yjC9UuMUR8vSWvDVdA6a.
 
 1. Rechnungen: 1 bis 11 (**umgesetzt**)
-2. Beträge ab einem Monat: 12 Budgets und 13. Monatslohn «ab Monat», 13 «Fixkost beenden»
+2. Beträge ab einem Monat: 12 Budgets und 13. Monatslohn «ab Monat», 13 «Fixkost beenden» (**umgesetzt**)
 3. Darstellung: 14 bis 25

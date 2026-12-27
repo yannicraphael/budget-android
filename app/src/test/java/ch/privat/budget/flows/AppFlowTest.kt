@@ -373,6 +373,20 @@ class AppFlowTest {
             waitFor("Noch CHF 512.60 übrig")
             waitFor("Heute") // Beschriftung der Zeitmarke
         }
+        step("Neues Budget gilt erst ab seinem Monat") {
+            // Der laufende Monat behält sein Budget, die Übersicht der Kategorien kündigt das neue an
+            val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
+            val next = vm().state.value.currentPeriod.plusMonths(2)
+            vm().saveCategory(food.id, food.name, food.kind, 70_000, earlier = food.budgetEarlierFrom(next))
+            rule.waitUntil(10_000) { vm().state.value.allCategories.first { it.id == food.id }.monthlyBudget == 70_000L }
+            waitFor("87.40 / 600.00")
+            click("Bearbeiten")
+            waitFor("Ab ${Dates.month(next)}: CHF 700.00 / Mt.")
+            waitFor("CHF 600.00 / Mt.")
+            clickIcon("Zurück")
+            vm().saveCategory(food.id, food.name, food.kind, 60_000)
+            rule.waitUntil(10_000) { vm().state.value.allCategories.first { it.id == food.id }.budgetEarlier == null }
+        }
         step("Fixkosten erscheinen unter Sparen als Abhakliste") {
             vm().saveFixedCost(null, "Krankenkasse", 38_000, 1, categoryId("Krankenkasse & Gesundheit"), null)
             tab("Vermögen")
@@ -527,6 +541,11 @@ class AppFlowTest {
             vm().setSalary(600_000, true, 22, 700_000)
             clickIcon("Zurück")
             click("Mein Plan")
+            waitFor("13. Lohn im Dezember: CHF 7'000", substring = true)
+            // Neuer Betrag ab dem nächsten Jahr (Audit 7, Nr. 12)
+            val next = YearMonth.now().plusMonths(2)
+            vm().setSalary(600_000, true, 22, 720_000, earlier13 = ch.privat.budget.util.AmountSteps.encode(listOf(ch.privat.budget.util.AmountSteps.Step(next, 700_000))))
+            waitFor("13. Lohn ab ${Dates.month(next)}: 7'200", substring = true)
             waitFor("13. Lohn im Dezember: CHF 7'000", substring = true)
             // Monat wählbar (Yannic 19.12.2026)
             vm().setSalary(600_000, true, 22, 700_000, 11)
@@ -891,6 +910,30 @@ class AppFlowTest {
             vm().deleteBooking(b.id)
             vm().deleteFixedCost(cost)
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Heizöl Test" } && vm().state.value.entries.none { it.note == "Heizöl Test" } }
+        }
+        step("Beendete Fixkost bleibt in vergangenen Monaten") {
+            val today = java.time.LocalDate.now()
+            val now = YearMonth.now()
+            vm().saveFixedCost(null, "Fitness Test", 6_000, 1, categoryId("Diverses"), today.plusMonths(1))
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.any { it.name == "Fitness Test" } }
+            val cost = vm().plan.value.fixedCosts.first { it.name == "Fitness Test" }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            tab("Vermögen")
+            click("Mein Plan")
+            click("Fitness Test")
+            click("Bearbeiten")
+            waitFor("Fixkost beenden")
+            scanLayout("Fixkost bearbeiten")
+            // Monatswahl selbst: SheetDialogsTest
+            vm().endFixedCost(cost, now)
+            waitFor("«Fitness Test» läuft bis ${Dates.month(now)}")
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.first { it.id == cost.id }.let { it.activeIn(now) && !it.activeIn(now.plusMonths(1)) } }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.first { it.id == cost.id }.end == null }
+            clickIcon("Abbrechen")
+            repeat(3) { if (!exists("Übersicht")) clickIcon("Zurück") }
+            vm().deleteFixedCost(cost)
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.id == cost.id } }
         }
         step("Speichern und nächste behält das Formular offen") {
             tab("Übersicht")

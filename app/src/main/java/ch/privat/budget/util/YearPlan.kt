@@ -62,9 +62,20 @@ object YearPlan {
         val yearlyCategories: Set<Long> = yearBudgets.keys,
         /** Frühere Monatslöhne: [salary] gilt erst nach dem letzten Schritt */
         val salaryEarlier: List<AmountSteps.Step> = emptyList(),
+        /** Frühere Beträge des 13. Monatslohns: [salary13Amount] gilt erst nach dem letzten Schritt */
+        val salary13Earlier: List<AmountSteps.Step> = emptyList(),
+        /** Budgets, die vor schon eingetragenen neuen gelten; die Budgets oben gelten nach dem letzten Schritt */
+        val budgetsEarlier: List<BudgetSet> = emptyList(),
     ) {
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
+        fun salary13In(m: YearMonth): Long = AmountSteps.thirteenth(salary13Earlier, salary13Amount, m) ?: salaryIn(m)
+        /** Plan mit den Budgets, die im Monat [m] gelten */
+        fun inMonth(m: YearMonth): Plan = budgetsEarlier.filter { m < it.until }.minByOrNull { it.until }
+            ?.let { copy(variable = it.variable, budgets = it.budgets, yearBudgets = it.yearBudgets, yearlyCategories = it.yearlyCategories, budgetsEarlier = emptyList()) } ?: this
     }
+
+    /** Budgets in allen Monaten vor [until], Felder wie in [Plan] */
+    data class BudgetSet(val until: YearMonth, val variable: Long, val budgets: Map<Long, Long>, val yearBudgets: Map<Long, Long>, val yearlyCategories: Set<Long>)
 
     /** Fixkost in einem Monat: Bezeichnung, Betrag, mit Termin?, [id] zum Öffnen (null = erwartete Rückzahlung) */
     data class FixedItem(val name: String, val amount: Long, val scheduled: Boolean, val id: Long? = null)
@@ -139,7 +150,7 @@ object YearPlan {
 
     private fun plannedIncome(plan: Plan, m: YearMonth): List<Pair<String, Long>> = listOfNotNull(
         ("Lohn" to plan.salaryIn(m)).takeIf { it.second > 0 },
-        ("13. Monatslohn" to (plan.salary13Amount ?: plan.salaryIn(m))).takeIf { plan.salary13 && m.monthValue == plan.month13 && it.second > 0 },
+        ("13. Monatslohn" to plan.salary13In(m)).takeIf { plan.salary13 && m.monthValue == plan.month13 && it.second > 0 },
         ("Bonus" to plan.bonus).takeIf { m.monthValue == plan.bonusMonth && it.second > 0 },
     )
 
@@ -186,7 +197,8 @@ object YearPlan {
      * Schon Gebuchtes zählt nicht nochmals: der Lohn nur, wenn er noch nicht erfasst ist, Fixkosten nur ohne passende Buchung,
      * Budgets nur für die restlichen Tage (Yannic 27.12.2026: mit dem ganzen Rest aller Budgets war «Gespart, erwartet» viel zu tief).
      */
-    fun rest(plan: Plan, m: YearMonth, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>): Rest {
+    fun rest(allMonths: Plan, m: YearMonth, from: LocalDate, to: LocalDate, today: LocalDate, bookings: List<Booking>): Rest {
+        val plan = allMonths.inMonth(m)
         val inRange = bookings.filter { it.date in from.toEpochDay()..to.toEpochDay() }
         val income = openIncome(plan, m, inRange)
         val exp = inRange.filter { !it.income && !it.btc }
@@ -406,11 +418,12 @@ object YearPlan {
     }
 
     /** [pay]: Monate von Lohn zu Lohn (Yannics Wunsch, wie unter Sparen); ohne Lohn Kalendermonate */
-    fun compute(year: Int, today: LocalDate, bookings: List<Booking>, plan: Plan?, pay: PayPeriods = PayPeriods.CALENDAR): List<Month> {
+    fun compute(year: Int, today: LocalDate, bookings: List<Booking>, allMonths: Plan?, pay: PayPeriods = PayPeriods.CALENDAR): List<Month> {
         val now = pay.of(today)
         val byMonth = bookings.groupBy { pay.of(it.date) }
         return (1..12).map { mv ->
             val m = YearMonth.of(year, mv)
+            val plan = allMonths?.inMonth(m)
             val kind = when {
                 m < now -> Kind.PAST
                 m == now -> Kind.CURRENT

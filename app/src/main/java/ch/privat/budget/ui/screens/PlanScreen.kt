@@ -52,7 +52,7 @@ internal fun FixedCost.missingDate(now: YearMonth = YearMonth.now()): Boolean = 
 fun PlanScreen(
     state: UiState,
     plan: PlanState,
-    onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?) -> Unit,
+    onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?, String?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
     /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
@@ -94,6 +94,7 @@ fun PlanScreen(
                 listOfNotNull(
                     plan.salaryDay?.let { tr("Lohntag {0}.", it) } ?: tr("Kein Lohntag"),
                     if (plan.salary13) tr("13. Lohn im {0}{1}", monthName(plan.month13), plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: tr(", wie Monatslohn")) else tr("Ohne 13. Lohn"),
+                    plan.salary13ChangeAt?.let { m -> tr("13. Lohn ab {0}: {1}", Dates.month(m), plan.salary13Latest?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("wie Monatslohn")) },
                     plan.salaryChangeAt?.let { tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false)) },
                     if (plan.useSalaryAverage && plan.salaryAverage != null) tr("Durchschnitt der letzten Löhne") else null,
                 ).joinToString("\n"),
@@ -150,7 +151,7 @@ fun PlanScreen(
                         (if (f.shared) tr("Mein Anteil ") else "") + ch.privat.budget.ui.money(f.own(f.amount)) + " " + intervalName(f.intervalMonths),
                         if (f.shared) tr("von {0}", ch.privat.budget.ui.money(f.amount)) else null,
                         latest.changeAfter(now)?.let { tr("Ab {0}: {1}{2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), if (latest.shared) tr(" von {0}", ch.privat.budget.ui.money(latest.amount, withCurrency = false)) else "") },
-                        f.nextDue?.takeIf { f.activeIn(now) }?.let {
+                        f.nextDue?.takeIf { f.activeIn(YearMonth.from(java.time.LocalDate.ofEpochDay(it))) }?.let {
                             tr("Nächste Zahlung {0}", f.payDate(java.time.LocalDate.ofEpochDay(it)).format(shortDate))
                         },
                         f.end?.let { e -> if (f.activeIn(now)) tr("Läuft bis {0}", Dates.month(e)) else tr("Beendet") },

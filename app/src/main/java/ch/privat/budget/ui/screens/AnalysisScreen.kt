@@ -77,7 +77,7 @@ fun AnalysisScreen(
     // «ohne Budget» gilt für das, was über die Fixkosten der Kategorie hinausgeht; im Jahr nur für Kategorien ganz ohne Fixkosten
     val fixedByCat = if (byYear) emptyMap() else paidFixedByCategory(fixedItemsOf(state, plan, month))
     val byCategory = entries.spentByCategory().map { (id, sum) ->
-        val cat = cats.firstOrNull { it.id == id }
+        val cat = cats.firstOrNull { it.id == id }?.budgetAt(if (byYear) minOf(YearMonth.of(year, 12), YearMonth.now()) else month)
         val name = cat?.name ?: "Ohne Kategorie"
         val noBudget = (cat?.monthlyBudget ?: 0) <= 0 && sum > (fixedByCat[id] ?: 0) && !(byYear && plan.fixedCosts.any { it.categoryId == id })
         RankItem(id, own(name), CategoryIcons.forCategory(name, cat?.icon).vector, sum, if (noBudget) tr("ohne Budget") else null)

@@ -63,17 +63,24 @@ private fun fr(rappen: Long): String {
 }
 
 /** Plan für Jahresübersicht und Sparziel-Prognose; null ohne Lohn */
-internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? = if (plan.ready) YearPlan.Plan(
-    salary = plan.plannedSalary, salaryEarlier = plan.plannedSalaryEarlier, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
-    fixed = plan.fixedCosts, variable = plan.variable, btcPerMonth = plan.btcPerMonth,
-    salaryCategoryId = plan.salaryCategoryId,
-    budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts),
-    yearBudgets = if (plan.variableOverride == null) ch.privat.budget.ui.yearBudgetMap(state.categories, plan.fixedCosts) else emptyMap(),
-    yearlyCategories = ch.privat.budget.ui.yearlyCategories(state.categories),
-    salary13Amount = plan.salary13Amount,
-    bonusCategoryId = plan.bonusCategoryId,
-    month13 = plan.month13,
-) else null
+internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
+    if (!plan.ready) return null
+    val month = ch.privat.budget.ui.latestBudgetMonth(state.categories)
+    val budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts, month)
+    return YearPlan.Plan(
+        salary = plan.plannedSalary, salaryEarlier = plan.plannedSalaryEarlier, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
+        fixed = plan.fixedCosts, variable = plan.variableOverride ?: budgets.values.sum(), btcPerMonth = plan.btcPerMonth,
+        salaryCategoryId = plan.salaryCategoryId,
+        budgets = budgets,
+        budgetsEarlier = ch.privat.budget.ui.budgetSets(state.categories, plan.fixedCosts, plan.variableOverride),
+        yearBudgets = if (plan.variableOverride == null) ch.privat.budget.ui.yearBudgetMap(state.categories, plan.fixedCosts, month) else emptyMap(),
+        yearlyCategories = ch.privat.budget.ui.yearlyCategories(state.categories),
+        salary13Amount = plan.salary13Latest,
+        salary13Earlier = plan.salary13Earlier,
+        bonusCategoryId = plan.bonusCategoryId,
+        month13 = plan.month13,
+    )
+}
 
 /** Was im laufenden Lohnmonat noch kommt (offener Lohn, offene Fixkosten, Rest in den Budgets); null ohne Plan */
 internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {

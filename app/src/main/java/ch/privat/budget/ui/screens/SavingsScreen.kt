@@ -118,7 +118,8 @@ fun SavingsScreen(
     val saved = income - expenses
     val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null
     val spentByCategory = inMonth.spentByCategory()
-    val expenseCats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
+    // Mit dem Budget, das im gewählten Monat galt
+    val expenseCats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }.map { it.budgetIn(month, state) }
     // Kategorien mit Fixkosten ohne eigenes Budget: der geplante Betrag aus «Mein Plan» gilt als Budget (B50)
     // Fixkosten sind kein Budget (Yannic: «die Miete hat noch den Betrag meiner Miete übrig» ergibt keinen Sinn):
     // sie stehen als Abhakliste in einer eigenen Karte, ihre Kategorien fehlen darum unter «Ausgaben ohne Budget».
@@ -813,6 +814,12 @@ internal fun spentInBudgetYear(state: UiState, month: YearMonth): Map<Long?, Lon
     val end = if (month == state.currentPeriod) LocalDate.now().toEpochDay() else state.pay.end(month).toEpochDay()
     val year = budgetYearOf(month, state)
     return state.entries.filter { it.date <= end && LocalDate.ofEpochDay(it.date).year == year }.spentByCategory()
+}
+
+/** Kategorie mit dem Budget des Lohnmonats [month]; Jahresbudgets mit dem ihres Kalenderjahres */
+internal fun ch.privat.budget.data.Category.budgetIn(month: YearMonth, state: UiState): ch.privat.budget.data.Category {
+    val year = budgetYearOf(month, state)
+    return budgetAt(month).takeIf { !it.budgetYearly || year == month.year } ?: budgetAt(YearMonth.of(year, 1))
 }
 
 internal fun budgetYearOf(month: YearMonth, state: UiState): Int = if (month == state.currentPeriod) LocalDate.now().year else month.year
