@@ -514,7 +514,7 @@ internal fun CategoryDialog(
         confirmButton = {
             FormConfirm(
                 enabled = name.isNotBlank() && !budgetInvalid && expectedError == null,
-                onClick = { onSave(ownToStored(name, category?.name), budget, yearly, iconKey, refund, expected); onDismiss() },
+                onClick = { onSave(ownToStored(name, category?.name), budget, yearly, iconKey, refund, expected, earlier); onDismiss() },
             ) { Text(tr("Speichern")) }
         },
         dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },

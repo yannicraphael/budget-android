@@ -52,7 +52,7 @@ internal fun FixedCost.missingDate(now: YearMonth = YearMonth.now()): Boolean = 
 fun PlanScreen(
     state: UiState,
     plan: PlanState,
-    onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?) -> Unit,
+    onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?, String?) -> Unit,
     onSetSalaryAverage: (Boolean) -> Unit,
     onSetVariable: (Long?) -> Unit,
     /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
