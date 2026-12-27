@@ -29,7 +29,7 @@ class SheetDialogsTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val plan = PlanState(salary = 500_000, salaryDay = 22, btcWeekly = 5_000)
+    private val plan = PlanState(salary = 500_000, salaryDay = 22, btcMonthly = 20_000)
     private val cat = Category(id = 1, name = "Wohnen", kind = "EXPENSE", monthlyBudget = 100_000)
     private val fixed = FixedCost(id = 1, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 1)
     private val goal = SavingsGoal(id = 1, name = "Ferien", target = 300_000, saved = 50_000)
@@ -38,7 +38,7 @@ class SheetDialogsTest {
     private fun d(title: String, content: @Composable () -> Unit) = title to content
 
     private val dialogs = listOf(
-        d("Bitcoin-Sparplan") { BtcPlanDialog(plan, {}, { _, _, _ -> }) },
+        d("Bitcoin-Sparplan") { BtcPlanDialog(plan, {}, { _, _ -> }) },
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
         // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
         d("Fixkost") {
@@ -88,6 +88,8 @@ class SheetDialogsTest {
         d("0 anzeigen") {
             BookingFilterPage(ch.privat.budget.ui.UiState(allCategories = listOf(cat)), BookingFilter(), java.time.LocalDate.of(2026, 12, 18), { FilterResult(0, "CHF 0.00") }, {}, {})
         },
+        // Buchung einer Fixkost zuordnen (Audit 7)
+        d("Keine") { FixedPickSheet(listOf(fixed, fixed.copy(id = 2, name = "Strom")), 1, 1, java.time.LocalDate.of(2026, 12, 18), {}, {}) },
         d("Währung") { CurrencySheet("CHF", "Währung", {}, {}) },
         d("MXN 350.00 in CHF") { ChfAmountSheet("MXN 350.00", 1_511, true, {}, {}) },
         d("Neuer Anlass") { OccasionSheet(null, {}, {}) },

@@ -860,6 +860,38 @@ class AppFlowTest {
             names.forEach { vm().deleteFixedCost(fixed(it)!!) }
             rule.waitUntil(10_000) { names.all { fixed(it) == null } }
         }
+        step("Fixkost mit stark abweichendem Betrag bleibt verknüpft und lässt sich lösen") {
+            val today = java.time.LocalDate.now()
+            vm().saveFixedCost(null, "Heizöl Test", 40_000, 1, categoryId("Diverses"), today)
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            tab("Übersicht")
+            click("Heizöl Test")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "950")
+            scanLayout("Erfassen einer Fixkost")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            val cost = vm().plan.value.fixedCosts.first { it.name == "Heizöl Test" }
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Heizöl Test" && it.fixedId == cost.id && it.amount == 95_000L } }
+            tab("Monat")
+            waitFor("Bezahlt 950.00 statt 400.00")
+            // In der Buchung sichtbar und änderbar (Fenster selbst: SheetDialogsTest)
+            tab("Buchungen")
+            click("Heizöl Test")
+            waitFor("Buchung bearbeiten")
+            waitFor("Fixkost")
+            scanLayout("Buchung mit Fixkost")
+            clickIcon("Abbrechen")
+            waitGone("Buchung bearbeiten")
+            val b = vm().state.value.entries.first { it.note == "Heizöl Test" }
+            vm().saveBooking(b.id, "EXPENSE", 95_000, today, categoryId("Diverses"), "Heizöl Test", fixedId = 0)
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.id == b.id && it.fixedId == 0L } }
+            tab("Monat")
+            waitGone("Bezahlt 950.00 statt 400.00")
+            vm().deleteBooking(b.id)
+            vm().deleteFixedCost(cost)
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Heizöl Test" } && vm().state.value.entries.none { it.note == "Heizöl Test" } }
+        }
         step("Speichern und nächste behält das Formular offen") {
             tab("Übersicht")
             clickIcon("Buchung erfassen")

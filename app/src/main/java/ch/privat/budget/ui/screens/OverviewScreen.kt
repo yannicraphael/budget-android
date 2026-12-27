@@ -106,9 +106,6 @@ fun OverviewScreen(
     onOpenCategory: (Long, java.time.YearMonth?) -> Unit = { _, _ -> },
     onOpenYear: (Int) -> Unit = {},
 ) {
-    // Die Rückblicke kennen nur den Namen der Kategorie
-    fun categoryAction(name: String, month: java.time.YearMonth?): (() -> Unit)? =
-        state.allCategories.firstOrNull { it.name == name && it.kind == ch.privat.budget.data.BookingKind.EXPENSE }?.let { c -> { onOpenCategory(c.id, month) } }
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
     var showFreeDetails by remember { mutableStateOf(false) }
@@ -222,7 +219,7 @@ fun OverviewScreen(
                 // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen als erste Karte
                 if (free != null && showFreeDetails) {
                     SectionHeader(tr("Rechnung bis zum Lohn"), tr("Schliessen")) { showFreeDetails = false }
-                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments, onOpenBitcoin) }
+                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments) }
                 }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
@@ -287,12 +284,12 @@ fun OverviewScreen(
 
                 yearReview?.let { r ->
                     SectionLabel(tr("Rückblick {0}", r.year))
-                    YearReviewCard(r, categoryAction = { categoryAction(it, null) }, onOpenYear = { onOpenYear(r.year) }, onOpenBitcoin = onOpenBitcoin) { onDismissYearReview(r.year) }
+                    YearReviewCard(r, onOpenCategory = { onOpenCategory(it, null) }, onOpenYear = { onOpenYear(r.year) }, onOpenBitcoin = onOpenBitcoin) { onDismissYearReview(r.year) }
                 }
 
                 review?.let { r ->
                     SectionLabel(tr("Rückblick {0}", Dates.month(r.month).substringBefore(" ")))
-                    ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }, categoryAction = { categoryAction(it, r.month) }) { onDismissReview(r.month) }
+                    ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }, onOpenCategory = { onOpenCategory(it, r.month) }) { onDismissReview(r.month) }
                 }
 
                 SectionLabel(tr("Konten"))
@@ -436,8 +433,9 @@ internal fun BitcoinSummary(state: UiState, onOpen: () -> Unit) {
                 Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(state.btcValue?.let { fmt(it, withCurrency = false) } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(fmt(state.btcValue ?: state.btcInvested, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
+                if (value == null) Text(tr("ohne Kurs"), style = MaterialTheme.typography.bodySmall, color = muted)
                 if (value != null && state.btcInvested > 0) {
                     val diff = value - state.btcInvested
                     val pct = diff * 1000 / state.btcInvested
@@ -639,7 +637,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
 /** Jahresrückblick (B35), im Januar */
 @Composable
 private fun YearReviewCard(
-    r: ch.privat.budget.util.YearReview.Result, categoryAction: (String) -> (() -> Unit)?, onOpenYear: () -> Unit, onOpenBitcoin: () -> Unit, onDismiss: () -> Unit,
+    r: ch.privat.budget.util.YearReview.Result, onOpenCategory: (Long) -> Unit, onOpenYear: () -> Unit, onOpenBitcoin: () -> Unit, onDismiss: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard {
@@ -665,7 +663,7 @@ private fun YearReviewCard(
             if (r.top.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(tr("Grösste Ausgaben"), style = MaterialTheme.typography.bodySmall, color = muted)
-                r.top.forEach { (n, a) -> YearLine(own(n), fmt(a, withCurrency = false), categoryAction(n)) }
+                r.top.forEach { (n, a, id) -> YearLine(own(n), fmt(a, withCurrency = false), id?.let { { onOpenCategory(it) } }) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -695,7 +693,7 @@ private val paydayShortFmt get() = Lang.date("d. MMM")
 @Composable
 private fun FreeDetails(
     f: ch.privat.budget.util.FreeToSpend.Result, state: UiState, missingDates: Int,
-    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit, onOpenBitcoin: () -> Unit,
+    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val note = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
@@ -704,7 +702,6 @@ private fun FreeDetails(
         if (f.fixedCount > 0) CalcLine(tr("Fixkosten bis dahin ({0})", f.fixedCount), f.fixed, items = f.fixedItems.map { i ->
             CalcItem(i.name, i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
         })
-        if (f.btcCount > 0) CalcLine(tr("Bitcoin-Käufe bis dahin ({0})", f.btcCount), f.btc, items = f.btcItems.map { CalcItem(it.name, it.amount, it.date, onOpenBitcoin) })
         if (f.reserved > 0) CalcLine(tr("Für Sparziele reserviert"), f.reserved, onClick = onOpenWealth)
         if (f.saveMissing > 0) CalcLine(tr("Monats-Sparziel, noch offen"), f.saveMissing, onClick = onOpenPlan)
         if (f.plannedCount > 0) CalcLine(tr("Vorerfasste Buchungen ({0})", f.plannedCount), f.planned, items = f.plannedItems.map { i ->
@@ -717,8 +714,8 @@ private fun FreeDetails(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = note,
         )
         if (f.salaryPending) {
-            Text(tr("Lohn von heute noch nicht gebucht, darum nur bis heute gerechnet."), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
-        } else if (f.fixedCount == 0 && f.btcCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
+            Text(tr("Lohn vom {0} noch nicht gebucht", f.payday.format(paydayShortFmt)), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
+        } else if (f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
             Text(tr("Bis zum Lohn nichts geplant."), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         }
         if (missingDates > 0) Text(
@@ -735,7 +732,7 @@ private fun ReviewCard(
     target: ch.privat.budget.util.SavingsTarget.Target?,
     balance: Long,
     onAdjustBalance: () -> Unit,
-    categoryAction: (String) -> (() -> Unit)?,
+    onOpenCategory: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -774,7 +771,7 @@ private fun ReviewCard(
                 Text(tr("Grösste Veränderungen gegenüber {0}", prevName), style = MaterialTheme.typography.bodySmall, color = muted)
                 r.changes.forEach { c ->
                     YearLine(
-                        own(c.name), (if (c.delta > 0) "+" else "-") + fmt(kotlin.math.abs(c.delta), withCurrency = false), categoryAction(c.name),
+                        own(c.name), (if (c.delta > 0) "+" else "-") + fmt(kotlin.math.abs(c.delta), withCurrency = false), c.categoryId?.let { { onOpenCategory(it) } },
                         color = if (c.delta > 0) MaterialTheme.colorScheme.error else Positive,
                     )
                 }

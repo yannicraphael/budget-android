@@ -11,7 +11,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - Deutsch, Schweizer Schreibweise (kein „ß“), Alltagssprache. Yannic programmiert nicht.
 - Zu jedem Vorschlag mit sichtbarer Änderung ein Bild liefern (erfundene Beträge). Bei Designfragen 2 bis 3 Varianten mit Empfehlung.
 - Prüfungen aus Sicht des Alltags (Einkauf, Lohntag, Freitagskauf, Jahresende). Uneinheitliches Design (Farben, Knöpfe, Ränder, Abstände) selbst finden: echte Bilder aller Seiten nebeneinander vergleichen.
-- App übersichtlich halten: Neues dort einbauen, wo man es sucht. Keine zusätzlichen Hinweistexte ohne Not.
+- App übersichtlich halten: Neues dort einbauen, wo man es sucht. Hinweistexte nur, wenn es ohne nicht geht.
 - Nach jedem Umbau `docs/backlog.md` und das Claude Doc „SpendSense Backlog“ (https://claude.ai/artifact/HJJLpPGQqqqSwZqBNiRsC4) nachführen.
 - Persönliche Zahlen (Lohn, Fixkosten) nie im Repository.
 
@@ -41,10 +41,11 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - **Monat = Lohnmonat** (`util/PayPeriod.kt`, vom gebuchten Lohn bis zum Tag vor dem nächsten). Ausnahmen mit Kalendermonat oder -jahr: Buchungen (Kontoauszug), Jahresbudgets, Jahresrückblick, Auswertung «Jahr», Projektion. Verglichen wird nur mit ganzen Lohnmonaten (`UiState.firstWholeMonth`).
 - **Ausgabensummen immer mit `savingsExpense`/`spentByCategory()`, nie mit `amount`.** Listen unter Buchungen rechnen mit `ownSigned`/`listExpense`, der Kontostand mit `signed`. Rechnungen nutzen `UiState.entries` (ohne Überträge), Listen und Kontostand `ledger`.
 - **Beträge von Fixkosten immer über `f.at(monat).amount`**, Lohn über `salaryIn(monat)`: neue Beträge gelten erst ab ihrem Monat.
-- Jede Buchung gehört höchstens zu einer Fixkost (`FixedMonth`). Eine Fixkost erscheint erst ab ihrer nächsten Zahlung. Daueraufträge am Wochenende zählen am Freitag davor (`payDate()`), Feiertage nicht.
+- Jede Buchung gehört höchstens zu einer Fixkost (`FixedMonth`): fest über `bookings.fixedId`/`fixedMonth` (0 = keine, null = die App erkennt sie). Zugeordnet wird immer über die Nummer, nie über den Namen. Eine Fixkost erscheint erst ab ihrer nächsten Zahlung. Daueraufträge am Wochenende zählen am Freitag davor (`payDate()`), Feiertage nicht.
 - Vorerfasstes zählt erst an seinem Datum im Kontostand.
-- «Frei bis zum Lohn»: nur Lohnkonto, minus offene Fixkosten, Vorerfasstes, geplante Bitcoin-Käufe und reserviertes Geld. Kennt **weder Budgets noch 13. Monatslohn noch Bonus**.
+- «Frei bis zum Lohn»: nur Lohnkonto, minus offene Fixkosten, Vorerfasstes und reserviertes Geld (dazu gehört der Bitcoin-Sparplan). Kennt **weder Budgets noch 13. Monatslohn noch Bonus**, auch kein Hinweis darauf.
 - Budgets gelten für alles **über** den Fixkosten der Kategorie und sind ein Maximum. Prognosen rechnen mit «Rechne mit» (`budgetExpected`), Balken und «Noch zu verteilen» mit dem ganzen Budget. Kein Budget für Fixkosten.
+- «Gespart, erwartet» (`YearPlan.budgetsAhead`): Von Monatsbudgets zählt nur der Teil für die restlichen Tage, höchstens was noch übrig ist. Jahresbudgets zählen im laufenden Monat erst mit einer Buchung.
 - **Keine Durchschnitte, keine Hochrechnung, keine Teuerung und keine Kursprognose in der Planung.** Vergangenes kommt immer aus den Buchungen.
 - Bitcoin-Kauf ist kein Ausgeben, sondern Umschichten vom Lohnkonto, und zählt zum Sparziel. Gewinn ohne Gebühren.
 - Nichts wird automatisch gebucht. Fälliges bucht Yannic auf der Übersicht, Löschen und Buchen immer mit «Rückgängig» statt Rückfrage.

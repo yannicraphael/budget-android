@@ -66,7 +66,7 @@ class YearPlanTest {
         val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4,
             fixed = listOf(yearly, rent), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
         val mar = YearPlan.compute(2027, today, bookings, plan)[2]
-        assertEquals(listOf("Hausrat"), mar.fixedItems.map { it.first })
+        assertEquals(listOf("Hausrat"), mar.fixedItems.map { it.name })
         assertEquals(36_000L + 100_000 + 150_000 + 40_000, mar.planExpenses)
         assertEquals(510_000L, mar.planIncome + mar.preIncome)
         assertEquals(3, mar.preItems.size)
@@ -90,12 +90,13 @@ class YearPlanTest {
         assertEquals(YearPlan.Kind.CURRENT, jan.kind)
         assertEquals(0L, jan.planIncome)            // Lohn schon gebucht
         assertEquals(0L, jan.planFixed)             // Miete schon bezahlt
-        assertEquals(40_000L, jan.planVariable)     // 1'000 Durchschnitt, 600 schon ausgegeben
-        assertEquals(500_000L - 210_000 - 40_000, jan.savedForYear)
+        // 1'000 Reserve, 600 schon ausgegeben: für 12 von 31 Tagen höchstens 387.09
+        assertEquals(38_709L, jan.planVariable)
+        assertEquals(500_000L - 210_000 - 38_709, jan.savedForYear)
         val b = YearPlan.balances(today, bookings, plan, pay, cashToday = 290_000, btcToday = 0, untilYear = 2027)
-        assertEquals(250_000L, b[YearMonth.of(2027, 1)]!!.cash)
+        assertEquals(251_291L, b[YearMonth.of(2027, 1)]!!.cash)
         // Februar-Lohnmonat (22. Feb. – 21. März): + Lohn − Miete 1. März − übrige − Steuern
-        assertEquals(250_000L + 500_000 - 150_000 - 100_000 - 800_000, b[YearMonth.of(2027, 2)]!!.cash)
+        assertEquals(251_291L + 500_000 - 150_000 - 100_000 - 800_000, b[YearMonth.of(2027, 2)]!!.cash)
     }
 
     /** Yannic 18.12.2026: Lohn inkl. 13. Monatslohn vorerfasst, der 13. stand trotzdem noch unter «Geplant». */
@@ -149,16 +150,39 @@ class YearPlanTest {
         assertEquals(30_000L, YearPlan.variableSpent(listOf(rent), YearMonth.of(2027, 1), from, to, LocalDate.of(2027, 2, 10), bookings))
     }
 
-    /** Yannics Wahl: bis zum Lohn zählt nur, was in den Budgets noch übrig ist. */
-    @Test fun restAusBudgets() {
-        val today = LocalDate.of(2027, 2, 10)
+    /** Yannic 27.12.2026: Von den Monatsbudgets zählt nur der Teil für die restlichen Tage, höchstens was noch übrig ist. */
+    @Test fun budgetsFuerDieRestlichenTage() {
+        fun e(day: LocalDate, amount: Long, cat: Long) = YearPlan.Booking(day.toEpochDay(), false, amount, id = amount, categoryId = cat)
         val bookings = listOf(
-            YearPlan.Booking(LocalDate.of(2027, 2, 3).toEpochDay(), false, 30_000, id = 1, categoryId = 6),
-            YearPlan.Booking(LocalDate.of(2027, 2, 4).toEpochDay(), false, 90_000, id = 2, categoryId = 7), // überzogen
-            YearPlan.Booking(LocalDate.of(2027, 2, 5).toEpochDay(), false, 50_000, id = 3, categoryId = 8), // ohne Budget
+            e(LocalDate.of(2027, 2, 3), 10_000, 6),
+            e(LocalDate.of(2027, 2, 4), 90_000, 7),  // überzogen
+            e(LocalDate.of(2027, 2, 5), 50_000, 8),  // ohne Budget
+            e(LocalDate.of(2027, 2, 6), 55_000, 9),  // fast aufgebraucht
+            e(LocalDate.of(2027, 2, 15), 10_000, 10), // vorerfasst
         )
-        val rest = YearPlan.budgetRest(mapOf(6L to 50_000L, 7L to 80_000L), LocalDate.of(2027, 1, 22), LocalDate.of(2027, 2, 21), today, bookings)
-        assertEquals(20_000L, rest)
+        val r = YearPlan.budgetsAhead(mapOf(6L to 31_000L, 7L to 80_000L, 9L to 62_000L, 10L to 31_000L),
+            LocalDate.of(2027, 1, 22), LocalDate.of(2027, 2, 21), LocalDate.of(2027, 2, 10), 12, 31, bookings)
+        assertEquals(mapOf(6L to 12_000L, 7L to 0L, 9L to 7_000L, 10L to 2_000L), r)
+    }
+
+    /** Jahresbudgets zählen im laufenden Monat erst mit einer Buchung, übers restliche Jahr aber ganz */
+    @Test fun jahresbudgetImLaufendenMonatErstMitBuchung() {
+        val today = LocalDate.of(2027, 10, 1)
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(),
+            variable = 10_000, btcPerMonth = 0, budgets = mapOf(8L to 10_000L), yearBudgets = mapOf(8L to 120_000L))
+        val y = YearPlan.compute(2027, today, emptyList(), plan)
+        assertEquals(0L, y[9].planVariable)
+        assertEquals(120_000L, y.sumOf { it.planYearly })
+        val spent = YearPlan.Booking(today.toEpochDay(), false, 80_000, id = 1, categoryId = 8)
+        assertEquals(40_000L, YearPlan.compute(2027, today, listOf(spent), plan).sumOf { it.planYearly })
+    }
+
+    /** Am letzten Tag bleibt vom Budget höchstens ein Tag, Fixkosten kennen ihre Nummer (zwei mit gleichem Namen) */
+    @Test fun gleichnamigeFixkostenBleibenUnterscheidbar() {
+        val a = rent.copy(id = 21, categoryId = 7)
+        val b = rent.copy(id = 22, categoryId = 8, amount = 20_000)
+        val jan = YearPlan.compute(2027, heute, listOf(lohn), planWith(a, b), lohnTag)[0]
+        assertEquals(listOf(21L, 22L), jan.fixedItems.map { it.id })
     }
 
     @Test fun geteilteFixkostenNurMitEigenemAnteil() {
@@ -173,7 +197,7 @@ class YearPlanTest {
         // Laufender Monat, voll bezahlt, Rückzahlung fehlt noch: erscheint als erwartete Rückzahlung
         val paid = YearPlan.Booking(LocalDate.of(2027, 1, 1).toEpochDay(), false, 200_000, categoryId = 7)
         val r = YearPlan.rest(plan, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), today, listOf(paid))
-        assertEquals(listOf(YearPlan.REFUND_LABEL to -70_000L), r.fixedItems.map { it.first to it.second })
+        assertEquals(listOf(YearPlan.REFUND_LABEL to -70_000L), r.fixedItems.map { it.name to it.amount })
         // Rückzahlung gebucht (Rückerstattung = negative Ausgabe): nichts mehr offen
         val back = YearPlan.Booking(LocalDate.of(2027, 1, 3).toEpochDay(), false, -70_000, categoryId = 9)
         assertEquals(0, YearPlan.rest(plan, YearMonth.of(2027, 1), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), today, listOf(paid, back)).fixedItems.size)
@@ -196,7 +220,8 @@ class YearPlanTest {
         assertEquals(70_000L, feb.planVariable)       // 1'500 − 800 schon erfasst
         assertEquals(150_000L, feb.planExpenses)      // zusammen wieder die Budgets
         val dec = YearPlan.compute(2026, heute, listOf(lohn, pre, inDec), plan, lohnTag)[11]
-        assertEquals(120_000L, dec.planVariable)
+        // Noch 30 von 31 Tagen: 967.74 und 483.87 minus die vorerfassten 300
+        assertEquals(96_774L + 18_387, dec.planVariable)
     }
 
     /** Ferien schon vorerfasst: vom Jahresbudget zählt in den übrigen Monaten nur der Rest. */
@@ -235,9 +260,10 @@ class YearPlanTest {
         // Februar-Lohnmonat (Zahlung am 1. März): Lohnkonto bleibt bei 0, der Rest kommt vom Sparkonto
         val feb = run(800_000)[YearMonth.of(2027, 2)]!!
         assertEquals(0L, feb.cash)
-        // Dezember und Januar legen nichts beiseite, weil die Rechnung bevorsteht: es fehlen 5'000, nicht 6'000
-        assertEquals(-500_000L, feb.toSavings)
-        assertEquals(300_000L, feb.savings)
+        // Dezember und Januar legen nichts beiseite, weil die Rechnung bevorsteht: es fehlen 5'000 (nicht 6'000),
+        // minus der eine schon vergangene Tag der Reserve im Dezember (4'000 / 31)
+        assertEquals(-487_096L, feb.toSavings)
+        assertEquals(312_904L, feb.savings)
         // Reichen beide Konten nicht, bleibt das Minus sichtbar
         val leer = run(0)[YearMonth.of(2027, 2)]!!
         assertEquals(0L, leer.savings)
@@ -289,7 +315,7 @@ class YearPlanTest {
         val b = listOf(YearPlan.Booking(LocalDate.of(2027, 3, 1).toEpochDay(), false, 150_000, id = 1, categoryId = 2, note = "Miete"))
         val r = YearPlan.rest(plan, YearMonth.of(2027, 2), LocalDate.of(2027, 2, 22), LocalDate.of(2027, 3, 21), LocalDate.of(2027, 2, 24), b)
         assertEquals(0L, r.fixed)
-        assertEquals(30_000L, r.variable)
+        assertEquals(30_000L * 26 / 28, r.variable)
     }
 
     @Test fun vorerfassterBitcoinKaufIstTeilDesSparplans() {

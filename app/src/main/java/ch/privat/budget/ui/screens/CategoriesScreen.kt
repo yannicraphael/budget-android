@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,6 +78,8 @@ fun CategoriesScreen(
     var creating by remember { mutableStateOf(false) }
     var suggestion by remember { mutableStateOf<Pair<List<BudgetPlan.Suggestion>, Int>?>(null) }
     val fixedByCat = budgetPlan?.fixedByCategory.orEmpty()
+    // Ab dem Monat, für den schon neue Beträge eingetragen sind
+    val budgetPlanNext by vm.budgetPlanNext.collectAsStateWithLifecycle()
     val list = state.allCategories.filter { it.kind == kind }
     val visible = list.filter { !it.archived }
     val hidden = list.filter { it.archived }
@@ -93,7 +96,10 @@ fun CategoriesScreen(
                 Spacer(Modifier.height(8.dp))
                 SubFigure(
                     if (over) tr("Zu viel verteilt") else tr("Noch zu verteilen"), ch.privat.budget.ui.moneyWhole(kotlin.math.abs(budgetPlan.rest)),
-                    listOf(tr("Budgets {0} von {1}", ch.privat.budget.ui.moneyWhole(budgetPlan.budgets), ch.privat.budget.ui.moneyWhole(budgetPlan.distributable))),
+                    listOfNotNull(
+                        tr("Budgets {0} von {1}", ch.privat.budget.ui.moneyWhole(budgetPlan.budgets), ch.privat.budget.ui.moneyWhole(budgetPlan.distributable)),
+                        budgetPlanNext?.let { (m, p) -> tr("Ab {0}: {1}", ch.privat.budget.util.Dates.month(m), ch.privat.budget.ui.moneyWhole(p.rest)) },
+                    ),
                 )
                 SubBar(
                     if (budgetPlan.distributable > 0) budgetPlan.budgets.toFloat() / budgetPlan.distributable else if (budgetPlan.budgets > 0) 1f else 0f,

@@ -6,7 +6,7 @@ import java.time.YearMonth
  * Sparprojektion: rechnet Monat für Monat vorwärts, wie sich Lohnkonto und Bitcoin entwickeln,
  * wenn Lohn, Fixkosten, übrige Ausgaben und Bitcoin-Sparplan so bleiben wie heute.
  * Bitcoin wird mit dem heutigen Kurs bewertet (keine Kursprognose).
- * Szenarien (B11): optional Lohnerhöhung pro Jahr (jeweils ab Januar) und eine angenommene
+ * Szenarien (B11): optional Lohnerhöhung pro Jahr (jeweils ab Januar, ausser in Jahren mit schon eingetragenem neuem Lohn) und eine angenommene
  * Bitcoin-Entwicklung pro Jahr. Beides sind Annahmen, standardmässig 0 %.
  */
 object Projection {
@@ -67,6 +67,9 @@ object Projection {
         val salaryEarlier: List<AmountSteps.Step> = emptyList(),
     ) {
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
+        /** Angenommene Erhöhungen bis [m]: ein Jahr mit eingetragenem neuem Lohn braucht keine Annahme (Audit 7, Nr. 5) */
+        fun raisesUntil(m: YearMonth): Int =
+            (start.year + 1..m.year).count { y -> salaryEarlier.none { it.until.year == y && it.until > start } }
     }
 
     /** sats = Bitcoin-Menge (Satoshi); null, wenn kein Kurs bekannt ist und die Menge der Käufe darum offen bleibt. */
@@ -87,7 +90,7 @@ object Projection {
         out += Point(i.start, cash, btc, satsOrNull())
         for (k in 1..i.months) {
             val m = i.start.plusMonths(k.toLong())
-            val raise = Math.pow(1 + i.salaryRaisePct / 100, (m.year - i.start.year).toDouble())
+            val raise = Math.pow(1 + i.salaryRaisePct / 100, i.raisesUntil(m).toDouble())
             val salary = Math.round(i.salaryIn(m) * raise)
             val salary13 = Math.round((i.salary13Amount ?: i.salaryIn(m)) * raise)
             val income = salary + (if (i.salary13 && m.monthValue == i.month13) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)

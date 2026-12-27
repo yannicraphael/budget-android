@@ -44,6 +44,7 @@ object Backup {
                 .put("refundCategoryId", it.refundCategoryId ?: JSONObject.NULL)
                 .put("goalId", it.goalId ?: JSONObject.NULL).put("goalAmount", it.goalAmount ?: JSONObject.NULL)
                 .put("currency", it.currency ?: JSONObject.NULL).put("foreignAmount", it.foreignAmount ?: JSONObject.NULL)
+                .put("fixedId", it.fixedId ?: JSONObject.NULL).put("fixedMonth", it.fixedMonth ?: JSONObject.NULL)
         }))
         // Ab DB-Version 16: Rückzahlungen zu geteilten Ausgaben
         root.put("repayments", JSONArray(db.repayments().all().map {
@@ -127,6 +128,9 @@ object Backup {
                 // Ab DB-Version 20
                 currency = if (it.isNull("currency")) null else it.getString("currency"),
                 foreignAmount = if (it.isNull("foreignAmount")) null else it.getLong("foreignAmount"),
+                // Ab DB-Version 21
+                fixedId = if (it.isNull("fixedId")) null else it.getLong("fixedId"),
+                fixedMonth = if (it.isNull("fixedMonth")) null else it.getString("fixedMonth"),
             )
         }
         // Ab DB-Version 16 (ältere Sicherungen haben keine Rückzahlungen)

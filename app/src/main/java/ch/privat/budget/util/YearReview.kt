@@ -5,6 +5,8 @@ import kotlin.math.roundToInt
 
 /** Jahresrückblick (B35): im Januar ein Blick aufs vergangene Jahr, mit Vergleich zum Jahr davor. */
 object YearReview {
+    data class Top(val name: String, val amount: Long, val categoryId: Long? = null)
+
     data class Result(
         val year: Int,
         val income: Long,
@@ -13,8 +15,8 @@ object YearReview {
         val btc: Long,
         val prevIncome: Long?,
         val prevExpenses: Long?,
-        /** Grösste Ausgaben-Kategorien (bis 3): Name, Summe */
-        val top: List<Pair<String, Long>>,
+        /** Grösste Ausgaben-Kategorien (bis 3) */
+        val top: List<Top>,
         /** Anzahl Monate mit Buchungen (das erste Jahr ist oft unvollständig) */
         val months: Int,
     ) {
@@ -25,7 +27,7 @@ object YearReview {
     }
 
     /** kind: "INCOME", "EXPENSE" oder "BTC" (signedBtc: Kauf positiv, Verkauf negativ) */
-    data class Item(val date: Long, val kind: String, val amount: Long, val category: String)
+    data class Item(val date: Long, val kind: String, val amount: Long, val category: String, val categoryId: Long? = null)
 
     /** null, wenn im Jahr nichts gebucht ist */
     fun compute(items: List<Item>, year: Int): Result? {
@@ -40,8 +42,8 @@ object YearReview {
             btc = now.filter { it.kind == "BTC" }.sumOf { it.amount },
             prevIncome = if (prev.isEmpty()) null else prev.filter { it.kind == "INCOME" }.sumOf { it.amount },
             prevExpenses = if (prev.isEmpty()) null else prev.filter { it.kind == "EXPENSE" }.sumOf { it.amount },
-            top = now.filter { it.kind == "EXPENSE" }.groupBy { it.category }
-                .map { (n, l) -> n to l.sumOf { it.amount } }.filter { it.second > 0 }.sortedByDescending { it.second }.take(3),
+            top = now.filter { it.kind == "EXPENSE" }.groupBy { it.category to it.categoryId }
+                .map { (c, l) -> Top(c.first, l.sumOf { it.amount }, c.second) }.filter { it.amount > 0 }.sortedByDescending { it.amount }.take(3),
             months = now.map { LocalDate.ofEpochDay(it.date).monthValue }.distinct().size,
         )
     }

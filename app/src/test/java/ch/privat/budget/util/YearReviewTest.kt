@@ -24,7 +24,7 @@ class YearReviewTest {
         assertEquals(550_000, r.saved)
         assertEquals(55, r.rate)
         assertEquals(6_000, r.btc)
-        assertEquals(listOf("Miete" to 400_000L, "Restaurant" to 50_000L), r.top)
+        assertEquals(listOf("Miete" to 400_000L, "Restaurant" to 50_000L), r.top.map { it.name to it.amount })
         assertEquals(100_000L, r.prevSaved)
         assertEquals(25, r.prevRate)
         assertEquals(3, r.months)

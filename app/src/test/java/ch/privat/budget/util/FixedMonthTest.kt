@@ -126,7 +126,7 @@ class FixedMonthTest {
             val items = FixedMonth.items(listOf(cost), dec, LocalDate.of(2026, 12, 22), payday.minusDays(1), paid, now)
             assertEquals(FixedMonth.Status.PAID, items.single().status)
             return FreeToSpend.compute(
-                today = now, balance = 100_000, salaryDay = 22, fixed = listOf(cost), btcWeekday = null, btcDone = null, btcAmount = null, reserved = 0,
+                today = now, balance = 100_000, salaryDay = 22, fixed = listOf(cost), reserved = 0,
                 fixedBooked = FixedMonth.settled(FixedMonth.booked(listOf(cost), paid, now.plusDays(45)), items, due),
             )
         }
@@ -161,5 +161,64 @@ class FixedMonthTest {
         assertEquals(null, share(LocalDate.of(2026, 12, 14), 30_000))
         assertEquals(null, share(LocalDate.of(2026, 12, 14), 200_000))
         assertEquals(null, share(LocalDate.of(2026, 12, 1), 200_000, taken = setOf(1L to YearMonth.of(2026, 12))))
+    }
+
+    // Audit 7, Nr. 1: Buchung fest mit ihrer Fixkost verknüpft
+
+    private val strom = FixedCost(id = 7, name = "Strom", amount = 9_500, intervalMonths = 1, categoryId = 3, dueDay = 15, nextDue = LocalDate.of(2027, 1, 15).toEpochDay())
+
+    @Test
+    fun schwankenderBetragMitNamenWirdErkannt() {
+        // Schon abgehakt (Termin steht im Januar), 130 statt 95: früher blieb die Buchung eine normale Ausgabe
+        val b = FixedMonth.Booking(1, LocalDate.of(2026, 12, 12), 13_000, 3, "Strom")
+        val i = FixedMonth.items(listOf(strom), dec, listOf(b), today).single()
+        assertEquals(FixedMonth.Status.PAID, i.status)
+        assertEquals(9_500L, i.planned)
+        // Ohne den Namen bleibt es eine normale Ausgabe
+        assertTrue(FixedMonth.items(listOf(strom), dec, listOf(b.copy(note = "Leuchten")), today).isEmpty())
+    }
+
+    @Test
+    fun festVerknuepftZaehltBeiJedemBetragUndTag() {
+        val jan = YearMonth.of(2027, 1)
+        val b = FixedMonth.Booking(1, LocalDate.of(2026, 12, 28), 30_000, 4, "Rechnung", fixedId = 7, fixedMonth = jan)
+        // Im Dezember bezahlt, im Januar nicht mehr offen
+        val i = FixedMonth.items(listOf(strom), dec, listOf(b), LocalDate.of(2026, 12, 29)).single()
+        assertEquals(FixedMonth.Status.PAID, i.status)
+        assertEquals(jan, i.month)
+        assertEquals(4L, i.categoryId)
+        assertEquals(setOf(7L to jan), FixedMonth.bookedElsewhere(listOf(strom), jan.atDay(1), jan.atEndOfMonth(), listOf(b)))
+        // Ohne gespeicherten Monat gilt der nächstgelegene Termin
+        assertEquals(setOf(7L to dec), FixedMonth.booked(listOf(strom), listOf(b.copy(date = LocalDate.of(2026, 12, 20), fixedMonth = null)), jan.atEndOfMonth()))
+    }
+
+    @Test
+    fun ausdruecklichKeineFixkost() {
+        val b = FixedMonth.Booking(1, LocalDate.of(2026, 12, 15), 9_500, 3, "Strom")
+        assertEquals(7L, FixedMonth.costOf(listOf(strom), b)?.id)
+        val none = b.copy(fixedId = 0)
+        assertEquals(null, FixedMonth.costOf(listOf(strom), none))
+        assertTrue(FixedMonth.items(listOf(strom), dec, listOf(none), today).isEmpty())
+        // Gelöschte Fixkost: die App erkennt wieder selbst
+        assertEquals(7L, FixedMonth.costOf(listOf(strom), b.copy(fixedId = 99))?.id)
+    }
+
+    @Test
+    fun zweiRatenZaehlenBeide() {
+        val due = strom.copy(nextDue = LocalDate.of(2026, 12, 15).toEpochDay())
+        fun part(id: Long, day: Int) = FixedMonth.Booking(id, LocalDate.of(2026, 12, day), 5_000, 3, "Strom", fixedId = 7, fixedMonth = dec)
+        val l = FixedMonth.items(listOf(due), dec, listOf(part(1, 3), part(2, 10)), today)
+        assertEquals(2, l.size)
+        assertEquals(10_000L, l.sumOf { it.amount })
+        assertEquals(1, l.count { it.changed })
+    }
+
+    @Test
+    fun naechsterOffenerTermin() {
+        assertEquals(dec, FixedMonth.monthNear(strom, LocalDate.of(2026, 12, 28)))
+        assertEquals(YearMonth.of(2027, 1), FixedMonth.monthNear(strom, LocalDate.of(2026, 12, 28), setOf(7L to dec)))
+        val yearly = strom.copy(intervalMonths = 12, nextDue = LocalDate.of(2027, 3, 15).toEpochDay())
+        assertEquals(YearMonth.of(2027, 3), FixedMonth.monthNear(yearly, LocalDate.of(2026, 12, 28)))
+        assertEquals(null, FixedMonth.monthNear(strom.copy(nextDue = null), today))
     }
 }

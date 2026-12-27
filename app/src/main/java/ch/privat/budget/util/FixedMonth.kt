@@ -20,6 +20,10 @@ object FixedMonth {
         val own: Long? = null,
         /** Eigener Anteil einer geteilten Buchung zum Anzeigen, samt dem Teil aus einem Sparziel */
         val share: Long? = null,
+        /** Fest zugeordnete Fixkost: null = am Betrag und Namen erkennen, 0 = gehört zu keiner */
+        val fixedId: Long? = null,
+        /** Monat des bezahlten Termins, null = der nächstgelegene */
+        val fixedMonth: YearMonth? = null,
     )
 
     /** [planned] = Betrag laut Mein Plan; [amount] = tatsächlich gebucht, wenn bezahlt (F29: Krankenkasse im Januar teurer) */
@@ -30,6 +34,8 @@ object FixedMonth {
         val month: YearMonth? = null,
         /** Anteil der geteilten Buchung zum Anzeigen (null = Anteil laut Mein Plan) */
         val share: Long? = null,
+        /** Kategorie, deren Ausgaben die Zahlung enthält: bei fester Zuordnung die der Buchung */
+        val categoryId: Long? = cost.categoryId,
     ) {
         /** Mein Anteil für die Liste; ohne Teilung der ganze Betrag */
         val mine: Long get() = share ?: cost.own(amount)
@@ -53,9 +59,30 @@ object FixedMonth {
             Match.NAME -> named && diff * 10 <= amount
             Match.EXACT -> diff == 0L
             Match.CLOSE -> diff * 10 <= amount
-            Match.LOOSE_NAME -> named && diff * 4 <= amount
+            // Strom oder Handy schwanken stark: mit dem Namen reicht die halbe Höhe (Audit 7, Nr. 1)
+            Match.LOOSE_NAME -> named && diff * 2 <= amount
             Match.LOOSE -> diff * 4 <= amount
         }
+    }
+
+    /** Fest zugeordnete Fixkost der Buchung; gibt es sie nicht mehr, gilt wieder die Erkennung */
+    private fun pinned(fixed: List<FixedCost>, b: Booking): FixedCost? = b.fixedId?.let { id -> fixed.firstOrNull { it.id == id } }
+
+    /** Darf die App selbst erkennen, wozu die Buchung gehört? */
+    private fun auto(fixed: List<FixedCost>, b: Booking): Boolean = b.fixedId == null || (b.fixedId != 0L && pinned(fixed, b) == null)
+
+    /**
+     * Monat des Termins, der einer Zahlung am [date] am nächsten liegt; null = Fixkost ohne Termin.
+     * [paid] = schon bezahlte Zahlungen: dann gilt der nächste offene Termin danach (im Dezember schon die Januar-Rechnung bezahlt).
+     */
+    fun monthNear(f: FixedCost, date: LocalDate, paid: Set<Pair<Long, YearMonth>> = emptySet()): YearMonth? {
+        val next = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return null
+        val step = f.intervalMonths.coerceAtLeast(1).toLong()
+        val diff = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(next), YearMonth.from(date))
+        val base = YearMonth.from(next).plusMonths(Math.floorDiv(diff, step) * step)
+        return listOf(base.minusMonths(step), base, base.plusMonths(step))
+            .minByOrNull { kotlin.math.abs(date.toEpochDay() - f.payDate(Recurring.dayIn(it, f.dueDay ?: next.dayOfMonth)).toEpochDay()) }
+            ?.let { near -> generateSequence(near) { it.plusMonths(step) }.take(13).firstOrNull { (f.id to it) !in paid } ?: near }
     }
 
     /**
@@ -79,8 +106,13 @@ object FixedMonth {
                     .map { d -> YearMonth.from(d).let { m -> Payment(f.at(m), f.at(m).amount, f.payDate(d), m) } }.toList()
             }
         }.sortedBy { it.date }
-        val open = expenses.toMutableList()
+        val open = expenses.filter { auto(fixed, it) }.toMutableList()
         val out = mutableMapOf<Pair<Long, YearMonth>, LocalDate>()
+        // Fest Zugeordnetes zuerst, egal an welchem Tag und mit welchem Betrag
+        expenses.forEach { b ->
+            val f = pinned(fixed, b) ?: return@forEach
+            (b.fixedMonth?.takeIf { f.nextDue != null } ?: monthNear(f, b.date))?.let { out.putIfAbsent(f.id to it, b.date) }
+        }
         for (level in Match.entries) payments.forEach { p ->
             val key = p.cost.id to p.month
             if (key in out) return@forEach
@@ -112,22 +144,27 @@ object FixedMonth {
      * auch, wenn er die Fixkost über «+» erfasst). Gleiche Reihenfolge und Tage wie [bookedOn], bei anderem Betrag nur mit dem Namen.
      * Ohne Termin muss Name oder Betrag genau stimmen. [taken] = Zahlungen, die schon eine Buchung haben.
      */
-    fun costOf(fixed: List<FixedCost>, b: Booking, taken: Set<Pair<Long, YearMonth>> = emptySet()): FixedCost? {
+    fun costOf(fixed: List<FixedCost>, b: Booking, taken: Set<Pair<Long, YearMonth>> = emptySet()): FixedCost? = matchOf(fixed, b, taken)?.first
+
+    /** Wie [costOf], dazu der Monat des Termins (ohne Termin der Monat der Buchung) */
+    fun matchOf(fixed: List<FixedCost>, b: Booking, taken: Set<Pair<Long, YearMonth>> = emptySet()): Pair<FixedCost, YearMonth>? {
         val month = YearMonth.from(b.date)
+        pinned(fixed, b)?.let { f -> return (b.fixedMonth ?: monthNear(f, b.date) ?: month).let { f.at(it) to it } }
+        if (!auto(fixed, b)) return null
         val payments = fixed.flatMap { f ->
             val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
             (if (next == null) listOf(month) else listOf(month.minusMonths(1), month, month.plusMonths(1)))
                 .filter { cm -> f.activeIn(cm) && (f.id to cm) !in taken }
-                .mapNotNull<YearMonth, Pair<FixedCost, Long?>> { cm ->
-                    if (next == null) return@mapNotNull f.at(cm) to null
+                .mapNotNull<YearMonth, Triple<FixedCost, Long?, YearMonth>> { cm ->
+                    if (next == null) return@mapNotNull Triple(f.at(cm), null, cm)
                     val diff = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(next), cm)
                     if (Math.floorMod(diff, f.intervalMonths.coerceAtLeast(1).toLong()) != 0L) null
-                    else f.at(cm) to b.date.toEpochDay() - f.payDate(Recurring.dayIn(cm, f.dueDay ?: next.dayOfMonth)).toEpochDay()
+                    else Triple(f.at(cm), b.date.toEpochDay() - f.payDate(Recurring.dayIn(cm, f.dueDay ?: next.dayOfMonth)).toEpochDay(), cm)
                 }
         }
         for (level in listOf(Match.NAME, Match.EXACT, Match.CLOSE, Match.LOOSE_NAME)) payments.filter { (f, days) ->
             (if (days == null) level == Match.NAME || level == Match.EXACT else days in (if (level.loose) -5L else -10L)..5L) && fits(f, f.amount, b, level)
-        }.minByOrNull { (_, days) -> kotlin.math.abs(days ?: 0) }?.let { return it.first }
+        }.minByOrNull { (_, days) -> kotlin.math.abs(days ?: 0) }?.let { return it.first to it.third }
         return null
     }
 
@@ -165,19 +202,38 @@ object FixedMonth {
         }
         // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±25 %),
         // z. B. neue Krankenkassenprämie. Sonst bliebe die Fixkost offen und die Buchung zählte doppelt.
-        // Vor der nächsten Zahlung nur passende Beträge (andere Steuerzahlungen vor dem Start bleiben normale Ausgaben).
+        // Vor der nächsten Zahlung nur passende Beträge oder der Name (andere Steuerzahlungen vor dem Start bleiben normale Ausgaben).
         // Mehrere ähnliche Fixkosten in einer Kategorie (z. B. zwei Versicherungen): zuerst die Buchung mit dem Namen, dann der genaue Betrag.
         val matches = arrayOfNulls<Booking>(due.size)
+        // Fest Zugeordnetes zuerst. Ohne passenden Termin im Zeitraum (zu früh, zu spät oder in Raten bezahlt) steht es als eigene Zeile da.
+        val extra = mutableListOf<Item>()
+        inRange.filter { !auto(fixed, it) }.forEach { b ->
+            inRange.remove(b)
+            val f = pinned(fixed, b) ?: return@forEach
+            val term = if (f.nextDue == null) null else b.fixedMonth ?: monthNear(f, b.date)
+            val own = due.indices.filter { due[it].cost.id == f.id && (due[it].date == null || due[it].month == term) }
+            val free = own.firstOrNull { matches[it] == null }
+            if (free != null) matches[free] = b else {
+                val month = term ?: m
+                val cost = f.at(month)
+                val again = own.isNotEmpty() || extra.any { it.cost.id == f.id && it.month == month }
+                extra += Item(cost, b.amount, b.date, if (b.date.isAfter(today)) Status.PLANNED else Status.PAID,
+                    planned = if (again) b.amount else cost.amount, bookingId = b.id, own = b.own, month = month, share = b.share, categoryId = b.categoryId)
+            }
+        }
         for (level in Match.entries) due.forEachIndexed { i, (f, amount, _) ->
-            if (matches[i] == null && !(level.loose && beforeNext[i]))
+            if (matches[i] == null && !(level == Match.LOOSE && beforeNext[i]))
                 matches[i] = inRange.firstOrNull { b -> fits(f, amount, b, level) }?.also { inRange.remove(it) }
         }
         return due.mapIndexedNotNull { i, (f, amount, date, month) ->
             val match = matches[i]
             if (match != null) {
                 // Bezahlt zählt mit dem gebuchten Betrag; weicht er vom Plan ab, bietet die Liste «Betrag übernehmen» an
-                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, planned = amount, bookingId = match.id, own = match.own, month = month, share = match.share)
+                Item(f, match.amount, match.date, if (match.date.isAfter(today)) Status.PLANNED else Status.PAID, 
+                    // Ohne Termin steht im Monat nur der umgerechnete Teil, verglichen wird mit der ganzen Zahlung
+                    planned = if (date == null && match.fixedId != null) f.amount else amount, bookingId = match.id, own = match.own, month = month, share = match.share,
+                    categoryId = if (match.fixedId != null) match.categoryId else f.categoryId)
             } else if (beforeNext[i]) null else Item(f, amount, date, Status.OPEN, month = month)
-        }.sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
+        }.plus(extra).sortedWith(compareByDescending<Item> { it.amount }.thenBy { it.cost.name.lowercase() })
     }
 }

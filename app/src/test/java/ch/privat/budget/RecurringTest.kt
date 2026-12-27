@@ -70,4 +70,13 @@ class RecurringTest {
         assertEquals(sunday, card.payDate(sunday))
         assertEquals(LocalDate.of(2026, 11, 20), card.copy(standingOrder = true).payDate(sunday))
     }
+
+    /** Audit 7, Nr. 4: eine Miete am 31. rutschte nach dem Bearbeiten im Februar für immer auf den 28. */
+    @Test fun zahlungstagAmMonatsendeBleibt() {
+        assertEquals(31, Recurring.dueDay(LocalDate.of(2027, 2, 28), 31))
+        assertEquals(30, Recurring.dueDay(LocalDate.of(2027, 2, 28), 30))
+        assertEquals(27, Recurring.dueDay(LocalDate.of(2027, 2, 27), 31))
+        assertEquals(28, Recurring.dueDay(LocalDate.of(2027, 2, 28), null))
+        assertEquals(15, Recurring.dueDay(LocalDate.of(2027, 4, 15), 31))
+    }
 }

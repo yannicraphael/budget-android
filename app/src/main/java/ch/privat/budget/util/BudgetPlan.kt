@@ -67,13 +67,6 @@ object BudgetPlan {
         return Plan(s, extra13, extraBonus, items, btc, (goal - btc).coerceAtLeast(0), monthlyBudgets, yearlyBudgetsPerMonth)
     }
 
-    /**
-     * Was in den Budgets noch offen ist: pro Kategorie Budget minus Ausgaben, die nicht zu einer bezahlten Fixkost gehören,
-     * mindestens 0 (überzogenes Budget zählt 0).
-     */
-    fun open(budgets: Map<Long, Long>, spent: Map<Long?, Long>, fixedPaid: Map<Long, Long>): Long =
-        budgets.entries.sumOf { (cat, b) -> (b - beyondFixed(spent[cat] ?: 0, fixedPaid[cat] ?: 0)).coerceAtLeast(0) }
-
     /** Ausgaben einer Kategorie ohne die bezahlten Fixkosten darin */
     fun beyondFixed(spent: Long, fixedPaid: Long): Long = (spent - fixedPaid).coerceAtLeast(0)
 

@@ -25,6 +25,13 @@ object Recurring {
     fun nextDue(current: LocalDate, dueDay: Int, intervalMonths: Int): LocalDate =
         dayIn(YearMonth.from(current).plusMonths(intervalMonths.coerceAtLeast(1).toLong()), dueDay)
 
+    /**
+     * Zahlungstag beim Speichern einer Fixkost: der 29. bis 31. bleibt, auch wenn der nächste Termin in einem kürzeren Monat
+     * auf den letzten Tag fällt (Audit 7, Nr. 4). [old] = bisheriger Zahlungstag.
+     */
+    fun dueDay(next: LocalDate, old: Int?): Int =
+        old?.takeIf { it > next.dayOfMonth && dayIn(YearMonth.from(next), it) == next } ?: next.dayOfMonth
+
     /** Letzter Wochentag (z. B. Freitag) am oder vor dem Datum. */
     fun lastWeekday(onOrBefore: LocalDate, weekday: DayOfWeek): LocalDate =
         onOrBefore.with(TemporalAdjusters.previousOrSame(weekday))

@@ -53,8 +53,8 @@ class ShareBookingTest {
         val m = YearPlan.compute(2026, today, listOf(salary, flight), plan())[11]
         assertEquals(25_000L, m.expenses)
         assertEquals(475_000L, m.saved)
-        val rest = YearPlan.budgetRest(mapOf(5L to 40_000L), dec.atDay(1), dec.atEndOfMonth(), today, listOf(salary, flight))
-        assertEquals(15_000L, rest)
+        val rest = YearPlan.budgetsAhead(mapOf(5L to 40_000L), dec.atDay(1), dec.atEndOfMonth(), today, 31, 31, listOf(salary, flight))
+        assertEquals(15_000L, rest[5L])
     }
 
     @Test
@@ -87,6 +87,6 @@ class ShareBookingTest {
     fun ruecksendungEntlastetDasBudget() {
         val shoes = YearPlan.Booking(day(5), false, 20_000, id = 5, categoryId = 6)
         val returned = YearPlan.Booking(day(15), false, -20_000, id = 6, categoryId = 6)
-        assertEquals(30_000L, YearPlan.budgetRest(mapOf(6L to 30_000L), dec.atDay(1), dec.atEndOfMonth(), today, listOf(shoes, returned)))
+        assertEquals(30_000L, YearPlan.budgetsAhead(mapOf(6L to 30_000L), dec.atDay(1), dec.atEndOfMonth(), today, 31, 31, listOf(shoes, returned))[6L])
     }
 }

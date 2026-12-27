@@ -149,6 +149,11 @@ fun EditBookingScreen(
     var oldGoal by rememberSaveable { mutableStateOf<Long?>(null) }
     var oldGoalAmount by rememberSaveable { mutableStateOf(0L) }
     var refundCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Fixkost (Audit 7, Nr. 1): null = von selbst erkannt, 0 = keine, sonst fest zugeordnet; dazu der Monat des bezahlten Termins
+    var fixedPick by rememberSaveable { mutableStateOf<Long?>(null) }
+    var fixedTerm by rememberSaveable { mutableStateOf<String?>(null) }
+    var fixedTouched by rememberSaveable { mutableStateOf(false) }
+    var pickFixed by remember { mutableStateOf(false) }
     fun loadShare(pct: Int?, chf: Long?) {
         shared = pct != null || chf != null
         shareChf = chf != null
@@ -190,6 +195,8 @@ fun EditBookingScreen(
                     ownRate = b.amount.toDouble() / foreign
                 }
                 loadShare(b.sharePct, b.shareAmount)
+                fixedPick = b.fixedId
+                fixedTerm = b.fixedMonth
                 refundCategoryId = b.refundCategoryId
                 payGoal = b.goalId
                 oldGoal = b.goalId
@@ -244,6 +251,8 @@ fun EditBookingScreen(
                 if (p.type != EntryType.BTC) setNote(p.title, p.type)
                 loadShare(p.sharePct, p.shareAmount)
                 shareTouched = true
+                fixedPick = p.fixedCostId
+                fixedTerm = p.term?.toString()
             }
             vm.prefill = null
             amountFocus.requestFocus()
@@ -255,7 +264,7 @@ fun EditBookingScreen(
 
     // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
     var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    fun values() = arrayListOf(amountText, ch.privat.budget.util.BookingName.join(name, what), satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal", "$currency $ownRate", "$split $splitText $splitCategory")
+    fun values() = arrayListOf(amountText, ch.privat.budget.util.BookingName.join(name, what), satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal", "$currency $ownRate", "$split $splitText $splitCategory", "$fixedPick")
     LaunchedEffect(loaded) {
         // Ein Bild später: dann hat das Laden oben die Felder gefüllt
         if (loaded && base == null) { androidx.compose.runtime.withFrameNanos { }; base = values() }
@@ -285,18 +294,34 @@ fun EditBookingScreen(
     val amount = if (!foreign) typed else if (typed != null && rate != null) ch.privat.budget.util.Fx.toChf(typed, rate) else null
     val shareRappen = if (shareChf) Money.parse(shareText) else null
     val sharePct = if (shareChf) null else shareText.trim().toIntOrNull()
-    // Fixkost über «+» oder einen Favoriten erfasst: derselbe Anteil wie über «Fällig»
+    // Fixkost der Buchung: von Hand gewählt, über «Fällig» mitgebracht oder erkannt. Der Anteil aus Mein Plan gilt gleich mit.
     val plan by vm.plan.collectAsStateWithLifecycle()
-    val planShare = remember(plan.fixedCosts, state.entries, kind, amount, dateEpoch, categoryId, note, shareTouched) {
-        if (shareTouched || kind != BookingKind.EXPENSE || amount == null || plan.fixedCosts.none { it.shared }) null else {
+    val fixedMatch = remember(plan.fixedCosts, state.entries, kind, amount, dateEpoch, categoryId, note, fixedPick, fixedTerm, fixedTouched, split, splitText) {
+        if (kind != BookingKind.EXPENSE || fixedPick == 0L) null else {
             val date = LocalDate.ofEpochDay(dateEpoch)
-            val taken = ch.privat.budget.util.FixedMonth.booked(
-                plan.fixedCosts, state.entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }, date.plusDays(45),
-            )
-            ch.privat.budget.util.FixedMonth.costOf(plan.fixedCosts, ch.privat.budget.util.FixedMonth.Booking(0, date, amount, categoryId, note), taken)
-                ?.shareFor(amount)
+            val others = state.entries.filter { it.type == EntryType.EXPENSE && it.id != bookingId }.map { it.forFixed }
+            val taken = ch.privat.budget.util.FixedMonth.booked(plan.fixedCosts, others, date.plusDays(45))
+            val chosen = plan.fixedCosts.firstOrNull { it.id == fixedPick }
+                // Andere Kategorie gewählt: dann war es wohl nicht diese Fixkost
+                ?.takeIf { fixedTouched || categoryId == null || categoryId == presetCategory }
+            val part = amount?.minus((if (split) ch.privat.budget.util.AmountExpr.eval(splitText) else null) ?: 0)
+            if (chosen != null) {
+                val plannedAmount = chosen.at(java.time.YearMonth.from(date)).amount
+                // Ein zweiter Betrag in ähnlicher Höhe ist die nächste Zahlung, ein kleinerer eine Rate
+                val whole = part != null && kotlin.math.abs(part - plannedAmount) * 10 <= plannedAmount
+                val term = fixedTerm?.let { java.time.YearMonth.parse(it) }
+                    ?.takeIf { kotlin.math.abs(it.atDay(1).toEpochDay() - java.time.YearMonth.from(date).atDay(1).toEpochDay()) <= 62 }
+                    ?: ch.privat.budget.util.FixedMonth.monthNear(chosen, date, if (whole) taken else emptySet())
+                chosen to term
+            } else if (part == null || part <= 0) null
+            else ch.privat.budget.util.FixedMonth.matchOf(plan.fixedCosts, ch.privat.budget.util.FixedMonth.Booking(0, date, part, categoryId, note), taken)
         }
     }
+    val planShare = if (shareTouched || amount == null) null
+        else fixedMatch?.let { (f, m) -> (if (m != null) f.at(m) else f).shareFor(amount) }
+    // Wählbar, sobald es in der Kategorie eine Fixkost gibt; sonst bleibt die Zeile weg
+    val fixedChoice = kind == BookingKind.EXPENSE &&
+        (fixedMatch != null || plan.fixedCosts.any { it.categoryId != null && it.categoryId == categoryId && it.activeIn(java.time.YearMonth.from(LocalDate.ofEpochDay(dateEpoch))) })
     LaunchedEffect(planShare, shareTouched) {
         if (shareTouched) return@LaunchedEffect
         if (planShare != null) { loadShare(planShare.first, planShare.second); shareAuto = true }
@@ -412,6 +437,7 @@ fun EditBookingScreen(
                     goalId = paying?.first, goalAmount = fromGoal,
                     currency = if (foreign) currency else null, foreignAmount = if (foreign) typed else null,
                     adoptShares = olderShared.associate { (e, share) -> e.id to share },
+                    fixedId = fixedMatch?.first?.id ?: fixedPick?.takeIf { it == 0L }, fixedMonth = fixedMatch?.second,
                 )
                 fromDue?.let {
                     if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
@@ -424,6 +450,7 @@ fun EditBookingScreen(
                     split = false; splitText = ""; splitCategory = null; splitPick = 0
                     shared = false; shareChf = false; shareText = "50"; payGoal = null
                     shareAuto = false; shareTouched = false
+                    fixedPick = null; fixedTerm = null; fixedTouched = false
                     // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
                     refundFor = longArrayOf(); absorbRest = false; refundCategoryId = null; receiving = false; presetCategory = null
                     triedSave = false; saving = false
@@ -675,6 +702,10 @@ fun EditBookingScreen(
         if (!plain) noteField()
 
         if (kind == BookingKind.EXPENSE) FormCard {
+            if (fixedChoice) {
+                ch.privat.budget.ui.components.FormRow(tr("Fixkost"), fixedMatch?.first?.name ?: tr("Keine"), ch.privat.budget.ui.CategoryIcons.of("repeat")?.vector) { pickFixed = true }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
             // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF
             FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it; shareTouched = true }
             if (shared) {
@@ -781,6 +812,10 @@ fun EditBookingScreen(
         }
     }
 
+    if (pickFixed) FixedPickSheet(
+        plan.fixedCosts, fixedMatch?.first?.id, categoryId, LocalDate.ofEpochDay(dateEpoch),
+        onPick = { fixedPick = it ?: 0L; fixedTerm = null; fixedTouched = true },
+    ) { pickFixed = false }
     if (pickCurrency) CurrencySheet(currency, tr("Währung"), onPick = { if (it != currency) { currency = it; ownRate = null } }) { pickCurrency = false }
     if (adjust && typed != null) ChfAmountSheet(
         ch.privat.budget.util.Fx.format(typed, currency), amount, custom = ownRate != null && dayRate != null,
@@ -850,6 +885,37 @@ private fun ShareLine(label: String, amount: Long) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(Money.format(amount), style = MaterialTheme.typography.bodyMedium, softWrap = false)
     }
+}
+
+/** Zu welcher Fixkost gehört die Ausgabe? Fixkosten der gewählten Kategorie zuerst; null = keine */
+@Composable
+internal fun FixedPickSheet(fixed: List<ch.privat.budget.data.FixedCost>, selected: Long?, categoryId: Long?, date: LocalDate, onPick: (Long?) -> Unit, onDismiss: () -> Unit) {
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
+    val month = java.time.YearMonth.from(date)
+    val list = fixed.filter { it.activeIn(month) || it.id == selected }.sortedWith(compareBy({ it.categoryId != categoryId }, { it.name.lowercase() }))
+    ch.privat.budget.ui.components.InputSheet(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Fixkost")) },
+        text = {
+            Column {
+                (listOf(null) + list).forEach { f ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            .selectable(f?.id == selected, role = androidx.compose.ui.semantics.Role.RadioButton) { feedback.tick(); onPick(f?.id); onDismiss() },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(f?.name ?: tr("Keine"), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (f != null) Text(
+                            ch.privat.budget.ui.money(f.at(month).amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false, modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        androidx.compose.material3.RadioButton(selected = f?.id == selected, onClick = null)
+                    }
+                }
+            }
+        },
+        confirmButton = { FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
+    )
 }
 
 /** Die zuletzt benutzten Kategorien (höchstens 4). Vorerfasstes zählt erst an seinem Tag, sonst verdrängen Miete und Steuern vom nächsten Monat den Alltag. */

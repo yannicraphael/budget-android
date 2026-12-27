@@ -154,6 +154,7 @@ fun SavingsScreen(
         val monthRest = if (month == state.currentPeriod) currentRest(state, plan) else null
         val expected = monthRest?.let { saved + it.income - it.fixed - it.variable }
         val expectedIncome = income + (monthRest?.income ?: 0)
+        val setAside = remember(state, settings, month) { ch.privat.budget.ui.setAsideIn(state, settings, month, today) }
         var showCalc by rememberSaveable { mutableStateOf(false) }
         // Nachtblauer Kopf wie Übersicht und Buchungen (Audit 2): Monatswahl und «Gespart» stehen im Kopf
         ScrollTabPage(header = {
@@ -199,18 +200,20 @@ fun SavingsScreen(
                     val label = if (t.percent) ch.privat.budget.util.percent(t.value) else ch.privat.budget.ui.money(t.value, withCurrency = false)
                     val current = month == state.currentPeriod
                     ch.privat.budget.util.SavingsTarget.check(t, expectedIncome, expected ?: saved)?.let { c ->
+                        val aside = current && c.target > 0 && setAside.total >= c.target
                         // Ohne Plan ist im laufenden Monat nicht bekannt, was noch abgeht: dann nicht «erreicht» melden
                         val done = c.reached && (!current || expected != null)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             when {
+                                aside -> tr("Sparziel {0} weggelegt", ch.privat.budget.ui.moneyWhole(c.target, withCurrency = false))
                                 done -> tr("Ziel {0}", label) + if (current) tr(" voraussichtlich erreicht") else tr(" erreicht")
                                 current && t.percent -> tr("Ziel {0} sind {1}", label, ch.privat.budget.ui.moneyWhole(c.target))
                                 current -> tr("Ziel {0}", label)
                                 else -> tr("Ziel {0} um {1} verfehlt", label, ch.privat.budget.ui.money(c.missing, withCurrency = false))
                             },
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                            color = if (done) Gold else Color.White.copy(alpha = 0.8f),
+                            color = if (aside || done) Gold else Color.White.copy(alpha = 0.8f),
                         )
                     }
                 }
@@ -238,6 +241,20 @@ fun SavingsScreen(
                     state, plan, income, expenses, monthRest, expected ?: saved,
                     onPart = { onOpenPart(month, it) }, onOpenFixed = onOpenFixed, onOpenCategory = { onOpenCategory(it, month) }, onOpenPlan = onOpenPlan,
                 )
+            }
+            // Wo das Gesparte liegt: Bitcoin (Käufe minus Verkäufe), Sparkonto, der Rest auf dem Lohnkonto. Zusammen genau die Hauptzahl.
+            val coins = setAside.btc - inMonth.filter { it.sale }.sumOf { it.amount }
+            if (coins != 0L || setAside.savings != 0L) {
+                val cash = (expected ?: saved) - coins - setAside.savings
+                fun sign(a: Long) = if (a < 0) "-" else ""
+                Spacer(Modifier.height(12.dp))
+                AppCard {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        if (coins != 0L) CalcLine("Bitcoin", kotlin.math.abs(coins), sign(coins)) { onOpenBitcoin() }
+                        if (setAside.savings != 0L) CalcLine(tr("Sparkonto"), kotlin.math.abs(setAside.savings), sign(setAside.savings)) { onOpenSavingsAccount() }
+                        CalcLine(tr("Lohnkonto"), kotlin.math.abs(cash), sign(cash), whole = expected != null) { onOpenAccount() }
+                    }
+                }
             }
         }
 
@@ -416,8 +433,8 @@ internal fun fixedItemsOf(state: UiState, plan: ch.privat.budget.ui.PlanState, m
 
 /** Gebuchte oder vorerfasste Fixkosten pro Kategorie */
 internal fun paidFixedByCategory(items: List<ch.privat.budget.util.FixedMonth.Item>): Map<Long, Long> =
-    items.filter { it.cost.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }
-        .groupBy { it.cost.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
+    items.filter { it.categoryId != null && it.status != ch.privat.budget.util.FixedMonth.Status.OPEN }
+        .groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
 
 /** Überschrittene Budgets zuoberst; bei ein oder zwei Budgets sieht man es ohnehin sofort */
 @Composable
@@ -592,7 +609,7 @@ private fun WealthSplit(state: UiState, onOpenAccount: () -> Unit, onOpenSavings
     val parts = listOfNotNull(
         Triple(if (state.btcAppRest > 0) tr("Lohnkonto + Bitpanda") else own(state.account?.name ?: "Lohnkonto"), state.balance, brand.onHeader),
         state.savings?.let { Triple(tr("Sparkonto"), state.savingsBalance, brand.onHeaderMuted) },
-        state.btcValue?.let { Triple("Bitcoin", it, brand.accent) },
+        Triple("Bitcoin", state.btcValue ?: state.btcInvested, brand.accent),
     ).filter { it.second > 0 }
     if (parts.size < 2) return
     val total = parts.sumOf { it.second }
@@ -774,20 +791,20 @@ private fun SavedDetails(
         // Rückerstattungen können die Ausgaben übersteigen
         CalcLine(if (rest != null) tr("Ausgaben, gebucht") else tr("Ausgaben"), kotlin.math.abs(expenses), if (expenses >= 0) "-" else "+") { onPart(BookingsPart.EXPENSE) }
         if (rest != null) {
-            val (open, refund) = rest.fixedItems.partition { it.second >= 0 }
-            if (open.isNotEmpty()) CalcLine(tr("Fixkosten, noch offen ({0})", open.size), open.sumOf { it.second }, items = open.map { (name, amount, _) ->
-                CalcItem(name, amount, onClick = plan.fixedCosts.firstOrNull { it.name == name }?.let { f -> { onOpenFixed(f.id) } })
+            val (open, refund) = rest.fixedItems.partition { it.amount >= 0 }
+            if (open.isNotEmpty()) CalcLine(tr("Fixkosten, noch offen ({0})", open.size), open.sumOf { it.amount }, items = open.map { (name, amount, _, id) ->
+                CalcItem(name, amount, onClick = id?.let { { onOpenFixed(it) } })
             })
             refund.forEach { (name, amount, _) -> CalcLine(own(name), -amount, "+") }
             if (rest.variable > 0) {
-                if (rest.variableItems.isEmpty()) CalcLine(tr("Übrige Ausgaben, Rest"), rest.variable, onClick = onOpenPlan)
-                else CalcLine(tr("Rest in den Budgets ({0})", rest.variableItems.size), rest.variable, items = rest.variableItems.map { (id, amount) ->
+                if (rest.variableItems.isEmpty()) CalcLine(tr("Übrige Ausgaben, Rest"), rest.variable, whole = true, onClick = onOpenPlan)
+                else CalcLine(if (rest.days == 1L) tr("Budgets für heute ({0})", rest.variableItems.size) else tr("Budgets für {0} Tage ({1})", rest.days, rest.variableItems.size), rest.variable, whole = true, items = rest.variableItems.map { (id, amount) ->
                     CalcItem(state.allCategories.firstOrNull { it.id == id }?.label ?: tr("Ohne Kategorie"), amount, onClick = { onOpenCategory(id) })
                 })
             }
         }
         RowDivider(Modifier.padding(vertical = 4.dp))
-        CalcLine(if (rest != null) tr("Gespart, erwartet") else tr("Gespart"), kotlin.math.abs(result), if (result >= 0) "" else "-", bold = true)
+        CalcLine(if (rest != null) tr("Gespart, erwartet") else tr("Gespart"), kotlin.math.abs(result), if (result >= 0) "" else "-", bold = true, whole = rest != null)
     }
 }
 

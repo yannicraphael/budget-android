@@ -94,7 +94,7 @@ fun BitcoinScreen(
 private fun BitcoinHeader(state: UiState) {
     val colors = Brand.colors
     SubFigure(
-        tr("Wert heute"), state.btcValue?.let { money(it) } ?: "–",
+        if (state.btcValue != null) tr("Wert heute") else tr("Kaufpreis, ohne Kurs"), money(state.btcValue ?: state.btcInvested),
         listOf(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats)),
     )
     if (state.btcCount == 0) return
