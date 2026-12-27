@@ -22,14 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +46,7 @@ import ch.privat.budget.ui.money
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import ch.privat.budget.util.Occasions
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 /**
  * Anlass anlegen oder ändern (E5): Name, Zeitraum, Budget (freiwillig).
@@ -104,30 +99,7 @@ internal fun OccasionSheet(
         },
         dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
-    if (pick) {
-        val zone = ZoneOffset.UTC
-        val state = rememberDateRangePickerState(
-            initialSelectedStartDateMillis = from.atStartOfDay(zone).toInstant().toEpochMilli(),
-            initialSelectedEndDateMillis = to.atStartOfDay(zone).toInstant().toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { pick = false },
-            confirmButton = {
-                TextButton(enabled = state.selectedStartDateMillis != null, onClick = {
-                    state.selectedStartDateMillis?.let { s ->
-                        val start = Instant.ofEpochMilli(s).atZone(zone).toLocalDate()
-                        from = start
-                        // Nur ein Tag gewählt: Anlass dauert diesen einen Tag
-                        to = state.selectedEndDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: start
-                    }
-                    pick = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pick = false }) { Text(tr("Abbrechen")) } },
-        ) {
-            DateRangePicker(state = state, modifier = Modifier.weight(1f), showModeToggle = false)
-        }
-    }
+    if (pick) ch.privat.budget.ui.components.DateRangeSheet(tr("Zeitraum"), from, to, onDismiss = { pick = false }) { a, b -> from = a; to = b }
 }
 
 /** Ein Anlass mit allen zugehörigen Buchungen (E5). «Bearbeiten» oben rechts. */

@@ -25,16 +25,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,9 +61,7 @@ import ch.privat.budget.ui.components.ShareInput
 import ch.privat.budget.util.Btc
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 @Composable
 fun EditBookingScreen(
@@ -277,11 +271,10 @@ fun EditBookingScreen(
     } ?: false
     var confirmDiscard by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = dirty && !saving) { confirmDiscard = true }
-    if (confirmDiscard) AlertDialog(
-        onDismissRequest = { confirmDiscard = false },
-        title = { Text(tr("Eingaben verwerfen?")) },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; onClose() }) { Text(tr("Verwerfen")) } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter bearbeiten")) } },
+    if (confirmDiscard) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Eingaben verwerfen?"), onDismiss = { confirmDiscard = false },
+        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false },
+        other = tr("Verwerfen"), onOther = { confirmDiscard = false; onClose() },
     )
 
     // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
@@ -822,33 +815,12 @@ fun EditBookingScreen(
         onSave = { ownRate = it?.let { chf -> chf.toDouble() / typed } },
     ) { adjust = false }
 
-    if (showDate) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = LocalDate.ofEpochDay(dateEpoch).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        dateEpoch = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                    }
-                    showDate = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text(tr("Abbrechen")) } },
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
+    if (showDate) ch.privat.budget.ui.components.DateSheet(tr("Datum"), LocalDate.ofEpochDay(dateEpoch), onDismiss = { showDate = false }) { dateEpoch = it.toEpochDay() }
 
     removeFavorite?.let { f ->
-        AlertDialog(
-            onDismissRequest = { removeFavorite = null },
-            title = { Text(tr("Favorit entfernen?")) },
-            text = { Text(tr("Deine Buchungen bleiben.")) },
-            confirmButton = { TextButton(onClick = { vm.deleteFavorite(f.id); removeFavorite = null }) { Text(tr("Entfernen")) } },
-            dismissButton = { TextButton(onClick = { removeFavorite = null }) { Text(tr("Abbrechen")) } },
+        ch.privat.budget.ui.components.AskSheet(
+            title = tr("Favorit entfernen?"), text = tr("Deine Buchungen bleiben."), onDismiss = { removeFavorite = null },
+            main = tr("Entfernen"), onMain = { vm.deleteFavorite(f.id); removeFavorite = null }, other = tr("Abbrechen"),
         )
     }
 }

@@ -26,16 +26,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +49,8 @@ import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneOffset
 
 /** Art-Filter in den Buchungen. */
 internal enum class TypeFilter(val label: String, val type: String?) {
@@ -265,18 +259,8 @@ internal fun BookingFilterPage(
     }
     pick?.let { which ->
         val current = if (which == "from") f.from else f.to
-        val zone = ZoneOffset.UTC
-        val ps = rememberDatePickerState(initialSelectedDateMillis = (current ?: today).atStartOfDay(zone).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { pick = null },
-            confirmButton = {
-                TextButton(enabled = ps.selectedDateMillis != null, onClick = {
-                    val d = ps.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-                    if (d != null) f = if (which == "from") f.copy(from = d, to = f.to?.takeIf { !it.isBefore(d) }) else f.copy(to = d, from = f.from?.takeIf { !it.isAfter(d) })
-                    pick = null
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pick = null }) { Text(tr("Abbrechen")) } },
-        ) { DatePicker(state = ps, showModeToggle = false) }
+        ch.privat.budget.ui.components.DateSheet(if (which == "from") tr("Von") else tr("Bis"), current ?: today, onDismiss = { pick = null }) { d ->
+            f = if (which == "from") f.copy(from = d, to = f.to?.takeIf { !it.isBefore(d) }) else f.copy(to = d, from = f.from?.takeIf { !it.isAfter(d) })
+        }
     }
 }

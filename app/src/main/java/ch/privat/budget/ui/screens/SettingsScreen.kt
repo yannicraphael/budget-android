@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -324,56 +322,39 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     )
     if (pickCurrency) CurrencySheet(startCurrency, tr("Startwährung beim Erfassen"), onPick = vm::setStartCurrency) { pickCurrency = false }
     if (editKey) BitpandaKeyDialog(bitpandaKey.set, onCheck = vm::checkBitpandaKey, onRemove = vm::removeBitpandaKey, onDismiss = { editKey = false })
-    if (confirmImport) {
-        AlertDialog(
-            onDismissRequest = { confirmImport = false },
-            title = { Text(tr("Sicherung wiederherstellen?")) },
-            text = { Text(tr("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen.")) },
-            confirmButton = {
-                TextButton(
-                    onClick = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(tr("Datei auswählen")) }
-            },
-            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text(tr("Abbrechen")) } },
-        )
-    }
+    if (confirmImport) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Sicherung wiederherstellen?"),
+        text = tr("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen."),
+        onDismiss = { confirmImport = false }, other = tr("Abbrechen"),
+        main = tr("Datei auswählen"),
+        onMain = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+    )
 
     if (setPassword) SetBackupPasswordDialog(onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
-    if (confirmPasswordOff) AlertDialog(
-        onDismissRequest = { confirmPasswordOff = false },
-        title = { Text(tr("Passwort-Schutz ausschalten?")) },
-        text = { Text(tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort.")) },
-        confirmButton = { TextButton(onClick = { vm.setBackupPassword(null); confirmPasswordOff = false }) { Text(tr("Ausschalten")) } },
-        dismissButton = { TextButton(onClick = { confirmPasswordOff = false }) { Text(tr("Abbrechen")) } },
+    if (confirmPasswordOff) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Passwort-Schutz ausschalten?"),
+        text = tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort."),
+        onDismiss = { confirmPasswordOff = false }, other = tr("Abbrechen"),
+        main = tr("Ausschalten"), onMain = { vm.setBackupPassword(null); confirmPasswordOff = false },
     )
 
     val r0 = result
     if (r0 is BackupResult.NeedsPassword) {
         ImportPasswordDialog(r0.wrong, onSubmit = { vm.importWithPassword(r0.text, it) }, onCancel = vm::clearBackupResult)
     } else result?.let { r ->
-        AlertDialog(
-            onDismissRequest = vm::clearBackupResult,
-            confirmButton = { TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
-            title = {
-                Text(
-                    when (r) {
-                        is BackupResult.Exported -> tr("Gesichert")
-                        is BackupResult.Imported -> tr("Wiederhergestellt")
-                        is BackupResult.Failed -> tr("Hat nicht geklappt")
-                        is BackupResult.NeedsPassword -> ""
-                    }
-                )
+        ch.privat.budget.ui.components.AskSheet(
+            title = when (r) {
+                is BackupResult.Exported -> tr("Gesichert")
+                is BackupResult.Imported -> tr("Wiederhergestellt")
+                is BackupResult.Failed -> tr("Hat nicht geklappt")
+                is BackupResult.NeedsPassword -> ""
             },
-            text = {
-                Text(
-                    when (r) {
-                        is BackupResult.Exported -> tr("Sicherung gespeichert")
-                        is BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
-                        is BackupResult.Failed -> r.message
-                        is BackupResult.NeedsPassword -> ""
-                    }
-                )
+            onDismiss = vm::clearBackupResult, main = tr("Fertig"), onMain = vm::clearBackupResult,
+            text = when (r) {
+                is BackupResult.Exported -> null
+                is BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
+                is BackupResult.Failed -> r.message
+                is BackupResult.NeedsPassword -> null
             },
         )
     }

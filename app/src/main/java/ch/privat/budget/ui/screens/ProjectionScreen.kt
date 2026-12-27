@@ -968,33 +968,12 @@ internal fun FixedCostScreen(
             TextButton(onClick = { onDelete(current); onBack() }, contentPadding = flushPadding) { Text(tr("Fixkost löschen"), color = MaterialTheme.colorScheme.error) }
         }
     }
-    if (confirmDiscard) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(tr("Änderungen verwerfen?")) },
-            text = { Text(tr("Deine Änderungen an dieser Fixkost gehen verloren.")) },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(tr("Verwerfen")) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter bearbeiten")) } },
-        )
-    }
-    if (pickDate) {
-        val zone = java.time.ZoneOffset.UTC
-        val pickerState = androidx.compose.material3.rememberDatePickerState(
-            initialSelectedDateMillis = (nextDue ?: java.time.LocalDate.now()).atStartOfDay(zone).toInstant().toEpochMilli(),
-        )
-        androidx.compose.material3.DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        nextDue = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
-                    }
-                    pickDate = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Abbrechen")) } },
-        ) { androidx.compose.material3.DatePicker(state = pickerState) }
-    }
+    if (confirmDiscard) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Änderungen verwerfen?"), onDismiss = { confirmDiscard = false },
+        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false },
+        other = tr("Verwerfen"), onOther = { confirmDiscard = false; onBack() },
+    )
+    if (pickDate) ch.privat.budget.ui.components.DateSheet(tr("Nächste Zahlung"), nextDue ?: java.time.LocalDate.now(), onDismiss = { pickDate = false }) { nextDue = it }
     // Letzte Zahlung: frühestens die, die schon bezahlt ist
     if (pickEnd || ending) {
         val paid = nextDue?.let { java.time.YearMonth.from(it).minusMonths(interval.toLong()) } ?: thisMonth
