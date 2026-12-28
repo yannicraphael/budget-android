@@ -403,6 +403,7 @@ private class AccountTile(
 )
 
 /** Konten der Übersicht zu zweit nebeneinander; bei ungerader Zahl hat das letzte die ganze Breite */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AccountGrid(tiles: List<AccountTile>) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -416,9 +417,10 @@ private fun AccountGrid(tiles: List<AccountTile>) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CategoryIconBox(t.icon, selected = false)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(t.name, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            // Hat der Zusatz keinen Platz neben dem Namen («Bitcoin, ohne Kurs»), rutscht er auf die nächste Zeile
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(if (t.extra != null && t.extraColor == null) t.name + "," else t.name, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 if (t.extra != null) Text(t.extra, style = MaterialTheme.typography.bodySmall, color = t.extraColor ?: muted, softWrap = false)
                             }
                             Text(fmt(t.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
