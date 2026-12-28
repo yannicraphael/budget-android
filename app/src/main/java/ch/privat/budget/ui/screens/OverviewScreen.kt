@@ -396,7 +396,7 @@ private val timeFmt get() = Lang.date("d. MMM, HH:mm")
 @Composable
 internal fun AccountRow(icon: String, name: String, amount: Long, sub: String? = null, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         CategoryIconBox(ch.privat.budget.ui.CategoryIcons.of(icon)!!.vector, selected = false)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -411,7 +411,7 @@ internal fun AccountRow(icon: String, name: String, amount: Long, sub: String? =
 @Composable
 internal fun BitcoinRow(state: UiState, onOpen: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         CategoryIconBox(AppIcons.BitcoinLogo, selected = false)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text("Bitcoin", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
