@@ -313,13 +313,16 @@ fun HeaderSearchField(value: String, placeholder: String, onValueChange: (String
 
 /** Zeile «Beschriftung … Wert ›», öffnet beim Antippen eine Auswahl. */
 @Composable
-fun FormRow(label: String, value: String, icon: ImageVector? = null, onClick: () -> Unit) {
+fun FormRow(label: String, value: String, icon: ImageVector? = null, /** kleine Zeile unter der Beschriftung */ sub: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 12.dp).size(20.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false)
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        }
         Text(
             value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp),
@@ -327,6 +330,26 @@ fun FormRow(label: String, value: String, icon: ImageVector? = null, onClick: ()
         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
     }
 }
+
+/** Aktion am Ende einer Seite oder eines Fensters («Heute nochmals», «Buchung löschen»): Symbol und Text, Löschen rot */
+@Composable
+fun FormAction(label: String, icon: ImageVector, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.chip)).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(end = 12.dp).size(20.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = color)
+    }
+}
+
+/** Auswahl-Knöpfe wie überall: gewählt = Nachtblau */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun chipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+)
 
 /** «Mein Anteil» in % oder CHF (Buchung und Fixkost) */
 @Composable

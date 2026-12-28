@@ -46,7 +46,8 @@ internal fun openRepayments(entries: List<Entry>, today: LocalDate = LocalDate.n
 @Composable
 fun RepaymentsScreen(state: UiState, onReceive: (Set<Long>) -> Unit, onOpen: (Entry) -> Unit = {}, onBack: () -> Unit) {
     val open = openRepayments(state.entries)
-    var picked by rememberSaveable { mutableStateOf(longArrayOf()) }
+    // Eine einzige offene ist schon gewählt
+    var picked by rememberSaveable { mutableStateOf(open.singleOrNull()?.let { longArrayOf(it.id) } ?: longArrayOf()) }
     val chosen = open.filter { it.id in picked }
     SubPage(
         tr("Offene Rückzahlungen"), onBack, top = SheetTop.card,

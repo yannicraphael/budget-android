@@ -72,13 +72,13 @@ class LangTest {
     fun `Daten in der Schreibweise des Landes`() {
         val d = LocalDate.of(2026, 12, 14)
         assertEquals("Dezember 2026", Dates.month(YearMonth.of(2026, 12)))
-        assertEquals("14. Dezember 2026", Dates.long(d))
+        assertEquals("14. Dez. 2026", Dates.dayMonth(d, LocalDate.of(2025, 1, 1)))
         Lang.set(Lang.EN)
         assertEquals("December 2026", Dates.month(YearMonth.of(2026, 12)))
-        assertEquals("14 December 2026", Dates.long(d))
+        assertEquals("14 Dec 2026", Dates.dayMonth(d, LocalDate.of(2025, 1, 1)))
         Lang.set(Lang.ES)
         assertEquals("Diciembre 2026", Dates.month(YearMonth.of(2026, 12)))
-        assertEquals("14 de diciembre de 2026", Dates.long(d))
+        assertEquals("14 dic. 2026", Dates.dayMonth(d, LocalDate.of(2025, 1, 1)))
     }
 
     @Test

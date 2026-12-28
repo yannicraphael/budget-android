@@ -2,6 +2,8 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormAction
+import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.SubStats
@@ -46,7 +48,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,7 +84,6 @@ import ch.privat.budget.util.Money
 import ch.privat.budget.util.Projection
 
 internal val intervals = listOf(1 to trKey("monatlich"), 3 to trKey("vierteljährlich"), 6 to trKey("halbjährlich"), 12 to trKey("jährlich"))
-internal val shortDate get() = Lang.date("d.M.yyyy")
 internal fun intervalName(m: Int) = intervals.firstOrNull { it.first == m }?.let { tr(it.second) } ?: tr("alle {0} Monate", m)
 
 @Composable
@@ -122,7 +122,7 @@ fun ProjectionScreen(
                     listOfNotNull(
                         plan.baselinePoints.lastOrNull()?.let { b ->
                             val d = end.total - b.total
-                            tr("{0}{1} gegenüber «wie heute»", if (d >= 0) "+" else "-", ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d)))
+                            tr("{0}{1} gegenüber «wie heute»", if (d >= 0) "+" else "-", ch.privat.budget.ui.moneyWhole(kotlin.math.abs(d), withCurrency = false))
                         },
                     ),
                 )
@@ -246,11 +246,11 @@ internal fun AssumptionRow(title: String, subtitle: String, value: String, onCli
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (warning != null) Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
         }
         Spacer(Modifier.width(12.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         if (onClick != null) {
             Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
         }
@@ -304,6 +304,10 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
 internal fun monthName(m: Int): String =
     java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.FULL, Lang.locale)
 
+/** Trennlinie zwischen den Teilen eines Eingabefensters */
+@Composable
+private fun Line() = androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
 /** Bonus (B24): einmal im Jahr, eigener Betrag oder Durchschnitt der gebuchten Boni. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -311,6 +315,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
     var on by remember { mutableStateOf(plan.bonusOn || plan.bonusOverride == null) }
     var text by remember { mutableStateOf(plan.bonusOverride?.let { Money.format(it, withCurrency = false) } ?: "") }
     var month by remember { mutableStateOf(plan.bonusMonth) }
+    var pickMonth by remember { mutableStateOf(false) }
     val parsed = if (text.isBlank()) null else Money.parse(text)
     val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
     InputSheet(
@@ -318,32 +323,17 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
         title = { Text(tr("Bonus")) },
         text = {
             Column {
-                Text(
-                    tr("In «Bonus & 13. Monatslohn» gebucht, rechnet die App den Durchschnitt selbst."),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().clickable { on = !on }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Einrechnen"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(checked = on, onCheckedChange = { on = it })
-                }
+                FormSwitch(tr("Einrechnen"), on) { on = it }
                 if (on) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        plan.bonusAverage?.let { tr("Durchschnitt deiner gebuchten Boni: {0} pro Jahr. Leer lassen, um ihn zu verwenden.", Money.format(it)) }
-                            ?: tr("Noch kein Bonus gebucht"),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    AmountField(text, { text = it }, tr("Eigener Betrag pro Jahr in CHF (freiwillig)"))
-                    if (invalid) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    Text(tr("In welchem Monat?"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (1..12).forEach { m ->
-                            FilterChip(selected = month == m, onClick = { month = m }, label = { Text(monthName(m).take(3), softWrap = false) })
-                        }
+                    AmountField(text, { text = it }, if (plan.bonusAverage != null) tr("Eigener Betrag in CHF (freiwillig)") else tr("Betrag pro Jahr in CHF"))
+                    plan.bonusAverage?.let {
+                        Text(tr("Leer: Schnitt deiner gebuchten Boni, {0} pro Jahr", Money.format(it)), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
                     }
+                    FormRow(tr("Monat"), monthName(month).replaceFirstChar { it.uppercase() }) { pickMonth = true }
                 }
             }
+            if (pickMonth) YearMonthSheet(month, { month = it }) { pickMonth = false }
         },
         confirmButton = {
             FormConfirm(enabled = !invalid, onClick = { onSave(on, parsed, month); onDismiss() }) { Text(tr("Speichern")) }
@@ -356,6 +346,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
  * «Was wäre, wenn» (B11): Lohnerhöhung pro Jahr als Regler und Bitcoin-Kurs in 5 Jahren als Betrag.
  * Für das Ergebnis zählt beim Bitcoin nur der Kurs am Ende, darum ein CHF-Betrag statt Prozent pro Jahr (Yannics Wunsch).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetOneOff: (Long?, java.time.YearMonth?) -> Unit) {
     var raise by remember(plan.scenarioRaise) { mutableStateOf(plan.scenarioRaise.toFloat()) }
@@ -370,9 +361,18 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
                 Text(tr("Lohnerhöhung pro Jahr"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Text(pct(raise), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
+            val slider = remember { androidx.compose.material3.SliderState(raise, 9, 0f..5f) }
+            slider.value = raise
             androidx.compose.material3.Slider(
-                value = raise, onValueChange = { raise = Math.round(it * 2) / 2f }, valueRange = 0f..5f, steps = 9,
+                state = slider, onValueChange = { v: Float -> raise = Math.round(v * 2) / 2f },
                 onValueChangeFinished = { onSet(raise.toDouble(), plan.scenarioBtcPrice) },
+                thumb = { androidx.compose.foundation.layout.Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)) },
+                track = { st ->
+                    androidx.compose.material3.SliderDefaults.Track(
+                        st, Modifier.height(8.dp), thumbTrackGapSize = 0.dp, drawStopIndicator = null, drawTick = { _, _ -> },
+                        colors = androidx.compose.material3.SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                },
             )
         }
         RowDivider()
@@ -437,6 +437,8 @@ internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
     val last = plan.points.lastOrNull()?.month ?: first.plusMonths(60)
     var text by remember { mutableStateOf(plan.scenarioOneOff?.let { Money.format(it, withCurrency = false) } ?: "") }
     var month by remember { mutableStateOf(plan.scenarioOneOffMonth ?: first.plusMonths(6)) }
+    var pick by remember { mutableStateOf(false) }
+    if (pick) MonthPickerSheet(first, last, month, onPick = { month = it }, nearestFirst = true) { pick = false }
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
@@ -444,15 +446,9 @@ internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
         text = {
             Column {
                 AmountField(text, { text = it }, tr("Betrag in CHF"))
-                Spacer(Modifier.height(8.dp))
-                Text(tr("Monat"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(enabled = month > first, onClick = { month = month.minusMonths(1) }) { Text("‹") }
-                    Text(Dates.month(month), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
-                    TextButton(enabled = month < last, onClick = { month = month.plusMonths(1) }) { Text("›") }
-                }
+                FormRow(tr("Monat"), Dates.month(month)) { pick = true }
                 if (plan.scenarioOneOff != null) {
-                    TextButton(onClick = { onSave(null, null); onDismiss() }) { Text(tr("Entfernen"), color = MaterialTheme.colorScheme.error) }
+                    FormAction(tr("Entfernen"), AppIcons.Trash, danger = true) { onSave(null, null); onDismiss() }
                 }
             }
         },
@@ -508,7 +504,7 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
             Column {
                 AmountField(text, { text = it }, tr("Gesamtvermögen in CHF"))
                 if (current != null) {
-                    TextButton(onClick = { onSet(null); onDismiss() }) { Text(tr("Entfernen"), color = MaterialTheme.colorScheme.error) }
+                    FormAction(tr("Entfernen"), AppIcons.Trash, danger = true) { onSet(null); onDismiss() }
                 }
             }
         },
@@ -669,24 +665,16 @@ internal fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, 
     var pick by remember { mutableStateOf(false) }
     // Letzter gewählter Monat, falls zwischendurch «Für alle Monate» gewählt wird
     var last by remember { mutableStateOf(from ?: preset) }
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column {
-        Text(tr("Neuer Betrag gilt"), style = MaterialTheme.typography.labelMedium, color = muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = from != null, onClick = { if (from == null) onChange(last) else pick = true }, label = { Text(tr("Ab {0}", Dates.month(last)), softWrap = false) })
-            FilterChip(selected = from == null, onClick = { onChange(null) }, label = { Text(tr("Für alle Monate"), softWrap = false) })
-        }
-        if (from != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                tr("Bis {0}: {1}", Dates.month(from.minusMonths(1)), before(from)),
-                style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { pick = true }, contentPadding = flushPadding) { Text(tr("Monat ändern"), softWrap = false) }
-        }
-    }
+    ch.privat.budget.ui.components.FormRow(
+        if (from != null) tr("Gilt ab") else tr("Gilt"), from?.let { Dates.month(it) } ?: tr("Für alle Monate"),
+        sub = from?.let { tr("Bis {0}: {1}", Dates.month(it.minusMonths(1)), before(it)) },
+    ) { pick = true }
     if (pick) {
         val now = java.time.YearMonth.now()
-        MonthPickerSheet(minOf(now.minusMonths(11), last), maxOf(now.plusMonths(12), last), last, onPick = { last = it; onChange(it) }) { pick = false }
+        MonthPickerSheet(
+            minOf(now.minusMonths(11), last), maxOf(now.plusMonths(12), last), last, onPick = { last = it; onChange(it) },
+            none = Triple(tr("Für alle Monate"), from == null) { onChange(null) },
+        ) { pick = false }
     }
 }
 
@@ -701,10 +689,10 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
     var month13 by remember { mutableStateOf(plan.month13) }
     val parsed13 = Money.parse(text13)
     val ok13 = !thirteenth || text13.isBlank() || parsed13 != null
-    var dayText by remember { mutableStateOf(plan.salaryDay?.toString() ?: "") }
+    var day by remember { mutableStateOf(plan.salaryDay) }
+    var pickDay by remember { mutableStateOf(false) }
+    var pickMonth13 by remember { mutableStateOf(false) }
     val parsed = Money.parse(text)
-    val day = dayText.trim().toIntOrNull()?.takeIf { it in 1..31 }
-    val dayOk = dayText.isBlank() || day != null
     // Neuer Lohn: gilt ab dem nächsten, noch nicht ausbezahlten Monat, frühere Monate behalten den alten
     val now = java.time.YearMonth.now()
     val latest = plan.salaryLatest?.takeIf { it > 0 }
@@ -724,73 +712,46 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
         title = { Text(tr("Monatslohn")) },
         text = {
             Column {
-                Text(
-                    tr("Netto pro Monat aufs Lohnkonto."),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                AmountField(text, { text = it }, tr("Betrag in CHF"))
+                AmountField(text, { text = it }, tr("Netto pro Monat in CHF"))
                 if (askFrom) ValidFrom(
                     from, planned ?: nextSalary,
                     before = { m -> Money.format((ch.privat.budget.util.AmountSteps.at(plan.salaryEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
                 ) { from = it }
-                Row(Modifier.fillMaxWidth().clickable { thirteenth = !thirteenth }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("13. Monatslohn"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
-                }
+                Line()
+                FormSwitch(tr("13. Monatslohn"), thirteenth) { thirteenth = it }
                 // Yannic: der 13. hat keinen PK-Abzug, ist also nicht einfach gleich hoch wie der Monatslohn
                 if (thirteenth) {
                     FormField(
                         value = text13,
                         onValueChange = { text13 = it },
                         label = { Text(tr("Betrag 13. Monatslohn")) },
-                        placeholder = { Text(if (parsed != null) Money.format(parsed, withCurrency = false) else tr("wie Monatslohn")) },
+                        placeholder = { Text(tr("wie Monatslohn")) },
                         singleLine = true,
                         isError = !ok13,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        supportingText = { Text(if (!ok13) tr("Ungültiger Betrag") else tr("Leer = wie Monatslohn")) },
+                        supportingText = if (!ok13) { { Text(tr("Ungültiger Betrag")) } } else null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (askFrom13) Spacer(Modifier.height(12.dp))
                     if (askFrom13) ValidFrom(from13, preset13, before = { m ->
                         ch.privat.budget.util.AmountSteps.thirteenth(plan.salary13Earlier, plan.salary13Latest, m.minusMonths(1))?.let { Money.format(it, withCurrency = false) } ?: tr("wie Monatslohn")
                     }) { from13 = it }
-                    Text(tr("In welchem Monat?"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (1..12).forEach { m ->
-                            FilterChip(selected = month13 == m, onClick = { month13 = m }, label = { Text(monthName(m).take(3), softWrap = false) })
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
+                    FormRow(tr("Monat"), monthName(month13).replaceFirstChar { it.uppercase() }) { pickMonth13 = true }
                 }
-                Row(Modifier.fillMaxWidth().clickable { useAvg = !useAvg }, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Mit Durchschnitt rechnen"), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            plan.salaryAverage?.let { tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt.", Money.format(it)) }
-                                ?: tr("Ohne gebuchte Löhne gilt der Betrag oben."),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = useAvg, onCheckedChange = { useAvg = it })
-                }
-                Spacer(Modifier.height(8.dp))
-                FormField(
-                    value = dayText,
-                    onValueChange = { dayText = it.filter(Char::isDigit).take(2) },
-                    label = { Text(tr("Lohntag im Monat (freiwillig)")) },
-                    singleLine = true,
-                    isError = !dayOk,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = {
-                        Text(if (!dayOk) tr("Tag von 1 bis 31") else tr("Am Wochenende: Freitag davor."))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                Line()
+                FormSwitch(tr("Mit Durchschnitt rechnen"), useAvg) { useAvg = it }
+                Text(
+                    plan.salaryAverage?.let { tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt.", Money.format(it)) }
+                        ?: tr("Ohne gebuchte Löhne gilt der Betrag oben."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Line()
+                FormRow(tr("Lohntag"), day?.let { "$it." } ?: tr("Wählen"), sub = tr("Am Wochenende: Freitag davor.")) { pickDay = true }
             }
+            if (pickMonth13) YearMonthSheet(month13, { month13 = it }) { pickMonth13 = false }
+            if (pickDay) DayOfMonthSheet(tr("Lohntag"), day, tr("Kein Lohntag"), { day = it }) { pickDay = false }
         },
         confirmButton = {
-            FormConfirm(enabled = (text.isBlank() || parsed != null) && dayOk && ok13, onClick = {
+            FormConfirm(enabled = (text.isBlank() || parsed != null) && ok13, onClick = {
                 val steps = if (!askFrom) plan.salaryEarlier else ch.privat.budget.util.AmountSteps.change(plan.salaryEarlier, latestStep, from)
                 val steps13 = if (!askFrom13) plan.salary13Earlier
                     else ch.privat.budget.util.AmountSteps.change(plan.salary13Earlier, ch.privat.budget.util.AmountSteps.Step(now, plan.salary13Latest ?: 0), from13)
@@ -928,26 +889,25 @@ internal fun FixedCostScreen(
         FormCard(tr("Rhythmus")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 intervals.forEach { (m, label) ->
-                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(label.replaceFirstChar { it.uppercase() }, softWrap = false) })
+                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(label.replaceFirstChar { it.uppercase() }, softWrap = false) }, colors = chipColors())
                 }
             }
         }
         FormCard {
-            FormRow(tr("Nächste Zahlung"), nextDue?.format(shortDate) ?: tr("Wählen")) { pickDate = true }
+            FormRow(tr("Nächste Zahlung"), nextDue?.let { Dates.dayMonth(it) } ?: tr("Wählen")) { pickDate = true }
             // Zahlungsart: Daueraufträge rücken am Wochenende auf den Freitag davor, Kartenzahlungen nicht
             nextDue?.let { due ->
                 FormSegments(listOf(false to tr("Karte / Lastschrift"), true to tr("Dauerauftrag")), standingOrder) { standingOrder = it }
                 val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
                 Text(
                     if (!standingOrder) tr("Immer genau am Tag, auch am Wochenende.")
-                    else tr("Am Wochenende: Freitag davor.") + if (shifted != due) tr(" Diesmal {0}.", shifted.format(shortDate)) else "",
+                    else tr("Am Wochenende: Freitag davor.") + if (shifted != due) tr(" Diesmal {0}.", Dates.dayMonth(shifted)) else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { nextDue = null }, contentPadding = flushPadding) { Text(tr("Ohne Termin")) }
+                FormAction(tr("Ohne Termin"), AppIcons.Close) { nextDue = null }
             }
             androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             FormRow(tr("Letzte Zahlung"), endMonth?.let { Dates.month(it) } ?: tr("Unbefristet")) { pickEnd = true }
-            if (endMonth != null) TextButton(onClick = { endMonth = null }, contentPadding = flushPadding) { Text(tr("Unbefristet")) }
         }
         // B53: geteilte Kosten (Yannic bezahlt alles, der Rest kommt zurück)
         FormCard {
@@ -964,37 +924,16 @@ internal fun FixedCostScreen(
         }
         // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
         if (current != null) FormCard {
-            if (current.end == null) TextButton(onClick = { ending = true }, contentPadding = flushPadding) { Text(tr("Fixkost beenden")) }
-            TextButton(onClick = { onDelete(current); onBack() }, contentPadding = flushPadding) { Text(tr("Fixkost löschen"), color = MaterialTheme.colorScheme.error) }
+            if (current.end == null) FormAction(tr("Fixkost beenden"), AppIcons.Close) { ending = true }
+            FormAction(tr("Fixkost löschen"), AppIcons.Trash, danger = true) { onDelete(current); onBack() }
         }
     }
-    if (confirmDiscard) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(tr("Änderungen verwerfen?")) },
-            text = { Text(tr("Deine Änderungen an dieser Fixkost gehen verloren.")) },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(tr("Verwerfen")) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter bearbeiten")) } },
-        )
-    }
-    if (pickDate) {
-        val zone = java.time.ZoneOffset.UTC
-        val pickerState = androidx.compose.material3.rememberDatePickerState(
-            initialSelectedDateMillis = (nextDue ?: java.time.LocalDate.now()).atStartOfDay(zone).toInstant().toEpochMilli(),
-        )
-        androidx.compose.material3.DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        nextDue = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
-                    }
-                    pickDate = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Abbrechen")) } },
-        ) { androidx.compose.material3.DatePicker(state = pickerState) }
-    }
+    if (confirmDiscard) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Änderungen verwerfen?"), onDismiss = { confirmDiscard = false },
+        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false },
+        other = tr("Verwerfen"), onOther = { confirmDiscard = false; onBack() },
+    )
+    if (pickDate) ch.privat.budget.ui.components.DateSheet(tr("Nächste Zahlung"), nextDue ?: java.time.LocalDate.now(), onDismiss = { pickDate = false }) { nextDue = it }
     // Letzte Zahlung: frühestens die, die schon bezahlt ist
     if (pickEnd || ending) {
         val paid = nextDue?.let { java.time.YearMonth.from(it).minusMonths(interval.toLong()) } ?: thisMonth

@@ -5,10 +5,8 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 
 object Dates {
-    private val day get() = Lang.date("d. MMMM yyyy")
+    private val day get() = Lang.date("d. MMM yyyy")
     private val dayShort get() = Lang.date("EEE, d. MMM")
-
-    fun long(date: LocalDate): String = date.format(day)
 
     /** "Heute", "Gestern" oder z. B. "Mo., 8. Dez." */
     fun relative(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {

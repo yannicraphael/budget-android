@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
@@ -16,20 +17,16 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,10 +48,7 @@ import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.spentByCategory
 import ch.privat.budget.ui.theme.Gold
-import ch.privat.budget.ui.theme.Navy
-import ch.privat.budget.ui.theme.Positive
 import ch.privat.budget.util.Dates
-import ch.privat.budget.util.Money
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -183,7 +177,7 @@ fun SavingsScreen(
                         Text(tr("Gespart im {0}{1}", Dates.month(month).substringBefore(" "), if (expected != null) tr(", erwartet") else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                         androidx.compose.material3.Icon(
                             ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
-                            tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp),
+                            tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showCalc) -90f else 90f),
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -337,7 +331,7 @@ fun SavingsScreen(
         if (shownOccasions.isNotEmpty() || isCurrent) {
             SectionHeader(tr("Anlässe"), if (shownOccasions.isNotEmpty() && isCurrent) tr("Neu") else null) { newOccasion = true }
             budgetCard {
-                if (shownOccasions.isEmpty()) NewOccasionRow { newOccasion = true }
+                if (shownOccasions.isEmpty()) NewRow(tr("Neuer Anlass")) { newOccasion = true }
                 val occItems = remember(state.entries) { ch.privat.budget.ui.occasionItems(state.entries) }
                 // «Heute» steht nur beim ersten Anlass, der gerade läuft
                 val firstRunning = shownOccasions.firstOrNull { it.budget != null && ch.privat.budget.util.BudgetStatus.elapsed(today, it.from, it.to) != null }
@@ -381,18 +375,25 @@ fun SavingsScreen(
                 WealthSplit(state, onOpenAccount, onOpenSavingsAccount, onOpenBitcoin)
             }
         }) {
-        Spacer(Modifier.height(12.dp))
-        // Kurs, Gewinn und alle Käufe stehen auf der Bitcoin-Seite (Yannic 23.12.2026)
-        BitcoinSummary(state, onOpenBitcoin)
+        // Alle Konten in einer Karte (Audit 7, Nr. 19). Sparkonto (Yannic 19.12.2026): die Sparziele zeigen seinen Stand als «zurückgelegt»
+        var setupSavings by remember { mutableStateOf(false) }
+        SectionLabel(tr("Konten"))
+        AppCard {
+            AccountRow(own(state.account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onOpenAccount)
+            RowDivider()
+            if (state.savings != null) AccountRow(own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
+            else NewRow(tr("Sparkonto einrichten")) { setupSavings = true }
+            if (state.btcAppRest > 0) {
+                RowDivider()
+                AccountRow("Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
+            }
+            RowDivider()
+            BitcoinRow(state, onOpenBitcoin)
+        }
+        if (setupSavings) SavingsSetupSheet(goals.sumOf { it.saved.coerceAtLeast(0) }, onDismiss = { setupSavings = false }, onSave = onSetupSavings)
         SectionLabel(tr("Verlauf"))
         val worth = remember(state.entries, state.btcOpening, state.account, state.savings, monthPrices) { netWorthByMonth(state, monthPrices) }
         ChartCard { NetWorthLine(worth) }
-
-        // Sparkonto (Yannic 19.12.2026): die Sparziele zeigen seinen Stand als «zurückgelegt»
-        var setupSavings by remember { mutableStateOf(false) }
-        SectionLabel(tr("Sparkonto"))
-        AppCard { SavingsAccountRow(state, onOpen = onOpenSavingsAccount, onSetup = { setupSavings = true }) }
-        if (setupSavings) SavingsSetupSheet(goals.sumOf { it.saved.coerceAtLeast(0) }, onDismiss = { setupSavings = false }, onSave = onSetupSavings)
 
         GoalsSection(goals, onSaveGoal, onOpenGoal, period = state.currentPeriod, savingsMode = state.savings != null,
             spent = goalHistory.spent, closed = goalHistory.closed)
@@ -655,7 +656,6 @@ private fun FixedMonthCard(
     val items = allItems.sortedByDescending { it.mine }
     val total = items.sumOf { it.mine }
     val done = items.filter { it.done }.sumOf { it.mine }
-    val fmt = ch.privat.budget.util.Lang.date("d. MMMM")
     // Der Plan steuert fast alle Rechnungen: auch von hier erreichbar, nicht nur unter Vermögen (Audit 5)
     SectionHeader(tr("Fixkosten im {0}", Dates.month(month).substringBefore(" ")), tr("Mein Plan"), onOpenPlan)
     Card(
@@ -675,9 +675,10 @@ private fun FixedMonthCard(
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.material3.LinearProgressIndicator(
                     progress = { if (total > 0) done.toFloat() / total else 0f },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
                     drawStopIndicator = {},
                     gapSize = 0.dp,
                 )
@@ -688,46 +689,49 @@ private fun FixedMonthCard(
                 settings[ch.privat.budget.data.SettingKeys.AMOUNT_KEPT_PREFIX + i.cost.id + "." + (i.month ?: month)] != i.amount.toString()
             val settled = items.filter { it.done && !asks(it) }.takeIf { it.size > 1 }.orEmpty()
             var showSettled by rememberSaveable(month.toString()) { mutableStateOf(false) }
-            val rows = items.filter { it !in settled } + (if (settled.isNotEmpty()) listOf(null) else emptyList()) + (if (showSettled) settled else emptyList())
-            rows.forEach { it ->
-                if (it == null) {
-                    SettledRow(settled.size, settled.sumOf { s -> s.mine }, showSettled) { showSettled = !showSettled }
-                    return@forEach
+            @Composable
+            fun row(it: ch.privat.budget.util.FixedMonth.Item) {
+                // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
+                val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
+                val name = @Composable { m: Modifier -> Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m) }
+                val status = @Composable { m: Modifier ->
+                    Text(
+                        when {
+                            asks(it) -> tr("{0}{1} statt {2}", if (it.done) tr("Bezahlt ") else tr("Vorerfasst "), ch.privat.budget.ui.money(it.amount, withCurrency = false), ch.privat.budget.ui.money(it.planned, withCurrency = false))
+                            it.done -> tr("Bezahlt am {0}", Dates.dayMonth(it.date!!))
+                            it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> tr("Vorerfasst für {0}", Dates.dayMonth(it.date!!))
+                            it.date == null -> tr("Termin fehlt")
+                            else -> tr("Fällig am {0}", Dates.dayMonth(it.date))
+                        },
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = m,
+                        color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
+                    )
                 }
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CheckMark(it.done)
+                val amount = @Composable {
+                    ch.privat.budget.ui.components.OwnAmount(
+                        "-" + ch.privat.budget.ui.money(it.mine, withCurrency = false),
+                        if (it.mine != it.amount) ch.privat.budget.ui.money(it.amount, withCurrency = false) else null,
+                        color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                // Haken, Name und Betrag auf einer Linie, «Buchen» bündig unter dem Betrag wie unter «Fällig» (Audit 7, Nr. 14)
+                Row(Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else if (dueItem != null) 6.dp else 12.dp)) {
+                    CheckMark(it.done, Modifier.padding(top = 1.dp))
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(
-                            when {
-                                asks(it) -> tr("{0}{1} statt {2}", if (it.done) tr("Bezahlt ") else tr("Vorerfasst "), ch.privat.budget.ui.money(it.amount, withCurrency = false), ch.privat.budget.ui.money(it.planned, withCurrency = false))
-                                it.done -> tr("Bezahlt am {0}", it.date!!.format(fmt))
-                                it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> tr("Vorerfasst für {0}", it.date!!.format(fmt))
-                                it.date == null -> tr("Termin fehlt")
-                                else -> tr("Fällig am {0}", it.date.format(fmt))
-                            },
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                            color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
-                        )
-                    }
-                    // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
-                    val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
-                    Column(horizontalAlignment = Alignment.End) {
-                        ch.privat.budget.ui.components.OwnAmount(
-                            "-" + ch.privat.budget.ui.money(it.mine, withCurrency = false),
-                            if (it.mine != it.amount) ch.privat.budget.ui.money(it.amount, withCurrency = false) else null,
-                            color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
-                        )
-                        // Richtiger Knopf wie bei «Fällig»: der kleine Text war schwer zu treffen (Audit 5)
-                        if (dueItem != null) androidx.compose.material3.FilledTonalButton(
-                            onClick = { onBookDue(dueItem) },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                            modifier = Modifier.heightIn(min = 36.dp),
-                        ) { Text(tr("Buchen")) }
+                    if (dueItem == null) {
+                        Column(Modifier.weight(1f)) { name(Modifier); status(Modifier) }
+                        Spacer(Modifier.width(8.dp))
+                        amount()
+                    } else Column(Modifier.weight(1f)) {
+                        Row { name(Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); amount() }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            status(Modifier.weight(1f))
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = { onBookDue(dueItem) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 36.dp),
+                            ) { Text(tr("Buchen"), maxLines = 1, softWrap = false) }
+                        }
                     }
                 }
                 // F29: neuen Betrag übernehmen oder ablehnen. Eigene Zeile, bündig mit dem Namen, damit Haken, Name und Betrag auf einer Höhe bleiben
@@ -739,10 +743,15 @@ private fun FixedMonthCard(
                     androidx.compose.material3.FilledTonalButton(
                         onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
                     ) { Text(tr("Betrag übernehmen"), maxLines = 1, softWrap = false) }
-                    TextButton(
+                    androidx.compose.material3.FilledTonalButton(
                         onClick = { onKeep(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
                     ) { Text(tr("Nein"), maxLines = 1, softWrap = false) }
                 }
+            }
+            items.filter { it !in settled }.forEach { row(it) }
+            if (settled.isNotEmpty()) {
+                SettledRow(settled.size, settled.sumOf { s -> s.mine }, showSettled) { showSettled = !showSettled }
+                androidx.compose.animation.AnimatedVisibility(showSettled) { Column { settled.forEach { row(it) } } }
             }
         }
     }
@@ -750,9 +759,9 @@ private fun FixedMonthCard(
 
 /** Kreis der Abhakliste, gefüllt = bezahlt */
 @Composable
-private fun CheckMark(done: Boolean) {
+private fun CheckMark(done: Boolean, modifier: Modifier = Modifier) {
     Box(
-        Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (done) MaterialTheme.colorScheme.primary else Color.Transparent)
             .then(if (done) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)),
         contentAlignment = Alignment.Center,
@@ -773,10 +782,7 @@ private fun SettledRow(count: Int, sum: Long, open: Boolean, onToggle: () -> Uni
         Spacer(Modifier.width(14.dp))
         Text(tr("{0} bezahlt", count), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text("-" + ch.privat.budget.ui.money(sum, withCurrency = false), style = MaterialTheme.typography.bodyLarge, color = muted)
-        androidx.compose.material3.Icon(
-            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = muted,
-            modifier = Modifier.padding(start = 8.dp).size(16.dp).rotate(if (open) -90f else 90f),
-        )
+        FoldChevron(open)
     }
 }
 

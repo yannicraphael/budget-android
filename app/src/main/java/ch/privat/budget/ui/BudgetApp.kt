@@ -360,7 +360,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     yearReview = yearReview,
                     onDismissYearReview = vm::dismissYearReview,
                     onSaveGoalDue = { d, a -> vm.handleDue(d, book = true, amount = a) },
-                    fixedWithoutDate = plan.fixedCosts.count { it.missingDate() },
+                    fixedWithoutDate = plan.fixedCosts.filter { it.missingDate() }.map { it.id },
                     savingsTarget = plan.savingsTarget,
                     onSetOpeningBalance = vm::setOpeningBalance,
                     onOpenSavingsAccount = { navController.navigate("savings") },
@@ -663,19 +663,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     if (current?.route != "settings" && br is BudgetViewModel.BackupResult.NeedsPassword) {
         ch.privat.budget.ui.screens.ImportPasswordDialog(br.wrong, onSubmit = { vm.importWithPassword(br.text, it) }, onCancel = vm::clearBackupResult)
     } else if (current?.route != "settings") backupResult?.let { r ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = vm::clearBackupResult,
-            confirmButton = { androidx.compose.material3.TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
-            title = { Text(if (r is BudgetViewModel.BackupResult.Failed) tr("Hat nicht geklappt") else tr("Wiederhergestellt")) },
-            text = {
-                Text(
-                    when (r) {
-                        is BudgetViewModel.BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
-                        is BudgetViewModel.BackupResult.Failed -> tr("{0} Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.", r.message)
-                        is BudgetViewModel.BackupResult.Exported -> tr("Gesichert.")
-                        is BudgetViewModel.BackupResult.NeedsPassword -> ""
-                    }
-                )
+        ch.privat.budget.ui.components.AskSheet(
+            title = if (r is BudgetViewModel.BackupResult.Failed) tr("Hat nicht geklappt") else tr("Wiederhergestellt"), onDismiss = vm::clearBackupResult,
+            main = tr("Fertig"), onMain = vm::clearBackupResult,
+            text = when (r) {
+                is BudgetViewModel.BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
+                is BudgetViewModel.BackupResult.Failed -> tr("{0} Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.", r.message)
+                is BudgetViewModel.BackupResult.Exported -> tr("Gesichert.")
+                is BudgetViewModel.BackupResult.NeedsPassword -> null
             },
         )
     }

@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.components.FormAction
 import ch.privat.budget.util.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,7 @@ internal fun ChfAmountSheet(original: String, chf: Long?, custom: Boolean, onSav
         text = {
             Column {
                 AmountField(text, { text = it }, tr("Betrag laut Karte in CHF"))
-                if (custom) TextButton(onClick = { onSave(null); onDismiss() }) { Text(tr("Tageskurs verwenden")) }
+                if (custom) FormAction(tr("Tageskurs verwenden"), AppIcons.Refresh) { onSave(null); onDismiss() }
             }
         },
         confirmButton = { FormConfirm(enabled = parsed != null, onClick = { onSave(parsed); onDismiss() }) { Text(tr("Übernehmen")) } },

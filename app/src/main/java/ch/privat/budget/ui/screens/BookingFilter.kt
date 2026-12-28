@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,16 +27,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +50,8 @@ import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneOffset
 
 /** Art-Filter in den Buchungen. */
 internal enum class TypeFilter(val label: String, val type: String?) {
@@ -220,9 +215,7 @@ internal fun BookingFilterPage(
         val uses = state.entries.groupingBy { it.categoryId }.eachCount()
         state.allCategories.sortedByDescending { uses[it.id] ?: 0 }
     }
-    val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    )
+    val chipColors = ch.privat.budget.ui.components.chipColors()
     FormPage(
         title = tr("Filter"), onClose = onDismiss,
         header = {
@@ -252,8 +245,8 @@ internal fun BookingFilterPage(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FormRow(tr("Von"), f.from?.let { Dates.long(it) } ?: tr("Wählen")) { pick = "from" }
-            FormRow(tr("Bis"), f.to?.let { Dates.long(it) } ?: tr("Wählen")) { pick = "to" }
+            FormRow(tr("Von"), f.from?.let { Dates.dayMonth(it) } ?: tr("Wählen")) { pick = "from" }
+            FormRow(tr("Bis"), f.to?.let { Dates.dayMonth(it) } ?: tr("Wählen")) { pick = "to" }
         }
         if (f.type != TypeFilter.BTC) CategoryMultiPicker(
             byUse.filter { f.type.type == null || it.kind == f.type.type }, f.categoryIds, tr("Kategorien"),
@@ -265,18 +258,8 @@ internal fun BookingFilterPage(
     }
     pick?.let { which ->
         val current = if (which == "from") f.from else f.to
-        val zone = ZoneOffset.UTC
-        val ps = rememberDatePickerState(initialSelectedDateMillis = (current ?: today).atStartOfDay(zone).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { pick = null },
-            confirmButton = {
-                TextButton(enabled = ps.selectedDateMillis != null, onClick = {
-                    val d = ps.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-                    if (d != null) f = if (which == "from") f.copy(from = d, to = f.to?.takeIf { !it.isBefore(d) }) else f.copy(to = d, from = f.from?.takeIf { !it.isAfter(d) })
-                    pick = null
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pick = null }) { Text(tr("Abbrechen")) } },
-        ) { DatePicker(state = ps, showModeToggle = false) }
+        ch.privat.budget.ui.components.DateSheet(if (which == "from") tr("Von") else tr("Bis"), current ?: today, onDismiss = { pick = null }) { d ->
+            f = if (which == "from") f.copy(from = d, to = f.to?.takeIf { !it.isBefore(d) }) else f.copy(to = d, from = f.from?.takeIf { !it.isAfter(d) })
+        }
     }
 }

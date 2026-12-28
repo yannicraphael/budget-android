@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormAction
 import ch.privat.budget.util.ownToStored
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
@@ -41,7 +42,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -510,9 +510,7 @@ internal fun CategoryDialog(
                     }
                 }
                 if (onToggleHidden != null && category != null) {
-                    TextButton(onClick = { onToggleHidden(); onDismiss() }) {
-                        Text(if (category.archived) tr("Wieder einblenden") else tr("Ausblenden (alte Buchungen bleiben erhalten)"))
-                    }
+                    FormAction(if (category.archived) tr("Wieder einblenden") else tr("Kategorie ausblenden"), if (category.archived) AppIcons.Eye else AppIcons.EyeOff) { onToggleHidden(); onDismiss() }
                 }
             }
         },

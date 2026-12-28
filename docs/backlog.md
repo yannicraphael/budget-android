@@ -1,6 +1,6 @@
 # Backlog
 
-Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. Stand: 27. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
+Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. Stand: 28. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
 
 ## Gewählt von Yannic
 
@@ -55,4 +55,4 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 
 1. Rechnungen: 1 bis 11 (**umgesetzt**)
 2. Beträge ab einem Monat: 12 Budgets und 13. Monatslohn «ab Monat», 13 «Fixkost beenden» (**umgesetzt**)
-3. Darstellung: 14 bis 25
+3. Darstellung: 14 bis 25 (**umgesetzt**)

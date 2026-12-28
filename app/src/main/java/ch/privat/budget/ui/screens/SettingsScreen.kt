@@ -2,6 +2,9 @@
 
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.components.FormAction
+import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.SubPage
@@ -19,9 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +44,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val stamp get() = Lang.date("d.M.yyyy, HH:mm")
+/** «23. Dez., 14:05», das Jahr nur, wenn es nicht das laufende ist */
+private fun stamp(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { Dates.dayMonth(it.toLocalDate()) + ", " + it.format(Lang.date("HH:mm")) }
 
 @Composable
 fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpenPlan: () -> Unit = {}, onClose: () -> Unit) {
@@ -159,7 +161,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 tr("Bitpanda-Schlüssel"),
                 bitpandaKey.hint() ?: when {
                     !bitpandaKey.set -> tr("Nicht eingetragen")
-                    bitpandaKey.expires != null -> tr("Gültig bis {0}", bitpandaKey.expires!!.format(keyDateFmt))
+                    bitpandaKey.expires != null -> tr("Gültig bis {0}", Dates.dayMonth(bitpandaKey.expires!!))
                     else -> tr("Eingetragen")
                 },
             ) { editKey = true }
@@ -221,7 +223,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    tr("Letzte Sicherung von Hand: {0}", lastManual?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: tr("noch nie")),
+                    tr("Letzte Sicherung von Hand: {0}", lastManual?.let { stamp(it) } ?: tr("noch nie")),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
@@ -251,7 +253,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                         onCheckedChange = { if (it) setPassword = true else confirmPasswordOff = true },
                     )
                 }
-                if (passwordOn) TextButton(onClick = { setPassword = true }) { Text(tr("Passwort ändern")) }
+                if (passwordOn) SecondaryButton(onClick = { setPassword = true }, modifier = Modifier.fillMaxWidth()) { Text(tr("Passwort ändern")) }
             }
         }
 
@@ -268,15 +270,15 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
                 } else {
                     Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        tr("Letzte automatische Sicherung: {0}", auto.lastAuto?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(stamp) } ?: tr("noch keine")),
+                        tr("Letzte automatische Sicherung: {0}", auto.lastAuto?.let { stamp(it) } ?: tr("noch keine")),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     auto.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { vm.autoBackupIfDue(force = true) }) { Text(tr("Jetzt sichern")) }
-                        TextButton(onClick = { folderLauncher.launch(null) }) { Text(tr("Anderer Ordner")) }
-                        TextButton(onClick = { vm.setAutoFolder(null) }) { Text(tr("Ausschalten"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column {
+                        FormAction(tr("Jetzt sichern"), AppIcons.Download) { vm.autoBackupIfDue(force = true) }
+                        FormAction(tr("Anderer Ordner"), AppIcons.Refresh) { folderLauncher.launch(null) }
+                        FormAction(tr("Ausschalten"), AppIcons.Close) { vm.setAutoFolder(null) }
                     }
                 }
                 Text(
@@ -324,62 +326,44 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
     )
     if (pickCurrency) CurrencySheet(startCurrency, tr("Startwährung beim Erfassen"), onPick = vm::setStartCurrency) { pickCurrency = false }
     if (editKey) BitpandaKeyDialog(bitpandaKey.set, onCheck = vm::checkBitpandaKey, onRemove = vm::removeBitpandaKey, onDismiss = { editKey = false })
-    if (confirmImport) {
-        AlertDialog(
-            onDismissRequest = { confirmImport = false },
-            title = { Text(tr("Sicherung wiederherstellen?")) },
-            text = { Text(tr("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen.")) },
-            confirmButton = {
-                TextButton(
-                    onClick = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(tr("Datei auswählen")) }
-            },
-            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text(tr("Abbrechen")) } },
-        )
-    }
+    if (confirmImport) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Sicherung wiederherstellen?"),
+        text = tr("Alle Daten in der App werden durch die Sicherung ersetzt. Das lässt sich nicht rückgängig machen."),
+        onDismiss = { confirmImport = false }, other = tr("Abbrechen"),
+        main = tr("Datei auswählen"),
+        onMain = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+    )
 
     if (setPassword) SetBackupPasswordDialog(onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
-    if (confirmPasswordOff) AlertDialog(
-        onDismissRequest = { confirmPasswordOff = false },
-        title = { Text(tr("Passwort-Schutz ausschalten?")) },
-        text = { Text(tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort.")) },
-        confirmButton = { TextButton(onClick = { vm.setBackupPassword(null); confirmPasswordOff = false }) { Text(tr("Ausschalten")) } },
-        dismissButton = { TextButton(onClick = { confirmPasswordOff = false }) { Text(tr("Abbrechen")) } },
+    if (confirmPasswordOff) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Passwort-Schutz ausschalten?"),
+        text = tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort."),
+        onDismiss = { confirmPasswordOff = false }, other = tr("Abbrechen"),
+        main = tr("Ausschalten"), onMain = { vm.setBackupPassword(null); confirmPasswordOff = false },
     )
 
     val r0 = result
     if (r0 is BackupResult.NeedsPassword) {
         ImportPasswordDialog(r0.wrong, onSubmit = { vm.importWithPassword(r0.text, it) }, onCancel = vm::clearBackupResult)
     } else result?.let { r ->
-        AlertDialog(
-            onDismissRequest = vm::clearBackupResult,
-            confirmButton = { TextButton(onClick = vm::clearBackupResult) { Text("OK") } },
-            title = {
-                Text(
-                    when (r) {
-                        is BackupResult.Exported -> tr("Gesichert")
-                        is BackupResult.Imported -> tr("Wiederhergestellt")
-                        is BackupResult.Failed -> tr("Hat nicht geklappt")
-                        is BackupResult.NeedsPassword -> ""
-                    }
-                )
+        ch.privat.budget.ui.components.AskSheet(
+            title = when (r) {
+                is BackupResult.Exported -> tr("Gesichert")
+                is BackupResult.Imported -> tr("Wiederhergestellt")
+                is BackupResult.Failed -> tr("Hat nicht geklappt")
+                is BackupResult.NeedsPassword -> ""
             },
-            text = {
-                Text(
-                    when (r) {
-                        is BackupResult.Exported -> tr("Sicherung gespeichert")
-                        is BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
-                        is BackupResult.Failed -> r.message
-                        is BackupResult.NeedsPassword -> ""
-                    }
-                )
+            onDismiss = vm::clearBackupResult, main = tr("Fertig"), onMain = vm::clearBackupResult,
+            text = when (r) {
+                is BackupResult.Exported -> null
+                is BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
+                is BackupResult.Failed -> r.message
+                is BackupResult.NeedsPassword -> null
             },
         )
     }
 }
 
-private val keyDateFmt get() = Lang.date("d. MMMM yyyy")
 
 /** Stand vor der ersten Buchung: wird einmal eingetragen und selten gebraucht, darum beides hinter einer Zeile */
 @Composable

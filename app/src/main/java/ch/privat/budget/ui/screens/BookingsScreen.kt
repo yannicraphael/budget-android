@@ -15,12 +15,10 @@ import ch.privat.budget.ui.theme.Motion
 import ch.privat.budget.ui.components.HeaderSearchField
 import ch.privat.budget.ui.components.SubFigure
 import ch.privat.budget.ui.components.SubListPage
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import ch.privat.budget.ui.theme.Gold
@@ -226,23 +224,25 @@ fun BookingsScreen(
                             if (i > 0) RowDivider()
                             // Das Jahr steht schon im Monatstitel
                             val date = LocalDate.ofEpochDay(e.date)
-                            ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = tr("am {0}", Dates.dayMonth(date, today = date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                            ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = Dates.dayMonth(date, today = date), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                         }
                     }
                 }
             }
         } else if (upcoming.isNotEmpty()) {
             item(key = "pre") {
-                Text(tr("Vorerfasst"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = firstTop, bottom = 6.dp))
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CardShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .dashedBorder(MaterialTheme.colorScheme.outline, 14.dp),
-                ) {
+                // Gleiche Linie und Tagessumme wie alle anderen Buchungen (Audit 7, Nr. 22)
+                val sum = upcoming.filter { it.type != EntryType.BTC && !it.isTransfer }.sumOf { it.ownSigned }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = firstTop, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Vorerfasst"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (sum != 0L) Text((if (sum > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(sum), withCurrency = false),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                Column(Modifier.fillMaxWidth()) {
                     upcoming.forEachIndexed { i, e ->
                         if (i > 0) RowDivider()
-                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = tr("am {0}", Dates.dayMonth(LocalDate.ofEpochDay(e.date))), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
+                        ch.privat.budget.ui.components.SwipeBookingRow(e, state.allCategories, extra = Dates.dayMonth(LocalDate.ofEpochDay(e.date)), onDelete = onDelete, onDuplicate = onDuplicate) { onOpen(e) }
                     }
                 }
             }
@@ -329,17 +329,4 @@ fun BookingsScreen(
             )
         }
     }
-}
-
-/** Feiner gestrichelter Rahmen (vorerfasste Buchungen). */
-private fun Modifier.dashedBorder(color: Color, radius: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
-    val r = radius.toPx()
-    val w = 1.dp.toPx()
-    drawRoundRect(
-        color = color,
-        topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
-        size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
-        style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
-    )
 }

@@ -1,5 +1,7 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.AppIcons
+import ch.privat.budget.ui.components.FormAction
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormConfirm
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,9 +62,7 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (isSet) TextButton(onClick = { onRemove(); onDismiss() }, enabled = !checking) {
-                        Text(tr("Schlüssel entfernen"), color = MaterialTheme.colorScheme.error)
-                    }
+                    if (isSet) FormAction(tr("Schlüssel entfernen"), AppIcons.Trash, danger = true, enabled = !checking) { onRemove(); onDismiss() }
                 }
             }
         },
