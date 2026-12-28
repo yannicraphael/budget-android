@@ -41,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,16 +109,11 @@ fun BookingsScreen(
     onOpenYearMonth: ((YearMonth) -> Unit)? = null,
     onOpen: (Entry) -> Unit,
 ) {
-    // Mit key statt als Eingabe von rememberSaveable: Beim Zurückkehren in den Bereich stellt Navigation den alten Stand wieder her,
-    // ohne die Eingaben zu vergleichen
-    val searchOpenState = key(searchVisit) { rememberSaveable { mutableStateOf(false) } }
-    var searchOpen by searchOpenState
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     // Aus der App-Verknüpfung «Suchen»
     androidx.compose.runtime.LaunchedEffect(startSearch) { if (startSearch) { searchOpen = true; onSearchStarted() } }
-    val queryState = key(searchVisit) { rememberSaveable { mutableStateOf("") } }
-    var query by queryState
-    val filterState = key(searchVisit) { rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(BookingFilter()) } }
-    var filter by filterState
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(BookingFilter()) }
     val today = LocalDate.now()
     val todayDay = today.toEpochDay()
     val thisMonth = YearMonth.from(today)
@@ -131,8 +125,16 @@ fun BookingsScreen(
     val month = (monthText?.let { YearMonth.parse(it) } ?: thisMonth).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
-    val listState = key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
-    val searchState = key(searchVisit) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val listState = androidx.compose.runtime.key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val searchState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Beim Zurückkehren in den Bereich stellt Navigation den alten Stand wieder her: dann Suche und Filter gleich schliessen, noch bevor
+    // etwas zu sehen ist. Nicht mit key(searchVisit) um die Werte oben: mehrere solche Blöcke teilen sich gespeicherte Werte (Absturz im Test).
+    var seenVisit by rememberSaveable { mutableStateOf(searchVisit) }
+    if (seenVisit != searchVisit) {
+        seenVisit = searchVisit
+        searchOpen = false; query = ""; filter = BookingFilter()
+        searchState.requestScrollToItem(0)
+    }
     val goMonth: (Int) -> Unit = { d ->
         val next = month.plusMonths(d.toLong())
         if (next in firstMonth..lastMonth) setMonth(next)
