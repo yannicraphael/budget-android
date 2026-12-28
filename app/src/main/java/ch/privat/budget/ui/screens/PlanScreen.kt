@@ -151,17 +151,19 @@ fun PlanScreen(
                     AssumptionRow(
                         ch.privat.budget.util.BookingName.title(f.name),
                         listOfNotNull(
-                            // Wie bei einer Buchung: Datum und wofür auf einer Zeile
-                            listOfNotNull(next?.let { Dates.dayMonth(f.payDate(it)) }, ch.privat.budget.util.BookingName.detail(f.name).ifEmpty { null }).joinToString(" · ").ifEmpty { null },
-                            // Geteilt: gross der eigene Anteil, hier der ganze Betrag (Yannic 23.12.2026)
-                            if (f.shared) tr("Mein Anteil von {0}", ch.privat.budget.ui.money(f.amount, withCurrency = false)) else null,
-                            if (f.intervalMonths > 1) tr("{0} pro Monat", ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false)) else null,
+                            // Wofür und Datum je auf einer Zeile, sonst bricht ein langes Wort um (Yannic 28.12.2026).
+                            // Der Betrag pro Monat steht auf der Seite der Fixkost.
+                            ch.privat.budget.util.BookingName.detail(f.name).ifEmpty { null },
+                            next?.let { Dates.dayMonth(f.payDate(it)) },
                             latest.changeAfter(now)?.let { tr("Ab {0}: {1}{2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), if (latest.shared) tr(" von {0}", ch.privat.budget.ui.money(latest.amount, withCurrency = false)) else "") },
                             f.end?.let { e -> if (f.activeIn(now)) tr("Läuft bis {0}", Dates.month(e)) else tr("Beendet") },
                         ).joinToString("\n"),
                         "-" + ch.privat.budget.ui.money(f.own(f.amount), withCurrency = false),
                         { onOpenFixed(f.id, f.missingDate(now)) },
                         warning = if (f.missingDate(now)) tr("Termin fehlt") else null,
+                        // Geteilt: gross der eigene Anteil, klein darunter der ganze Betrag
+                        below = if (f.shared) tr("von {0}", ch.privat.budget.ui.money(f.amount, withCurrency = false)) else null,
+                        top = true,
                     )
                 }
             }

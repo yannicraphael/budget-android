@@ -710,7 +710,7 @@ class AppFlowTest {
             scanLayout("Fixkosten mit Anteil")
             tab("Vermögen")
             click("Mein Plan")
-            waitFor("Mein Anteil von 200.00", substring = true)
+            waitFor("von 200.00", substring = true)
             scanLayout("Mein Plan mit Anteil")
             clickIcon("Zurück")
             // Über «+» erfasst: der Anteil aus Mein Plan ist ausgefüllt
@@ -870,17 +870,17 @@ class AppFlowTest {
             vm().deleteBooking(vm().state.value.entries.first { it.note == "Kiosk Nord - Znünibrot" }.id)
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Kiosk Nord - Znünibrot" } }
             // Fixkost: gross an wen, darunter Termin und wofür
-            vm().saveFixedCost(null, "Verwaltung Test - Parkplatz", 12_000, 1, categoryId("Diverses"), today.plusDays(20))
+            vm().saveFixedCost(null, "Verwaltung Test - Motorfahrzeugversicherung", 12_000, 1, categoryId("Diverses"), today.plusDays(20))
             rule.waitUntil(30_000) { !exists("Rückgängig") }
             tab("Vermögen"); click("Mein Plan")
-            waitFor("Verwaltung Test"); waitFor("Parkplatz", substring = true)
+            waitFor("Verwaltung Test"); waitFor("Motorfahrzeugversicherung", substring = true)
             scanLayout("Mein Plan mit Wofür")
-            click("Verwaltung Test"); waitFor("Wofür"); waitFor("Parkplatz")
+            click("Verwaltung Test"); waitFor("Wofür"); waitFor("Motorfahrzeugversicherung")
             scanLayout("Fixkost mit Wofür")
             clickIcon("Zurück"); clickIcon("Zurück")
             tab("Monat"); rule.waitForIdle(); scanLayout("Monat mit Wofür")
-            vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Verwaltung Test - Parkplatz" })
-            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Verwaltung Test - Parkplatz" } }
+            vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Verwaltung Test - Motorfahrzeugversicherung" })
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Verwaltung Test - Motorfahrzeugversicherung" } }
         }
         step("Auswertung nach Zahlung an, Monat und Jahr") {
             val today = java.time.LocalDate.now()

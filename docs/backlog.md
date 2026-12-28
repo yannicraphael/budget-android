@@ -61,3 +61,4 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 
 1. Suche und Filter unter Buchungen schliessen beim Wechsel des Bereichs (28. Dezember 2026, **umgesetzt**)
 2. «Zahlung an» und «Wofür» statt «Bezeichnung» und «Details» bei Ausgaben und Fixkosten, eines der Felder genügt, «Zahlung von» bei Einnahmen (28. Dezember 2026, **umgesetzt**)
+3. Fixkosten in «Mein Plan»: «Wofür» und Datum je auf einer Zeile, der ganze Betrag klein unter dem eigenen Anteil (28. Dezember 2026, **umgesetzt**)
