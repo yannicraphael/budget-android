@@ -1116,7 +1116,7 @@ internal object Texts {
         t("{0} überschritten", "{0} over budget", "{0} de más")
         t("\nFixkosten aus Mein Plan", "\nFixed costs from My plan", "\nGastos fijos de Mi plan")
         t("Lohnkonto + Bitpanda", "Current account + Bitpanda", "Cuenta de nómina + Bitpanda")
-        t("Fixkosten im {0}", "Fixed costs in {0}", "Gastos fijos de {0}")
+        t("Fixkosten im Lohnmonat", "Fixed costs in pay month", "Gastos fijos del mes de pago")
         t("{0}{1} statt {2}", "{0}{1} instead of {2}", "{0}{1} en lugar de {2}")
         t("Bezahlt ", "Paid ", "Pagado ")
         t("Vorerfasst ", "Scheduled ", "Programado ")

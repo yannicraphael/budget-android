@@ -387,13 +387,13 @@ fun SavingsScreen(
         var setupSavings by remember { mutableStateOf(false) }
         SectionLabel(tr("Konten"))
         AppCard {
-            AccountRow(own(state.account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onOpenAccount)
+            AccountRow(accountIcon("wallet"), own(state.account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onOpenAccount)
             RowDivider()
-            if (state.savings != null) AccountRow(own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
+            if (state.savings != null) AccountRow(accountIcon("piggy"), own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
             else NewRow(tr("Sparkonto einrichten")) { setupSavings = true }
             if (state.btcAppRest > 0) {
                 RowDivider()
-                AccountRow("Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
+                AccountRow(ch.privat.budget.ui.AppIcons.BitpandaLogo, "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
             }
             RowDivider()
             BitcoinRow(state, onOpenBitcoin)
@@ -626,7 +626,7 @@ private fun WealthSplit(state: UiState, onOpenAccount: () -> Unit, onOpenSavings
     ).filter { it.second > 0 }
     if (parts.size < 2) return
     val total = parts.sumOf { it.second }
-    val pcts = parts.map { ((it.second * 100.0 / total) + 0.5).toInt().coerceIn(0, 100) }
+    val pcts = ch.privat.budget.util.Shares.percents(parts.map { it.second })
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
             parts.forEach { (_, a, c) -> Box(Modifier.weight(a.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(c)) }
@@ -668,7 +668,7 @@ private fun FixedMonthCard(
     val total = items.sumOf { it.mine }
     val done = items.filter { it.done }.sumOf { it.mine }
     // Der Plan steuert fast alle Rechnungen: auch von hier erreichbar, nicht nur unter Vermögen (Audit 5)
-    SectionHeader(tr("Fixkosten im {0}", Dates.month(month).substringBefore(" ")), tr("Mein Plan"), onOpenPlan)
+    SectionHeader(tr("Fixkosten im Lohnmonat"), tr("Mein Plan"), onOpenPlan)
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = CardShape,

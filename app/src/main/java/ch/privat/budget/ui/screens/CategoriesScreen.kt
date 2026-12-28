@@ -334,7 +334,8 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                         val now = c.budgetAt(YearMonth.now())
                         // Alles unter dem Namen: neben einem langen Namen hat der Betrag bei 384 dp keinen Platz
                         val lines = if (kind == BookingKind.EXPENSE) listOfNotNull(
-                            budgetLabel(now),
+                            // Mit Fixkosten steht schon etwas da: «kein Budget» wäre dort überflüssig (Yannic 28.12.2026)
+                            budgetLabel(now).takeIf { now.monthlyBudget != null || (fixedByCat[c.id] ?: 0) <= 0 },
                             now.budgetExpected?.takeIf { (now.monthlyBudget ?: 0) > 0 }?.let { tr("Rechne mit {0}", ch.privat.budget.ui.moneyWhole(it)) },
                             c.budgetChangeAfter(YearMonth.now())?.let { tr("Ab {0}: {1}", ch.privat.budget.util.Dates.month(it), budgetLabel(c)) },
                             // Fixkosten in dieser Kategorie: das Budget gilt für alles darüber

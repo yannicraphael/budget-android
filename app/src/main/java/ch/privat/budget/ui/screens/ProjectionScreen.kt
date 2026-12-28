@@ -829,7 +829,7 @@ internal fun FixedCostScreen(
         )
     }
     var sharing by remember { mutableStateOf(shareText.isNotBlank()) }
-    val amount = ch.privat.budget.util.AmountExpr.eval(text)?.takeIf { it > 0 }
+    val amount = Money.parse(text)?.takeIf { it > 0 }
     val share = shareText.trim().toIntOrNull()
     val shareRappen = Money.parse(shareText)
     val shareOk = shareText.isBlank() ||

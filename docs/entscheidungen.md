@@ -134,6 +134,14 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
 - **Karte «Lohnkonto» in der Rechnung zu «Gespart» (Yannic, 28.12.2026, Variante A, keine DB-Änderung):** «Gespart, erwartet» wirkte zu tief, weil eine Rückzahlung für eine Ausgabe aus dem früheren Lohnmonat das Konto erhöht, aber nicht als gespart zählt (bei der Ausgabe zählte nur sein Anteil). Die Hauptzahl bleibt. Neu steht darunter im laufenden Lohnmonat: Vor dem Lohn + Rückzahlungen für frühere Ausgaben + vom Monat übrig = Stand am letzten Tag, erwartet (`ui/PayAccount.kt`). Offene Rückzahlungen gelten wie in der Jahresübersicht als erwartet und stehen einzeln mit «noch offen». «Bitcoin» in der Rechnung ist, was wirklich vom Lohnkonto abging: beim Dauerauftrag der Monatsbetrag, auch wenn Käufe aus dem Guthaben des Vormonats dazukommen. «Bitcoin», «Sparkonto» und «Lohnkonto» liessen sich dort antippen, öffneten aber nichts: Verknüpfung fehlte unter Monat, die Aktionen haben darum keine leere Vorgabe mehr.
 - **«Lohnmonat» statt «Monat» (Yannic, 28.12.2026, keine DB-Änderung):** Der Bereich heisst unten und als Seitentitel «Lohnmonat» (englisch «Pay month», spanisch «Mes de pago», «Mes de nómina» ist unten zu breit). Er rechnet weiter von Lohn zu Lohn; die Frage nach dem 1. bis zum Letzten wurde besprochen und nicht umgesetzt. Nicht gewählt: Zeitraum gross statt Monatsname.
 - **«Kategorien und Budgets» unter Vermögen (Yannic, 28.12.2026, keine DB-Änderung):** Die Seite steht neu auch unter Vermögen → Planen, direkt unter «Mein Plan», weil man sie beim Planen dort sucht. Der Eintrag in den Einstellungen und «Bearbeiten» bei den Budgets unter Lohnmonat bleiben.
+- **Externes Audit (Yannic, 28.12.2026, keine DB-Änderung):**
+  - **Prozente ergeben immer 100** (`util/Shares.kt`): Einzeln gerundet ergab die Aufteilung des Vermögens 101 %.
+  - **Buchungszeile:** Der Betrag steht auf der Linie des Titels, die zweite Zeile hat die ganze Breite. So wird die Kategorie kaum mehr abgeschnitten, ohne Texte zu kürzen und ohne dritte Zeile.
+  - **«kein Budget»** steht unter Kategorien nur noch, wenn die Kategorie auch keine Fixkosten hat.
+  - **«Fixkosten im Lohnmonat»** statt «Fixkosten im Dezember»: Eine Zahlung am 16. Januar gehört zum Lohnmonat Dezember. Der Zeitraum steht schon im Kopf.
+  - **Rechnen im Betragsfeld entfernt** («+» und «−» unter dem Betrag, Audit 3, C3): Yannic benutzt es nicht.
+  - **Konten mit Symbolen:** auf der Übersicht als Raster 2×2 (`AccountGrid`, halb so hoch wie die Liste; bei ungerader Zahl hat das letzte die ganze Breite), unter Vermögen als Liste (`AccountRow`) mit BTC-Menge. Bitpanda mit seinem Zeichen (`AppIcons.BitpandaLogo`), einfarbig wie Bitcoin, auf Yannics Wunsch.
+  - Nicht umgesetzt: mehr Abstand beim «+»-Knopf, Konto-Chip beim Erfassen, dritte Zeile in «Letzte Bewegungen».
 
 ## Fahrplan der ersten Etappen
 

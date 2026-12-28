@@ -3,6 +3,7 @@ package ch.privat.budget.ui.components
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,48 +65,50 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CategoryIconBox(icon.vector, selected = false)
-        Column(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub.isNotEmpty()) Text(
-                sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            // Nur zum Teil Rückzahlung einer geteilten Zahlung
-            if (e.linked > 0 && !repayment) Text(
-                tr("Davon Rückzahlung {0}", amountText(hide, e.linked, withCurrency = false)),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            )
-            if (e.fromGoal > 0) Text(
-                tr("Aus Sparziel {0}", amountText(hide, e.fromGoal, withCurrency = false)), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            )
-        }
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        val small = MaterialTheme.typography.bodySmall
         // Geteilte Zahlung: der eigene Anteil gross, der bezahlte Betrag klein darunter (Yannic 23.12.2026)
         val shown = if (e.type == EntryType.EXPENSE) -e.ownSigned else e.amount
-        OwnAmount(
-            (if (income) "+" else "-") + amountText(hide, shown, withCurrency = false),
-            if (shown != e.amount) amountText(hide, e.amount, withCurrency = false) else null,
-            color = when {
-                // Rückerstattungen sind keine Einnahme: grau statt grün, ob verknüpft oder nicht (Yannic 23.12.2026)
-                e.isRefund || (e.linked > 0 && e.linked == e.amount) -> MaterialTheme.colorScheme.onSurfaceVariant
-                income -> Positive
-                else -> MaterialTheme.colorScheme.onSurface
-            },
-            original = e.foreignAmount?.let { e.currency + " " + amountText(hide, it, withCurrency = false) },
-        )
+        // Der Betrag steht neben dem Titel, die zweite Zeile hat so die ganze Breite: Kategorien werden nicht mehr abgeschnitten (Yannic 28.12.2026)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(
+                    (if (income) "+" else "-") + amountText(hide, shown, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false,
+                    color = when {
+                        // Rückerstattungen sind keine Einnahme: grau statt grün, ob verknüpft oder nicht (Yannic 23.12.2026)
+                        e.isRefund || (e.linked > 0 && e.linked == e.amount) -> muted
+                        income -> Positive
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+            // Rechts unter dem Betrag: Gesamtbetrag einer geteilten Zahlung, Originalbetrag in Fremdwährung
+            val total = if (shown != e.amount) tr("von {0}", amountText(hide, e.amount, withCurrency = false)) else null
+            val original = e.foreignAmount?.let { e.currency + " " + amountText(hide, it, withCurrency = false) }
+            if (sub.isNotEmpty() || total != null || original != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(sub, style = small, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (total != null || original != null) Column(horizontalAlignment = Alignment.End) {
+                    listOfNotNull(total, original).forEach { Text(it, style = small, color = muted, softWrap = false) }
+                }
+            }
+            // Nur zum Teil Rückzahlung einer geteilten Zahlung
+            if (e.linked > 0 && !repayment) Text(
+                tr("Davon Rückzahlung {0}", amountText(hide, e.linked, withCurrency = false)), style = small, color = muted, maxLines = 1,
+            )
+            if (e.fromGoal > 0) Text(tr("Aus Sparziel {0}", amountText(hide, e.fromGoal, withCurrency = false)), style = small, color = muted, maxLines = 1)
+        }
     }
 }
 
 /**
- * Betrag rechts in einer Zeile: gross der eigene Anteil, darunter klein «von <Gesamtbetrag>» ([total] = null: nicht geteilt),
- * bei Fremdwährung dazu der Originalbetrag ([original]) */
+ * Betrag rechts in einer Zeile: gross der eigene Anteil, darunter klein «von <Gesamtbetrag>» ([total] = null: nicht geteilt) */
 @Composable
-internal fun OwnAmount(amount: String, total: String?, color: Color, original: String? = null) {
+internal fun OwnAmount(amount: String, total: String?, color: Color) {
     Column(horizontalAlignment = Alignment.End) {
         Text(amount, style = MaterialTheme.typography.bodyLarge, color = color, softWrap = false)
         if (total != null) Text(
             tr("von {0}", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false,
         )
-        if (original != null) Text(original, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
     }
 }

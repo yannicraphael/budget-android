@@ -287,8 +287,7 @@ fun EditBookingScreen(
         other = tr("Verwerfen"), onOther = { confirmDiscard = false; onClose() },
     )
 
-    // Rechnen erlaubt (Audit 3, C3): «24.80+12.50» ergibt 37.30
-    val typed = ch.privat.budget.util.AmountExpr.eval(amountText)?.takeIf { it > 0 }
+    val typed = Money.parse(amountText)?.takeIf { it > 0 }
     val foreign = currency != ch.privat.budget.util.Fx.HOME && (kind == BookingKind.EXPENSE || kind == BookingKind.INCOME)
     LaunchedEffect(foreign) { if (foreign) vm.refreshFx() }
     val dayRate = remember(fxDays, currency, dateEpoch) { ch.privat.budget.util.Fx.rate(fxDays, currency, LocalDate.ofEpochDay(dateEpoch)) }
@@ -307,7 +306,7 @@ fun EditBookingScreen(
             val chosen = plan.fixedCosts.firstOrNull { it.id == fixedPick }
                 // Andere Kategorie gewählt: dann war es wohl nicht diese Fixkost
                 ?.takeIf { fixedTouched || categoryId == null || categoryId == presetCategory }
-            val part = amount?.minus((if (split) ch.privat.budget.util.AmountExpr.eval(splitText) else null) ?: 0)
+            val part = amount?.minus((if (split) Money.parse(splitText) else null) ?: 0)
             if (chosen != null) {
                 val plannedAmount = chosen.at(java.time.YearMonth.from(date)).amount
                 // Ein zweiter Betrag in ähnlicher Höhe ist die nächste Zahlung, ein kleinerer eine Rate
@@ -371,7 +370,7 @@ fun EditBookingScreen(
     // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten
     val canSplit = isNew && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
     val splitting = split && canSplit
-    val splitAmount = if (splitting) ch.privat.budget.util.AmountExpr.eval(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
+    val splitAmount = if (splitting) Money.parse(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
     val splitOk = !splitting || (splitAmount != null && splitCategory != null)
     // Beim Bearbeiten eines Verkaufs ist seine eigene Menge wieder verfügbar
     val ownSaleSats = remember(btcId, state.entries) { state.entries.firstOrNull { it.type == EntryType.BTC && it.id == btcId && it.sale }?.sats ?: 0L }
