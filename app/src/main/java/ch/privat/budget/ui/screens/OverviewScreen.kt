@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -409,10 +410,11 @@ private fun AccountGrid(tiles: List<AccountTile>) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Beide Kacheln einer Zeile gleich hoch
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { t ->
                     Row(
-                        Modifier.weight(1f).clip(CardShape).background(MaterialTheme.colorScheme.surface)
+                        Modifier.weight(1f).fillMaxHeight().clip(CardShape).background(MaterialTheme.colorScheme.surface)
                             .clickable(onClick = t.onClick).heightIn(min = 68.dp).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
