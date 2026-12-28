@@ -69,8 +69,11 @@ fun SavingsScreen(
     /** Buchungen eines Lohnmonats, nur eine Art ([BookingsPart]) */
     onOpenPart: (YearMonth, String) -> Unit = { _, _ -> },
     onOpenGoal: (Long) -> Unit = {},
-    onOpenBitcoin: () -> Unit = {},
-    onOpenAccount: () -> Unit = {},
+    // Ohne Vorgabe: unter Monat waren sie vergessen, die Zeilen liessen sich antippen und öffneten nichts (28.12.2026)
+    onOpenBitcoin: () -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSavingsAccount: () -> Unit,
+    onOpenEntry: (ch.privat.budget.ui.Entry) -> Unit,
     /** Seite «Auswertung» für diesen Lohnmonat */
     onOpenAnalysis: (YearMonth) -> Unit = {},
     goals: List<ch.privat.budget.data.SavingsGoal> = emptyList(),
@@ -94,7 +97,6 @@ fun SavingsScreen(
     /** Budgetplan: verteilbares Geld pro Monat (null = kein Lohn in Mein Plan) */
     budgetPlan: ch.privat.budget.util.BudgetPlan.Plan? = null,
     /** Sparkonto (Yannic 19.12.2026) */
-    onOpenSavingsAccount: () -> Unit = {},
     onSetupSavings: (Long, Boolean) -> Unit = { _, _ -> },
     /** Gewählter Lohnmonat (null = laufender) */
     monthText: String? = null,
@@ -238,9 +240,10 @@ fun SavingsScreen(
                 )
             }
             // Wo das Gesparte liegt: Bitcoin (Käufe minus Verkäufe), Sparkonto, der Rest auf dem Lohnkonto. Zusammen genau die Hauptzahl.
-            val coins = setAside.btc - inMonth.filter { it.sale }.sumOf { it.amount }
+            val payAccount = remember(state, month) { ch.privat.budget.ui.payAccountIn(state, month) }
+            val coins = payAccount.btc
+            val cash = (expected ?: saved) - coins - setAside.savings
             if (coins != 0L || setAside.savings != 0L) {
-                val cash = (expected ?: saved) - coins - setAside.savings
                 fun sign(a: Long) = if (a < 0) "-" else ""
                 Spacer(Modifier.height(12.dp))
                 AppCard {
@@ -250,6 +253,11 @@ fun SavingsScreen(
                         CalcLine(tr("Lohnkonto"), kotlin.math.abs(cash), sign(cash), whole = expected != null) { onOpenAccount() }
                     }
                 }
+            }
+            // Vom Stand vor dem Lohn bis zum nächsten Lohn: erklärt, warum auf dem Konto mehr liegt als gespart ist (Yannic 28.12.2026)
+            if (expected != null && pay.active) {
+                SectionHeader(tr("Lohnkonto"))
+                AppCard { PayAccountDetails(payAccount, cash, month, pay.end(month), onOpenEntry) { onOpenPart(month, BookingsPart.GOAL) } }
             }
         }
 
@@ -812,6 +820,27 @@ private fun SavedDetails(
         }
         RowDivider(Modifier.padding(vertical = 4.dp))
         CalcLine(if (rest != null) tr("Gespart, erwartet") else tr("Gespart"), kotlin.math.abs(result), if (result >= 0) "" else "-", bold = true, whole = rest != null)
+    }
+}
+
+/** Rechnung zum Stand des Lohnkontos am Ende des Lohnmonats */
+@Composable
+private fun PayAccountDetails(
+    a: ch.privat.budget.ui.PayAccount, left: Long, month: YearMonth, end: LocalDate, onOpen: (ch.privat.budget.ui.Entry) -> Unit, onGoals: () -> Unit,
+) {
+    fun sign(v: Long, plus: String = "+") = if (v < 0) "-" else plus
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        CalcLine(tr("Vor dem Lohn"), kotlin.math.abs(a.start), sign(a.start, ""))
+        if (a.back.isNotEmpty()) CalcLine(tr("Rückzahlungen ({0})", a.back.size), a.backTotal, "+", items = a.back.map { b ->
+            val name = ch.privat.budget.util.BookingName.inline(b.entry.note).ifEmpty { own(b.entry.title) }
+            if (b.open) CalcItem(tr("{0}, noch offen", name), b.amount) { onOpen(b.entry) }
+            else CalcItem(name, b.amount, LocalDate.ofEpochDay(b.entry.date)) { onOpen(b.entry) }
+        })
+        if (a.fromGoals != 0L) CalcLine(tr("Aus Sparzielen"), kotlin.math.abs(a.fromGoals), sign(-a.fromGoals), onClick = onGoals)
+        CalcLine(tr("Vom {0} übrig", Dates.month(month).substringBefore(" ")), kotlin.math.abs(left), sign(left), whole = true)
+        RowDivider(Modifier.padding(vertical = 4.dp))
+        val total = a.end(left)
+        CalcLine(tr("Am {0}, erwartet", Dates.dayMonth(end)), kotlin.math.abs(total), sign(total, ""), bold = true, whole = true)
     }
 }
 

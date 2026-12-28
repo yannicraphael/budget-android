@@ -75,6 +75,8 @@ data class Entry(
     val received: Long = 0,
     /** Einnahme: Teil, der geteilte Ausgaben zurückzahlt (weder Einnahme noch weniger Ausgaben, der fremde Anteil hat nie gezählt) */
     val linked: Long = 0,
+    /** Einnahme: welche Ausgaben sie zurückzahlt (Ausgabe -> Rappen), zusammen [linked] */
+    val linkedTo: List<Pair<Long, Long>> = emptyList(),
     /** Einnahme in einer Kategorie mit dem Schalter «Zählt als Rückerstattung» (B52): mindert die Ausgaben statt die Einnahmen zu erhöhen */
     val isRefund: Boolean = false,
     /** Rückerstattung: Ausgabenkategorie, die sie entlastet */
@@ -205,6 +207,8 @@ data class UiState(
     val btcAppRest: Long = 0,
     /** Dauerauftrag an die Kauf-App läuft (erste Überweisung ist erfolgt): Käufe kommen aus dem Guthaben dort, nicht vom Lohnkonto */
     val btcStandingActive: Boolean = false,
+    /** Der Dauerauftrag dazu, null = keiner */
+    val btcOrder: ch.privat.budget.util.BtcStanding.Order? = null,
     val entries: List<Entry> = emptyList(),
     /** Nur sichtbare Kategorien (zum Erfassen) */
     val categories: List<Category> = emptyList(),
@@ -536,6 +540,7 @@ internal fun buildEntries(
             repaid = back.sumOf { it.amount },
             received = back.filter { (dates[it.refundBookingId] ?: 0) <= today.toEpochDay() }.sumOf { it.amount },
             linked = if (expense) 0 else byRefund[b.id].orEmpty().sumOf { it.amount }.coerceAtMost(b.amount),
+            linkedTo = if (expense) emptyList() else byRefund[b.id].orEmpty().map { it.expenseBookingId to it.amount },
             isRefund = !expense && b.categoryRefund,
             refundCategoryId = if (!expense && b.categoryRefund) b.refundCategoryId else null,
             goalId = if (expense) b.goalId else null, goalAmount = if (expense) b.goalAmount ?: 0 else 0,
@@ -642,6 +647,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             pay = pay,
             btcAppRest = btcRest,
             btcStandingActive = btcActive,
+            btcOrder = if (btcActive) ch.privat.budget.util.BtcStanding.Order(btcMonthly!!, btcFrom!!, btcDay) else null,
             categories = categories.filter { !it.archived },
             allCategories = categories,
             btcSats = pos.sats,

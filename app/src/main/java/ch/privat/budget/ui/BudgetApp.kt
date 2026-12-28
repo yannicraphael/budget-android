@@ -398,6 +398,10 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     occasions = occasions,
                     onOpenOccasion = { id -> navController.navigate("occasion/$id") },
                     onSaveOccasion = { o -> feedback.confirm(); vm.saveOccasion(o) },
+                    onOpenBitcoin = { navController.navigate("bitcoin") },
+                    onOpenAccount = { goTab(Tab.Bookings) },
+                    onOpenSavingsAccount = { navController.navigate("savings") },
+                    onOpenEntry = { openEntry(it) },
                     budgetPlan = budgetPlan,
                     monthText = savingsMonth,
                     onMonth = { savingsMonth = it },
@@ -422,6 +426,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onRefreshPrice = { vm.refreshPrice(force = true) },
                     refreshing = state.price.loading,
                     onOpenSavingsAccount = { navController.navigate("savings") },
+                    onOpenEntry = { openEntry(it) },
                     onSetupSavings = { b, move -> feedback.confirm(); vm.setupSavings(b, move) },
                 ) {
                     navController.navigate("categories")

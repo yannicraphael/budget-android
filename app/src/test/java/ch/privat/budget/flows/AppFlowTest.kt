@@ -214,7 +214,14 @@ class AppFlowTest {
         }
         page("Rechnung Gespart") {
             tab("Monat"); click("Gespart im ", substring = true); waitFor("Rechnung zu «Gespart»")
-            scanLayout(prefix + "Rechnung Gespart offen"); click("Schliessen"); waitGone("Rechnung zu «Gespart»")
+            waitFor("Vor dem Lohn")
+            scanLayout(prefix + "Rechnung Gespart offen")
+            // Jede Zeile öffnet ihre Seite (Yannic 28.12.2026: sie reagierten, öffneten aber nichts)
+            click("Sparkonto"); waitFor("Verteilt auf die Sparziele"); clickIcon("Zurück"); waitFor("Rechnung zu «Gespart»")
+            click("Lohnkonto"); waitGone("Rechnung zu «Gespart»"); waitFor("Ausgaben bisher")
+            tab("Monat")
+            if (!exists("Rechnung zu «Gespart»")) click("Gespart im ", substring = true)
+            waitFor("Rechnung zu «Gespart»"); click("Schliessen"); waitGone("Rechnung zu «Gespart»")
         }
         page("Nur Einnahmen") { tab("Monat"); click("Einnahmen"); waitFor(inLang("Einnahmen") + ", ", substring = true) }
         page("Kategorie") { tab("Monat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
