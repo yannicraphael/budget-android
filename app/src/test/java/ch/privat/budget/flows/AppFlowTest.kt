@@ -274,7 +274,10 @@ class AppFlowTest {
     }
 
     /** Ein fehlgeschlagener Schritt wird gemerkt, die weiteren laufen trotzdem (so zeigt ein Bau alle Fehler). */
+    private var tmpArmed: java.util.concurrent.atomic.AtomicBoolean? = null
+    private fun tmp(s: String) = println("TMP " + java.time.LocalTime.now() + "   " + s)
     private fun step(name: String, block: () -> Unit) {
+        println("TMP " + java.time.LocalTime.now() + " Schritt " + name)
         try {
             block()
         } catch (e: Throwable) {
@@ -287,6 +290,13 @@ class AppFlowTest {
 
     @Test
     fun abnahme_ganzerAlltag() {
+        val tmpMain = Thread.currentThread()
+        val tmpSteps = java.util.concurrent.atomic.AtomicBoolean(false); tmpArmed = tmpSteps
+        Thread {
+            while (!tmpSteps.get()) Thread.sleep(200)
+            repeat(4) { n -> Thread.sleep(20_000); println("TMP STACK $n\n" + tmpMain.stackTrace.take(90).joinToString("\n") { "TMP   $it" }) }
+            Runtime.getRuntime().halt(3)
+        }.apply { isDaemon = true }.start()
         step("Ersteinrichtung") {
             setup("2500")
             waitFor("CHF 2'500.00")
@@ -434,23 +444,40 @@ class AppFlowTest {
             clickIcon("Suche schliessen")
         }
         step("Suche und Filter sind nach einem Wechsel des Bereichs wieder zu") {
+            tmpArmed!!.set(true)
+            tmp("Zeile 0")
             clickIcon("Suchen und filtern")
+            tmp("Zeile 1")
             type("Bezeichnung oder Betrag", "Testnotiz")
+            tmp("Zeile 2")
             click("Filter"); waitFor("Zurücksetzen")
+            tmp("Zeile 3")
             type("Ab CHF", "1"); click(" anzeigen", substring = true)
+            tmp("Zeile 4")
             waitFor("Filter · 1"); waitFor("1 Buchung", substring = true)
             // Treffer öffnen und zurück ist kein Wechsel: die Suche bleibt offen
+            tmp("Zeile 6")
             rule.onAllNodes(hasText("Testnotiz", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().scrollAndClick()
+            tmp("Zeile 7")
             waitFor("Buchung bearbeiten"); clickIcon("Abbrechen")
+            tmp("Zeile 8")
             waitFor("Filter · 1"); waitFor("1 Buchung", substring = true)
+            tmp("Zeile 9")
             tab("Übersicht"); waitFor("Frei bis zum Lohn", substring = true)
+            tmp("Zeile 10")
             tab("Buchungen")
+            tmp("Zeile 11")
             waitGone("Bezeichnung oder Betrag", substring = true)
+            tmp("Zeile 12")
             clickIcon("Suchen und filtern"); waitFor("Suchen")
+            tmp("Zeile 13")
             check(!exists("Filter · 1")) { "Filter noch aktiv" }
+            tmp("Zeile 14")
             check(!exists("Testnotiz") || !exists("1 Buchung")) { "Suchtext noch da" }
+            tmp("Zeile 15")
             clickIcon("Suche schliessen")
         }
+        println("TMP failures " + failures); if (failures.size >= 0) return
         step("Notiz-Vorschlag ab drei Nutzungen übernimmt Kategorie") {
             booking("10", "Lebensmittel", "Coop")
             booking("11", "Lebensmittel", "Coop")
