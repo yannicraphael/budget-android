@@ -244,6 +244,7 @@ class AppFlowTest {
             waitFor("Suchen"); clickIcon("Suche schliessen")
             tab("Vermögen"); waitFor("Planen"); scanLayout(prefix + "Vermögen")
             click("Mein Plan"); waitFor("Monatslohn netto"); scanLayout(prefix + "Mein Plan"); clickIcon("Zurück")
+            click("Kategorien und Budgets"); waitFor("Neue Kategorie"); clickIcon("Zurück")
             click("Jahresübersicht"); rule.waitForIdle(); scanLayout(prefix + "Jahresübersicht")
             runCatching { click(Dates.month(YearMonth.now()).substringBefore(" ")) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
             clickIcon("Zurück")

@@ -418,6 +418,9 @@ fun SavingsScreen(
                 onClick = onOpenPlan,
             )
             RowDivider()
+            // Wie in den Einstellungen (Yannic 28.12.2026)
+            PlanLink(tr("Kategorien und Budgets"), null, null, onClick = onEditCategories)
+            RowDivider()
             PlanLink(tr("Jahresübersicht"), null, null, onClick = onOpenYear)
             RowDivider()
             PlanLink(
