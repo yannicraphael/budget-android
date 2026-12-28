@@ -66,4 +66,4 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 5. Rechnung zu «Gespart»: Karte «Lohnkonto» vom Stand vor dem Lohn bis zum nächsten Lohn samt Rückzahlungen, Bitcoin, Sparkonto und Lohnkonto öffnen ihre Seite (28. Dezember 2026, **umgesetzt**)
 6. Der Bereich «Monat» heisst «Lohnmonat», unten und als Seitentitel (28. Dezember 2026, **umgesetzt**)
 7. «Kategorien und Budgets» auch unter Vermögen → Planen, direkt unter «Mein Plan» (28. Dezember 2026, **umgesetzt**)
-8. Aus dem externen Audit: Prozente ergeben 100, Buchungszeile ohne abgeschnittene Kategorie, «kein Budget» nur ohne Fixkosten, «Fixkosten im Lohnmonat», Rechnen im Betragsfeld entfernt, Symbole bei den Konten (28. Dezember 2026, **umgesetzt**)
+8. Aus dem externen Audit: Prozente ergeben 100, Buchungszeile ohne abgeschnittene Kategorie, «kein Budget» nur ohne Fixkosten, «Fixkosten im Lohnmonat», Rechnen im Betragsfeld entfernt, Konten mit Symbolen, auf der Übersicht als Raster 2×2 (28. Dezember 2026, **umgesetzt**)

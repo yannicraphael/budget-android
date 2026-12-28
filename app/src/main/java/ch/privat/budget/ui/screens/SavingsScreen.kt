@@ -387,13 +387,13 @@ fun SavingsScreen(
         var setupSavings by remember { mutableStateOf(false) }
         SectionLabel(tr("Konten"))
         AppCard {
-            AccountRow("wallet", own(state.account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onOpenAccount)
+            AccountRow(accountIcon("wallet"), own(state.account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onOpenAccount)
             RowDivider()
-            if (state.savings != null) AccountRow("piggy", own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
+            if (state.savings != null) AccountRow(accountIcon("piggy"), own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
             else NewRow(tr("Sparkonto einrichten")) { setupSavings = true }
             if (state.btcAppRest > 0) {
                 RowDivider()
-                AccountRow("banknote", "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
+                AccountRow(ch.privat.budget.ui.AppIcons.BitpandaLogo, "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
             }
             RowDivider()
             BitcoinRow(state, onOpenBitcoin)

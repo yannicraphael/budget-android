@@ -294,28 +294,21 @@ fun OverviewScreen(
                 }
 
                 SectionLabel(tr("Konten"))
-                AppCard {
+                // Raster statt Liste (Yannic 28.12.2026): halb so hoch, die ausführliche Liste steht unter Vermögen
+                val openBack = openRepayments(state.entries)
+                AccountGrid(listOfNotNull(
                     // Antippen zeigt die Buchungen; Startwerte stehen in den Einstellungen (Yannics Wunsch)
-                    AccountRow("wallet", own(account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onShowAll)
+                    AccountTile(accountIcon("wallet"), own(account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onShowAll),
                     // Sparkonto (Yannic 19.12.2026): Antippen öffnet es mit den Überträgen
-                    if (state.savings != null) {
-                        RowDivider()
-                        AccountRow("piggy", own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
-                    }
+                    state.savings?.let { AccountTile(accountIcon("piggy"), own(it.name), state.savingsBalance, onClick = onOpenSavingsAccount) },
                     // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
-                    if (state.btcAppRest > 0) {
-                        RowDivider()
-                        AccountRow("banknote", "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
-                    }
-                    RowDivider()
-                    BitcoinRow(state, onOpenBitcoin)
+                    if (state.btcAppRest > 0) AccountTile(AppIcons.BitpandaLogo, "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin) else null,
+                    btcChange(state).let { (text, color) -> AccountTile(AppIcons.BitcoinLogo, "Bitcoin", state.btcValue ?: state.btcInvested, text, color, onOpenBitcoin) },
                     // Geteilte Zahlungen: was noch zurückkommt (nicht im Vermögen enthalten)
-                    val openBack = openRepayments(state.entries)
-                    if (openBack.isNotEmpty()) {
-                        RowDivider()
-                        AccountRow("refund", tr("Rückzahlungen"), openBack.sumOf { it.openRefund }, if (openBack.size == 1) tr("1 offen") else tr("{0} offen", openBack.size), onClick = onOpenRepayments)
-                    }
-                }
+                    if (openBack.isEmpty()) null else AccountTile(
+                        accountIcon("refund"), tr("Rückzahlungen"), openBack.sumOf { it.openRefund }, if (openBack.size == 1) tr("1 offen") else tr("{0} offen", openBack.size), onClick = onOpenRepayments,
+                    ),
+                ))
 
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
@@ -392,12 +385,58 @@ private const val DUE_VISIBLE = 3
 
 private val timeFmt get() = Lang.date("d. MMM, HH:mm")
 
-/** Ein Konto in der Karte «Konten» (Übersicht und Vermögen), mit Symbol wie die Buchungen (Yannic 28.12.2026) */
+internal fun accountIcon(key: String): androidx.compose.ui.graphics.vector.ImageVector = ch.privat.budget.ui.CategoryIcons.of(key)!!.vector
+
+/** Veränderung des Bitcoin-Werts gegenüber dem Einkauf: Text und Farbe (null = gedämpft) */
 @Composable
-internal fun AccountRow(icon: String, name: String, amount: Long, sub: String? = null, onClick: () -> Unit) {
+private fun btcChange(state: UiState): Pair<String?, Color?> {
+    val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) } ?: return tr("ohne Kurs") to null
+    if (state.btcInvested <= 0) return null to null
+    val diff = value - state.btcInvested
+    val pct = kotlin.math.abs(diff * 1000 / state.btcInvested)
+    return (if (diff >= 0) "+" else "-") + ch.privat.budget.util.percent("${pct / 10}.${pct % 10}") to if (diff >= 0) Positive else MaterialTheme.colorScheme.error
+}
+
+private class AccountTile(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector, val name: String, val amount: Long,
+    val extra: String? = null, val extraColor: Color? = null, val onClick: () -> Unit,
+)
+
+/** Konten der Übersicht zu zweit nebeneinander; bei ungerader Zahl hat das letzte die ganze Breite */
+@Composable
+private fun AccountGrid(tiles: List<AccountTile>) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { t ->
+                    Row(
+                        Modifier.weight(1f).clip(CardShape).background(MaterialTheme.colorScheme.surface)
+                            .clickable(onClick = t.onClick).heightIn(min = 68.dp).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CategoryIconBox(t.icon, selected = false)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(t.name, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                if (t.extra != null) Text(t.extra, style = MaterialTheme.typography.bodySmall, color = t.extraColor ?: muted, softWrap = false)
+                            }
+                            Text(fmt(t.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
+                        }
+                        if (pair.size == 1) Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Ein Konto in der Karte «Konten» (Vermögen), mit Symbol wie die Buchungen (Yannic 28.12.2026) */
+@Composable
+internal fun AccountRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, amount: Long, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        CategoryIconBox(ch.privat.budget.ui.CategoryIcons.of(icon)!!.vector, selected = false)
+        CategoryIconBox(icon, selected = false)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted)
@@ -419,17 +458,8 @@ internal fun BitcoinRow(state: UiState, onOpen: () -> Unit) {
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(fmt(state.btcValue ?: state.btcInvested, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) }
-            if (value == null) Text(tr("ohne Kurs"), style = MaterialTheme.typography.bodySmall, color = muted)
-            if (value != null && state.btcInvested > 0) {
-                val diff = value - state.btcInvested
-                val pct = diff * 1000 / state.btcInvested
-                Text(
-                    (if (diff >= 0) "+" else "-") + ch.privat.budget.util.percent("${kotlin.math.abs(pct) / 10}.${kotlin.math.abs(pct) % 10}"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (diff >= 0) Positive else MaterialTheme.colorScheme.error,
-                )
-            }
+            val (change, color) = btcChange(state)
+            if (change != null) Text(change, style = MaterialTheme.typography.bodySmall, color = color ?: muted)
         }
         Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
     }

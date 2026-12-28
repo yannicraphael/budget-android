@@ -535,6 +535,6 @@ fun CategoryIconBox(vector: androidx.compose.ui.graphics.vector.ImageVector, sel
     ) {
         // Das Bitcoin-Logo ist eine gefüllte Scheibe und braucht etwas mehr Platz
         if (vector === ch.privat.budget.ui.AppIcons.BitcoinLogo) Icon(vector, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-        else Icon(vector, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        else Icon(vector, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(if (vector === ch.privat.budget.ui.AppIcons.BitpandaLogo) 25.dp else 20.dp))
     }
 }

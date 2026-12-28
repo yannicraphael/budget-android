@@ -140,7 +140,7 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
   - **«kein Budget»** steht unter Kategorien nur noch, wenn die Kategorie auch keine Fixkosten hat.
   - **«Fixkosten im Lohnmonat»** statt «Fixkosten im Dezember»: Eine Zahlung am 16. Januar gehört zum Lohnmonat Dezember. Der Zeitraum steht schon im Kopf.
   - **Rechnen im Betragsfeld entfernt** («+» und «−» unter dem Betrag, Audit 3, C3): Yannic benutzt es nicht.
-  - **Symbole in der Karte «Konten»** (`AccountRow`), wie bei den Buchungen, gleich hohe Zeilen. Nicht gewählt: Kacheln 2×2 (mehr Rahmen, kaum Platzgewinn).
+  - **Konten mit Symbolen:** auf der Übersicht als Raster 2×2 (`AccountGrid`, halb so hoch wie die Liste; bei ungerader Zahl hat das letzte die ganze Breite), unter Vermögen als Liste (`AccountRow`) mit BTC-Menge. Bitpanda mit seinem Zeichen (`AppIcons.BitpandaLogo`), einfarbig wie Bitcoin, auf Yannics Wunsch.
   - Nicht umgesetzt: mehr Abstand beim «+»-Knopf, Konto-Chip beim Erfassen, dritte Zeile in «Letzte Bewegungen».
 
 ## Fahrplan der ersten Etappen
