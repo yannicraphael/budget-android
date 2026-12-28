@@ -1135,6 +1135,10 @@ internal object Texts {
         t("Budgets für heute ({0})", "Budgets for today ({0})", "Presupuestos para hoy ({0})")
         t("Sparziel {0} weggelegt", "Savings goal {0} set aside", "Meta de ahorro {0} apartada")
         t("Gespart, erwartet", "Saved, expected", "Ahorrado, previsto")
+        t("Vor dem Lohn", "Before payday", "Antes de la nómina")
+        t("Rückzahlungen ({0})", "Repayments ({0})", "Reembolsos ({0})")
+        t("Vom {0} übrig", "Left over from {0}", "Sobrante de {0}")
+        t("Am {0}, erwartet", "On {0}, expected", "Al {0}, previsto")
     }
 
     // ui/screens/SettingsScreen.kt
