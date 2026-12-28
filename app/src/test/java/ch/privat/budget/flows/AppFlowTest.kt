@@ -275,13 +275,9 @@ class AppFlowTest {
 
     /** Ein fehlgeschlagener Schritt wird gemerkt, die weiteren laufen trotzdem (so zeigt ein Bau alle Fehler). */
     private fun step(name: String, block: () -> Unit) {
-        println("TMP " + java.time.LocalTime.now() + " Schritt " + name)
         try {
             block()
         } catch (e: Throwable) {
-            println("TMP FEHLER $name: " + (e.message ?: e.toString()).take(3000) + "\n" + e.stackTrace.filter { "AppFlowTest" in it.toString() }.joinToString("\n") { "TMP $it" })
-            throw e
-            @Suppress("UNREACHABLE_CODE")
             failures += "Schritt «$name»: " + (e.message ?: e.toString()).take(4000)
             // Offene Dialoge schliessen, damit der nächste Schritt eine Chance hat
             runCatching { scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
