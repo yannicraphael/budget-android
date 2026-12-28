@@ -356,6 +356,7 @@ internal object Texts {
         t("Vorerfasst", "Scheduled", "Programado")
         t("Davon Rückzahlung {0}", "Of which repayment {0}", "De eso, reembolso {0}")
         t("Rückzahlung", "Repayment", "Reembolso")
+        t("Anteil", "Share", "Parte")
         t("Aus Sparziel {0}", "From savings goal {0}", "De meta de ahorro {0}")
         t("von {0}", "of {0}", "de {0}")
         t("1 Zahlung", "1 payment", "1 pago")

@@ -1020,9 +1020,9 @@ class AppFlowTest {
             waitGone("Rückzahlung für")
             clickIcon("Abbrechen")
             waitGone("Neue Buchung")
-            // In der Liste: von wem gross, darunter wofür und «Rückzahlung» statt der Kategorie; beim Öffnen wieder in zwei Feldern
+            // In der Liste: von wem gross, darunter wofür und «Anteil» statt der Kategorie; beim Öffnen wieder in zwei Feldern
             tab("Buchungen")
-            waitFor("Teilen Test · Rückzahlung")
+            waitFor("Teilen Test · Anteil")
             scanLayout("Buchungen mit Rückzahlung")
             click("Anna")
             waitFor("Buchung bearbeiten")

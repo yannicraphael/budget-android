@@ -56,7 +56,8 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         what.ifEmpty { null },
         // Ganze Rückzahlung mit «Wofür»: ohne Kategorie, sonst steht der Name der Person doppelt. «Kaffee · Kaffee» nie.
         if (showCategory && note.isNotEmpty() && !upcoming && !(repayment && what.isNotEmpty()) && !own(e.title).equals(what, ignoreCase = true)) own(e.title) else null,
-        if (repayment) tr("Rückzahlung") else null,
+        // «Anteil» passt für die Miete wie für den Flug, «Rückzahlung» nicht (Yannic 28.12.2026)
+        if (repayment) tr("Anteil") else null,
     ).joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
