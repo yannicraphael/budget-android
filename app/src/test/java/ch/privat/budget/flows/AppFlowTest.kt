@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.printToString
@@ -508,7 +509,10 @@ class AppFlowTest {
             tab("Buchungen")
             // Vorerfasstes steht im laufenden Monat oben, Späteres auf der Seite «Ab <nächster Monat>»
             if (java.time.YearMonth.from(due) != java.time.YearMonth.now()) {
-                rule.onAllNodes(hasContentDescription("Nächster Monat")).onFirst().performClick()
+                // Der Pfeil wird erst antippbar, wenn die Buchung gespeichert ist. Ein Tipp davor ginge ins Leere.
+                val next = hasContentDescription("Nächster Monat") and isEnabled()
+                rule.waitUntil(10_000) { rule.onAllNodes(next).fetchSemanticsNodes().isNotEmpty() }
+                rule.onAllNodes(next).onFirst().performClick()
                 rule.waitForIdle()
             }
             waitFor("Steuern Test", substring = true)
