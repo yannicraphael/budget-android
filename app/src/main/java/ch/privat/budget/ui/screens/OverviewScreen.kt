@@ -296,16 +296,16 @@ fun OverviewScreen(
                 SectionLabel(tr("Konten"))
                 AppCard {
                     // Antippen zeigt die Buchungen; Startwerte stehen in den Einstellungen (Yannics Wunsch)
-                    AccountRow(own(account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onShowAll)
+                    AccountRow("wallet", own(account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onShowAll)
                     // Sparkonto (Yannic 19.12.2026): Antippen öffnet es mit den Überträgen
                     if (state.savings != null) {
                         RowDivider()
-                        AccountRow(own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
+                        AccountRow("piggy", own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
                     }
                     // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
                     if (state.btcAppRest > 0) {
                         RowDivider()
-                        AccountRow("Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
+                        AccountRow("banknote", "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin)
                     }
                     RowDivider()
                     BitcoinRow(state, onOpenBitcoin)
@@ -313,7 +313,7 @@ fun OverviewScreen(
                     val openBack = openRepayments(state.entries)
                     if (openBack.isNotEmpty()) {
                         RowDivider()
-                        AccountRow(tr("Rückzahlungen"), openBack.sumOf { it.openRefund }, if (openBack.size == 1) tr("1 offen") else tr("{0} offen", openBack.size), onClick = onOpenRepayments)
+                        AccountRow("refund", tr("Rückzahlungen"), openBack.sumOf { it.openRefund }, if (openBack.size == 1) tr("1 offen") else tr("{0} offen", openBack.size), onClick = onOpenRepayments)
                     }
                 }
 
@@ -392,12 +392,13 @@ private const val DUE_VISIBLE = 3
 
 private val timeFmt get() = Lang.date("d. MMM, HH:mm")
 
-/** Ein Konto in der Karte «Konten» (Übersicht und Vermögen) */
+/** Ein Konto in der Karte «Konten» (Übersicht und Vermögen), mit Symbol wie die Buchungen (Yannic 28.12.2026) */
 @Composable
-internal fun AccountRow(name: String, amount: Long, sub: String? = null, onClick: () -> Unit) {
+internal fun AccountRow(icon: String, name: String, amount: Long, sub: String? = null, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        CategoryIconBox(ch.privat.budget.ui.CategoryIcons.of(icon)!!.vector, selected = false)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted)
         }
@@ -410,8 +411,9 @@ internal fun AccountRow(name: String, amount: Long, sub: String? = null, onClick
 @Composable
 internal fun BitcoinRow(state: UiState, onOpen: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        CategoryIconBox(AppIcons.BitcoinLogo, selected = false)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text("Bitcoin", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(state.btcSats), style = MaterialTheme.typography.bodySmall, color = muted)
         }

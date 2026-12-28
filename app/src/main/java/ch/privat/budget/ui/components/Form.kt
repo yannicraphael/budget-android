@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -57,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,8 +77,6 @@ import ch.privat.budget.ui.CategoryIcons
 import ch.privat.budget.ui.theme.Brand
 import ch.privat.budget.ui.theme.Radius
 import ch.privat.budget.ui.theme.SheetTopShape
-import ch.privat.budget.util.AmountExpr
-import ch.privat.budget.util.Money
 
 /*
  * Bausteine aller Erfassungsmasken (Yannic, 24.12.2026, Entwurf A): Buchung, Fixkost und jedes Eingabefenster
@@ -389,9 +385,7 @@ fun HeaderAmountField(
     convertedNote: String? = null,
     onAdjust: (() -> Unit)? = null,
 ) {
-    var focused by remember { mutableStateOf(false) }
     val colors = Brand.colors
-    val result = if (AmountExpr.isExpression(text)) AmountExpr.eval(text) else null
     val style = MaterialTheme.typography.displayMedium.copy(color = colors.onHeader, fontWeight = FontWeight.SemiBold)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (onCurrency == null) Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)
@@ -410,7 +404,7 @@ fun HeaderAmountField(
             cursorBrush = SolidColor(if (text.isEmpty()) Color.Transparent else colors.onHeader),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onDone() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { focused = it.isFocused }
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
                 .semantics { this.text = AnnotatedString(label) },
             decorationBox = { field ->
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
@@ -419,20 +413,10 @@ fun HeaderAmountField(
                 }
             },
         )
-        Row(Modifier.fillMaxWidth().animateContentSize().heightIn(min = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                error ?: result?.let { "= " + currency + " " + Money.format(it, withCurrency = false) } ?: hint.orEmpty(),
-                style = if (result != null && error == null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
-                color = if (error != null) colors.onHeaderNegative else colors.onHeaderMuted,
-                textAlign = if (focused) TextAlign.Start else TextAlign.Center, modifier = Modifier.weight(1f),
-            )
-            if (focused) listOf("+" to "+", "−" to "-").forEach { (show, add) ->
-                TextButton(
-                    onClick = { onTextChange(text.trimEnd() + add) }, modifier = Modifier.widthIn(min = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onHeader),
-                ) { Text(show, style = MaterialTheme.typography.titleLarge) }
-            }
-        }
+        Text(
+            error ?: hint.orEmpty(), style = MaterialTheme.typography.bodySmall, color = if (error != null) colors.onHeaderNegative else colors.onHeaderMuted,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().animateContentSize().heightIn(min = 20.dp),
+        )
         if (converted != null) Text(converted, style = MaterialTheme.typography.titleMedium, color = colors.onHeader, maxLines = 1, softWrap = false)
         if (onAdjust != null) Row(verticalAlignment = Alignment.CenterVertically) {
             if (convertedNote != null) Text(convertedNote, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)

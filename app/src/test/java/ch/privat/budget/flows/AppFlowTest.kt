@@ -351,9 +351,7 @@ class AppFlowTest {
             tab("Buchungen")
             click("Testnotiz", substring = true)
             waitFor("Buchung bearbeiten")
-            // Rechnen im Betragsfeld (Audit 3, C3): 20+5 speichert 25.00
-            type("Betrag in CHF", "20+5")
-            waitFor("= CHF 25.00")
+            type("Betrag in CHF", "25")
             click("Speichern")
             waitGone("Buchung bearbeiten")
             waitFor("-25.00")
@@ -404,7 +402,7 @@ class AppFlowTest {
             waitFor("-380.00")
             clickIcon("Zurück")
             tab("Lohnmonat")
-            waitFor("Fixkosten im ", substring = true)
+            waitFor("Fixkosten im Lohnmonat")
             waitFor("0.00 / 380.00") // bezahlt / total
             waitFor("Termin fehlt")
         }
