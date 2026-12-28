@@ -444,7 +444,7 @@ object YearPlan {
                 .groupBy { it.categoryId!! }.mapValues { (_, x) -> x.sumOf { it.counted } }
             val preByCategory = pre.filter { !it.income && it.categoryId != null }.groupBy { it.categoryId!! }
                 .mapValues { (c, x) -> BudgetPlan.beyondFixed(x.sumOf { it.counted }, matchedByCategory[c] ?: 0) }
-            val preItems = pre.sortedBy { it.date }.map { (it.note.ifBlank { it.label }) to (if (it.income) it.counted else -it.counted) }.filter { it.second != 0L }
+            val preItems = pre.sortedBy { it.date }.map { (BookingName.inline(it.note).ifEmpty { it.label }) to (if (it.income) it.counted else -it.counted) }.filter { it.second != 0L }
             // Laufender Monat: nur noch, was offen ist
             val openRest = if (plan != null && kind == Kind.CURRENT) rest(plan, m, pay.start(m), pay.end(m), today, bookings) else null
             // Geteilte Fixkost ohne Anteil vorerfasst: der fremde Teil kommt zurück (B53, wie im laufenden Monat)

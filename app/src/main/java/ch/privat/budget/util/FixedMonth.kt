@@ -51,7 +51,7 @@ object FixedMonth {
 
     private fun fits(f: FixedCost, amount: Long, b: Booking, level: Match): Boolean {
         // Auch mit Zusatz: «Swisscom - Handy» gehört zur Fixkost «Swisscom»
-        val named = b.note.trim().equals(f.name.trim(), ignoreCase = true) || BookingName.shop(b.note).equals(f.name.trim(), ignoreCase = true)
+        val named = BookingName.matches(b.note, f.name)
         val diff = kotlin.math.abs(b.amount - amount)
         if (f.categoryId == null) return level == Match.NAME && named && diff * 10 <= amount
         if (b.categoryId != f.categoryId) return false

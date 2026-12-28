@@ -86,7 +86,7 @@ internal fun RefundRow(e: Entry, open: Long, checked: Boolean, onOpen: (() -> Un
     ) {
         Checkbox(checked = checked, onCheckedChange = if (onOpen != null) onChange else null)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(e.note.trim().ifEmpty { own(e.title) }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ch.privat.budget.util.BookingName.inline(e.note).ifEmpty { own(e.title) }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 Dates.dayMonth(LocalDate.ofEpochDay(e.date)), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,

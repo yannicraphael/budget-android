@@ -192,7 +192,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
                         )
                         androidx.compose.animation.AnimatedVisibility(showFixed) {
                             Column(Modifier.padding(start = 12.dp)) {
-                                p.fixed.forEach { f -> PlanLine(f.name, f.perMonth, "", small = true, onClick = { onOpenFixed(f.id) }) }
+                                p.fixed.forEach { f -> PlanLine(ch.privat.budget.util.BookingName.inline(f.name), f.perMonth, "", small = true, onClick = { onOpenFixed(f.id) }) }
                             }
                         }
                     }

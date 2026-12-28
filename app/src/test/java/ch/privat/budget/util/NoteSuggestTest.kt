@@ -51,7 +51,25 @@ class NoteSuggestTest {
     @Test fun shopAndWhat() {
         assertEquals("Migros" to "Brot - dunkel", BookingName.split("Migros - Brot - dunkel"))
         assertEquals("Coop-Pronto" to "", BookingName.split(" Coop-Pronto "))
-        assertEquals("- Rest" to "", BookingName.split("- Rest"))
-        listOf("Migros - Brot", "Migros", "Strom - EWZ - Dez.").forEach { n -> BookingName.split(n).let { (s, w) -> assertEquals(n, BookingName.join(s, w)) } }
+        assertEquals("" to "Rest", BookingName.split("- Rest"))
+        listOf("Migros - Brot", "Migros", "- Kaffee", "Strom - EWZ - Dez.").forEach { n -> BookingName.split(n).let { (s, w) -> assertEquals(n, BookingName.join(s, w)) } }
+    }
+
+    @Test fun onePartIsEnough() {
+        assertEquals("Kaffee" to "", BookingName.run { title("- Kaffee") to detail("- Kaffee") })
+        assertEquals("Migros" to "Brot", BookingName.run { title("Migros - Brot") to detail("Migros - Brot") })
+        assertEquals("Kaffee", BookingName.inline("- Kaffee"))
+        assertEquals("- Kaffee", BookingName.join(" ", "Kaffee"))
+    }
+
+    @Test fun bookingBelongsToFixedCostByName() {
+        assertEquals(true, BookingName.matches("Swisscom - Handy", "swisscom"))
+        assertEquals(true, BookingName.matches("Swisscom", "Swisscom - Handy"))
+        assertEquals(false, BookingName.matches("Swisscom - Handy", "Swisscom - Internet"))
+        // Vor dem Ergänzen gebucht
+        assertEquals(true, BookingName.matches("Miete", "Verwaltung - Miete"))
+        assertEquals(true, BookingName.matches("- Miete", "Miete"))
+        assertEquals(false, BookingName.matches("Coop", "Verwaltung - Miete"))
+        assertEquals(false, BookingName.matches("", "Miete"))
     }
 }

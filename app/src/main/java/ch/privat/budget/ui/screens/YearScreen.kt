@@ -348,7 +348,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             Text(if (current) tr("Noch offen") else tr("Geplant"), style = MaterialTheme.typography.labelMedium, color = muted)
             // Geplantes ist geschätzt: ganze Franken wie in Mein Plan
             m.incomeItems.forEach { (n, a) -> DetailLine(own(n), a, "+", whole = true, links.plan) }
-            m.fixedItems.forEach { (n, a, sched, id) -> if (a < 0) DetailLine(own(n), -a, "+", whole = true) else DetailLine(n + if (sched) "" else tr(" (verteilt)"), a, "-", whole = true, id?.let { { links.fixed(it) } }) }
+            m.fixedItems.forEach { (n, a, sched, id) -> if (a < 0) DetailLine(own(n), -a, "+", whole = true) else DetailLine(ch.privat.budget.util.BookingName.inline(n) + if (sched) "" else tr(" (verteilt)"), a, "-", whole = true, id?.let { { links.fixed(it) } }) }
             // Laufender Monat: nur was in den Budgets noch übrig ist (Yannics Wahl)
             if (!current || m.planVariable > 0) DetailLine(tr("Übrige Ausgaben"), m.planVariable - m.planYearly, "-", whole = true, links.categories)
             if (m.planYearly > 0) DetailLine(tr("Jahresbudgets"), m.planYearly, "-", whole = true, links.categories)

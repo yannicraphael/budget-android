@@ -517,8 +517,8 @@ private fun DueRow(
     val goal = d.kind == ch.privat.budget.ui.DueKind.GOAL
     val direct = d.amount > 0 && (goal || !btc)
     DueRowLayout(
-        title = d.title,
-        sub = if (goal) tr("Nach dem Lohn") else Dates.dayMonth(d.date) + (if (d.more > 0) tr("\nDanach noch {0} weitere", d.more) else ""),
+        title = if (income) d.title else ch.privat.budget.util.BookingName.title(d.title),
+        sub = if (goal) tr("Nach dem Lohn") else listOf(Dates.dayMonth(d.date), if (income) "" else ch.privat.budget.util.BookingName.detail(d.title)).filter { it.isNotEmpty() }.joinToString(" · ") + (if (d.more > 0) tr("\nDanach noch {0} weitere", d.more) else ""),
         amount = if (d.amount > 0) (if (goal) "" else if (income) "+" else "-") + fmt(d.own, withCurrency = false) else null,
         // Geteilte Fixkost: abgebucht wird der ganze Betrag
         total = if (d.own != d.amount) fmt(d.amount, withCurrency = false) else null,
@@ -680,7 +680,7 @@ private fun FreeDetails(
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         CalcLine(tr("Kontostand heute"), kotlin.math.abs(f.balance), if (f.balance >= 0) "" else "-", onClick = onOpenAccount)
         if (f.fixedCount > 0) CalcLine(tr("Fixkosten bis dahin ({0})", f.fixedCount), f.fixed, items = f.fixedItems.map { i ->
-            CalcItem(i.name, i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
+            CalcItem(ch.privat.budget.util.BookingName.inline(i.name), i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
         })
         if (f.reserved > 0) CalcLine(tr("Für Sparziele reserviert"), f.reserved, onClick = onOpenWealth)
         if (f.saveMissing > 0) CalcLine(tr("Monats-Sparziel, noch offen"), f.saveMissing, onClick = onOpenPlan)

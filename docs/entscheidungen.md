@@ -128,6 +128,7 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
   - **Daten** überall gleich (`Dates.dayMonth`), das Jahr steht nur, wenn es nicht das laufende ist.
   - Weiter: Balken beim Anlass im Kopf, eine einzige offene Rückzahlung ist schon angekreuzt, Aufklappen läuft überall gleich weich, Regler im App-Stil.
 - **Suche und Filter schliessen beim Wechsel des Bereichs (Yannic, 28.12.2026, keine DB-Änderung):** Wer unter Buchungen sucht oder filtert und dann einen anderen Bereich öffnet, findet bei der Rückkehr wieder die normale Monatsansicht. Einen Treffer öffnen und zurückgehen ist kein Wechsel, die Suche bleibt dann offen.
+- **«Zahlung an» und «Wofür» statt «Bezeichnung» und «Details» (Yannic, 28.12.2026, keine DB-Änderung):** Gilt für Ausgaben und Fixkosten, eines der beiden Felder genügt. Steht nur «Wofür» da, ist es in den Listen der Titel und wählt auch die Kategorie der letzten Buchung. Einnahmen haben «Zahlung von». In der Auswertung heisst der Umschalter «Kategorie / Zahlung an». Suche, Anlässe, Überträge und Bitcoin behalten das Wort «Bezeichnung». Bestehende Buchungen und Fixkosten bleiben unverändert, alte Buchungen «Miete» werden auch nach dem Ergänzen von «Zahlung an» noch als Zahlung der Fixkost erkannt (`BookingName.matches`).
 
 ## Fahrplan der ersten Etappen
 

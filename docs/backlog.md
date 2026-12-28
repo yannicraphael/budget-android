@@ -60,4 +60,4 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 ## Rückmeldungen vom Handy
 
 1. Suche und Filter unter Buchungen schliessen beim Wechsel des Bereichs (28. Dezember 2026, **umgesetzt**)
-2. «Zahlung an» und «Wofür» statt «Bezeichnung» und «Details» beim Erfassen (28. Dezember 2026, Frage von Yannic, Entscheid offen)
+2. «Zahlung an» und «Wofür» statt «Bezeichnung» und «Details» bei Ausgaben und Fixkosten, eines der Felder genügt, «Zahlung von» bei Einnahmen (28. Dezember 2026, **umgesetzt**)

@@ -349,7 +349,7 @@ fun CategoryScreen(
             AppCard {
                 fixed.forEachIndexed { i, f ->
                     if (i > 0) RowDivider()
-                    AssumptionRow(f.name, intervalName(f.intervalMonths), "-" + money(f.at(YearMonth.now()).let { it.own(it.amount) }, withCurrency = false), { onOpenFixed(f.id) })
+                    AssumptionRow(ch.privat.budget.util.BookingName.title(f.name), listOf(intervalName(f.intervalMonths), ch.privat.budget.util.BookingName.detail(f.name)).filter { it.isNotEmpty() }.joinToString(" · "), "-" + money(f.at(YearMonth.now()).let { it.own(it.amount) }, withCurrency = false), { onOpenFixed(f.id) })
                 }
             }
         }

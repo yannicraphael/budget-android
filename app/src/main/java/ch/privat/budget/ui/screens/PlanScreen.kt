@@ -149,9 +149,10 @@ fun PlanScreen(
                     val f = latest.at(now)
                     val next = f.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }?.takeIf { f.activeIn(YearMonth.from(it)) }
                     AssumptionRow(
-                        f.name,
+                        ch.privat.budget.util.BookingName.title(f.name),
                         listOfNotNull(
-                            next?.let { Dates.dayMonth(f.payDate(it)) },
+                            // Wie bei einer Buchung: Datum und wofür auf einer Zeile
+                            listOfNotNull(next?.let { Dates.dayMonth(f.payDate(it)) }, ch.privat.budget.util.BookingName.detail(f.name).ifEmpty { null }).joinToString(" · ").ifEmpty { null },
                             // Geteilt: gross der eigene Anteil, hier der ganze Betrag (Yannic 23.12.2026)
                             if (f.shared) tr("Mein Anteil von {0}", ch.privat.budget.ui.money(f.amount, withCurrency = false)) else null,
                             if (f.intervalMonths > 1) tr("{0} pro Monat", ch.privat.budget.ui.money(f.ownPerMonth, withCurrency = false)) else null,

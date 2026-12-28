@@ -358,7 +358,7 @@ fun SavingsScreen(
         // Diagramme und Ausgaben ohne Budget stehen auf einer eigenen Seite (Audit 5): Monat bleibt kurz
         if (state.entries.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
-            AppCard { PlanLink(tr("Auswertung"), tr("Nach Kategorie oder Bezeichnung"), null) { onOpenAnalysis(month) } }
+            AppCard { PlanLink(tr("Auswertung"), tr("Nach Kategorie oder Geschäft"), null) { onOpenAnalysis(month) } }
         }
         }
     }
@@ -693,7 +693,7 @@ private fun FixedMonthCard(
             fun row(it: ch.privat.budget.util.FixedMonth.Item) {
                 // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
                 val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
-                val name = @Composable { m: Modifier -> Text(it.cost.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m) }
+                val name = @Composable { m: Modifier -> Text(ch.privat.budget.util.BookingName.title(it.cost.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m) }
                 val status = @Composable { m: Modifier ->
                     Text(
                         when {
@@ -702,8 +702,8 @@ private fun FixedMonthCard(
                             it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> tr("Vorerfasst für {0}", Dates.dayMonth(it.date!!))
                             it.date == null -> tr("Termin fehlt")
                             else -> tr("Fällig am {0}", Dates.dayMonth(it.date))
-                        },
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = m,
+                        } + ch.privat.budget.util.BookingName.detail(it.cost.name).let { w -> if (w.isEmpty()) "" else " · $w" },
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m,
                         color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
                     )
                 }
@@ -800,7 +800,7 @@ private fun SavedDetails(
         if (rest != null) {
             val (open, refund) = rest.fixedItems.partition { it.amount >= 0 }
             if (open.isNotEmpty()) CalcLine(tr("Fixkosten, noch offen ({0})", open.size), open.sumOf { it.amount }, items = open.map { (name, amount, _, id) ->
-                CalcItem(name, amount, onClick = id?.let { { onOpenFixed(it) } })
+                CalcItem(ch.privat.budget.util.BookingName.inline(name), amount, onClick = id?.let { { onOpenFixed(it) } })
             })
             refund.forEach { (name, amount, _) -> CalcLine(own(name), -amount, "+") }
             if (rest.variable > 0) {

@@ -1,23 +1,55 @@
 package ch.privat.budget.util
 
 /**
- * Bezeichnung einer Ausgabe in zwei Teilen (Yannic 25.12.2026): «Bezeichnung» (meist das Geschäft) und, freiwillig, «Details».
- * Gespeichert bleibt ein Text, «Bezeichnung - Details», getrennt am ersten « - ». So gelten auch die alten Buchungen, die er schon so schrieb.
+ * Text einer Ausgabe oder Fixkost in zwei Teilen (Yannic 25.12.2026, Namen seit 28.12.2026): «Zahlung an» (meist das Geschäft) und «Wofür».
+ * Eines der beiden genügt. Gespeichert bleibt ein Text, «Zahlung an - Wofür», getrennt am ersten « - »; steht nur «Wofür» da, beginnt er mit «- ».
+ * So gelten auch die alten Buchungen, die er schon so schrieb. Angezeigt wird immer [title] und [detail] oder in einer Zeile [inline].
  */
 object BookingName {
     private const val SEP = " - "
-
-    fun shop(note: String): String = split(note).first
-
-    /** Zum Vergleichen: gleiches Geschäft, Gross/klein egal */
-    fun key(note: String): String = shop(note).lowercase()
+    private const val ONLY_WHAT = "- "
 
     fun split(note: String): Pair<String, String> {
         val t = note.trim()
+        if (t.startsWith(ONLY_WHAT)) return "" to t.removePrefix(ONLY_WHAT).trim()
         val i = t.indexOf(SEP)
         return if (i <= 0) t to "" else t.substring(0, i).trim() to t.substring(i + SEP.length).trim()
     }
 
-    fun join(shop: String, what: String): String =
-        listOf(shop.trim(), what.trim()).filter { it.isNotEmpty() }.joinToString(SEP)
+    fun join(shop: String, what: String): String {
+        val s = shop.trim()
+        val w = what.trim()
+        return if (s.isEmpty() && w.isNotEmpty()) ONLY_WHAT + w else listOf(s, w).filter { it.isNotEmpty() }.joinToString(SEP)
+    }
+
+    fun shop(note: String): String = split(note).first
+
+    /** Titel in Listen: an wen, sonst wofür */
+    fun title(note: String): String = split(note).let { (s, w) -> s.ifEmpty { w } }
+
+    /** Wofür, sofern es nicht schon der Titel ist */
+    fun detail(note: String): String = split(note).let { (s, w) -> if (s.isEmpty()) "" else w }
+
+    /** Ganzer Text in einer Zeile */
+    fun inline(note: String): String = note.trim().removePrefix(ONLY_WHAT).trim()
+
+    /** Zum Vergleichen: gleicher Titel, Gross/klein egal */
+    fun key(note: String): String = title(note).lowercase()
+
+    /**
+     * Gehört die Buchung [note] dem Namen nach zur Fixkost [fixed]? «Swisscom - Handy» gehört zu «Swisscom», aber nicht zu «Swisscom - Internet».
+     * Alte Buchungen «Miete» gehören auch dann noch dazu, wenn die Fixkost inzwischen «Verwaltung - Miete» heisst.
+     */
+    fun matches(note: String, fixed: String): Boolean {
+        val (s, w) = split(note)
+        val (fs, fw) = split(fixed)
+        fun same(a: String, b: String) = a.isNotEmpty() && a.equals(b, ignoreCase = true)
+        return when {
+            same(inline(note), inline(fixed)) -> true
+            same(s, fs) -> w.isEmpty() || fw.isEmpty()
+            // Nur ein Teil erfasst: er darf auch dem anderen Feld entsprechen
+            w.isEmpty() || s.isEmpty() -> same(title(note), fw)
+            else -> false
+        }
+    }
 }
