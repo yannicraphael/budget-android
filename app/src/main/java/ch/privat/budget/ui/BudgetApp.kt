@@ -56,7 +56,7 @@ import ch.privat.budget.ui.screens.missingDate
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Overview("overview", trKey("Übersicht"), AppIcons.Overview),
     Bookings("bookings", trKey("Buchungen"), AppIcons.Bookings),
-    Month("monat", trKey("Monat"), AppIcons.MonthTab),
+    Month("monat", trKey("Lohnmonat"), AppIcons.MonthTab),
     Wealth("vermoegen", trKey("Vermögen"), AppIcons.Wealth),
 }
 
