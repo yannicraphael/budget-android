@@ -439,7 +439,6 @@ internal fun AccountRow(icon: androidx.compose.ui.graphics.vector.ImageVector, n
         CategoryIconBox(icon, selected = false)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted)
         }
         Text(fmt(amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
         Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
