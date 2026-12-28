@@ -944,6 +944,12 @@ class AppFlowTest {
             assertEquals(0, booked())
             // Mit nur einer fälligen Fixkost braucht es die Karte nicht
             waitGone("Alle buchen")
+            // Die andere mit dem runden Haken buchen und zurücknehmen
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            clickIcon("Buchen")
+            rule.waitUntil(10_000) { booked() == 1 }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { booked() == 0 }
             names.forEach { vm().deleteFixedCost(fixed(it)!!) }
             rule.waitUntil(10_000) { names.all { fixed(it) == null } }
         }

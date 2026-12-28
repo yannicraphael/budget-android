@@ -725,24 +725,19 @@ private fun FixedMonthCard(
                         color = if (it.done) muted else MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                // Haken, Name und Betrag auf einer Linie, «Buchen» bündig unter dem Betrag wie unter «Fällig» (Audit 7, Nr. 14)
-                Row(Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else if (dueItem != null) 6.dp else 12.dp)) {
-                    CheckMark(it.done, Modifier.padding(top = 1.dp))
+                // Haken, Name und Betrag auf einer Linie, Fälliges mit demselben runden Knopf wie auf der Übersicht
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpenFixed(it.cost.id) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (asks(it)) 2.dp else 12.dp),
+                    verticalAlignment = if (dueItem != null) Alignment.CenterVertically else Alignment.Top,
+                ) {
+                    CheckMark(it.done, Modifier.padding(top = if (dueItem != null) 0.dp else 1.dp))
                     Spacer(Modifier.width(14.dp))
-                    if (dueItem == null) {
-                        Column(Modifier.weight(1f)) { name(Modifier); status(Modifier) }
-                        Spacer(Modifier.width(8.dp))
-                        amount()
-                    } else Column(Modifier.weight(1f)) {
-                        Row { name(Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); amount() }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            status(Modifier.weight(1f))
-                            androidx.compose.material3.FilledTonalButton(
-                                onClick = { onBookDue(dueItem) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 36.dp),
-                            ) { Text(tr("Buchen"), maxLines = 1, softWrap = false) }
-                        }
+                    Column(Modifier.weight(1f)) { name(Modifier); status(Modifier) }
+                    Spacer(Modifier.width(8.dp))
+                    amount()
+                    if (dueItem != null) {
+                        Spacer(Modifier.width(12.dp))
+                        ch.privat.budget.ui.components.BookButton(tr("Buchen"), direct = true) { onBookDue(dueItem) }
                     }
                 }
                 // F29: neuen Betrag übernehmen oder ablehnen. Eigene Zeile, bündig mit dem Namen, damit Haken, Name und Betrag auf einer Höhe bleiben

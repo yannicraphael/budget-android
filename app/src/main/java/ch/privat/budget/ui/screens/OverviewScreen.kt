@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
@@ -257,7 +256,7 @@ fun OverviewScreen(
                     AppCard {
                         shown.forEachIndexed { i, d ->
                             if (i > 0) RowDivider()
-                            DueRow(d, onBookDue, { if (it.kind == ch.privat.budget.ui.DueKind.GOAL) goalDue = it else onEditDue(it) })
+                            DueRow(d, state.allCategories, onBookDue, { if (it.kind == ch.privat.budget.ui.DueKind.GOAL) goalDue = it else onEditDue(it) })
                         }
                         if (due.size > DUE_VISIBLE) {
                             RowDivider()
@@ -545,12 +544,13 @@ private fun fmt(rappen: Long, withCurrency: Boolean = true) = amountText(LocalHi
 
 
 /**
- * Eine fällige Buchung (Yannic 25.12.2026): Zeile antippen = Ändern oder Überspringen auf der Erfassen-Seite,
- * ein Knopf für die Hauptaktion, bündig unter dem Betrag. Kein Menü, so bleibt alles auf einer Linie.
+ * Eine fällige Buchung (Yannic 28.12.2026): Symbol, Name und Betrag wie unter «Letzte Bewegungen», dahinter der runde Knopf.
+ * Zeile antippen = Ändern oder Überspringen auf der Erfassen-Seite.
  */
 @Composable
 private fun DueRow(
     d: ch.privat.budget.ui.DueItem,
+    categories: List<ch.privat.budget.data.Category>,
     onBook: (ch.privat.budget.ui.DueItem) -> Unit,
     onEdit: (ch.privat.budget.ui.DueItem) -> Unit,
 ) {
@@ -558,9 +558,20 @@ private fun DueRow(
     val income = d.type == ch.privat.budget.data.BookingKind.INCOME
     val goal = d.kind == ch.privat.budget.ui.DueKind.GOAL
     val direct = d.amount > 0 && (goal || !btc)
+    val cat = categories.firstOrNull { it.id == d.categoryId }
     DueRowLayout(
+        icon = when {
+            btc -> ch.privat.budget.ui.CategoryIcons.of("bitcoin")!!.vector
+            goal -> accountIcon("piggy")
+            else -> ch.privat.budget.ui.CategoryIcons.forCategory(cat?.name ?: d.title, cat?.icon).vector
+        },
         title = if (income) d.title else ch.privat.budget.util.BookingName.title(d.title),
-        sub = if (goal) tr("Nach dem Lohn") else listOf(Dates.dayMonth(d.date), if (income) "" else ch.privat.budget.util.BookingName.detail(d.title)).filter { it.isNotEmpty() }.joinToString(" · ") + (if (d.more > 0) tr("\nDanach noch {0} weitere", d.more) else ""),
+        // Wofür und Datum je auf einer eigenen Zeile, so wird nichts abgeschnitten
+        lines = listOfNotNull(
+            if (income || goal) null else ch.privat.budget.util.BookingName.detail(d.title).ifEmpty { null },
+            if (goal) tr("Nach dem Lohn") else Dates.dayMonth(d.date),
+            if (d.more > 0) tr("Danach noch {0} weitere", d.more) else null,
+        ),
         amount = if (d.amount > 0) (if (goal) "" else if (income) "+" else "-") + fmt(d.own, withCurrency = false) else null,
         // Geteilte Fixkost: abgebucht wird der ganze Betrag
         total = if (d.own != d.amount) fmt(d.amount, withCurrency = false) else null,
@@ -569,14 +580,16 @@ private fun DueRow(
             income -> Positive
             else -> MaterialTheme.colorScheme.onSurface
         },
-        primary = when {
+        action = when {
             goal && direct -> tr("Zurücklegen")
             goal -> tr("Betrag wählen")
             direct -> tr("Buchen")
             else -> tr("Erfassen")
         },
-        onPrimary = { if (direct) onBook(d) else onEdit(d) },
+        direct = direct,
+        onAction = { if (direct) onBook(d) else onEdit(d) },
         onOpen = { onEdit(d) },
+        openLabel = tr("Ändern"),
     )
 }
 
@@ -587,47 +600,54 @@ private fun DueAllCard(fixed: List<ch.privat.budget.ui.DueItem>, onBook: () -> U
     val total = fixed.sumOf { it.amount }
     AppCard {
         DueRowLayout(
-            title = tr("{0} Fixkosten", fixed.size),
-            sub = tr("Alle zusammen"),
+            icon = null,
+            title = tr("Alle buchen"),
+            lines = listOf(tr("{0} Fixkosten", fixed.size)),
             amount = "-" + fmt(own, withCurrency = false),
             total = if (own != total) fmt(total, withCurrency = false) else null,
             amountColor = MaterialTheme.colorScheme.onSurface,
-            primary = tr("Alle buchen"),
-            onPrimary = onBook,
-            onOpen = null,
+            action = tr("Buchen"),
+            direct = true,
+            onAction = onBook,
+            onOpen = onBook,
+            openLabel = tr("Buchen"),
         )
     }
 }
 
 @Composable
 private fun DueRowLayout(
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
     title: String,
-    sub: String,
+    lines: List<String>,
     amount: String?,
     total: String?,
     amountColor: Color,
-    primary: String,
-    onPrimary: () -> Unit,
-    onOpen: (() -> Unit)?,
+    action: String,
+    direct: Boolean,
+    onAction: () -> Unit,
+    onOpen: () -> Unit,
+    openLabel: String,
 ) {
-    Column(
-        Modifier.fillMaxWidth()
-            .then(if (onOpen != null) Modifier.clickable(onClickLabel = tr("Ändern"), onClick = onOpen) else Modifier)
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+    val ellipsis = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = openLabel, onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (amount != null) ch.privat.budget.ui.components.OwnAmount(amount, total, amountColor)
+        if (icon != null) {
+            CategoryIconBox(icon, selected = false)
+            Spacer(Modifier.width(12.dp))
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            // Alle Knöpfe gleich breit, auch «Alle buchen»
-            androidx.compose.material3.FilledTonalButton(
-                onClick = onPrimary,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 36.dp),
-            ) { Text(primary, maxLines = 1, softWrap = false) }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = ellipsis)
+            lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = ellipsis) }
         }
+        if (amount != null) {
+            Spacer(Modifier.width(8.dp))
+            ch.privat.budget.ui.components.OwnAmount(amount, total, amountColor)
+        }
+        Spacer(Modifier.width(12.dp))
+        ch.privat.budget.ui.components.BookButton(action, direct, onAction)
     }
 }
 

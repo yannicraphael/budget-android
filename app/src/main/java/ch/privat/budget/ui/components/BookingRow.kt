@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.Category
+import ch.privat.budget.ui.AppIcons
 import ch.privat.budget.ui.CategoryIcons
 import ch.privat.budget.ui.Entry
 import ch.privat.budget.ui.EntryType
@@ -110,5 +114,16 @@ internal fun OwnAmount(amount: String, total: String?, color: Color) {
         if (total != null) Text(
             tr("von {0}", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false,
         )
+    }
+}
+
+/**
+ * Runder Knopf am Ende einer fälligen Zeile (Yannic 28.12.2026): Haken bucht sofort, Pfeil ([direct] = false) öffnet erst die Eingabe.
+ * [label] wird vorgelesen.
+ */
+@Composable
+internal fun BookButton(label: String, direct: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+        Icon(if (direct) AppIcons.Check else AppIcons.Chevron, contentDescription = label, modifier = Modifier.size(20.dp))
     }
 }
