@@ -156,7 +156,7 @@ fun SavingsScreen(
         // Nachtblauer Kopf wie Übersicht und Buchungen (Audit 2): Monatswahl und «Gespart» stehen im Kopf
         ScrollTabPage(header = {
             TabHeader(
-                title = tr("Monat"),
+                title = tr("Lohnmonat"),
                 onSwipe = goMonth,
                 switcher = {
                     MonthSwitcher(

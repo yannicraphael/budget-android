@@ -64,3 +64,4 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 3. Fixkosten in «Mein Plan»: «Wofür» und Datum je auf einer Zeile, der ganze Betrag klein unter dem eigenen Anteil (28. Dezember 2026, **umgesetzt**)
 4. «Wofür» auch bei Einnahmen, bei Rückzahlungen aus der angekreuzten Ausgabe ausgefüllt, in der Liste «Anteil» statt der Kategorie (28. Dezember 2026, **umgesetzt**)
 5. Rechnung zu «Gespart»: Karte «Lohnkonto» vom Stand vor dem Lohn bis zum nächsten Lohn samt Rückzahlungen, Bitcoin, Sparkonto und Lohnkonto öffnen ihre Seite (28. Dezember 2026, **umgesetzt**)
+6. Der Bereich «Monat» heisst «Lohnmonat», unten und als Seitentitel (28. Dezember 2026, **umgesetzt**)

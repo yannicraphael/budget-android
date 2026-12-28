@@ -213,19 +213,19 @@ class AppFlowTest {
             scanLayout(prefix + "Rechnung Frei offen"); click("Schliessen"); waitGone("Rechnung bis zum Lohn")
         }
         page("Rechnung Gespart") {
-            tab("Monat"); click("Gespart im ", substring = true); waitFor("Rechnung zu «Gespart»")
+            tab("Lohnmonat"); click("Gespart im ", substring = true); waitFor("Rechnung zu «Gespart»")
             waitFor("Vor dem Lohn")
             scanLayout(prefix + "Rechnung Gespart offen")
             // Jede Zeile öffnet ihre Seite (Yannic 28.12.2026: sie reagierten, öffneten aber nichts)
             click("Sparkonto"); waitFor("Verteilt auf die Sparziele"); clickIcon("Zurück"); waitFor("Rechnung zu «Gespart»")
             click("Lohnkonto"); waitGone("Rechnung zu «Gespart»"); waitFor("Ausgaben bisher")
-            tab("Monat")
+            tab("Lohnmonat")
             if (!exists("Rechnung zu «Gespart»")) click("Gespart im ", substring = true)
             waitFor("Rechnung zu «Gespart»"); click("Schliessen"); waitGone("Rechnung zu «Gespart»")
         }
-        page("Nur Einnahmen") { tab("Monat"); click("Einnahmen"); waitFor(inLang("Einnahmen") + ", ", substring = true) }
-        page("Kategorie") { tab("Monat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
-        page("Fixkost") { tab("Monat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
+        page("Nur Einnahmen") { tab("Lohnmonat"); click("Einnahmen"); waitFor(inLang("Einnahmen") + ", ", substring = true) }
+        page("Kategorie") { tab("Lohnmonat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
+        page("Fixkost") { tab("Lohnmonat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
         page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); waitFor("100'000.00", substring = true) }
         page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Abheben") }
         page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
@@ -238,7 +238,7 @@ class AppFlowTest {
             if (!exists("Übersicht")) clickIcon("Zurück")
             tab("Übersicht"); waitFor("Frei bis zum Lohn", substring = true); scanLayout(prefix + "Übersicht")
             tab("Buchungen"); rule.waitForIdle(); scanLayout(prefix + "Buchungen")
-            tab("Monat"); waitFor("Gespart im ", substring = true); scanLayout(prefix + "Monat")
+            tab("Lohnmonat"); waitFor("Gespart im ", substring = true); scanLayout(prefix + "Monat")
             tab("Buchungen"); clickIcon("Suchen und filtern"); waitFor("Suchen"); scanLayout(prefix + "Suche")
             click("Filter"); waitFor("Zurücksetzen"); scanLayout(prefix + "Filter"); clickIcon("Abbrechen")
             waitFor("Suchen"); clickIcon("Suche schliessen")
@@ -248,7 +248,7 @@ class AppFlowTest {
             runCatching { click(Dates.month(YearMonth.now()).substringBefore(" ")) ; scanLayout(prefix + "Jahresübersicht Monat offen") }
             clickIcon("Zurück")
             click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); clickIcon("Zurück")
-            tab("Monat")
+            tab("Lohnmonat")
             runCatching { click(if (exists("Budgets festlegen")) "Budgets festlegen" else "Bearbeiten"); waitFor("Kategorien und Budgets"); scanLayout(prefix + "Kategorien"); clickIcon("Zurück") }
             click("Auswertung"); waitFor("Zahlung an"); scanLayout(prefix + "Auswertung")
             click("Zahlung an"); rule.waitForIdle(); scanLayout(prefix + "Auswertung Zahlung an")
@@ -373,7 +373,7 @@ class AppFlowTest {
             waitGone("Kopie für heute erstellt")
         }
         step("Budget zeigt Verbrauch und Rest") {
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("Budgets festlegen")
             val food = vm().state.value.allCategories.first { it.name == "Lebensmittel" }
             vm().saveCategory(food.id, food.name, food.kind, 60_000)
@@ -402,14 +402,14 @@ class AppFlowTest {
             waitFor("Krankenkasse")
             waitFor("-380.00")
             clickIcon("Zurück")
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("Fixkosten im ", substring = true)
             waitFor("0.00 / 380.00") // bezahlt / total
             waitFor("Termin fehlt")
         }
         step("Abweichenden Betrag einer Fixkost ablehnen") {
             booking("390", "Krankenkasse & Gesundheit", "Abweichung")
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("Bezahlt 390.00 statt 380.00")
             click("Nein")
             waitGone("Betrag übernehmen")
@@ -471,7 +471,7 @@ class AppFlowTest {
             click("Coop")
             click("Speichern")
             waitGone("Neue Buchung")
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("120.40 / 600.00") // 87.40 + 10 + 11 + 12, Kategorie wurde übernommen
         }
         step("Sparziel anlegen") {
@@ -552,7 +552,7 @@ class AppFlowTest {
             waitGone("Neue Buchung")
         }
         step("Sparen nicht vor den ersten Monat, Projektion zeigt Monate") {
-            tab("Monat")
+            tab("Lohnmonat")
             rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Vorheriger Monat")).fetchSemanticsNodes().isNotEmpty() }
             // Alle Buchungen sind von diesem Monat: weiter zurück geht es nicht
             rule.onAllNodes(hasContentDescription("Vorheriger Monat") and hasClickAction()).onFirst().assertIsNotEnabled()
@@ -623,7 +623,7 @@ class AppFlowTest {
             vm().deleteBooking(vm().state.value.ledger.first { it.note == "Später Test" }.id)
             waitGone("Später Test")
             // Bereich gewechselt: Buchungen beginnt wieder beim laufenden Monat
-            tab("Monat")
+            tab("Lohnmonat")
             // Monat endet beim laufenden, auch wenn später etwas vorerfasst ist
             rule.onAllNodes(hasContentDescription("Nächster Monat") and hasClickAction()).onFirst().assertIsNotEnabled()
             tab("Buchungen")
@@ -643,7 +643,7 @@ class AppFlowTest {
             category("Diverses")
             click("Speichern")
             waitGone("Neue Buchung")
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("Anlässe")
             waitFor("40.00 / 500.00")
             click("Sardinien")
@@ -653,7 +653,7 @@ class AppFlowTest {
         }
         step("Budgetplan zeigt verteilbares Geld, Fixkosten und warnt bei zu viel") {
             if (!exists("Übersicht")) clickIcon("Zurück")
-            tab("Monat")
+            tab("Lohnmonat")
             click("Bearbeiten")
             waitFor("Noch zu verteilen")
             click("So setzt es sich zusammen")
@@ -711,7 +711,7 @@ class AppFlowTest {
             tab("Übersicht")
             rule.waitUntil(10_000) { vm().due.value.any { it.title == "Strom Test" && it.own == 13_000L && it.amount == 20_000L } }
             scanLayout("Fällig mit Anteil")
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("-130.00")
             waitFor("von 200.00")
             scanLayout("Fixkosten mit Anteil")
@@ -885,7 +885,7 @@ class AppFlowTest {
             click("Verwaltung Test"); waitFor("Wofür"); waitFor("Motorfahrzeugversicherung")
             scanLayout("Fixkost mit Wofür")
             clickIcon("Zurück"); clickIcon("Zurück")
-            tab("Monat"); rule.waitForIdle(); scanLayout("Monat mit Wofür")
+            tab("Lohnmonat"); rule.waitForIdle(); scanLayout("Monat mit Wofür")
             vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Verwaltung Test - Motorfahrzeugversicherung" })
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Verwaltung Test - Motorfahrzeugversicherung" } }
         }
@@ -896,7 +896,7 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().state.value.entries.count { it.note.startsWith("imbiss", ignoreCase = true) } == 2 }
             // Der Hinweis «Gelöscht» vom vorherigen Schritt liegt sonst über den Knöpfen unten
             rule.waitUntil(30_000) { !exists("Rückgängig") }
-            tab("Monat")
+            tab("Lohnmonat")
             click("Auswertung")
             click("Zahlung an")
             waitFor("4'120.00")
@@ -958,7 +958,7 @@ class AppFlowTest {
             waitGone("Neue Buchung")
             val cost = vm().plan.value.fixedCosts.first { it.name == "Heizöl Test" }
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Heizöl Test" && it.fixedId == cost.id && it.amount == 95_000L } }
-            tab("Monat")
+            tab("Lohnmonat")
             waitFor("Bezahlt 950.00 statt 400.00")
             // In der Buchung sichtbar und änderbar (Fenster selbst: SheetDialogsTest)
             tab("Buchungen")
@@ -971,7 +971,7 @@ class AppFlowTest {
             val b = vm().state.value.entries.first { it.note == "Heizöl Test" }
             vm().saveBooking(b.id, "EXPENSE", 95_000, today, categoryId("Diverses"), "Heizöl Test", fixedId = 0)
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.id == b.id && it.fixedId == 0L } }
-            tab("Monat")
+            tab("Lohnmonat")
             waitGone("Bezahlt 950.00 statt 400.00")
             vm().deleteBooking(b.id)
             vm().deleteFixedCost(cost)
