@@ -433,6 +433,24 @@ class AppFlowTest {
             waitFor("1 Buchung", substring = true)
             clickIcon("Suche schliessen")
         }
+        step("Suche und Filter sind nach einem Wechsel des Bereichs wieder zu") {
+            clickIcon("Suchen und filtern")
+            type("Bezeichnung oder Betrag", "Testnotiz")
+            click("Filter"); waitFor("Zurücksetzen")
+            type("Ab CHF", "1"); click(" anzeigen", substring = true)
+            waitFor("Filter · 1"); waitFor("1 Buchung", substring = true)
+            // Treffer öffnen und zurück ist kein Wechsel: die Suche bleibt offen
+            rule.onAllNodes(hasText("Testnotiz", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().scrollAndClick()
+            waitFor("Buchung bearbeiten"); clickIcon("Abbrechen")
+            waitFor("Filter · 1"); waitFor("1 Buchung", substring = true)
+            tab("Übersicht"); waitFor("Letzte Bewegungen")
+            tab("Buchungen")
+            waitGone("Bezeichnung oder Betrag", substring = true)
+            clickIcon("Suchen und filtern"); waitFor("Suchen")
+            check(!exists("Filter · 1")) { "Filter noch aktiv" }
+            check(!exists("Testnotiz") || !exists("1 Buchung")) { "Suchtext noch da" }
+            clickIcon("Suche schliessen")
+        }
         step("Notiz-Vorschlag ab drei Nutzungen übernimmt Kategorie") {
             booking("10", "Lebensmittel", "Coop")
             booking("11", "Lebensmittel", "Coop")

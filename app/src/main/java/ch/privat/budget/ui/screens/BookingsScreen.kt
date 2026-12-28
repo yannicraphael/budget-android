@@ -95,6 +95,8 @@ fun BookingsScreen(
     onMonth: (String?) -> Unit = {},
     /** Neue Zahl = wieder oben beginnen */
     visit: Int = 0,
+    /** Neue Zahl = Suche und Filter wieder zu */
+    searchVisit: Int = 0,
     onSearchStarted: () -> Unit = {},
     /** Filter-Seite offen: BudgetApp blendet dann Navigation und «+» aus */
     filterOpen: Boolean = false,
@@ -125,6 +127,14 @@ fun BookingsScreen(
     // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
     val listState = androidx.compose.runtime.key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
     val searchState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Beim Zurückkehren in den Bereich stellt Navigation den alten Stand wieder her: dann Suche und Filter gleich schliessen, noch bevor
+    // etwas zu sehen ist. Nicht mit key(searchVisit) um die Werte oben: mehrere solche Blöcke teilen sich gespeicherte Werte (Absturz im Test).
+    var seenVisit by rememberSaveable { mutableStateOf(searchVisit) }
+    if (seenVisit != searchVisit) {
+        seenVisit = searchVisit
+        searchOpen = false; query = ""; filter = BookingFilter()
+        searchState.requestScrollToItem(0)
+    }
     val goMonth: (Int) -> Unit = { d ->
         val next = month.plusMonths(d.toLong())
         if (next in firstMonth..lastMonth) setMonth(next)

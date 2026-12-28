@@ -175,9 +175,12 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     var savingsMonth by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     // Zählt hoch, wenn der Monat zurückspringt: dann beginnt die Seite auch wieder oben
     var bookingsVisit by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Zählt bei jedem Wechsel zu Buchungen hoch: Suche und Filter sind dann wieder zu (Yannic 28.12.2026)
+    var bookingsSearch by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var savingsVisit by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     fun goTab(tab: Tab) {
         if (navController.currentDestination?.route != tab.route) {
+            if (tab == Tab.Bookings) bookingsSearch++
             if (tab == Tab.Bookings && bookingsMonth != null) { bookingsMonth = null; bookingsVisit++ }
             if (tab == Tab.Month && savingsMonth != null) { savingsMonth = null; savingsVisit++ }
         }
@@ -372,7 +375,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year?y=$it") },
                 )
             }
-            page(Tab.Bookings.route) { BookingsScreen(state, filterOpen = filterOpen, onFilterOpen = { filterOpen = it }, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
+            page(Tab.Bookings.route) { BookingsScreen(state, filterOpen = filterOpen, onFilterOpen = { filterOpen = it }, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, searchVisit = bookingsSearch, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
                 onOpenPartFrom = { m, part -> navController.navigate("month?m=$m&t=$part&later=1") },
                 onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
             page(Tab.Month.route) {
