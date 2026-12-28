@@ -127,6 +127,7 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
   - **Monat:** Bei den Fixkosten stehen Name und Betrag auf einer Linie, «Buchen» bündig darunter. **Vermögen:** Karte «Konten» mit jedem Konto auf einer Zeile (`AccountRow`). **Mein Plan:** Fixkosten nach Rhythmus gruppiert, je mit Summe.
   - **Daten** überall gleich (`Dates.dayMonth`), das Jahr steht nur, wenn es nicht das laufende ist.
   - Weiter: Balken beim Anlass im Kopf, eine einzige offene Rückzahlung ist schon angekreuzt, Aufklappen läuft überall gleich weich, Regler im App-Stil.
+- **Suche und Filter schliessen beim Wechsel des Bereichs (Yannic, 28.12.2026, keine DB-Änderung):** Wer unter Buchungen sucht oder filtert und dann einen anderen Bereich öffnet, findet bei der Rückkehr wieder die normale Monatsansicht. Einen Treffer öffnen und zurückgehen ist kein Wechsel, die Suche bleibt dann offen.
 
 ## Fahrplan der ersten Etappen
 

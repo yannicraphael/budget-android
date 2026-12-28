@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +96,8 @@ fun BookingsScreen(
     onMonth: (String?) -> Unit = {},
     /** Neue Zahl = wieder oben beginnen */
     visit: Int = 0,
+    /** Neue Zahl = Suche und Filter wieder zu */
+    searchVisit: Int = 0,
     onSearchStarted: () -> Unit = {},
     /** Filter-Seite offen: BudgetApp blendet dann Navigation und «+» aus */
     filterOpen: Boolean = false,
@@ -107,11 +110,16 @@ fun BookingsScreen(
     onOpenYearMonth: ((YearMonth) -> Unit)? = null,
     onOpen: (Entry) -> Unit,
 ) {
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // Mit key statt als Eingabe von rememberSaveable: Beim Zurückkehren in den Bereich stellt Navigation den alten Stand wieder her,
+    // ohne die Eingaben zu vergleichen
+    val searchOpenState = key(searchVisit) { rememberSaveable { mutableStateOf(false) } }
+    var searchOpen by searchOpenState
     // Aus der App-Verknüpfung «Suchen»
     androidx.compose.runtime.LaunchedEffect(startSearch) { if (startSearch) { searchOpen = true; onSearchStarted() } }
-    var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(BookingFilter()) }
+    val queryState = key(searchVisit) { rememberSaveable { mutableStateOf("") } }
+    var query by queryState
+    val filterState = key(searchVisit) { rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(BookingFilter()) } }
+    var filter by filterState
     val today = LocalDate.now()
     val todayDay = today.toEpochDay()
     val thisMonth = YearMonth.from(today)
@@ -123,8 +131,8 @@ fun BookingsScreen(
     val month = (monthText?.let { YearMonth.parse(it) } ?: thisMonth).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
-    val listState = androidx.compose.runtime.key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
-    val searchState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val searchState = key(searchVisit) { androidx.compose.foundation.lazy.rememberLazyListState() }
     val goMonth: (Int) -> Unit = { d ->
         val next = month.plusMonths(d.toLong())
         if (next in firstMonth..lastMonth) setMonth(next)

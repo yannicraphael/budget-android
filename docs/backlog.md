@@ -56,3 +56,8 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 1. Rechnungen: 1 bis 11 (**umgesetzt**)
 2. Beträge ab einem Monat: 12 Budgets und 13. Monatslohn «ab Monat», 13 «Fixkost beenden» (**umgesetzt**)
 3. Darstellung: 14 bis 25 (**umgesetzt**)
+
+## Rückmeldungen vom Handy
+
+1. Suche und Filter unter Buchungen schliessen beim Wechsel des Bereichs (28. Dezember 2026, **umgesetzt**)
+2. «Zahlung an» und «Wofür» statt «Bezeichnung» und «Details» beim Erfassen (28. Dezember 2026, Frage von Yannic, Entscheid offen)
