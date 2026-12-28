@@ -760,7 +760,7 @@ class AppFlowTest {
             scanLayout("Offene Rückzahlungen")
             click("CHF 250.00 erhalten")
             waitFor("Neue Buchung")
-            waitFor("Rückzahlung für")
+            waitFor("Anteil an")
             scanLayout("Rückzahlung erfassen")
             clickIcon("Abbrechen")
             waitFor("Offene Rückzahlungen")
@@ -1011,13 +1011,13 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Teilen Test" && it.openRefund == 3_000L } }
             vm().prefillRefund = setOf(vm().state.value.entries.first { it.note == "Teilen Test" }.id)
             clickIcon("Buchung erfassen")
-            waitFor("Rückzahlung für")
+            waitFor("Anteil an")
             // «Wofür» kommt aus der angekreuzten Ausgabe, von wem trägt er ein
             type("Zahlung von", "Anna")
             click("Und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Anna - Teilen Test" && it.linked == 3_000L } }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.openRefund > 0 } }
-            waitGone("Rückzahlung für")
+            waitGone("Anteil an")
             clickIcon("Abbrechen")
             waitGone("Neue Buchung")
             // In der Liste: von wem gross, darunter wofür und «Anteil» statt der Kategorie; beim Öffnen wieder in zwei Feldern

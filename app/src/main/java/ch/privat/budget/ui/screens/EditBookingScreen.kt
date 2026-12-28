@@ -759,7 +759,7 @@ fun EditBookingScreen(
                         what = refundWhat
                     }
                 }
-                Text(tr("Rückzahlung für"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("Anteil an"), style = MaterialTheme.typography.titleSmall)
                 Column {
                     openShared.forEach { (e, open) ->
                         RefundRow(e, open, e.id in refundFor) { on -> toggle(e.id, on) }
