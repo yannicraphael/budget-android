@@ -923,8 +923,6 @@ internal object Texts {
         t("Hinzufügen", "Add", "Agregar")
         t("Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst.", "Fixed costs without a category count twice once you also record them.", "Los gastos fijos sin categoría cuentan doble cuando también los registras.")
         t("Miete, Krankenkasse, Versicherungen, Abos, Steuern", "Rent, health insurance, other insurance, subscriptions, taxes", "Renta, seguro médico, otros seguros, suscripciones, impuestos")
-        t("Mein Anteil von {0}", "My share of {0}", "Mi parte de {0}")
-        t("{0} pro Monat", "{0} per month", "{0} al mes")
         t("Ab {0}: {1}{2}", "From {0}: {1}{2}", "Desde {0}: {1}{2}")
         t(" von {0}", " of {0}", " de {0}")
         t("Nächste Zahlung {0}", "Next payment {0}", "Próximo pago {0}")
