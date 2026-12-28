@@ -356,6 +356,7 @@ internal object Texts {
         t("Vorerfasst", "Scheduled", "Programado")
         t("Davon Rückzahlung {0}", "Of which repayment {0}", "De eso, reembolso {0}")
         t("Rückzahlung", "Repayment", "Reembolso")
+        t("Anteil", "Share", "Parte")
         t("Aus Sparziel {0}", "From savings goal {0}", "De meta de ahorro {0}")
         t("von {0}", "of {0}", "de {0}")
         t("1 Zahlung", "1 payment", "1 pago")
@@ -604,7 +605,6 @@ internal object Texts {
 
     // ui/screens/EditBookingScreen.kt
     private fun MutableMap<String, Pair<String, String>>.t26() {
-        t("Rückzahlung {0}", "Repayment {0}", "Reembolso {0}")
         t("Eingaben verwerfen?", "Discard entries?", "¿Descartar los datos?")
         t("Verwerfen", "Discard", "Descartar")
         t("Weiter bearbeiten", "Keep editing", "Seguir editando")
@@ -656,7 +656,6 @@ internal object Texts {
         t("Betrag der zweiten Kategorie", "Amount for the second category", "Monto de la segunda categoría")
         t("Muss kleiner als der Betrag sein", "Must be less than the amount", "Debe ser menor que el monto")
         t("Zusammen {0}", "Total {0}", "Total {0}")
-        t("Angabe fehlt", "Entry missing", "Falta este dato")
         t("Anlass: {0}", "Event: {0}", "Evento: {0}")
         t("Kategorie fehlt", "Category missing", "Falta la categoría")
         t("Datum", "Date", "Fecha")
@@ -669,7 +668,7 @@ internal object Texts {
         t("Verfügbar in «{0}»", "Available in ‘{0}’", "Disponible en “{0}”")
         t("Aus dem Sparziel", "From the savings goal", "De la meta de ahorro")
         t("Zählt als Ausgabe", "Counts as an expense", "Cuenta como gasto")
-        t("Rückzahlung für", "Repayment for", "Reembolso de")
+        t("Anteil an", "Share of", "Parte de")
         t("Fixkosten ohne Anteil", "Fixed costs without a share", "Gastos fijos sin tu parte")
         t("Es fehlen {0}", "{0} missing", "Faltan {0}")
         t("Bleibt offen", "Stays open", "Queda pendiente")
