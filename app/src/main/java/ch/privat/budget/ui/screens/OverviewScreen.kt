@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -403,26 +404,34 @@ private class AccountTile(
 )
 
 /** Konten der Übersicht zu zweit nebeneinander; bei ungerader Zahl hat das letzte die ganze Breite */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AccountGrid(tiles: List<AccountTile>) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Beide Kacheln einer Zeile gleich hoch
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { t ->
                     Row(
-                        Modifier.weight(1f).clip(CardShape).background(MaterialTheme.colorScheme.surface)
+                        Modifier.weight(1f).fillMaxHeight().clip(CardShape).background(MaterialTheme.colorScheme.surface)
                             .clickable(onClick = t.onClick).heightIn(min = 68.dp).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CategoryIconBox(t.icon, selected = false)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            // Hat der Zusatz keinen Platz neben dem Namen («Bitcoin, ohne Kurs»), rutscht er auf die nächste Zeile
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(if (t.extra != null && t.extraColor == null) t.name + "," else t.name, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                if (t.extra != null) Text(t.extra, style = MaterialTheme.typography.bodySmall, color = t.extraColor ?: muted, softWrap = false)
-                            }
+                            // Hat der Zusatz keinen Platz neben dem Namen («Bitcoin, ohne Kurs»), rutscht er als Ganzes auf die nächste Zeile
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    append(t.name)
+                                    if (t.extra != null) {
+                                        append(if (t.extraColor == null) ", " else " ")
+                                        pushStyle(androidx.compose.ui.text.SpanStyle(color = t.extraColor ?: muted))
+                                        append(t.extra.replace(' ', '\u00A0'))
+                                        pop()
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                             Text(fmt(t.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
                         }
                         if (pair.size == 1) Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
