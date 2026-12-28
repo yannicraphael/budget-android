@@ -67,7 +67,7 @@ fun FixedDetailScreen(
     // Kommt nach der letzten Zahlung keine mehr?
     val more = f.activeIn(f.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) } ?: now)
     SubPage(
-        cost.name, onBack, top = SheetTop.card,
+        ch.privat.budget.util.BookingName.title(cost.name), onBack, top = SheetTop.card,
         actions = { SubAction(tr("Bearbeiten")) { onEdit(false) } },
         header = {
             SubFigure(
@@ -83,6 +83,7 @@ fun FixedDetailScreen(
                     !more -> DetailRow(tr("Nächste Zahlung"), tr("Beendet"))
                     next == null -> DetailRow(tr("Nächste Zahlung"), tr("Termin fehlt"), MaterialTheme.colorScheme.error) { onEdit(true) }
                 }
+                ch.privat.budget.util.BookingName.detail(cost.name).let { if (it.isNotEmpty()) DetailRow(tr("Wofür"), it, longValue = true) }
                 cost.changeAfter(now)?.let { DetailRow(tr("Ab {0}", Dates.month(it)), money(cost.own(cost.amount), withCurrency = false)) }
                 f.end?.let { DetailRow(tr("Letzte Zahlung"), Dates.month(it)) }
                 if (f.intervalMonths > 1) DetailRow(tr("Pro Monat umgerechnet"), money(f.ownPerMonth, withCurrency = false))

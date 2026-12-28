@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.printToString
@@ -167,7 +168,7 @@ class AppFlowTest {
         if (income) click("Einnahme")
         type("Betrag in CHF", amount)
         category(category)
-        type("Bezeichnung", note.ifEmpty { category })
+        type(if (income) "Zahlung von" else "Zahlung an", note.ifEmpty { category })
         click("Speichern")
         waitGone("Neue Buchung")
     }
@@ -242,8 +243,8 @@ class AppFlowTest {
             click("Sparprojektion"); waitFor("Pro Jahr"); scanLayout(prefix + "Sparprojektion"); clickIcon("Zurück")
             tab("Monat")
             runCatching { click(if (exists("Budgets festlegen")) "Budgets festlegen" else "Bearbeiten"); waitFor("Kategorien und Budgets"); scanLayout(prefix + "Kategorien"); clickIcon("Zurück") }
-            click("Auswertung"); waitFor("Bezeichnung"); scanLayout(prefix + "Auswertung")
-            click("Bezeichnung"); rule.waitForIdle(); scanLayout(prefix + "Auswertung Bezeichnung")
+            click("Auswertung"); waitFor("Zahlung an"); scanLayout(prefix + "Auswertung")
+            click("Zahlung an"); rule.waitForIdle(); scanLayout(prefix + "Auswertung Zahlung an")
             click("Jahr"); rule.waitForIdle(); scanLayout(prefix + "Auswertung Jahr"); clickIcon("Zurück")
             tab("Übersicht"); clickIcon("Einstellungen"); waitFor("Erinnerungen"); scanLayout(prefix + "Einstellungen")
             scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -458,7 +459,7 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "12")
-            type("Bezeichnung", "C")
+            type("Zahlung an", "C")
             // Das Geschäft wählt die Kategorie der letzten Verwendung
             click("Coop")
             click("Speichern")
@@ -508,7 +509,10 @@ class AppFlowTest {
             tab("Buchungen")
             // Vorerfasstes steht im laufenden Monat oben, Späteres auf der Seite «Ab <nächster Monat>»
             if (java.time.YearMonth.from(due) != java.time.YearMonth.now()) {
-                rule.onAllNodes(hasContentDescription("Nächster Monat")).onFirst().performClick()
+                // Der Pfeil wird erst antippbar, wenn die Buchung gespeichert ist. Ein Tipp davor ginge ins Leere.
+                val next = hasContentDescription("Nächster Monat") and isEnabled()
+                rule.waitUntil(10_000) { rule.onAllNodes(next).fetchSemanticsNodes().isNotEmpty() }
+                rule.onAllNodes(next).onFirst().performClick()
                 rule.waitForIdle()
             }
             waitFor("Steuern Test", substring = true)
@@ -535,8 +539,8 @@ class AppFlowTest {
             category("Diverses")
             // Auch die Bezeichnung ist Pflicht
             click("Speichern")
-            waitFor("Bezeichnung fehlt")
-            type("Bezeichnung", "Kiosk")
+            waitFor("Eines der beiden Felder ausfüllen")
+            type("Zahlung an", "Kiosk")
             click("Speichern")
             waitGone("Neue Buchung")
         }
@@ -715,7 +719,7 @@ class AppFlowTest {
             waitFor("Neue Buchung")
             type("Betrag in CHF", "200")
             category("Wohnen")
-            type("Bezeichnung", "Strom Test")
+            type("Zahlung an", "Strom Test")
             waitFor("CHF 130.00")
             waitFor("CHF 70.00")
             scanLayout("Erfassen mit Anteil aus Mein Plan")
@@ -817,13 +821,13 @@ class AppFlowTest {
             vm().bookDifference(1_250, savings = true)
             rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
         }
-        step("Bezeichnung und Details, Einkauf auf zwei Kategorien aufteilen") {
+        step("Zahlung an und Wofür, Einkauf auf zwei Kategorien aufteilen") {
             tab("Übersicht")
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "87.30")
-            type("Bezeichnung", "coop")
-            type("Details", "Geburtstag")
+            type("Zahlung an", "coop")
+            type("Wofür", "Geburtstag")
             // Kategorie kommt vom Geschäft
             click("Auf zweite Kategorie aufteilen")
             category("Diverses")
@@ -841,7 +845,44 @@ class AppFlowTest {
             parts.forEach { vm().deleteBooking(it.id) }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "coop - Geburtstag" } }
         }
-        step("Auswertung nach Bezeichnung, Monat und Jahr") {
+        step("Nur «Wofür» genügt, auch bei einer Fixkost") {
+            val today = java.time.LocalDate.now()
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "4.60")
+            category("Diverses")
+            click("Speichern")
+            waitFor("Eines der beiden Felder ausfüllen")
+            scanLayout("Angabe fehlt")
+            type("Wofür", "Znünibrot")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "- Znünibrot" } }
+            // In der Liste ohne Strich, beim Öffnen wieder unter «Wofür»
+            click("Znünibrot")
+            waitFor("Buchung bearbeiten")
+            type("Zahlung an", "Kiosk Nord")
+            click("Speichern")
+            waitGone("Buchung bearbeiten")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Kiosk Nord - Znünibrot" } }
+            vm().deleteBooking(vm().state.value.entries.first { it.note == "Kiosk Nord - Znünibrot" }.id)
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Kiosk Nord - Znünibrot" } }
+            // Fixkost: gross an wen, darunter Termin und wofür
+            vm().saveFixedCost(null, "Verwaltung Test - Parkplatz", 12_000, 1, categoryId("Diverses"), today.plusDays(20))
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            tab("Vermögen"); click("Mein Plan")
+            waitFor("Verwaltung Test"); waitFor("Parkplatz", substring = true)
+            scanLayout("Mein Plan mit Wofür")
+            click("Verwaltung Test"); waitFor("Wofür"); waitFor("Parkplatz")
+            scanLayout("Fixkost mit Wofür")
+            clickIcon("Zurück"); clickIcon("Zurück")
+            tab("Monat"); rule.waitForIdle(); scanLayout("Monat mit Wofür")
+            vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Verwaltung Test - Parkplatz" })
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Verwaltung Test - Parkplatz" } }
+        }
+        step("Auswertung nach Zahlung an, Monat und Jahr") {
             val today = java.time.LocalDate.now()
             vm().saveBooking(null, "EXPENSE", 311_000, today, categoryId("Diverses"), "Imbiss+Bar 5% - Heft")
             vm().saveBooking(null, "EXPENSE", 101_000, today, categoryId("Diverses"), "imbiss+bar 5%")
@@ -850,7 +891,7 @@ class AppFlowTest {
             rule.waitUntil(30_000) { !exists("Rückgängig") }
             tab("Monat")
             click("Auswertung")
-            click("Bezeichnung")
+            click("Zahlung an")
             waitFor("4'120.00")
             click("Jahr")
             waitFor("2 Mal")
@@ -958,7 +999,7 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in CHF", "4")
-            type("Bezeichnung", "Beleg Test")
+            type("Zahlung an", "Beleg Test")
             category("Diverses")
             click("Und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
@@ -983,7 +1024,7 @@ class AppFlowTest {
             clickIcon("Buchung erfassen")
             waitFor("Neue Buchung")
             type("Betrag in MXN", "350")
-            type("Bezeichnung", "Tacos")
+            type("Zahlung an", "Tacos")
             category("Diverses")
             // Ohne Internet noch kein Kurs: wird nicht gespeichert
             click("Speichern")
@@ -996,7 +1037,7 @@ class AppFlowTest {
             waitFor("Neue Buchung")
             type("Betrag in USD", "100")
             waitFor("= CHF 86.50")
-            type("Bezeichnung", "Museum")
+            type("Zahlung an", "Museum")
             category("Diverses")
             click("Speichern")
             waitGone("Neue Buchung")

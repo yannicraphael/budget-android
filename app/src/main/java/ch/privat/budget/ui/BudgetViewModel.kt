@@ -928,7 +928,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     val oldDone = db.settings().all().firstOrNull { it.key == SettingKeys.GOAL_DONE_PREFIX + id }?.value
                     db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, item.goalPeriod.toString()))
                     if (!book && undoable) {
-                        _snack.value = Snack(tr("«{0}» übersprungen", item.title), undo = {
+                        _snack.value = Snack(tr("«{0}» übersprungen", ch.privat.budget.util.BookingName.inline(item.title)), undo = {
                             db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
                         })
                     }
@@ -991,7 +991,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             if (undoable) {
                 val booked = bookedId
                 _snack.value = Snack(
-                    if (booked != null) tr("«{0}» gebucht", item.title) else tr("«{0}» übersprungen", item.title),
+                    if (booked != null) tr("«{0}» gebucht", ch.privat.budget.util.BookingName.inline(item.title)) else tr("«{0}» übersprungen", ch.privat.budget.util.BookingName.inline(item.title)),
                     undo = {
                         booked?.let { db.bookings().delete(it); awaitGone(listOf(it)) }
                         if (settingKey != null) db.settings().put(Setting(settingKey, oldSetting ?: ""))
@@ -1106,7 +1106,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFixedCost(f: FixedCost) {
         viewModelScope.launch {
             db.fixedCosts().delete(f)
-            _snack.value = Snack(tr("«{0}» gelöscht", f.name), undo = { db.fixedCosts().insert(f) })
+            _snack.value = Snack(tr("«{0}» gelöscht", ch.privat.budget.util.BookingName.inline(f.name)), undo = { db.fixedCosts().insert(f) })
         }
     }
 
@@ -1114,7 +1114,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun endFixedCost(f: FixedCost, last: YearMonth) {
         viewModelScope.launch {
             db.fixedCosts().update(f.copy(endMonth = last.toString()))
-            _snack.value = Snack(tr("«{0}» läuft bis {1}", f.name, ch.privat.budget.util.Dates.month(last)), undo = { db.fixedCosts().update(f) })
+            _snack.value = Snack(tr("«{0}» läuft bis {1}", ch.privat.budget.util.BookingName.inline(f.name), ch.privat.budget.util.Dates.month(last)), undo = { db.fixedCosts().update(f) })
         }
     }
 
@@ -1925,7 +1925,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     // Aus einem Sparziel vorerfasst: das Geld kommt am selben Tag vom Sparkonto
                     .map { e ->
                         ch.privat.budget.util.FreeToSpend.Line(
-                            e.note.trim().ifEmpty { own(e.title) }, LocalDate.ofEpochDay(e.date),
+                            ch.privat.budget.util.BookingName.inline(e.note).ifEmpty { own(e.title) }, LocalDate.ofEpochDay(e.date),
                             -e.signed - (st.transfers.firstOrNull { e.type == EntryType.EXPENSE && it.forBooking == e.id }?.amount ?: 0),
                             id = e.id, type = e.type,
                         )

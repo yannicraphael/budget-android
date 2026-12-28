@@ -809,7 +809,10 @@ internal fun FixedCostScreen(
     var ending by remember { mutableStateOf(false) }
     var nextDue by remember { mutableStateOf(current?.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }) }
     var pickDate by remember { mutableStateOf(askDate) }
-    var name by remember { mutableStateOf(current?.name ?: "") }
+    // «Zahlung an» und «Wofür» wie bei den Ausgaben (Yannic 28.12.2026), eines der beiden genügt
+    var shop by remember { mutableStateOf(current?.let { ch.privat.budget.util.BookingName.shop(it.name) } ?: "") }
+    var what by remember { mutableStateOf(current?.let { ch.privat.budget.util.BookingName.split(it.name).second } ?: "") }
+    val name = ch.privat.budget.util.BookingName.join(shop, what)
     var text by remember { mutableStateOf(current?.let { Money.format(it.amount, withCurrency = false) } ?: "") }
     var interval by remember { mutableStateOf(current?.intervalMonths ?: 1) }
     var categoryId by remember { mutableStateOf(current?.categoryId) }
@@ -880,9 +883,14 @@ internal fun FixedCostScreen(
             ValidFrom(from, planned ?: nextPayment, before = { m -> Money.format(current.at(m.minusMonths(1)).amount, withCurrency = false) }) { from = it }
         }
         FormField(
-            value = name, onValueChange = { name = it }, label = { Text(tr("Bezeichnung")) }, placeholder = { Text(tr("z. B. Miete")) },
+            value = shop, onValueChange = { shop = it }, label = { Text(tr("Zahlung an")) },
             singleLine = true, isError = tried && name.isBlank(),
-            supportingText = if (tried && name.isBlank()) { { Text(tr("Bezeichnung fehlt")) } } else null,
+            supportingText = if (tried && name.isBlank()) { { Text(tr("Eines der beiden Felder ausfüllen")) } } else null,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        FormField(
+            value = what, onValueChange = { what = it }, label = { Text(tr("Wofür")) }, placeholder = { Text(tr("z. B. Miete")) },
+            singleLine = true, isError = tried && name.isBlank(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         CategoryPicker(categories, categoryId) { categoryId = it }
