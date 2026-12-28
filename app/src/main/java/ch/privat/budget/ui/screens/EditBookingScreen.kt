@@ -92,12 +92,13 @@ fun EditBookingScreen(
     var amountText by rememberSaveable { mutableStateOf("") }
     var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Ausgaben: «Zahlung an» (meist das Geschäft) und «Wofür» als zwei Felder, eines genügt (Yannic 28.12.2026), gespeichert als ein Text. Alles andere nutzt nur das erste Feld.
+    // «Zahlung an» (meist das Geschäft) oder bei Einnahmen «Zahlung von», dazu «Wofür»: zwei Felder, eines genügt (Yannic 28.12.2026),
+    // gespeichert als ein Text. Überträge und Bitcoin nutzen nur das erste Feld.
     var name by rememberSaveable { mutableStateOf("") }
     var what by rememberSaveable { mutableStateOf("") }
     val note = ch.privat.budget.util.BookingName.join(name, what)
     val setNote: (String, String) -> Unit = { text, forKind ->
-        val (shop, rest) = if (forKind == BookingKind.EXPENSE) ch.privat.budget.util.BookingName.split(text) else ch.privat.budget.util.BookingName.inline(text) to ""
+        val (shop, rest) = if (forKind == BookingKind.EXPENSE || forKind == BookingKind.INCOME) ch.privat.budget.util.BookingName.split(text) else ch.privat.budget.util.BookingName.inline(text) to ""
         name = shop; what = rest
     }
     // Kategorie der letzten Buchung beim selben Geschäft, bis er selbst eine wählt
@@ -109,6 +110,10 @@ fun EditBookingScreen(
     var splitCategory by rememberSaveable { mutableStateOf<Long?>(null) }
     // Für welche der beiden Kategorien die Kacheln offen sind (0 = zu)
     var splitPick by rememberSaveable { mutableStateOf(0) }
+    // Von der App aus den angekreuzten Ausgaben ausgefülltes «Wofür», bis er selbst etwas schreibt
+    var refundWhat by rememberSaveable { mutableStateOf("") }
+    fun refundNames(ids: LongArray): String = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }
+        .map { ch.privat.budget.util.BookingName.title(it.note).ifEmpty { own(it.title) } }.distinct().joinToString(", ")
     var hadNote by rememberSaveable { mutableStateOf(true) }
     var loaded by rememberSaveable { mutableStateOf(isNew) }
     var showDate by remember { mutableStateOf(false) }
@@ -228,11 +233,15 @@ fun EditBookingScreen(
             refundFor = ids.toLongArray()
             val paidFor = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }
             val sum = paidFor.sumOf { it.openRefund }
-            name = (tr("Rückzahlung {0}", paidFor.singleOrNull()?.let { ch.privat.budget.util.BookingName.inline(it.note).ifEmpty { own(it.title) } } ?: "")).trim()
+            what = refundNames(refundFor)
+            refundWhat = what
             if (sum > 0) amountText = Money.format(sum, withCurrency = false)
             val refundCats = categories.filter { it.kind == BookingKind.INCOME && it.isRefund }.map { it.id }
             categoryId = state.entries.firstOrNull { it.type == EntryType.INCOME && it.categoryId in refundCats }?.categoryId ?: refundCats.firstOrNull()
             presetCategory = categoryId
+            // Von wem: wie bei der letzten Rückzahlung, sofern dort beides erfasst ist (sonst steht dort noch, wofür)
+            name = state.entries.firstOrNull { it.type == EntryType.INCOME && it.categoryId == categoryId && ch.privat.budget.util.BookingName.detail(it.note).isNotEmpty() }
+                ?.let { ch.privat.budget.util.BookingName.shop(it.note) } ?: ""
         } else if (isNew && vm.prefill != null) {
             // Aus einem Dauerauftrag ("Ändern"): Werte vorbelegen
             vm.prefill?.let { p ->
@@ -357,7 +366,7 @@ fun EditBookingScreen(
     val plain = !isBtc && !isTransfer
     // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
     val categoryOk = !isNew || kind != BookingKind.EXPENSE || categoryId != null
-    // Eine Angabe ist Pflicht, bei Ausgaben genügt «Zahlung an» oder «Wofür» (Yannic 28.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
+    // Eine Angabe ist Pflicht, es genügt «Zahlung an» (oder «von») oder «Wofür» (Yannic 28.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
     val noteOk = !plain || note.isNotBlank() || (!isNew && !hadNote)
     // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten
     val canSplit = isNew && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
@@ -377,10 +386,10 @@ fun EditBookingScreen(
         (listOfNotNull(ofKind.firstOrNull { it.id == presetCategory }) + recent + ofKind).distinct()
     }
 
-    // Schon benutzte Namen; bei Ausgaben zählt nur das Geschäft, sonst wäre «Migros - Brot» etwas anderes als «Migros - Kuchen»
+    // Schon benutzte Namen; es zählt nur, an wen oder von wem, sonst wäre «Migros - Brot» etwas anderes als «Migros - Kuchen»
     val uses = remember(state.entries) {
         state.entries.filter { it.type == EntryType.EXPENSE || it.type == EntryType.INCOME }.map {
-            ch.privat.budget.util.NoteSuggest.Use(it.type, if (it.type == EntryType.EXPENSE) ch.privat.budget.util.BookingName.shop(it.note) else it.note, it.categoryId, it.date)
+            ch.privat.budget.util.NoteSuggest.Use(it.type, ch.privat.budget.util.BookingName.shop(it.note), it.categoryId, it.date)
         }
     }
     // Ohne Geschäft zählt, wofür zuletzt bezahlt wurde
@@ -584,17 +593,16 @@ fun EditBookingScreen(
         // Pflicht, weil eine der Angaben in allen Listen der Titel ist (Yannic 24.12.2026, Namen seit 28.12.2026).
         // Vor der Kategorie, weil ein Vorschlag die Kategorie gleich mitwählt.
         val noteField: @Composable () -> Unit = {
-            val shop = kind == BookingKind.EXPENSE
             FormField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text(if (shop) tr("Zahlung an") else if (plain) tr("Zahlung von") else tr("Bezeichnung (freiwillig)")) },
+                label = { Text(if (kind == BookingKind.EXPENSE) tr("Zahlung an") else if (plain) tr("Zahlung von") else tr("Bezeichnung (freiwillig)")) },
                 singleLine = true,
                 isError = triedSave && !noteOk,
-                supportingText = if (triedSave && !noteOk) { { Text(if (shop) tr("Eines der beiden Felder ausfüllen") else tr("Angabe fehlt")) } } else null,
+                supportingText = if (triedSave && !noteOk) { { Text(tr("Eines der beiden Felder ausfüllen")) } } else null,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = if (shop) androidx.compose.ui.text.input.ImeAction.Next else androidx.compose.ui.text.input.ImeAction.Done,
+                    imeAction = if (plain) androidx.compose.ui.text.input.ImeAction.Next else androidx.compose.ui.text.input.ImeAction.Done,
                 ),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { whatFocus.requestFocus() }, onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.focusRequester(noteFocus),
@@ -622,14 +630,13 @@ fun EditBookingScreen(
                 active.forEach { o ->
                     androidx.compose.material3.SuggestionChip(
                         onClick = {
-                            if (kind == BookingKind.EXPENSE) what = (what.trim() + " " + o.name).trim()
-                            else name = (name.trim() + " " + o.name).trim()
+                            what = (what.trim() + " " + o.name).trim()
                         },
                         label = { Text(tr("Anlass: {0}", o.name), maxLines = 1, softWrap = false) },
                     )
                 }
             }
-            if (kind == BookingKind.EXPENSE) FormField(
+            FormField(
                 value = what,
                 onValueChange = { what = it },
                 label = { Text(tr("Wofür")) },
@@ -746,6 +753,11 @@ fun EditBookingScreen(
                 val toggle = { id: Long, on: Boolean ->
                     feedback.tick()
                     refundFor = if (on) refundFor + id else refundFor.filter { it != id }.toLongArray()
+                    // Leeres «Wofür» aus den angekreuzten Ausgaben füllen, Eigenes nie überschreiben
+                    if (isNew && (what.isBlank() || what == refundWhat)) {
+                        refundWhat = refundNames(refundFor).takeIf { !it.equals(name.trim(), ignoreCase = true) } ?: ""
+                        what = refundWhat
+                    }
                 }
                 Text(tr("Rückzahlung für"), style = MaterialTheme.typography.titleSmall)
                 Column {

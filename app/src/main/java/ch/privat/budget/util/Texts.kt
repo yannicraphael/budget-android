@@ -604,7 +604,6 @@ internal object Texts {
 
     // ui/screens/EditBookingScreen.kt
     private fun MutableMap<String, Pair<String, String>>.t26() {
-        t("Rückzahlung {0}", "Repayment {0}", "Reembolso {0}")
         t("Eingaben verwerfen?", "Discard entries?", "¿Descartar los datos?")
         t("Verwerfen", "Discard", "Descartar")
         t("Weiter bearbeiten", "Keep editing", "Seguir editando")
@@ -656,7 +655,6 @@ internal object Texts {
         t("Betrag der zweiten Kategorie", "Amount for the second category", "Monto de la segunda categoría")
         t("Muss kleiner als der Betrag sein", "Must be less than the amount", "Debe ser menor que el monto")
         t("Zusammen {0}", "Total {0}", "Total {0}")
-        t("Angabe fehlt", "Entry missing", "Falta este dato")
         t("Anlass: {0}", "Event: {0}", "Evento: {0}")
         t("Kategorie fehlt", "Category missing", "Falta la categoría")
         t("Datum", "Date", "Fecha")

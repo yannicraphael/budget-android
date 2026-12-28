@@ -3,7 +3,7 @@ package ch.privat.budget.util
 /**
  * Notiz-Vorschläge beim Erfassen (B43). Vorgeschlagen wird nur, was schon mehrmals
  * als Notiz verwendet wurde (Yannics Wunsch), damit Tippfehler und Einzelfälle nicht auftauchen.
- * Bei Ausgaben steht in [Use.note] nur das Geschäft (siehe [BookingName]).
+ * In [Use.note] steht nur, an wen oder von wem (siehe [BookingName]).
  */
 object NoteSuggest {
     const val MIN_USES = 3

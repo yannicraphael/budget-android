@@ -1012,11 +1012,24 @@ class AppFlowTest {
             vm().prefillRefund = setOf(vm().state.value.entries.first { it.note == "Teilen Test" }.id)
             clickIcon("Buchung erfassen")
             waitFor("Rückzahlung für")
+            // «Wofür» kommt aus der angekreuzten Ausgabe, von wem trägt er ein
+            type("Zahlung von", "Anna")
             click("Und nächste")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Anna - Teilen Test" && it.linked == 3_000L } }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.openRefund > 0 } }
             waitGone("Rückzahlung für")
             clickIcon("Abbrechen")
             waitGone("Neue Buchung")
+            // In der Liste: von wem gross, darunter wofür und «Rückzahlung» statt der Kategorie; beim Öffnen wieder in zwei Feldern
+            tab("Buchungen")
+            waitFor("Teilen Test · Rückzahlung")
+            scanLayout("Buchungen mit Rückzahlung")
+            click("Anna")
+            waitFor("Buchung bearbeiten")
+            waitFor("Zahlung von"); waitFor("Wofür"); waitFor("Teilen Test")
+            scanLayout("Einnahme mit Wofür")
+            clickIcon("Abbrechen")
+            waitGone("Buchung bearbeiten")
         }
         step("Fremdwährung: Pesos mit eigenem CHF-Betrag, Startwährung") {
             vm().setStartCurrency("MXN")

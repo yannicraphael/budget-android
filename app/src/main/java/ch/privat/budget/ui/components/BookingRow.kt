@@ -43,17 +43,20 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         e.type == EntryType.TRANSFER -> CategoryIcons.of("piggy") ?: CategoryIcons.forCategory("Sparen", null)
         else -> CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
     }
-    // Ausgaben: Geschäft als Titel, was gekauft wurde in der Zeile darunter (Yannic 25.12.2026)
-    val (note, what) = if (e.type == EntryType.EXPENSE) ch.privat.budget.util.BookingName.run { title(e.note) to detail(e.note) } else e.note.trim() to ""
+    // An wen oder von wem als Titel, wofür in der Zeile darunter (Yannic 25.12.2026, Einnahmen 28.12.2026)
+    val (note, what) = if (e.type == EntryType.EXPENSE || e.type == EntryType.INCOME) ch.privat.budget.util.BookingName.run { title(e.note) to detail(e.note) } else e.note.trim() to ""
     val title = note.ifEmpty { own(e.title) }
     // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie: die Zeile wäre zu lang (Audit 5)
     val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()
+    val repayment = e.linked > 0 && e.linked >= e.amount
     val sub = listOfNotNull(
         extra,
         if (upcoming) tr("Vorerfasst") else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
         what.ifEmpty { null },
-        if (showCategory && note.isNotEmpty() && !upcoming) own(e.title) else null,
+        // Ganze Rückzahlung mit «Wofür»: ohne Kategorie, sonst steht der Name der Person doppelt. «Kaffee · Kaffee» nie.
+        if (showCategory && note.isNotEmpty() && !upcoming && !(repayment && what.isNotEmpty()) && !own(e.title).equals(what, ignoreCase = true)) own(e.title) else null,
+        if (repayment) tr("Rückzahlung") else null,
     ).joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -66,9 +69,9 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            // Rückzahlung einer geteilten Zahlung
-            if (e.linked > 0) Text(
-                if (e.linked < e.amount) tr("Davon Rückzahlung {0}", amountText(hide, e.linked, withCurrency = false)) else tr("Rückzahlung"),
+            // Nur zum Teil Rückzahlung einer geteilten Zahlung
+            if (e.linked > 0 && !repayment) Text(
+                tr("Davon Rückzahlung {0}", amountText(hide, e.linked, withCurrency = false)),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
             if (e.fromGoal > 0) Text(
