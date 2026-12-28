@@ -754,6 +754,9 @@ class AppFlowTest {
             vm().deleteFixedCost(vm().plan.value.fixedCosts.first { it.name == "Strom Test" })
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.name == "Strom Test" } }
             tab("Übersicht")
+            // Die Meldung «Gelöscht» unten verdeckt sonst die Zeile, die ganz unten im Bild steht
+            waitGone("Rückgängig")
+            runCatching { rule.onAllNodes(hasText("Letzte Bewegungen")).onFirst().performScrollTo() }
             click("Rückzahlungen")
             waitFor("Offene Rückzahlungen")
             // Der Text öffnet die Zahlung, das Kästchen wählt sie aus
