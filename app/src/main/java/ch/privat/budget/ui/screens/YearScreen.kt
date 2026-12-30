@@ -69,7 +69,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
     val budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts, month)
     return YearPlan.Plan(
         salary = plan.plannedSalary, salaryEarlier = plan.plannedSalaryEarlier, salary13 = plan.salary13, bonus = plan.effectiveBonus, bonusMonth = plan.bonusMonth,
-        fixed = plan.fixedCosts, variable = plan.variableOverride ?: budgets.values.sum(), btcPerMonth = plan.btcPerMonth,
+        fixed = plan.fixedCosts, variable = plan.variableOverride ?: budgets.values.sum(), btcPerMonth = plan.btcMonthly ?: 0, btcFrom = plan.btcFirst, btcEarlier = plan.btcEarlier,
         salaryCategoryId = plan.salaryCategoryId,
         budgets = budgets,
         budgetsEarlier = ch.privat.budget.ui.budgetSets(state.categories, plan.fixedCosts, plan.variableOverride),
@@ -158,7 +158,9 @@ fun YearScreen(
                 val end = endDay.toEpochDay()
                 if (state.entries.none { it.date <= end }) emptyList()
                 else listOf(tr("Stand am {0}", endDay.format(dayFmt)) to listOfNotNull(
-                    tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
+                    // Wie auf der Bank: ohne das Guthaben in der Kauf-App (FM-27Q1-106)
+                    tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed } -
+                        (state.btcOrder?.restAfter(m.month, endDay.plusDays(1), state.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }) ?: 0),
                     state.savings?.let { s -> tr("Sparkonto") to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
                 ))
             }

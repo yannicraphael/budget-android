@@ -4,6 +4,8 @@ Zusammengeführt am 30.12.2026 aus `docs/func-audit-claude.md` und `docs/func-au
 
 **Stand:** 217 von 217 Funden geprüft. `[VERIFIZIERT]` 196, `[ENTKRÄFTET]` 8, `[OFFEN – Entscheid]` 7, `[OFFEN – Gerätetest]` 6.
 
+**Umsetzung:** Die Challenge-Fragen und alle Punkte «OFFEN – Entscheid» sind am 30.12.2026 «gemäss Vorschlag» beantwortet (`docs/entscheidungen.md`). Paket 1 ist umgesetzt, dazu FM-27Q1-084, 165 und 170. Paket 2 bis 4 und die Punkte mit P3 sind offen.
+
 **Lesehilfe:** Bei verschiedener Priorität galt zuerst die höhere, in Pass 5B ist sie an die wirkliche Auswirkung angepasst. Pfade ohne Ordner beginnen bei `app/src/main/java/ch/privat/budget/`. Bekannte alte Nummern stehen in den beiden Einzelberichten.
 
 ## Ergebnis von Pass 5

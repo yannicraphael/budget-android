@@ -59,7 +59,7 @@ fun PlanScreen(
     /** Fixkost als eigene Seite öffnen (null = neu); askDate öffnet gleich den Kalender (F13) */
     onOpenFixed: (Long?, Boolean) -> Unit,
     onSetBonus: (Boolean, Long?, Int) -> Unit,
-    onSetBtcPlan: (Long?, java.time.LocalDate?) -> Unit,
+    onSetBtcPlan: (Long?, java.time.LocalDate?, String?) -> Unit,
     onSetSavingsTarget: (ch.privat.budget.util.SavingsTarget.Target?) -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -191,7 +191,8 @@ fun PlanScreen(
             RowDivider()
             AssumptionRow(
                 tr("Bitcoin-Sparplan"),
-                if (plan.btcMonthly != null) tr("Dauerauftrag am Lohntag{0}", plan.btcMonthlyFrom?.let { tr("\nAb {0}", Dates.month(YearMonth.from(it))) } ?: "")
+                if (plan.btcMonthly != null) tr("Dauerauftrag am Lohntag{0}", plan.btcFirst?.let { tr("\nAb {0}", Dates.month(it)) } ?: "") +
+                    (plan.btcChangeAt?.let { "\n" + tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.moneyWhole(plan.btcMonthly, withCurrency = false)) } ?: "")
                 else tr("Kein Sparplan"),
                 if (plan.btcPerMonth > 0) tr("{0} / Mt.", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false)) else "–",
                 { editBtc = true },

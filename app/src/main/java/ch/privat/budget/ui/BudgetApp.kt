@@ -113,15 +113,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     // App-Sperre: beim Start und nach mehr als 2 Minuten im Hintergrund
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = context as androidx.fragment.app.FragmentActivity
-    var locked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(AppLock.isEnabled(context)) }
+    var locked by androidx.compose.runtime.saveable.rememberSaveable(saver = AppLock.saver(context)) { androidx.compose.runtime.mutableStateOf(AppLock.isEnabled(context)) }
     var lockMessage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    var stoppedAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     fun unlock() = AppLock.authenticate(activity, tr("SpendSense entsperren"),
-        onSuccess = { locked = false; lockMessage = null },
+        onSuccess = { AppLock.unlocked(); locked = false; lockMessage = null },
         onFail = { lockMessage = it })
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stoppedAt = System.currentTimeMillis() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { AppLock.stopped() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (AppLock.isEnabled(context) && stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > AppLock.GRACE_MS) locked = true
+        if (AppLock.isEnabled(context) && AppLock.expired()) locked = true
     }
     // Sanftes Öffnen: Inhalt blendet erst nach dem Entsperren ein (sonst blitzt er kurz vor dem Fingerabdruck auf).
     // Der Startbildschirm (das «S» zeichnet sich) steht zuerst ruhig da, die Abfrage kommt danach.
@@ -682,7 +681,11 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             },
         )
     }
-    if (locked) ch.privat.budget.ui.screens.LockScreen(lockMessage) { unlock() }
+    // Beim erneuten Sperren kann ein Eingabefenster offen sein: dann als eigenes Fenster über allem (FM-27Q1-002)
+    if (locked) {
+        if (appear.targetState) ch.privat.budget.ui.screens.LockWindow(lockMessage) { unlock() }
+        else ch.privat.budget.ui.screens.LockScreen(lockMessage) { unlock() }
+    }
     }
     }
 }

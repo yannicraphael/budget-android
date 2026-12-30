@@ -50,6 +50,25 @@ object AppLock {
     /** Nach so langer Zeit im Hintergrund wird wieder gesperrt. */
     const val GRACE_MS = 2 * 60_000L
 
+    /** Kennung dieses Starts: Baut Android die App nach dem Beenden im Hintergrund wieder auf, ist es eine andere */
+    internal var process: String = java.util.UUID.randomUUID().toString()
+    /** Seit wann die App im Hintergrund ist; hier und nicht auf der Seite, damit eine Drehung oder ein Neuaufbau es nicht vergisst */
+    private var stoppedAt: Long? = null
+
+    fun stopped() { stoppedAt = android.os.SystemClock.elapsedRealtime() }
+    /** Länger als [GRACE_MS] im Hintergrund gewesen */
+    fun expired(): Boolean = stoppedAt?.let { android.os.SystemClock.elapsedRealtime() - it > GRACE_MS } == true
+    fun unlocked() { stoppedAt = null }
+
+    /**
+     * Merkt sich über einen Neuaufbau hinweg, ob entsperrt war. Das gilt nur im selben Lauf der App und nur innerhalb der Frist
+     * (FM-27Q1-001): sonst käme man nach dem Beenden im Hintergrund ohne Fingerabdruck hinein.
+     */
+    fun saver(c: Context) = androidx.compose.runtime.saveable.Saver<androidx.compose.runtime.MutableState<Boolean>, String>(
+        save = { if (it.value) "" else process },
+        restore = { androidx.compose.runtime.mutableStateOf(isEnabled(c) && (it != process || expired())) },
+    )
+
     private fun prefs(c: Context) = c.getSharedPreferences("security", Context.MODE_PRIVATE)
     fun isEnabled(c: Context) = prefs(c).getBoolean("lock", false)
     fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("lock", on).apply()

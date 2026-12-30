@@ -198,6 +198,8 @@ internal object Texts {
         t("{0}: {1} über dem Budget im {2}", "{0}: {1} over budget in {2}", "{0}: {1} sobre el presupuesto en {2}")
         t("Startbestand", "Opening balance", "Saldo inicial")
         t("Verkauf gelöscht", "Sale deleted", "Venta eliminada")
+        t("Davon ist schon verkauft. Lösche zuerst den Verkauf.", "Some of this has already been sold. Delete the sale first.", "Parte de esto ya se vendió. Elimina primero la venta.")
+        t("Kontostand angepasst", "Account balance adjusted", "Saldo ajustado")
         t("Kauf gelöscht", "Purchase deleted", "Compra eliminada")
         t("Anlass «{0}» gelöscht", "Event ‘{0}’ deleted", "Evento “{0}” eliminado")
         t(" aufs Sparkonto übertragen", " moved to savings account", " transferidos a la cuenta de ahorro")

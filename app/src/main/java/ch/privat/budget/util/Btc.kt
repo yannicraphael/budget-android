@@ -47,7 +47,29 @@ object Btc {
                 .divide(java.math.BigInteger.valueOf(sats)).toLong()
 
     /** Ein Eintrag für die Bestandsrechnung: Kauf, Startbestand oder Verkauf */
-    data class Move(val date: Long, val id: Long, val sats: Long, val chf: Long, val sale: Boolean)
+    data class Move(val date: Long, val id: Long, val sats: Long, val chf: Long, val sale: Boolean, val opening: Boolean = false)
+
+    /** Reihenfolge: der Startbestand war vor allem anderen da (FM-27Q1-040), am selben Tag zählen Käufe vor Verkäufen */
+    private val order = compareBy<Move>({ !it.opening }, { it.date }, { it.sale }, { it.id })
+
+    /** Verkäuflich am Tag [on]: der Bestand jenes Tages, soweit ihn spätere Verkäufe nicht schon brauchen (Yannic 30.12.2026) */
+    fun free(moves: List<Move>, on: Long): Long {
+        var held = 0L
+        val sorted = moves.sortedWith(order)
+        val (past, later) = sorted.partition { it.opening || it.date <= on }
+        past.forEach { held += if (it.sale) -it.sats else it.sats }
+        var least = held
+        later.forEach { held += if (it.sale) -it.sats else it.sats; least = minOf(least, held) }
+        return least.coerceAtLeast(0)
+    }
+
+    /** So viel wurde verkauft, ohne dass es da war (0 = alle Verkäufe sind gedeckt) */
+    fun missing(moves: List<Move>): Long {
+        var held = 0L
+        var worst = 0L
+        moves.sortedWith(order).forEach { held += if (it.sale) -it.sats else it.sats; worst = maxOf(worst, -held) }
+        return worst
+    }
 
     /**
      * Bestand nach allen Käufen und Verkäufen (F12), mit Durchschnittskosten-Methode:
@@ -62,7 +84,7 @@ object Btc {
         var costSats = 0L
         var cost = 0L
         var realized = 0L
-        moves.sortedWith(compareBy<Move> { it.date }.thenBy { it.id }).forEach { m ->
+        moves.sortedWith(order).forEach { m ->
             if (!m.sale) {
                 if (m.chf > 0) { costSats += m.sats; cost += m.chf } else free += m.sats
             } else {

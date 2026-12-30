@@ -33,12 +33,49 @@ import ch.privat.budget.ui.theme.Navy
 import ch.privat.budget.ui.theme.OnNavyMuted
 
 /**
+ * Sperre über der offenen App: ein eigenes Fenster über allen anderen. So lässt sich auch ein offenes Eingabefenster weder sehen
+ * noch bedienen, und das Eingetippte ist nach dem Entsperren noch da (Yannic 30.12.2026).
+ */
+@Composable
+fun LockWindow(message: String?, onUnlock: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Deckt die Seite auch in dem Augenblick, in dem das Fenster erst aufgeht
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Navy))
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { leaveApp(context) },
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+            window.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+            window.setWindowAnimations(0)
+            window.setDimAmount(0f)
+            androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+        LockScreen(message, onUnlock)
+    }
+}
+
+/** «Zurück» auf dem Sperrbildschirm verlässt die App, statt dahinter etwas zu schliessen (FM-27Q1-003) */
+private fun leaveApp(context: android.content.Context) {
+    var c: android.content.Context? = context
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    (c as? android.app.Activity)?.moveTaskToBack(true)
+}
+
+/**
  * Gesperrte App: Startbildschirm mit dem «S», das sich selbst zeichnet, danach Name und Hinweis.
  * Die Fingerabdruck-Abfrage kommt erst, wenn das Bild steht (siehe [LOCK_PROMPT_DELAY_MS]).
  * Alles sitzt im oberen Teil, damit die Abfrage unten es nicht verdeckt.
  */
 @Composable
 fun LockScreen(message: String?, onUnlock: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.activity.compose.BackHandler { leaveApp(context) }
     // Ablauf (ruhig, ohne Spielerei): kurz nur Nachtblau, das S zeichnet sich, der Name steigt leicht auf,
     // eine feine goldene Linie wächst darunter, zuletzt der Hinweis. Danach kommt die Fingerabdruck-Abfrage.
     val draw = remember { androidx.compose.animation.core.Animatable(0f) }

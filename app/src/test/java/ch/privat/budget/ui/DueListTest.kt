@@ -145,4 +145,35 @@ class DueListTest {
         assertEquals("Auto", r.open.single().title)
         assertTrue(r.matched.isEmpty())
     }
+
+    // Gelöschtes ist wieder fällig (Yannic 30.12.2026)
+
+    @Test fun deletedSalaryIsDueAgain() {
+        val d = LocalDate.of(2026, 12, 22)
+        val done = salary + (SettingKeys.SALARY_DONE to "2026-12")
+        val paid = income(d)
+        assertEquals(mapOf(SettingKeys.SALARY_DONE to "2026-11"), DueList.reopenSettings(done, cats, listOf(paid), paid))
+        // Ein zweiter Lohn am selben Tag oder ein alter Lohn: nichts wird wieder fällig
+        assertTrue(DueList.reopenSettings(done, cats, listOf(paid, paid.copy(id = 99)), paid).isEmpty())
+        val old = income(d.minusMonths(1))
+        assertTrue(DueList.reopenSettings(done, cats, listOf(paid, old), old).isEmpty())
+    }
+
+    @Test fun deletedBitcoinBuyIsDueAgain() {
+        val friday = LocalDate.of(2026, 12, 18)
+        val set = mapOf(SettingKeys.BTC_WEEKDAY to "5", SettingKeys.BTC_DONE to friday.toEpochDay().toString())
+        val buy = Entry(7, EntryType.BTC, 10_000, friday.toEpochDay(), "", "")
+        assertEquals(mapOf(SettingKeys.BTC_DONE to friday.minusWeeks(1).toEpochDay().toString()), DueList.reopenSettings(set, cats, listOf(buy), buy))
+    }
+
+    @Test fun deletedFixedPaymentIsDueAgain() {
+        val next = LocalDate.of(2027, 1, 1)
+        val rentCost = FixedCost(id = 1, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 2, dueDay = 1, nextDue = next.toEpochDay())
+        val paid = expense(LocalDate.of(2026, 12, 1), 150_000, note = "Miete")
+        val older = expense(LocalDate.of(2026, 11, 1), 150_000, note = "Miete")
+        val all = listOf(paid, older)
+        assertEquals(mapOf(1L to LocalDate.of(2026, 12, 1).toEpochDay()), DueList.reopenFixed(listOf(rentCost), all, paid))
+        // Eine ältere Zahlung bewegt den Termin nicht
+        assertTrue(DueList.reopenFixed(listOf(rentCost), all, older).isEmpty())
+    }
 }

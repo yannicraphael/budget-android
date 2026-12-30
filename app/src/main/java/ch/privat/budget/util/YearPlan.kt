@@ -66,7 +66,11 @@ object YearPlan {
         val salary13Earlier: List<AmountSteps.Step> = emptyList(),
         /** Budgets, die vor schon eingetragenen neuen gelten; die Budgets oben gelten nach dem letzten Schritt */
         val budgetsEarlier: List<BudgetSet> = emptyList(),
+        /** Beginn des Bitcoin-Sparplans (null = gilt schon) und frühere Beträge: [btcPerMonth] gilt erst nach dem letzten Schritt */
+        val btcFrom: YearMonth? = null,
+        val btcEarlier: List<AmountSteps.Step> = emptyList(),
     ) {
+        fun btcIn(m: YearMonth): Long = BtcStanding.amountIn(btcPerMonth, btcFrom, btcEarlier, m)
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
         fun salary13In(m: YearMonth): Long = AmountSteps.thirteenth(salary13Earlier, salary13Amount, m) ?: salaryIn(m)
         /** Plan mit den Budgets, die im Monat [m] gelten */
@@ -226,7 +230,7 @@ object YearPlan {
             fixedItems = fixedRest,
             variable = if (plan.budgets.isNotEmpty()) budgetsLeft.values.sum()
                 else minOf((plan.variable - spent).coerceAtLeast(0), plan.variable * days / total),
-            btc = (plan.btcPerMonth - bought).coerceAtLeast(0),
+            btc = (plan.btcIn(m) - bought).coerceAtLeast(0),
             refundCash = bookings.filter { it.date <= to.toEpochDay() }.sumOf { it.openRefund ?: 0 },
             variableItems = budgetsLeft.filterValues { it > 0 }.toList().sortedByDescending { it.second },
             days = days,
@@ -346,7 +350,8 @@ object YearPlan {
             (SavingsTarget.check(s.target, m.incomeForYear, 0)?.target ?: 0) - m.btc.coerceAtLeast(0) - m.planBtc
         else s.goals.filter { (_, until) -> !m.month.isAfter(until) }.sumOf { it.first }
         val done = s.transfers.filter { pay.of(it.first) == m.month }.sumOf { it.second }
-        return (wanted - done).coerceAtLeast(0)
+        // Höchstens das Ziel: ein Rückzug vom Sparkonto wird nicht wieder zurückgeplant (FM-27Q1-105)
+        return (wanted - done).coerceIn(0, wanted.coerceAtLeast(0))
     }
 
     /**
@@ -469,7 +474,7 @@ object YearPlan {
                 planIncome = planIncome,
                 planFixed = items.sumOf { it.amount },
                 planVariable = openRest?.variable ?: if (plan == null || kind == Kind.PAST) 0 else futureVariable(plan, preByCategory) + planYearly,
-                planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else (plan.btcPerMonth - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
+                planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else (plan.btcIn(m) - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
                 fixedItems = items,
                 incomeItems = incomeItems,
                 preItems = preItems,

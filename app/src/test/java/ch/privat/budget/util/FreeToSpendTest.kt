@@ -169,4 +169,14 @@ class FreeToSpendTest {
         val open = PayPeriods(listOf(LocalDate.of(2026, 11, 20)), 22)
         assertEquals(LocalDate.of(2026, 12, 22), free(open.start(open.of(today).plusMonths(1))).payday)
     }
+
+    /** FM-27Q1-013: Geld vom Sparkonto zurückgeholt; abgezogen wird höchstens das Sparziel */
+    @Test fun withdrawalFromSavingsIsFree() {
+        val today = LocalDate.of(2026, 12, 12)
+        fun free(target: Long, aside: Long) = FreeToSpend.compute(today, 450_000, 22, emptyList(), 0, saveTarget = target, setAside = aside)
+        assertEquals(450_000L, free(0, -150_000).free)
+        assertEquals(350_000L, free(100_000, -150_000).free)
+        assertEquals(100_000L, free(100_000, -150_000).saveMissing)
+        assertEquals(410_000L, free(100_000, 60_000).free)
+    }
 }

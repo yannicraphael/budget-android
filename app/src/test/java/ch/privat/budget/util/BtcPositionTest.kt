@@ -36,4 +36,29 @@ class BtcPositionTest {
         assertEquals(0L, p.sats)
         assertEquals(0L, p.cost)
     }
+
+    /** FM-27Q1-040: Verkauf mit einem Datum vor dem Eintragen des Startbestands */
+    @Test fun openingComesFirst() {
+        val opening = Btc.Move(20, 1, 50_000_000, 0, sale = false, opening = true)
+        val sale = Btc.Move(10, 2, 10_000_000, 500_000, sale = true)
+        assertEquals(40_000_000L, Btc.position(listOf(opening, sale)).sats)
+        assertEquals(40_000_000L, Btc.free(listOf(opening, sale), 5))
+    }
+
+    /** FM-27Q1-022: es zählt der Bestand am gewählten Tag, abzüglich dessen, was spätere Verkäufe brauchen */
+    @Test fun freeOnDay() {
+        val buys = listOf(buy(1, 1_000_000, 100), buy(5, 4_000_000, 100))
+        assertEquals(0L, Btc.free(buys, 0))
+        assertEquals(1_000_000L, Btc.free(buys, 2))
+        assertEquals(5_000_000L, Btc.free(buys, 5))
+        assertEquals(500_000L, Btc.free(buys + sell(6, 4_500_000, 100), 2))
+    }
+
+    /** FM-27Q1-073: Kauf verkleinert, von dem schon verkauft ist */
+    @Test fun missingWhenBuyShrinks() {
+        val sale = sell(3, 1_500_000, 120_000)
+        assertEquals(0L, Btc.missing(listOf(buy(1, 2_000_000, 100), sale)))
+        assertEquals(500_000L, Btc.missing(listOf(buy(1, 1_000_000, 100), sale)))
+        assertEquals(1_500_000L, Btc.missing(listOf(sale)))
+    }
 }
