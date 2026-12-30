@@ -1,7 +1,7 @@
 <!-- START STECKBRIEF FÜR GEMINI -->
 ## Domänen-Steckbrief SpendSense (Stand 30.12.2026)
 
-Private Budget-App für Android, eine Person. Herkunft: E = `docs/entscheidungen.md`, C = `CLAUDE.md`, «Yannic» = Entscheid des Nutzers. «Unbestätigt» gilt nicht als Soll.
+Private Budget-App für Android, eine Person. Herkunft: E = `docs/entscheidungen.md`, C = `CLAUDE.md`, «Yannic» = Entscheid des Nutzers. Vom Nutzer bestätigt am 30.12.2026, alles gilt als Soll.
 
 1. **Objekte:** Buchung (Ausgabe, Einnahme), Übertrag, Bitcoin-Kauf und -Verkauf, Kategorie, Budget, Fixkost, Sparziel, Rückzahlung, Anlass, Favorit; Lohnkonto und höchstens ein Sparkonto. [Doku: E]
 2. **Hauptzahlen:** «Frei bis zum Lohn», «Gespart» (laufend «erwartet»), Sparquote, Kontostände, Gesamtvermögen, «Noch zu verteilen», Bitcoin-Gewinn ohne Gebühren. [Doku: E, C]
@@ -16,9 +16,9 @@ Private Budget-App für Android, eine Person. Herkunft: E = `docs/entscheidungen
 11. **Netzgrenzen:** Daten nur auf dem Handy. Internet nur für Kurse (Bitpanda, Ersatz CoinGecko und Kraken; Europäische Zentralbank), ohne Netz gilt der letzte Kurs. [Doku: C]
 12. **Invarianten Geld:** Kontostand = Startsaldo + alle Bewegungen bis heute. Gespart = Einnahmen − Ausgaben. Überträge und Bitcoin-Käufe ändern «Gespart» nicht. [Doku: E, C]
 13. **Invarianten Anteile:** Eigener Anteil liegt zwischen 0 und dem Betrag. Anteil + Rückzahlung = bezahlter Betrag. Teil aus dem Sparziel höchstens so gross wie der eigene Anteil und das Geld im Ziel. Prozente der Aufteilung ergeben 100. [Doku: E]
-14. **Invarianten Buchung:** Betrag immer grösser als 0, die Richtung kommt aus der Art. Eine Kategorie mit Buchungen wird ausgeblendet, nie gelöscht. [Doku: E zum Ausblenden; Betrag aus Code abgeleitet, unbestätigt]
-15. **Invariante Bitcoin:** Ein Verkauf ist höchstens so gross wie der Bestand am gewählten Tag. [Yannic, 30.12.2026] Der Bestand fällt nie unter 0. [Aus Code abgeleitet, unbestätigt]
-16. **Zeitgesteuert:** «Fällig» beim Öffnen, Verpasstes wird nachgeholt (Lohn bis 3 Monate, Bitcoin bis 4 Wochen). Höchstens eine Mitteilung pro Tag, ohne Beträge und Namen. Automatische Sicherung beim Öffnen. [Doku: E] Abstand der Sicherung: 7 Tage. [Aus Code abgeleitet, unbestätigt]
+14. **Invarianten Buchung:** Betrag immer grösser als 0, die Richtung kommt aus der Art. Eine Kategorie mit Buchungen wird ausgeblendet, nie gelöscht. [Doku: E zum Ausblenden; Betrag: Yannic, 30.12.2026]
+15. **Invariante Bitcoin:** Ein Verkauf ist höchstens so gross wie der Bestand am gewählten Tag. Der Bestand fällt nie unter 0. [Yannic, 30.12.2026]
+16. **Zeitgesteuert:** «Fällig» beim Öffnen, Verpasstes wird nachgeholt (Lohn bis 3 Monate, Bitcoin bis 4 Wochen). Höchstens eine Mitteilung pro Tag, ohne Beträge und Namen. Automatische Sicherung beim Öffnen. [Doku: E] Abstand der Sicherung: 7 Tage. [Yannic, 30.12.2026]
 17. **Kauf und Abo:** N/A. **Sync-Konflikte:** N/A. **Hardware:** nur Fingerabdruck oder Displaysperre und Vibration. [Doku: E]
 18. **Sicherung:** Datei ersetzt beim Einlesen alles, ältere Dateien bleiben lesbar. Sprache, Darstellung, Mitteilungen und Startwährung gehören nicht hinein. [Doku: C]
 19. **Region und Sprachen:** Schweiz; Deutsch (de-CH), Englisch (en-GB), Spanisch (es-MX, «tú»). Beträge immer im Schweizer Format. [Doku: C]
@@ -31,7 +31,7 @@ Nach `docs/vorlagen/functional-audit-playbook.md` (v4.1). Geprüfter Stand: `mai
 
 | Pass | Stand |
 |---|---|
-| 0 | erledigt am 30.12.2026, drei Fragen beantwortet, drei abgeleitete Regeln unbestätigt |
+| 0 | erledigt am 30.12.2026, Steckbrief bestätigt |
 | 1 bis 4 | offen, erst auf Abruf |
 
 Pass 0 vergibt keine Fund-IDs. Pass 1 beginnt mit `FC-001`.
@@ -84,7 +84,7 @@ Steht zuoberst in dieser Datei. Yannic hat am 30.12.2026 die drei Fragen beantwo
 2. **Bitcoin-Verkauf mit früherem Datum:** Es gilt der Bestand am gewählten Tag. (berührt BL-034)
 3. **«Beträge verbergen»:** Prozente, Balken und vorausgefüllte Felder bleiben sichtbar, ausser dem Feld beim Sparkonto. (berührt BL-003, BL-097 bis BL-099)
 
-Noch nicht ausdrücklich bestätigt, darum kein Massstab: Betrag immer grösser als 0, Bitcoin-Bestand nie unter 0, automatische Sicherung alle 7 Tage.
+Danach hat er den ganzen Steckbrief bestätigt. Auch die drei aus dem Code abgeleiteten Regeln gelten damit als Soll: Betrag immer grösser als 0, Bitcoin-Bestand nie unter 0, automatische Sicherung alle 7 Tage.
 
 ### 0.4 Tests
 
