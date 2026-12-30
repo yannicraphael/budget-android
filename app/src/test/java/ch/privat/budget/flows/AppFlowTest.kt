@@ -117,7 +117,8 @@ class AppFlowTest {
 
     private fun SemanticsNodeInteraction.scrollAndClick() {
         // Die Meldung nach dem Speichern liegt sonst über den Knöpfen unten
-        rule.waitUntil(30_000) { !exists("Gespeichert") }
+        // (nur in Deutsch erfasst der Test etwas, auf Englisch heisst «Gespart» auch «Saved»)
+        rule.waitUntil(30_000) { Lang.code != Lang.DE || !exists("Gespeichert") }
         runCatching { performScrollTo() }
         performClick()
         rule.waitForIdle()
@@ -192,7 +193,7 @@ class AppFlowTest {
             // Fertige Texte mit einem Betrag; Kurse sind keine eigenen Beträge
             rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
                 .flatMap { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text] }.map { it.text }
-                .filter { Regex("""\d\.\d{2}(?!\d)|\d\.\d{3,8} BTC|CHF -?\d""").containsMatchIn(it) && "Kurs" !in it }
+                .filter { Regex("""\d\.\d{2}(?!\d)|\d\.\d{3,8} BTC|CHF -?\d""").containsMatchIn(it) && "Kurs" !in it && it != "0.00" /* leeres Feld */ }
                 .forEach { shownAmounts += "$screen | $it" }
         }
         val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()

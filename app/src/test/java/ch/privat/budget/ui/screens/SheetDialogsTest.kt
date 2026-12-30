@@ -172,7 +172,7 @@ class SheetDialogsTest {
                 if (hidden && !title.startsWith("MXN")) {
                     val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("alle") { true }, useUnmergedTree = true).fetchSemanticsNodes()
                     nodes.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text) }.flatten().map { it.text }
-                        .filter { AMOUNT.containsMatchIn(it) }.forEach { failures += "$title: Betrag trotz Verbergen sichtbar: $it" }
+                        .filter { AMOUNT.containsMatchIn(it) && it.removePrefix("CHF ") != "0.00" /* leeres Feld */ }.forEach { failures += "$title: Betrag trotz Verbergen sichtbar: $it" }
                     if (title == "Sparkonto abgleichen") nodes.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text }
                         .filter { it.isNotEmpty() }.forEach { failures += "$title: Feld ist nicht leer: $it" }
                 }
