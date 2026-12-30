@@ -35,7 +35,8 @@ Nach `docs/vorlagen/functional-audit-playbook.md` (v4.1). Geprüfter Stand: `mai
 | 1 | erledigt am 30.12.2026 |
 | 2A | erledigt am 30.12.2026 |
 | 2B | erledigt am 30.12.2026 |
-| 3 bis 4 | offen, erst auf Abruf |
+| 3 | erledigt am 30.12.2026 |
+| 4 | offen, erst auf Abruf |
 
 Pass 0 vergibt keine Fund-IDs. Pass 1 beginnt mit `FC-001`.
 
@@ -1843,3 +1844,550 @@ Das Einlesen liest zuerst alles und ersetzt die Daten dann in einem Schritt; bei
 - `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt` (teilweise)
 - `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt` (teilweise)
 - `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt` (teilweise)
+
+## Pass 3 – Texte, Begriffe, Meldungen, Sprachen
+
+Geprüft ist jede Zeile in `util/Texts.kt` auf Deutsch, Englisch und Spanisch, dazu der Code, der die Behauptungen ausführt. Alle Beträge in den Beispielen sind erfunden.
+
+### 3.1 Text gegen Code
+
+#### FC-139 – Jahresbudget: «Zusätzlich zu den Fixkosten» stimmt nicht
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Budgets, Fenster einer Kategorie, `app/src/main/java/ch/privat/budget/ui/screens/CategoriesScreen.kt`, `CategoryDialog`
+- **Zitat:** `fixedPerMonth > 0 -> Text(tr("Zusätzlich zu den Fixkosten von {0} / Mt."`
+- **Heute:** Der Zweig für Fixkosten steht vor dem Zweig für Jahresbudgets. Beispiel: Kategorie «Versicherungen» mit CHF 100 Fixkosten pro Monat und CHF 3'000 Jahresbudget. Der Text sagt, die 3'000 kämen zu den Fixkosten hinzu. Gerechnet wird umgekehrt: Drei Zeilen weiter unten zieht die Restanzeige die Fixkosten vom Zwölftel ab (250 − 100 = 150). Der passende Hinweis «Gilt vom 1. Januar bis 31. Dezember» fehlt dann ganz.
+- **Soll:** Beim Jahresbudget steht, dass die Fixkosten darin enthalten sind, samt Zeitraum (Kommentar zu `budgetMap` in `BudgetViewModel.kt`, Yannic 23.12.2026: «Ein Jahresbudget umfasst alle Ausgaben der Kategorie, auch die Fixkosten»).
+- **Bekannt:** nein
+
+#### FC-140 – Mein Plan: Erklärung zu Kategorien mit Fixkost ist überholt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Mein Plan, «So wird gerechnet», `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`, `PlanScreen`
+- **Zitat:** `Ausgaben in Kategorien mit Fixkost zählen nicht noch einmal als übrige Ausgaben.`
+- **Heute:** Der Satz sagt, in einer Kategorie mit Fixkost zähle nichts als übrige Ausgabe. `budgetMap` nimmt das Monatsbudget einer solchen Kategorie aber ganz dazu. Beispiel: «Verkehr» mit Abo CHF 80 als Fixkost und CHF 100 Budget für Benzin: Der Plan rechnet mit 180, nach dem Text wären es 80.
+- **Soll:** Text wie die Regel: Budgets gelten für alles über den Fixkosten der Kategorie (CLAUDE.md, Rechenregeln).
+- **Bekannt:** nein
+
+#### FC-141 – Sparprojektion: gleiche überholte Erklärung zu Kategorien mit Fixkost
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Sparprojektion, «So wird gerechnet», `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `ProjectionScreen`
+- **Zitat:** `Ausgaben in Kategorien, die einer Fixkost zugeordnet sind`
+- **Heute:** Auch hier heisst es, solche Ausgaben zählten nicht noch einmal als übrige Ausgaben. Die Projektion nutzt `plan.variable`, also die Summe der Budgets samt dem Budget in Kategorien mit Fixkost. Beispiel wie beim Fund davor: 180 statt der 80, die der Text erwarten lässt.
+- **Soll:** Gleicher, richtiger Satz wie in Mein Plan (CLAUDE.md, Rechenregeln).
+- **Bekannt:** nein
+
+#### FC-142 – «Alle Sicherungen sind verschlüsselt» gilt nicht für ältere Dateien
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Mit Passwort schützen, `app/src/main/java/ch/privat/budget/ui/screens/SettingsScreen.kt`, `SettingsScreen`
+- **Zitat:** `if (passwordOn) tr("Alle Sicherungen sind verschlüsselt.")`
+- **Heute:** Nach dem Festlegen des Passworts schreibt `setBackupPassword` eine neue automatische Sicherung, sofern ein Ordner gewählt ist. `AutoBackupStore.save` ersetzt nur die Datei vom selben Tag. Bis zu 7 ältere automatische Dateien und alle von Hand gespeicherten bleiben ohne Passwort lesbar. Beispiel: 7 Wochensicherungen liegen offen im Ordner, die App meldet «Alle Sicherungen sind verschlüsselt».
+- **Soll:** Nur neue Sicherungen versprechen und auf ältere hinweisen. Beim Ausschalten macht es die App schon richtig («Neue Sicherungen sind unverschlüsselt …»).
+- **Bekannt:** BL-064 / D-12
+
+#### FC-143 – Passwort ändern: kein Hinweis, dass ältere Sicherungen das alte Passwort brauchen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Passwort ändern, `app/src/main/java/ch/privat/budget/ui/screens/BackupPassword.kt`, `SetBackupPasswordDialog`
+- **Zitat:** `tr("Alle Sicherungen werden verschlüsselt, auch die automatischen."),`
+- **Heute:** «Passwort ändern» öffnet dasselbe Fenster wie das erste Festlegen. Dass Dateien von vorher weiterhin das alte Passwort verlangen, steht nur beim Ausschalten. Wer das alte Passwort nach dem Ändern wegwirft, kann die bisherigen Sicherungen nicht mehr öffnen.
+- **Soll:** Derselbe Hinweis wie beim Ausschalten: «Ältere brauchen weiterhin das alte Passwort.» (Playbook 3.3, Folge nennen).
+- **Bekannt:** nein
+
+#### FC-144 – Warnung «zählen doppelt, sobald du sie auch buchst» ist meist falsch
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Mein Plan, Fixkosten, `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`, `PlanScreen`
+- **Zitat:** `tr("Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst."),`
+- **Heute:** Eine Buchung aus «Fällig» trägt die Nummer der Fixkost (`fixedId`) und gilt als deren Zahlung. Auch eine von Hand erfasste mit gleichem Namen und höchstens 10 % Unterschied wird in `FixedMonth.fits` ohne Kategorie erkannt. Beispiel: «Verein» CHF 50 ohne Kategorie, unter «Fällig» gebucht: Sie zählt einmal. Doppelt zählt nur eine Buchung, die die App nicht zuordnen kann.
+- **Soll:** Den Fall nennen, in dem es wirklich doppelt zählt, z. B. «werden nur am Namen erkannt».
+- **Bekannt:** nein
+
+#### FC-145 – Startbestand: «Wird für Gewinn/Verlust verwendet» steht auch bei CHF 0.00
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Bitcoin-Startbestand, `app/src/main/java/ch/privat/budget/ui/screens/BtcOpeningDialog.kt`, `BtcOpeningDialog`
+- **Zitat:** `else -> tr("Wird für Gewinn/Verlust verwendet")`
+- **Heute:** Wer in der Einrichtung den bezahlten Betrag leer lässt, speichert 0. Das Fenster zeigt später «0.00» und darunter diesen Satz. `Btc.position` behandelt einen Betrag von 0 aber als unbekannt: Die Menge zählt weder beim Ø Kaufkurs noch beim Gewinn.
+- **Soll:** Bei 0 sagen, dass der Startbestand nicht zum Gewinn zählt (E: «Startbestand ohne Kaufbetrag zählt weder beim Kurs noch beim Gewinn»).
+- **Bekannt:** BL-041 / S-15
+
+#### FC-146 – Startbestand: «Ohne aktuellen Kurs …» erscheint, obwohl der Kurs da ist
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Bitcoin-Startbestand, `app/src/main/java/ch/privat/budget/ui/screens/BtcOpeningDialog.kt`, `BtcOpeningDialog`
+- **Zitat:** `chf == null -> tr("Ohne aktuellen Kurs bitte den bezahlten Betrag eintragen")`
+- **Heute:** `fallback` ist auch dann leer, wenn nur die Menge noch fehlt. Beim Öffnen eines neuen Startbestands steht darum sofort, es gebe keinen aktuellen Kurs, auch wenn er gerade geladen wurde. Nach dem Eintippen der Menge wechselt der Text.
+- **Soll:** Den Hinweis nur zeigen, wenn wirklich kein Kurs vorhanden ist (`priceRappenPerBtc == null`).
+- **Bekannt:** nein
+
+#### FC-147 – «Bis zum Lohn nichts geplant» neben einer erwarteten Rückzahlung
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Rechnung bis zum Lohn, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `FreeDetails`
+- **Zitat:** `f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L`
+- **Heute:** Die Bedingung prüft `f.refund` nicht. Sind alle Fixkosten bezahlt und fehlt noch der fremde Anteil an der Miete, steht «Rückzahlung erwartet +750.00» in der Rechnung und direkt darunter «Bis zum Lohn nichts geplant.»
+- **Soll:** Der Satz erscheint nur, wenn die Rechnung ausser dem Kontostand keine Zeile hat.
+- **Bekannt:** nein
+
+#### FC-148 – Jahresrückblick: «erfasst ab …» kann den falschen Monat nennen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Jahresrückblick, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `YearReviewCard`
+- **Zitat:** `java.time.YearMonth.of(r.year, 13 - r.months)`
+- **Heute:** `r.months` zählt die Monate mit Buchungen (`YearReview.compute`), nicht den ersten Monat. Beispiel: von Januar an gebucht, nur im Juli nichts. Das ergibt 11 Monate, und die Karte sagt «erfasst ab Februar».
+- **Soll:** Den Monat der ersten Buchung im Jahr nennen.
+- **Bekannt:** nein
+
+#### FC-149 – Bitpanda-Schlüssel: «Umrechnung in CHF: CoinGecko» ist geraten
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Bitpanda-Schlüssel, `app/src/main/java/ch/privat/budget/ui/screens/BitpandaKeyDialog.kt`, `BitpandaKeyDialog`
+- **Zitat:** `KeyRow(tr("Umrechnung in CHF"), if (ok.direct) "Bitpanda" else "CoinGecko")`
+- **Heute:** `PriceService.chfPerEur` nimmt zuerst CoinGecko, sonst Kraken, sonst den letzten Wert bis 7 Tage. Die Anzeige sagt in allen drei Fällen «CoinGecko».
+- **Soll:** Die wirklich benutzte Quelle nennen, bei einem gespeicherten Wert mit Datum (E, Bitpanda-Schlüssel: gleiche Reihenfolge der Quellen).
+- **Bekannt:** nein
+
+#### FC-150 – «Schnitt deiner letzten 3 Lohnmonate» auch bei weniger Monaten
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Mein Plan, Lohn, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `SalaryDialog`
+- **Zitat:** `tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt."`
+- **Heute:** `averageSalary` nimmt bis zu 3 Monate. Ist erst ein Lohn von CHF 5'200 gebucht, steht «Schnitt deiner letzten 3 Lohnmonate: CHF 5'200.00».
+- **Soll:** Die wirkliche Anzahl nennen, mit eigener Form für einen Monat.
+- **Bekannt:** nein
+
+#### FC-151 – «Gerechnet wird mit» verschweigt den 13. Monatslohn
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Sparprojektion, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `ProjectionScreen`
+- **Zitat:** `SectionLabel(tr("Gerechnet wird mit"))`
+- **Heute:** Die Karte listet Monatslohn, Bonus, Fixkosten, übrige Ausgaben und Sparplan. Der 13. Monatslohn fehlt, obwohl er in der Planung zählt. Beispiel: Lohn 5'000 mit 13. Monatslohn: Im Jahr fliessen 5'000 mehr ein, als die Karte erklärt.
+- **Soll:** Eigene Zeile wie beim Bonus, wenn er eingeschaltet ist.
+- **Bekannt:** nein
+
+#### FC-152 – Mitteilung kündigt den Monatsrückblick an, die App zeigt den Jahresrückblick
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** Mitteilung im Januar, `app/src/main/java/ch/privat/budget/notify/ReminderWorker.kt`, `ReminderWorker`
+- **Zitat:** `val review = hadMonth && pay.start(cur).plusDays(1) == today && dismissed != prev.toString()`
+- **Heute:** Die App zeigt im Januar zuerst den Jahresrückblick und hält den Monatsrückblick zurück, bis jener erledigt ist (`review` in `BudgetViewModel.kt`, `yr != null`). Die Mitteilung prüft das nicht. Lohn am 25. Januar, Jahresrückblick noch offen: Am 26. meldet das Handy «Der Monatsrückblick ist bereit.», auf der Übersicht steht er nicht.
+- **Soll:** Die Mitteilung kommt nur, wenn die Karte auch erscheint, oder nennt den Jahresrückblick.
+- **Bekannt:** nein
+
+### 3.2 Begriffe
+
+#### FC-153 – Sparbetrag pro Monat heisst auch «Monats-Sparziel»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Rechnung bis zum Lohn, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `FreeDetails`
+- **Zitat:** `CalcLine(tr("Monats-Sparziel, noch offen")`
+- **Heute:** In Mein Plan heisst derselbe Wert «Sparziel pro Monat», unter Budgets und hier «Monats-Sparziel», in den Rückblicken nur «Sparziel». Daneben gibt es «Sparziele» wie «Ferien», die etwas anderes sind.
+- **Soll:** Überall «Sparziel pro Monat» (Vorschlag in BL-078).
+- **Bekannt:** BL-078 / C-41 bis C-44
+
+#### FC-154 – Ende eines Sparziels: «abgeschlossen» und «Eingelöst» für dasselbe
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Sparziele, `app/src/main/java/ch/privat/budget/ui/screens/Goals.kt`, `GoalState`
+- **Zitat:** `closed -> tr("Eingelöst")`
+- **Heute:** Der Knopf heisst «Ziel abschliessen», die Meldung sagt «abgeschlossen», danach steht am Ziel «Eingelöst» mit vollem Balken. Das gilt auch, wenn nichts daraus bezahlt wurde, z. B. ein Velo für CHF 1'200, das man nicht mehr will.
+- **Soll:** Ein Wort für Knopf, Meldung und Stand. Dokumentierter Status ist «eingelöst» (Steckbrief 9).
+- **Bekannt:** BL-077 / C-37 bis C-40
+
+#### FC-155 – Gleiche Zahl heisst «Vermögen» und «Gesamtvermögen»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Kopf, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `OverviewScreen`
+- **Zitat:** `HeaderLink(tr("Vermögen"), fmt(state.netWorth), tr("Zu Vermögen"), onOpenWealth)`
+- **Heute:** Mit Lohntag steht `netWorth` im Kopf als «Vermögen», ohne Lohntag dieselbe Zahl als «Gesamtvermögen», ebenso unter Vermögen. In der Jahresübersicht heisst die Grösse «Vermögen mit Bitcoin».
+- **Soll:** «Gesamtvermögen» für die Zahl, «Vermögen» nur für den Bereich (Steckbrief 2).
+- **Bekannt:** nein
+
+#### FC-156 – «Trag» und «Trage» für denselben Hinweis
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Mein Plan, `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`, `PlanScreen`
+- **Zitat:** `Text(tr("Trag zuerst deinen Monatslohn ein")`
+- **Heute:** Mein Plan schreibt «Trag zuerst deinen Monatslohn ein», die Sparprojektion «Trage zuerst deinen Monatslohn ein».
+- **Soll:** Eine Form für beide Seiten.
+- **Bekannt:** BL-079
+
+#### FC-157 – «13. Lohn» neben «13. Monatslohn»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Mein Plan, Zeile Lohn, `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`, `PlanScreen`
+- **Zitat:** `if (plan.salary13) tr("13. Lohn im {0}{1}"`
+- **Heute:** Die Zeile sagt «13. Lohn im Dezember», das Fenster dahinter und «Fällig» sagen «13. Monatslohn».
+- **Soll:** Überall «13. Monatslohn» (CLAUDE.md, Rechenregeln).
+- **Bekannt:** BL-079
+
+#### FC-158 – «laut Bank» neben «laut Bank-App»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Sparkonto abgleichen, `app/src/main/java/ch/privat/budget/ui/screens/SavingsAccountScreen.kt`, `SavingsBalanceSheet`
+- **Zitat:** `tr("Stand heute laut Bank")`
+- **Heute:** Beim Sparkonto heisst das Feld «Stand heute laut Bank», beim Lohnkonto steht für dieselbe Eingabe «Stand laut Bank-App heute.»
+- **Soll:** Gleiche Worte in beiden Fenstern.
+- **Bekannt:** BL-079
+
+#### FC-159 – Vorlesetext sagt noch «Zum Monat»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Pfeil neben «gespart», `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `OverviewScreen`
+- **Zitat:** `contentDescription = tr("Zum Monat")`
+- **Heute:** Der Bereich heisst «Lohnmonat», der Vorlesetext des Pfeils nennt den alten Namen.
+- **Soll:** «Zum Lohnmonat» (CLAUDE.md, Design: Lohnmonat, früher «Monat»).
+- **Bekannt:** BL-086
+
+#### FC-160 – Suche spricht von «Bezeichnung», ein Feld dieses Namens gibt es bei Ausgaben nicht
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Buchungen, Suchen, `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`, `BookingsScreen`
+- **Zitat:** `HeaderSearchField(query, tr("Bezeichnung oder Betrag"))`
+- **Heute:** Beim Erfassen von Ausgaben heissen die Felder «Zahlung an» und «Wofür».
+- **Soll:** Die heutigen Feldnamen verwenden (CLAUDE.md, Erfassen).
+- **Bekannt:** BL-032
+
+#### FC-161 – Anlass: Hilfetext verweist auf die «Bezeichnung»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Anlass bearbeiten, `app/src/main/java/ch/privat/budget/ui/screens/OccasionScreens.kt`, `OccasionSheet`
+- **Zitat:** `tr("Gehört zu jeder Buchung mit diesem Wort in der Bezeichnung")`
+- **Heute:** Wer eine Ausgabe für «Sardinien» erfasst, findet kein Feld «Bezeichnung» und muss raten, ob das Wort unter «Zahlung an» oder «Wofür» gehört. Beides geht.
+- **Soll:** Die heutigen Feldnamen nennen (CLAUDE.md, Erfassen).
+- **Bekannt:** BL-032
+
+#### FC-162 – Anlass ohne Buchungen: gleicher alter Feldname
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Anlass, leere Seite, `app/src/main/java/ch/privat/budget/ui/screens/OccasionScreens.kt`, `OccasionScreen`
+- **Zitat:** `tr("Bezeichnung mit «{0}» im Zeitraum", occasion.name)`
+- **Heute:** Die leere Seite sagt «Bezeichnung mit «Sardinien» im Zeitraum». Das Feld gibt es bei Ausgaben nicht, und der Satz sagt nicht, was zu tun ist.
+- **Soll:** Ganzer Satz mit den heutigen Feldnamen.
+- **Bekannt:** BL-032
+
+#### FC-163 – «Ohne Bezeichnung» in Auswertung und Liste
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Auswertung, Zahlung an, `app/src/main/java/ch/privat/budget/ui/screens/AnalysisScreen.kt`, `AnalysisScreen`
+- **Zitat:** `it.name.ifEmpty { tr("Ohne Bezeichnung") }`
+- **Heute:** Der Umschalter heisst «Zahlung an», der Sammelposten darunter «Ohne Bezeichnung». Die Liste dahinter trägt denselben alten Titel (`BookingsPart.title`).
+- **Soll:** «Ohne Zahlung an» oder ein anderer Ausdruck mit dem heutigen Feldnamen.
+- **Bekannt:** BL-032
+
+#### FC-164 – Link sagt «Geschäft», die Seite sagt «Zahlung an»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Lohnmonat, Auswertung, `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`, `SavingsScreen`
+- **Zitat:** `PlanLink(tr("Auswertung"), tr("Nach Kategorie oder Geschäft"), null)`
+- **Heute:** Der Link verspricht «Nach Kategorie oder Geschäft», auf der Seite steht «Kategorie» und «Zahlung an».
+- **Soll:** Gleicher Ausdruck an beiden Orten.
+- **Bekannt:** BL-032
+
+### 3.3 Fehler- und Hinweistexte
+
+#### FC-165 – Sicherung einlesen: technische Meldung auf Englisch
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Sicherung wiederherstellen, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `importFrom`
+- **Zitat:** `BackupResult.Failed(tr("Einlesen fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))`
+- **Heute:** Jede unerwartete Ausnahme landet im Wortlaut auf dem Bildschirm. Fehlt in der Datei der Teil «accounts», wirft `getJSONArray` in `Backup.kt` eine JSONException: «Einlesen fehlgeschlagen: No value for accounts». Dieselbe Zeile steht in `importWithPassword`.
+- **Soll:** Verständlicher Satz, was mit der Datei nicht stimmt und dass die bisherigen Daten bleiben (Playbook 3.3).
+- **Bekannt:** BL-062
+
+#### FC-166 – Sicherung speichern: technische Meldung des Systems
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Jetzt sichern, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `exportTo`
+- **Zitat:** `BackupResult.Failed(tr("Speichern fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))`
+- **Heute:** Auch hier steht der Wortlaut der Ausnahme da, z. B. bei vollem Speicher oder fehlender Berechtigung ein englischer Satz von Android.
+- **Soll:** Ursache in Alltagssprache und was zu tun ist, z. B. «Wähle einen anderen Ort».
+- **Bekannt:** nein, BL-062 betrifft nur das Einlesen
+
+#### FC-167 – Automatische Sicherung: jede Ursache heisst «Ordner nicht mehr erreichbar»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Automatisch sichern, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `autoBackupIfDue`
+- **Zitat:** `tr("Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu.")`
+- **Heute:** Der Text steht für jede Ausnahme ausser dem verlorenen Passwort-Schlüssel, auch bei vollem Speicher. Ordner neu wählen hilft dann nicht.
+- **Soll:** Nur bei fehlendem Zugriff so melden, sonst die wirkliche Ursache.
+- **Bekannt:** BL-050 / S-17
+
+#### FC-168 – Bitpanda: Fehlermeldung mit HTTP-Code
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Bitpanda-Schlüssel, `app/src/main/java/ch/privat/budget/data/PriceService.kt`, `checkKey`
+- **Zitat:** `tr("Bitpanda antwortet nicht richtig (Fehler {0})", e.code)`
+- **Heute:** Bei einer Störung steht «Bitpanda antwortet nicht richtig (Fehler 503)». Die Zahl hilft im Alltag nicht, und es fehlt, was zu tun ist.
+- **Soll:** Ohne Code, dafür «Versuche es später nochmals», wie bei der Meldung zum Euro-Kurs.
+- **Bekannt:** nein
+
+#### FC-169 – Gescheiterte Wiederherstellung verweist für die Einrichtung auf den falschen Ort
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Ersteinrichtung, Sicherung wiederherstellen, `app/src/main/java/ch/privat/budget/ui/BudgetApp.kt`, `BudgetApp`
+- **Zitat:** `Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.`
+- **Heute:** Die Einrichtung ist dann schon beendet und lässt sich nirgends mehr öffnen. Unter dem Zahnrad liegt nur das erneute Einlesen, Lohn und Startwerte stehen an anderen Orten.
+- **Soll:** Sagen, wo man die Sicherung nochmals einliest und wo man Startwerte und Lohn einträgt.
+- **Bekannt:** BL-049 / C-28
+
+#### FC-170 – Buchung: Anteil leer oder unlesbar meldet «muss kleiner als der Betrag sein»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Buchung, Kosten teilen, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, `EditBookingScreen`
+- **Zitat:** `else if (!shareOk) Text(tr("Anteil muss kleiner als der Betrag sein")`
+- **Heute:** `shareOk` ist auch falsch, wenn das Feld leer ist. Bei CHF 80.00 und gelöschtem Anteil steht der Satz sofort da, obwohl nichts zu gross ist.
+- **Soll:** «Anteil fehlt» bei leerem Feld, «Ungültiger Betrag» bei Unlesbarem.
+- **Bekannt:** nein
+
+#### FC-171 – Fixkost: falscher Anteil ohne jeden Text
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Fixkost bearbeiten, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `FixedCostScreen`
+- **Zitat:** `if (sharing) ShareInput(shareText, shareChf, error = !shareOk`
+- **Heute:** Bei 150 % oder einem Anteil über dem Betrag färbt sich das Feld rot, und «Speichern» macht nichts ausser einer Vibration. `ShareInput` zeigt keinen Text, die Buchung dagegen schon.
+- **Soll:** Kurzer Text unter dem Feld wie bei der Buchung.
+- **Bekannt:** nein
+
+#### FC-172 – Aufteilen: Unlesbares meldet «Muss kleiner als der Betrag sein»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Buchung, Einkauf aufteilen, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, `EditBookingScreen`
+- **Zitat:** `splitText.isNotBlank() && amount != null && splitAmount == null -> tr("Muss kleiner als der Betrag sein")`
+- **Heute:** Auch bei «0» oder «12..5» kommt dieser Satz, obwohl 0 kleiner als der Betrag ist.
+- **Soll:** «Ungültiger Betrag» bei Unlesbarem oder 0.
+- **Bekannt:** nein
+
+#### FC-173 – Buchung: Unlesbarer Betrag heisst «Betrag fehlt»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Buchung erfassen, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, `EditBookingScreen`
+- **Zitat:** `if (typed != null) tr("CHF-Betrag fehlt") else tr("Betrag fehlt"),`
+- **Heute:** Nach «Speichern» mit «12.50.3» steht «Betrag fehlt», obwohl etwas im Feld steht.
+- **Soll:** «Ungültiger Betrag», wie in den anderen Fenstern.
+- **Bekannt:** BL-082
+
+#### FC-174 – Fixkost: Unlesbarer Betrag heisst «Betrag fehlt»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Fixkost bearbeiten, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `FixedCostScreen`
+- **Zitat:** `error = if (tried && amount == null) tr("Betrag fehlt") else null,`
+- **Heute:** Gleich wie bei der Buchung: Auch «0» oder «12..5» gilt als fehlend.
+- **Soll:** «Ungültiger Betrag», wenn etwas im Feld steht.
+- **Bekannt:** nein, BL-082 nennt nur die Buchung
+
+### 3.4 Sprachen, Mehrzahl und Formate
+
+#### FC-175 – Rhythmus der Fixkost bleibt in Englisch und Spanisch deutsch
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Fixkost bearbeiten, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `FixedCostScreen`
+- **Zitat:** `label = { Text(label.replaceFirstChar { it.uppercase() }, softWrap = false) }`
+- **Heute:** `label` kommt aus `trKey("monatlich")`, das nur markiert und den deutschen Text zurückgibt. Auf Englisch stehen die Knöpfe «Monatlich», «Vierteljährlich», «Halbjährlich», «Jährlich» in einer sonst englischen Maske. `LangTest` merkt es nicht, weil die Zeilen in `Texts.kt` vorhanden sind.
+- **Soll:** `tr(label)` wie in `intervalName` (CLAUDE.md, Sprachen).
+- **Bekannt:** nein
+
+#### FC-176 – Bitpanda-Schlüssel heisst «Spanner» und «Llave de tuercas»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Einstellungen, Bitpanda-Schlüssel, `app/src/main/java/ch/privat/budget/ui/screens/BitpandaKeyDialog.kt`, `BitpandaKeyDialog`
+- **Zitat:** `label = { Text(if (isSet) tr("Neuer Schlüssel") else tr("Schlüssel")) },`
+- **Heute:** Das Feld nutzt dieselbe Zeile wie das Symbol «Schlüssel» (Werkzeug). Auf Englisch soll man einen «Spanner» eingeben, auf Spanisch eine «Llave de tuercas».
+- **Soll:** Eigener Text: «Key», «Clave», wie in den übrigen Texten des Fensters.
+- **Bekannt:** BL-027 / Q-01, Q-02
+
+#### FC-177 – «1 Buchungen und 1 Bitcoin-Einträge»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Meldung nach dem Wiederherstellen, `app/src/main/java/ch/privat/budget/ui/screens/SettingsScreen.kt`, `SettingsScreen`
+- **Zitat:** `tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen."`
+- **Heute:** Es gibt keine Einzahl. Mit einem Startbestand und 240 Buchungen steht «240 Buchungen und 1 Bitcoin-Einträge wurden eingelesen.» Dieselbe Zeile steht in `BudgetApp.kt`.
+- **Soll:** Einzahl für beide Zahlen, wie bei «1 Buchung».
+- **Bekannt:** nein
+
+#### FC-178 – Spanisch: «faltan 1 día»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Kopf, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `OverviewScreen`
+- **Zitat:** `if (free.days == 1L) tr(" Tag") else tr(" Tage")`
+- **Heute:** Nur das Wort für den Tag wechselt, das Verb davor bleibt in der Mehrzahl. Am Tag vor dem Lohn steht «faltan 1 día».
+- **Soll:** «falta 1 día»: zwei ganze Sätze mit Platzhaltern (CLAUDE.md, Sprachen).
+- **Bekannt:** BL-028 / Q-03
+
+#### FC-179 – Spanisch: «Todo» statt «Todos» bei den Bewegungen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Letzte Bewegungen, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `OverviewScreen`
+- **Zitat:** `SectionHeader(tr("Letzte Bewegungen"), tr("Alle"), onShowAll)`
+- **Heute:** «Alle» ist immer mit «Todo» übersetzt. Neben «Últimos movimientos» ist das die falsche Form.
+- **Soll:** «Todos».
+- **Bekannt:** BL-028
+
+#### FC-180 – Spanisch: «Todo» statt «Todas» bei den Kategorien
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Erfassen und Filter, Kategorien, `app/src/main/java/ch/privat/budget/ui/components/Form.kt`, `ShowAll`
+- **Zitat:** `if (all) tr("Weniger") else tr("Alle")`
+- **Heute:** Der Knopf über den Kacheln klappt alle «Categorías» auf und heisst «Todo».
+- **Soll:** «Todas».
+- **Bekannt:** BL-028
+
+#### FC-181 – Spanisch: «Todo» statt «Todos» im Filter
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Filter der Buchungen, `app/src/main/java/ch/privat/budget/ui/screens/BookingFilter.kt`, `TypeFilter`
+- **Zitat:** `ALL(trKey("Alle"), null)`
+- **Heute:** Neben «Gastos» und «Ingresos» steht «Todo» für alle Buchungen («movimientos»).
+- **Soll:** «Todos».
+- **Bekannt:** BL-028
+
+#### FC-182 – Spanisch: Fixkost «Ninguna» in der Buchung
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Buchung, Zeile Fixkost, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, `EditBookingScreen`
+- **Zitat:** `FormRow(tr("Fixkost"), fixedMatch?.first?.let`
+- **Heute:** Neben «Gasto fijo» steht «Ninguna». «Gasto» ist männlich, die gleiche Zeile passt nur zur Kategorie.
+- **Soll:** «Ninguno».
+- **Bekannt:** BL-028
+
+#### FC-183 – Spanisch: Fixkost «Ninguna» im Auswahlfenster
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Buchung, Fenster Fixkost, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, `FixedPickSheet`
+- **Zitat:** `Text(f?.let { ch.privat.budget.util.BookingName.inline(it.name) } ?: tr("Keine")`
+- **Heute:** Die erste Wahl im Fenster «Gasto fijo» heisst «Ninguna».
+- **Soll:** «Ninguno».
+- **Bekannt:** BL-028
+
+#### FC-184 – Lohntag «22.» mit deutschem Punkt in Englisch und Spanisch
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Mein Plan, Fenster Lohn, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `SalaryDialog`
+- **Zitat:** `FormRow(tr("Lohntag"), day?.let { "$it." } ?: tr("Wählen")`
+- **Heute:** Der Punkt ist fest eingetragen. Auf Englisch steht «Payday 22.», in Mein Plan dagegen übersetzt ohne Punkt.
+- **Soll:** Die Schreibweise läuft über `tr`, wie in Mein Plan.
+- **Bekannt:** nein
+
+#### FC-185 – Spanisch: «Disponible» für zwei verschiedene Beträge
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Budgets, Rechnung, `app/src/main/java/ch/privat/budget/util/Texts.kt`, `Texts`
+- **Zitat:** `t("Verteilbar", "Available", "Disponible")`
+- **Heute:** «Frei» (bis zum Lohn) und «Verteilbar» (für Budgets) heissen beide «Disponible», obwohl die Beträge ganz verschieden sind, z. B. 640 und 2'100.
+- **Soll:** Eigener Ausdruck für «Verteilbar», z. B. «Por repartir».
+- **Bekannt:** nein
+
+#### FC-186 – Spanisch: «Resumen» für Übersicht, Jahresübersicht und Rückblicke
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Navigation, Planung, Rückblick, `app/src/main/java/ch/privat/budget/util/Texts.kt`, `Texts`
+- **Zitat:** `t("Jahresübersicht", "Year overview", "Resumen del año")`
+- **Heute:** Der Bereich heisst «Resumen», die Jahresübersicht «Resumen del año» und der Jahresrückblick «Resumen de 2026». Die letzten zwei sind kaum zu unterscheiden, eines plant, das andere blickt zurück.
+- **Soll:** Verschiedene Wörter wie im Deutschen und Englischen (Overview, Year overview, Review).
+- **Bekannt:** nein
+
+#### FC-187 – Englisch und Spanisch: «Buchen» und «Erfassen» heissen gleich
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Fällig, `app/src/main/java/ch/privat/budget/util/Texts.kt`, `Texts`
+- **Zitat:** `t("Erfassen", "Record", "Registrar")`
+- **Heute:** Unter «Fällig» bucht «Buchen» sofort, «Erfassen» öffnet das Formular (Lohn). Auf Englisch heissen beide «Record», auf Spanisch «Registrar».
+- **Soll:** Zwei verschiedene Wörter, z. B. «Enter» und «Ingresar» für das Formular.
+- **Bekannt:** nein
+
+#### FC-188 – Notiz «Abgleich» wird in der gewählten Sprache gespeichert
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Abgleichen, Unterschied buchen, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `bookDifference`
+- **Zitat:** `val note = if (savings) tr("Abgleich Sparkonto") else tr("Abgleich")`
+- **Heute:** Auf Englisch gebucht, steht die übersetzte Notiz fest in der Buchung. Nach dem Wechsel auf Deutsch bleibt sie englisch, denn die Liste zeigt sie als eigenen Text.
+- **Soll:** Deutsch speichern und nur bei der Anzeige übersetzen (CLAUDE.md, Sprachen: Standardnamen).
+- **Bekannt:** nein
+
+#### FC-189 – Notiz «Rücklagen Sparziele» wird in der gewählten Sprache gespeichert
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Sparkonto einrichten, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `setupSavings`
+- **Zitat:** `note = tr("Rücklagen Sparziele")`
+- **Heute:** Gleich wie bei «Abgleich»: Der Übertrag trägt den übersetzten Text auf Dauer.
+- **Soll:** Deutsch speichern und nur bei der Anzeige übersetzen (CLAUDE.md, Sprachen).
+- **Bekannt:** nein
+
+#### FC-190 – «Gespart in 2026»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Übersicht, Jahresrückblick, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `YearReviewCard`
+- **Zitat:** `if (r.saved >= 0) tr("Gespart in {0}", r.year)`
+- **Heute:** «in 2026» ist kein gutes Deutsch. Die Jahresübersicht schreibt «Gespart im Jahr 2026».
+- **Soll:** «Gespart im Jahr 2026» an beiden Orten.
+- **Bekannt:** BL-080
+
+#### FC-191 – Mitteilung enthält eine Tipp-Anleitung
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Mitteilung zu Fälligem, `app/src/main/java/ch/privat/budget/notify/Reminders.kt`, `Reminders`
+- **Zitat:** `else -> tr("Zum Erfassen antippen.")`
+- **Heute:** Unter dem Titel steht «Zum Erfassen antippen.»
+- **Soll:** Sachlich und ohne Anleitung (CLAUDE.md, Design: keine «Tippe …»-Anleitungen).
+- **Bekannt:** BL-081 / C-30
+
+### Geprüft: kein Fund
+
+- **Mitteilungen:** ohne Beträge und Namen, Einzahl und Mehrzahl richtig, höchstens eine pro Tag. `Reminders.kt`, `ReminderWorker.kt`. Ausnahmen: FC-152 und die Tipp-Anleitung am Ende von 3.4.
+- **App-Sperre:** «nach 2 Minuten im Hintergrund» und gesperrte Bildschirmfotos stimmen mit `GRACE_MS` und `FLAG_SECURE` überein. `Privacy.kt`, `BudgetApp.kt`.
+- **Automatische Sicherung:** «Die letzten 8 bleiben» und der Abstand von 7 Tagen stimmen (`KEEP = 8`). Nach dem Wählen des Ordners oder des Passworts sichert die App zusätzlich sofort. `AutoBackupFolder.kt`, `BudgetViewModel.kt`.
+- **Grenzen in Prüftexten:** Passwort mindestens 6 Zeichen, Lohntag 1 bis 31, Prozent 1 bis 100, Vermögensziel höchstens 30 Jahre, Hinweis nach 30 Tagen ohne Sicherung: Text und Code gleich. `BackupPassword.kt`, `SetupScreen.kt`, `PlanScreen.kt`, `ProjectionScreen.kt`, `OverviewScreen.kt`.
+- **Rückfragen:** Wiederherstellen nennt, dass alles ersetzt wird. Passwort ausschalten nennt die Folge. Löschen geht ohne Rückfrage, dafür mit «Rückgängig» (so entschieden). `SettingsScreen.kt`, `BudgetViewModel.kt`.
+- **«So wird gerechnet» bei Budgets und in der Jahresübersicht:** stimmt mit `BudgetPlan.kt` und `YearPlan.kt` überein.
+- **Budgetvorschlag:** «Mittlerer Wert der letzten … Monate, ohne Fixkosten» passt zum Median in `BudgetPlan.suggest`, mit eigener Form für einen Monat. `CategoriesScreen.kt`.
+- **«Kontostand heute» in der Rechnung bis zum Lohn:** gleiche Zahl wie die Kachel Lohnkonto (`bankBalance`). `BudgetViewModel.kt`, `OverviewScreen.kt`.
+- **Privatsphäre-Text in den Einstellungen:** Die genannten Kursquellen entsprechen `PriceService.kt` und `FxService.kt`.
+- **Leere Seiten:** Buchungen, Suche, Anlass und Zeitraum haben einen verständlichen Text. Leere zweite Zeilen sind bekannt als BL-045.
+- **«ß» und Anrede:** kein «ß», durchgehend «du», in Spanisch durchgehend «tú». `Texts.kt`.
+- **Übersetzungsschlüssel:** 1050 Zeilen, keine fehlt, keine ist doppelt oder verwaist, die Platzhalter sind in allen Sprachen gleich. `Texts.kt`.
+- **Formate:** Beträge laufen über `Money.kt`, Daten über `Dates.kt` und `Lang.kt`. Ausnahme ist der Lohntag im Fenster Lohn (3.4).
+- **Texte aus Satzstücken** (z. B. «{0} gespart» mit Zusätzen): heute sprachlich richtig ausser «faltan 1 día», bekannt als BL-096 und nicht nochmals vergeben.
+
+### Pre-Scan
+
+`AUTO-FUNC-PRESCAN` fehlt im Repository, darum eigene Suche über `app/src/main/java/ch/privat/budget`. Treffer ohne `util/Texts.kt`, wo nicht anders vermerkt.
+
+| Muster | Treffer | Urteil |
+|---|---|---|
+| `ß` (mit `Texts.kt`) | 0 | in Ordnung |
+| `Sie`, `Ihr`, `Ihre`, `Ihnen` (nur `Texts.kt`) | 0 | in Ordnung |
+| `usted`, `ustedes`, `vosotros`, `ordenador`, `móvil` (nur `Texts.kt`) | 0 | in Ordnung |
+| `Tippe` | 0 | aber «Zum Erfassen antippen.» in der Mitteilung, siehe 3.4 |
+| `tr(` | 1005 Zeilen in 45 Dateien | Schlüssel per Skript mit der Tabelle verglichen, keiner fehlt |
+| `trKey(` | 136 Zeilen in 6 Dateien | nur der Rhythmus der Fixkost wird ohne `tr` angezeigt, siehe 3.4 |
+| `contentDescription = "` | 0 | keine festen Vorlesetexte |
+| `Text("…")` mit festem Wort | 1 | «Bitcoin», in allen Sprachen gleich |
+| `"$it."` | 1 | deutscher Punkt beim Lohntag, siehe 3.4 |
+| `e.message` | 7 Zeilen in 1 Datei | 3 zeigen den Wortlaut der Ausnahme, siehe 3.3; 4 zeigen eigene Texte |
+| `{0}` vor Mehrzahlwort ohne Einzahl | 1 von 20 | «Buchungen und Bitcoin-Einträge», siehe 3.4; die übrigen haben eine eigene Einzahl oder kommen nur ab 2 vor |
+
+### Geprüfte Dateien
+
+- `app/src/main/java/ch/privat/budget/MainActivity.kt`
+- `app/src/main/java/ch/privat/budget/BudgetApplication.kt`
+- `app/src/main/java/ch/privat/budget/data/AutoBackupFolder.kt`
+- `app/src/main/java/ch/privat/budget/data/Backup.kt`
+- `app/src/main/java/ch/privat/budget/data/BackupKeyStore.kt`
+- `app/src/main/java/ch/privat/budget/data/BitpandaApi.kt`
+- `app/src/main/java/ch/privat/budget/data/FxService.kt`
+- `app/src/main/java/ch/privat/budget/notify/ReminderScheduler.kt`
+- `app/src/main/java/ch/privat/budget/notify/ReminderWorker.kt`
+- `app/src/main/java/ch/privat/budget/notify/Reminders.kt`
+- `app/src/main/java/ch/privat/budget/ui/BudgetApp.kt`
+- `app/src/main/java/ch/privat/budget/ui/PayAccount.kt`
+- `app/src/main/java/ch/privat/budget/ui/Privacy.kt`
+- `app/src/main/java/ch/privat/budget/ui/components/BookingRow.kt`
+- `app/src/main/java/ch/privat/budget/ui/components/Form.kt`
+- `app/src/main/java/ch/privat/budget/ui/components/SwipeBookingRow.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/AnalysisScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BackupPassword.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BalanceDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BitcoinScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BitpandaKeyDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BookingFilter.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BtcOpeningDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/CategoriesScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/Common.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/CurrencySheets.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/FixedDetailScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/Goals.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/LockScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/MonthBookings.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/OccasionScreens.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/RepaymentsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SavingsAccountScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SettingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SetupScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt`
+- `app/src/main/java/ch/privat/budget/util/Btc.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetPlan.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetStatus.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetSteps.kt`
+- `app/src/main/java/ch/privat/budget/util/Dates.kt`
+- `app/src/main/java/ch/privat/budget/util/FreeToSpend.kt`
+- `app/src/main/java/ch/privat/budget/util/Fx.kt`
+- `app/src/main/java/ch/privat/budget/util/Lang.kt`
+- `app/src/main/java/ch/privat/budget/util/Money.kt`
+- `app/src/main/java/ch/privat/budget/util/MonthReview.kt`
+- `app/src/main/java/ch/privat/budget/util/Occasions.kt`
+- `app/src/main/java/ch/privat/budget/util/PriceCheck.kt`
+- `app/src/main/java/ch/privat/budget/util/Projection.kt`
+- `app/src/main/java/ch/privat/budget/util/SavingsAccount.kt`
+- `app/src/main/java/ch/privat/budget/util/SavingsTarget.kt`
+- `app/src/main/java/ch/privat/budget/util/Share.kt`
+- `app/src/main/java/ch/privat/budget/util/Texts.kt`
+- `app/src/main/java/ch/privat/budget/util/YearReview.kt`
+- `app/src/main/res/values/strings.xml`
+- `app/src/main/res/values-en/strings.xml`
+- `app/src/main/res/values-es/strings.xml`
+- `app/src/main/res/xml/shortcuts.xml`
+- `app/src/main/java/ch/privat/budget/data/BackupCrypto.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/data/PriceService.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/CategoryIcons.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/DueList.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/Charts.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/util/FixedMonth.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/util/YearPlan.kt` (teilweise)
+- `app/src/main/AndroidManifest.xml` (teilweise)
