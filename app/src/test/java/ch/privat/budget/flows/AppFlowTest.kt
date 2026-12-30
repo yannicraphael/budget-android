@@ -1192,9 +1192,9 @@ class AppFlowTest {
             type("Betrag in MXN", "350")
             type("Zahlung an", "Tacos")
             category("Diverses")
-            // Ohne Internet noch kein Kurs: wird nicht gespeichert
+            // Für Pesos kein Kurs bekannt: wird nicht gespeichert
             click("Speichern")
-            waitFor("CHF-Betrag fehlt")
+            waitFor("CHF-Betrag laut Karte eintragen")
             clickIcon("Abbrechen")
             click("Verwerfen")
             waitGone("Neue Buchung")
