@@ -77,4 +77,36 @@ class BackupRoundTripTest {
 
         assertEquals(withoutTime(first), withoutTime(second))
     }
+
+    /** Beschädigte Datei und Verweise auf Gelöschtes (FM-27Q1-062 bis 064, 122, 195). Beträge erfunden. */
+    @Test
+    fun beschaedigteSicherung_undGeloeschteZiele() = runBlocking {
+        fun file(format: Int = Backup.FORMAT) = """{"app":"SpendSense","format":$format,"accounts":[{"id":1,"name":"Lohnkonto"}],"categories":[],
+            "bookings":[
+              {"id":1,"accountId":1,"categoryId":null,"kind":"EXPENSE","amount":120000,"date":20000,"goalId":3,"goalAmount":120000},
+              {"id":2,"accountId":1,"categoryId":null,"kind":"EXPENSE","amount":5000,"date":20000,"fixedId":9,"fixedMonth":"2026-13"},
+              {"id":3,"accountId":1,"categoryId":null,"kind":"EXPENSE","amount":-5000,"date":20000},
+              {"id":4,"accountId":1,"categoryId":null,"kind":"QUATSCH","amount":5000,"date":20000},
+              {"id":5,"accountId":1,"categoryId":null,"kind":"INCOME","amount":5000,"date":999999999999999}],
+            "goals":[{"id":1,"name":"Ferien","target":300000},{"id":2,"name":"Velo","target":200000}],
+            "btcMonthPrices":[{"month":"2026-13","rappenPerBtc":1},{"month":"2026-12","rappenPerBtc":800000000}],
+            "settings":[{"key":"btcWeekday","value":"9"},{"key":"salary","value":"500000"}]}"""
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        val summary = Backup.import(db, file())
+        assertEquals(2, summary.bookings)
+        assertEquals(3, summary.skipped)
+        val (fromGoal, other) = db.bookings().all().sortedBy { it.id }
+        // Weiter «aus einem Sparziel bezahlt», aber das nächste neue Ziel (Nummer 3) erbt die Zahlung nicht
+        assertEquals(0L, fromGoal.goalId)
+        assertEquals(120_000L, fromGoal.goalAmount)
+        assertEquals(3L, db.goals().insert(SavingsGoal(name = "Laptop", target = 200_000)))
+        assertEquals(null, other.fixedId)
+        assertEquals(null, other.fixedMonth)
+        assertEquals(listOf("2026-12"), db.btcMonthPrices().all().map { it.month })
+        assertEquals(listOf("salary"), db.settings().all().map { it.key })
+        // Ältere Formate bleiben lesbar, neuere weist die App ab
+        assertEquals(2, Backup.import(db, file(1)).bookings)
+        assertEquals(true, runCatching { Backup.import(db, file(Backup.FORMAT + 1)) }.exceptionOrNull() is Backup.InvalidBackup)
+        db.close()
+    }
 }

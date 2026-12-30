@@ -337,7 +337,6 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
     if (editOpening) OpeningBalanceDialog(state.account?.openingBalance ?: 0, onDismiss = { editOpening = false }, onSave = vm::setOpeningBalance)
     if (editBtcOpening) BtcOpeningDialog(
         current = state.btcOpening,
-        priceRappenPerBtc = state.price.price?.rappenPerBtc,
         onDismiss = { editBtcOpening = false },
         onSave = vm::saveBtcOpening,
     )
@@ -373,7 +372,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
             onDismiss = vm::clearBackupResult, main = tr("Fertig"), onMain = vm::clearBackupResult,
             text = when (r) {
                 is BackupResult.Exported -> null
-                is BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
+                is BackupResult.Imported -> importedText(r.summary)
                 is BackupResult.Failed -> r.message
                 is BackupResult.NeedsPassword -> null
             },
@@ -520,3 +519,8 @@ private fun ReminderSwitch(label: String, checked: Boolean, bold: Boolean = fals
         androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
     }
 }
+
+/** Meldung nach dem Einlesen; Weggelassenes nie verschweigen */
+internal fun importedText(s: ch.privat.budget.data.Backup.Summary): String =
+    tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", s.bookings, s.btc) +
+        if (s.skipped > 0) "\n" + tr("Ungültige Einträge weggelassen: {0}", s.skipped) else ""

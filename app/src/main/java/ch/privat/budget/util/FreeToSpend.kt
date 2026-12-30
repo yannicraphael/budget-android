@@ -50,9 +50,7 @@ object FreeToSpend {
 
     /** Nächster Lohntag nach heute (heute selbst zählt nicht: der Lohn ist dann vermutlich schon da). */
     fun nextPayday(today: LocalDate, salaryDay: Int): LocalDate {
-        val m = YearMonth.from(today)
-        val thisMonth = Recurring.salaryDate(m, salaryDay)
-        return if (thisMonth.isAfter(today)) thisMonth else Recurring.salaryDate(m.plusMonths(1), salaryDay)
+        return Recurring.salaryDate(Recurring.lastSalaryMonth(today, salaryDay).plusMonths(1), salaryDay)
     }
 
     fun compute(

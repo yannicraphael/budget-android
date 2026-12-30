@@ -84,7 +84,7 @@ fun BitcoinScreen(
         }
     }
     if (editOpening) BtcOpeningDialog(
-        current = state.btcOpening, priceRappenPerBtc = state.price.price?.rappenPerBtc, onDismiss = { editOpening = false }, onSave = onSaveOpening,
+        current = state.btcOpening, onDismiss = { editOpening = false }, onSave = onSaveOpening,
     )
 }
 

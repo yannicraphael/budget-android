@@ -123,7 +123,7 @@ internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (L
         title = { Text(tr("Sparkonto einrichten")) },
         text = {
             Column {
-                AmountField(text, { text = it }, tr("Stand heute laut Bank"))
+                AmountField(text, { text = it }, tr("Stand heute laut Bank"), negative = true)
                 if (reserves > 0) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth().clickable { move = !move }, verticalAlignment = Alignment.CenterVertically) {
@@ -161,7 +161,7 @@ internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (
             Column {
                 Text(tr("Laut SpendSense: {0}", ch.privat.budget.ui.money(current)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                AmountField(text, { text = it }, tr("Stand heute laut Bank"))
+                AmountField(text, { text = it }, tr("Stand heute laut Bank"), negative = true)
                 if (parsed != null && parsed != current) DifferenceChoice(parsed - current, book) { book = it }
             }
         },

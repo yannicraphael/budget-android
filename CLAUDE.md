@@ -44,6 +44,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - **Ausgabensummen immer mit `savingsExpense`/`spentByCategory()`, nie mit `amount`.** Listen unter Buchungen rechnen mit `ownSigned`/`listExpense`, der Kontostand mit `signed`. Rechnungen nutzen `UiState.entries` (ohne Überträge), Listen und Kontostand `ledger`.
 - **Beträge von Fixkosten immer über `f.at(monat).amount`**, Lohn über `salaryIn(monat)`, Bitcoin-Sparplan über `btcIn(monat)`, 13. Monatslohn über `salary13In(monat)`, Budgets über `category.budgetAt(monat)` (Planung: `YearPlan.Plan.inMonth`): neue Beträge gelten erst ab ihrem Monat.
 - Jede Buchung gehört höchstens zu einer Fixkost (`FixedMonth`): fest über `bookings.fixedId`/`fixedMonth` (0 = keine, null = die App erkennt sie). Zugeordnet wird immer über die Nummer, nie über den Namen. Eine Fixkost erscheint erst ab ihrer nächsten Zahlung. Daueraufträge am Wochenende zählen am Freitag davor (`payDate()`), Feiertage nicht.
+- Löhne immer über `salaryDates()` erkennen (die Lohn-Kategorie kann wechseln), ihren Monat über `Recurring.salaryMonth`, nie über den Kalendermonat.
 - Vorerfasstes zählt erst an seinem Datum im Kontostand.
 - «Frei bis zum Lohn»: nur Lohnkonto, minus offene Fixkosten, Vorerfasstes und reserviertes Geld (dazu gehört der Bitcoin-Sparplan). Kennt **weder Budgets noch 13. Monatslohn noch Bonus**, auch kein Hinweis darauf.
 - Budgets gelten für alles **über** den Fixkosten der Kategorie und sind ein Maximum. Prognosen rechnen mit «Rechne mit» (`budgetExpected`), Balken und «Noch zu verteilen» mit dem ganzen Budget. Kein Budget für Fixkosten.
@@ -65,7 +66,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - Daten nur auf dem Handy: kein Login, keine Cloud-Sicherung (Android-Backup aus), nie persönliche Daten senden.
 - Internet nur für Kurse, nur beim Öffnen oder auf Wunsch, nie im Hintergrund: Bitcoin über Bitpanda (Ersatz CoinGecko, Kraken; `data/PriceService.kt`), Fremdwährungen über die Europäische Zentralbank (`data/FxService.kt`). Einzige Ausnahme: Yannics Bitpanda-Schlüssel geht nur an Bitpanda, liegt verschlüsselt, nie in Sicherung oder Protokollen.
 - Mitteilungen ohne Beträge und Namen (`notify/`).
-- **Datensicherung** (`data/Backup.kt`): Neue Tabellen und Spalten immer aufnehmen und beim Einlesen optional lesen, ältere Sicherungen müssen lesbar bleiben. Automatische Sicherung zuerst schreiben, dann aufräumen.
+- **Datensicherung** (`data/Backup.kt`): Neue Tabellen und Spalten immer aufnehmen und beim Einlesen optional lesen, ältere Sicherungen müssen lesbar bleiben. `Backup.FORMAT` steigt mit jeder Änderung, die eine ältere App falsch lesen würde. Automatische Sicherung zuerst schreiben, dann aufräumen.
 - Einstellungen des Geräts (Sprache, Darstellung, Mitteilungen, Startwährung) liegen in den prefs `ui` und gehören nicht in die Sicherung.
 
 ## Technische Regeln

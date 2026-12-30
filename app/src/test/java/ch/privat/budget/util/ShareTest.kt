@@ -1,6 +1,7 @@
 package ch.privat.budget.util
 
 import ch.privat.budget.data.FixedCost
+import ch.privat.budget.ui.components.switchedShare
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,5 +34,16 @@ class ShareTest {
         val f = base.copy(shareAmount = 300_000)
         assertFalse(f.shared)
         assertEquals(300_000, f.own(300_000))
+    }
+
+    /** Zwischen % und CHF hin und zurück ändert nichts (FM-27Q1-075) */
+    @Test
+    fun wechselZwischenProzentUndFranken() {
+        val s = ::switchedShare
+        val chf = s(true, "33", "33", 10_010)
+        assertEquals("33.03", chf)
+        assertEquals("33", s(false, chf, "33", 10_010))
+        assertEquals("25", s(false, "25.00", "50", 10_000))
+        assertEquals("", s(true, "50", "50", null))
     }
 }

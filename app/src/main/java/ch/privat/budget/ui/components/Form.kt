@@ -347,6 +347,16 @@ fun chipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColor
     selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
 )
 
+/** Eingabe nach dem Wechsel zwischen % und CHF: derselbe Anteil; [pct] = zuletzt eingegebene Prozente */
+fun switchedShare(toChf: Boolean, text: String, pct: String, amount: Long?): String {
+    val share = ch.privat.budget.util.Share
+    val money = ch.privat.budget.util.Money
+    if (toChf) return amount?.let { share.own(it, text.trim().toIntOrNull(), null) }?.let { money.format(it, withCurrency = false) } ?: ""
+    val chf = money.parse(text)
+    // Unverändert umgerechnet: genau die alten Prozente, nicht gerundet zurückgerechnet
+    return if (amount == null || chf == null || share.own(amount, pct.trim().toIntOrNull(), null) == chf) pct else share.percent(amount, chf).toString()
+}
+
 /** «Mein Anteil» in % oder CHF (Buchung und Fixkost) */
 @Composable
 fun ShareInput(text: String, chf: Boolean, error: Boolean, onText: (String) -> Unit, onChf: (Boolean) -> Unit) {

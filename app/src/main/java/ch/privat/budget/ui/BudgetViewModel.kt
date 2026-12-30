@@ -265,6 +265,23 @@ enum class DueKind { SALARY, SALARY13, FIXED, BTC, GOAL }
 /** Typ für den Sparziel-Vorschlag nach dem Lohn (B33): keine Buchung, nur reservieren. */
 const val DUE_GOAL_TYPE = "GOAL"
 
+/** Bitcoin-Kurs eines Monats und der Tag, von dem er stammt (null = unbekannt) */
+data class MonthPrice(val rappenPerBtc: Long, val day: LocalDate? = null)
+
+/** Geänderte Felder eines Sparziels, die beim Abschliessen mitgespeichert werden */
+data class GoalEdit(val name: String, val target: Long, val saved: Long, val month: YearMonth?)
+
+/** Fixkost aus den Feldern der Maske; [old] = bisheriger Stand beim Bearbeiten */
+internal fun fixedCostOf(
+    old: FixedCost?, name: String, amount: Long, intervalMonths: Int, categoryId: Long?, nextDue: LocalDate?, endMonth: YearMonth?,
+    standingOrder: Boolean, sharePct: Int, shareAmount: Long?, earlier: String?,
+) = FixedCost(
+    id = old?.id ?: 0, name = name.trim(), amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
+    dueDay = nextDue?.let { Recurring.dueDay(it, old?.dueDay) }, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
+    standingOrder = standingOrder, sharePct = sharePct.coerceIn(1, 100),
+    shareAmount = shareAmount?.takeIf { it in 1 until amount }, earlier = earlier,
+)
+
 internal val monthTitleFmt get() = Lang.date("LLLL")
 
 /** Eine fällige Buchung aus einem Dauerauftrag. type = EXPENSE, INCOME oder BTC. */
@@ -289,7 +306,7 @@ data class DueItem(
     /** Geteilte Fixkost: Mein Anteil für die Buchung */
     val sharePct: Int? = null,
     val shareAmount: Long? = null,
-    /** Fixkost: Monat des Termins (der Zahltag kann wegen des Wochenendes im Monat davor liegen) */
+    /** Fixkost und Lohn: Monat des Termins (der Zahltag kann wegen des Wochenendes im Monat davor liegen) */
     val term: YearMonth? = null,
 ) {
     /** Mein Anteil; ohne Teilung der ganze Betrag. Gebucht wird immer [amount]. */
@@ -576,9 +593,31 @@ internal fun buildEntries(
     return (bookings + btc).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
 }
 
-/** Schon aus den Sparzielen bezahlt (Ziel -> Rappen), auch vorerfasst */
-internal fun goalSpent(entries: List<Entry>): Map<Long, Long> =
-    entries.filter { it.goalId != null && it.fromGoal > 0 }.groupBy { it.goalId!! }.mapValues { (_, l) -> l.sumOf { it.fromGoal } }
+/**
+ * Schon aus den Sparzielen bezahlt (Ziel -> Rappen). Mit Sparkonto ([until] = heute) erst am Tag der Zahlung, dann geht auch das Geld
+ * vom Sparkonto weg (FM-27Q1-108). Ohne Sparkonto sinkt die Rücklage sofort, darum zählt auch Vorerfasstes (null).
+ */
+internal fun goalSpent(entries: List<Entry>, until: LocalDate?): Map<Long, Long> =
+    entries.filter { it.goalId != null && it.fromGoal > 0 && (until == null || it.date <= until.toEpochDay()) }.groupBy { it.goalId!! }.mapValues { (_, l) -> l.sumOf { it.fromGoal } }
+
+private fun goalSpentIn(st: UiState) = goalSpent(st.entries, if (st.savings != null) LocalDate.now() else null)
+
+/** Kategorien alphabetisch, Umlaute richtig einsortiert, ausgeblendete zuletzt (Yannics Wunsch) */
+internal fun sortedCategories(all: List<Category>): List<Category> {
+    val collator = java.text.Collator.getInstance(Lang.locale)
+    return all.sortedWith(compareBy<Category>({ it.kind }, { it.archived }).thenComparator { a, b -> collator.compare(a.label, b.label) })
+}
+
+/** Vorerfasste Zahlungen aus Sparzielen, für die das Geld noch auf dem Sparkonto liegt (Ziel -> Rappen) */
+internal fun goalPending(st: UiState, today: LocalDate = LocalDate.now()): Map<Long, Long> =
+    if (st.savings == null) emptyMap() else goalSpent(st.entries.filter { it.date > today.toEpochDay() }, null)
+
+/** Tage der gebuchten Löhne; frühere Löhne zählen in der Kategorie, die damals galt (FM-27Q1-119) */
+internal fun salaryDates(settings: Map<String, String>, categories: List<Category>, entries: List<Entry>): List<LocalDate> =
+    ch.privat.budget.util.SalaryCategory.dates(
+        ch.privat.budget.util.SalaryCategory.parse(settings[SettingKeys.SALARY_CAT_EARLIER]), salaryCategoryId(settings, categories),
+        entries.filter { it.type == EntryType.INCOME }.map { it.date to it.categoryId },
+    )
 
 internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
     val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
@@ -601,8 +640,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val priceState = MutableStateFlow(PriceState(price = prices.cached(), keyHint = prices.keyStatus().hint()))
 
     /** Monatskurse für die Vermögenskurve */
-    val monthPrices: StateFlow<Map<YearMonth, Long>> = db.btcMonthPrices().observeAll()
-        .map { list -> list.associate { YearMonth.parse(it.month) to it.rappenPerBtc } }
+    val monthPrices: StateFlow<Map<YearMonth, MonthPrice>> = db.btcMonthPrices().observeAll()
+        .map { list ->
+            // Unlesbares aus einer beschädigten Sicherung übergehen (FM-27Q1-063)
+            list.mapNotNull { p ->
+                runCatching { YearMonth.parse(p.month) }.getOrNull()?.let { m ->
+                    m to MonthPrice(p.rappenPerBtc, p.recordedAt.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() })
+                }
+            }.toMap()
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val state: StateFlow<UiState> = combine(
@@ -613,11 +659,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         combine(priceState, db.settings().observeAll(), db.transfers().observeAll(), db.repayments().observeAll()) { p, s, t, r -> StateExtras(p, s.associate { it.key to it.value }, t, r) },
     ) { accounts, bookings, rawCategories, btc, extras ->
         val (price, settingsMap, rawTransfers, repayments) = extras
-        // Kategorien immer alphabetisch (Yannics Wunsch), Umlaute richtig einsortiert
-        val collator = java.text.Collator.getInstance(Lang.locale)
-        val categories = rawCategories.sortedWith(
-            compareBy<ch.privat.budget.data.Category>({ it.kind }, { it.archived }).thenComparator { a, b -> collator.compare(a.label, b.label) }
-        )
+        val categories = sortedCategories(rawCategories)
         val account = accounts.firstOrNull { it.type != AccountType.SAVINGS } ?: accounts.firstOrNull()
         val savings = accounts.firstOrNull { it.type == AccountType.SAVINGS && it.id != account?.id }
         val own = bookings.filter { it.accountId == account?.id }
@@ -627,9 +669,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // Vorerfasste Käufe zählen wie alles andere erst an ihrem Datum, sonst wäre das Vermögen bis dahin zu hoch
         val pos = Btc.position(btc.filter { it.date <= todayEpoch || it.isOpening }.map { it.move() })
         // Lohnmonat: vom gebuchten Lohn bis zum Tag vor dem nächsten Lohn
-        val lohnCat = salaryCategoryId(settingsMap, categories)
         val pay = ch.privat.budget.util.PayPeriods(
-            entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }.map { LocalDate.ofEpochDay(it.date) },
+            salaryDates(settingsMap, categories, entries),
             settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 },
         )
         val month = pay.of(LocalDate.now())
@@ -691,14 +732,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
      * der Reihe nach verteilt (frühester Termin zuerst); ohne Sparkonto wie bisher von Hand reserviert.
      */
     val goals: StateFlow<List<ch.privat.budget.data.SavingsGoal>> = combine(db.goals().observeAll(), state) { all, st ->
-        val g = ch.privat.budget.util.SavingsAccount.open(all, goalSpent(st.entries))
+        val g = ch.privat.budget.util.SavingsAccount.open(all, goalSpentIn(st))
         if (st.savings != null) ch.privat.budget.util.SavingsAccount.allocate(g, st.savingsBalance) else g
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Aus Sparzielen bezahlt (Ziel -> Rappen) und eingelöste Ziele (Yannic 23.12.2026) */
     data class GoalHistory(val spent: Map<Long, Long> = emptyMap(), val closed: List<ch.privat.budget.data.SavingsGoal> = emptyList())
     val goalHistory: StateFlow<GoalHistory> = combine(db.goals().observeAll(), state) { all, st ->
-        val spent = goalSpent(st.entries)
+        val spent = goalSpentIn(st)
         GoalHistory(spent, all.filter { ch.privat.budget.util.SavingsAccount.closed(it, spent[it.id] ?: 0) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalHistory())
 
@@ -747,8 +788,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val fixedPerMonth = activeFixed.sumOf { it.at(now).ownPerMonth }
         // Durchschnittslohn (B22): letzte bis 3 Monate, in denen ein Lohn gebucht ist
         val lohnCat = salaryCategoryId(map, st.allCategories)
-        val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }
-            .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+        val salaryDays = salaryDates(map, st.allCategories, st.entries).map { it.toEpochDay() }.toSet()
+        val payday = map[SettingKeys.SALARY_DAY]?.toIntOrNull()
+        val salaryCats = ch.privat.budget.util.SalaryCategory.parse(map[SettingKeys.SALARY_CAT_EARLIER])
+        val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && it.date in salaryDays && it.categoryId == ch.privat.budget.util.SalaryCategory.at(salaryCats, lohnCat, it.date) }
+            .groupBy { e -> LocalDate.ofEpochDay(e.date).let { d -> if (payday != null) Recurring.salaryMonth(d, payday) else YearMonth.from(d) } }
             .mapValues { (_, l) -> l.sumOf { it.savingsIncome } }
             .let { averageSalary(it, salaryLatest, salary13, month13, salary13Latest, salary13Earlier) }
         // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne den Monat des 13. Monatslohns (der kann dort gebucht sein)
@@ -865,17 +909,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             db.settings().put(Setting(SettingKeys.SALARY_DAY, day?.toString() ?: ""))
             if (day != null && month13 != oldMonth13 && day == old) {
                 // Neuer Monat für den 13.: liegt er dieses Jahr schon zurück, nicht rückwirkend erinnern
-                val passed = !Recurring.salaryDate(YearMonth.of(LocalDate.now().year, month13.coerceIn(1, 12)), day).isAfter(LocalDate.now())
-                db.settings().put(Setting(SettingKeys.SALARY13_DONE, (if (passed) LocalDate.now().year else LocalDate.now().year - 1).toString()))
+                db.settings().put(Setting(SettingKeys.SALARY13_DONE, Recurring.last13Year(LocalDate.now(), month13.coerceIn(1, 12), day).toString()))
             }
             if (day != null && day != old) {
                 // Lohn dieses Monats schon vorbei? Dann ist er vermutlich schon erfasst: erst ab nächstem Monat erinnern.
-                val month = YearMonth.now()
-                val passed = !Recurring.salaryDate(month, day).isAfter(LocalDate.now())
                 // Erinnern erst ab dem nächsten Lohn, nicht rückwirkend
-                db.settings().put(Setting(SettingKeys.SALARY_DONE, (if (passed) month else month.minusMonths(1)).toString()))
-                val m13 = month13.coerceIn(1, 12)
-                val done13 = if (!Recurring.salaryDate(YearMonth.of(month.year, m13), day).isAfter(LocalDate.now())) month.year else month.year - 1
+                db.settings().put(Setting(SettingKeys.SALARY_DONE, Recurring.lastSalaryMonth(LocalDate.now(), day).toString()))
+                val done13 = Recurring.last13Year(LocalDate.now(), month13.coerceIn(1, 12), day)
                 db.settings().put(Setting(SettingKeys.SALARY13_DONE, done13.toString()))
             }
         }
@@ -996,8 +1036,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     return@launch
                 }
-                DueKind.SALARY -> db.settings().put(Setting(SettingKeys.SALARY_DONE, YearMonth.from(item.date).toString()))
-                DueKind.SALARY13 -> db.settings().put(Setting(SettingKeys.SALARY13_DONE, item.date.year.toString()))
+                DueKind.SALARY -> db.settings().put(Setting(SettingKeys.SALARY_DONE, (item.term ?: YearMonth.from(item.date)).toString()))
+                // Der Lohnmonat, nicht der Monat des Zahltags (FM-27Q1-029)
+                DueKind.SALARY13 -> db.settings().put(Setting(SettingKeys.SALARY13_DONE, (item.term?.year ?: item.date.year).toString()))
                 DueKind.BTC -> db.settings().put(Setting(SettingKeys.BTC_DONE, item.date.toEpochDay().toString()))
                 DueKind.FIXED -> {
                     val f = db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId }
@@ -1126,9 +1167,39 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Kategorie merken, die beim Lohn gewählt wurde (über "Ändern"), damit die nächste Erinnerung sie vorschlägt. */
-    fun rememberSalaryCategory(categoryId: Long?) {
+    fun rememberSalaryCategory(categoryId: Long?, from: Long) {
         if (categoryId == null) return
-        viewModelScope.launch { db.settings().put(Setting(SettingKeys.SALARY_CAT, categoryId.toString())) }
+        viewModelScope.launch {
+            val settings = db.settings().all().associate { it.key to it.value }
+            keepEarlierSalary(settings, salaryCategoryId(settings, sortedCategories(db.categories().all())), categoryId, from)
+            db.settings().put(Setting(SettingKeys.SALARY_CAT, categoryId.toString()))
+        }
+    }
+
+    /** Ab [from] gilt eine andere Lohn-Kategorie: frühere Löhne bleiben in der alten (FM-27Q1-119) */
+    private suspend fun keepEarlierSalary(settings: Map<String, String>, old: Long?, new: Long?, from: Long) {
+        if (old == null || old == new) return
+        val c = ch.privat.budget.util.SalaryCategory
+        db.settings().put(Setting(SettingKeys.SALARY_CAT_EARLIER, c.encode(c.change(c.parse(settings[SettingKeys.SALARY_CAT_EARLIER]), old, from))))
+    }
+
+    /**
+     * Kategorien ändern, ohne dass frühere Löhne ihre Kategorie verlieren. Umbenannt bleibt sie die Lohn-Kategorie ([id]),
+     * ausgeblendet gilt sie bis und mit heute.
+     */
+    private suspend fun changingCategories(id: Long?, change: suspend () -> Unit) {
+        db.withTransaction {
+            val settings = db.settings().all().associate { it.key to it.value }
+            // Reihenfolge wie in [state], sonst wäre ohne Namen eine andere die erste
+            suspend fun current() = salaryCategoryId(settings, sortedCategories(db.categories().all()))
+            val before = current()
+            change()
+            val after = current()
+            if (before != null && before != after) {
+                if (before == id && db.categories().get(before)?.archived == false) db.settings().put(Setting(SettingKeys.SALARY_CAT, before.toString()))
+                else keepEarlierSalary(settings, before, after, LocalDate.now().toEpochDay() + 1)
+            }
+        }
     }
 
     /** Vorbelegung für das Erfassen-Formular ("Ändern" bei einer fälligen Buchung) */
@@ -1144,13 +1215,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty() || amount <= 0) return@launch
-            val oldDay = id?.let { i -> db.fixedCosts().all().firstOrNull { it.id == i } }?.dueDay
-            val f = FixedCost(
-                id = id ?: 0, name = n, amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
-                dueDay = nextDue?.let { Recurring.dueDay(it, oldDay) }, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
-                standingOrder = standingOrder, sharePct = sharePct.coerceIn(1, 100),
-                shareAmount = shareAmount?.takeIf { it in 1 until amount }, earlier = earlier,
-            )
+            val old = id?.let { i -> db.fixedCosts().all().firstOrNull { it.id == i } }
+            val f = fixedCostOf(old, n, amount, intervalMonths, categoryId, nextDue, endMonth, standingOrder, sharePct, shareAmount, earlier).copy(id = id ?: 0)
             if (id == null) db.fixedCosts().insert(f) else db.fixedCosts().update(f)
         }
     }
@@ -1181,11 +1247,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Fixkost beenden (Audit 7, Nr. 13): letzte Zahlung im Monat [last], vergangene Monate behalten sie */
+    /** Fixkost beenden (Audit 7, Nr. 13): letzte Zahlung im Monat [last], vergangene Monate behalten sie. [f] mit den Änderungen aus der Maske. */
     fun endFixedCost(f: FixedCost, last: YearMonth) {
         viewModelScope.launch {
+            val old = db.fixedCosts().all().firstOrNull { it.id == f.id } ?: return@launch
             db.fixedCosts().update(f.copy(endMonth = last.toString()))
-            _snack.value = Snack(tr("«{0}» läuft bis {1}", ch.privat.budget.util.BookingName.inline(f.name), ch.privat.budget.util.Dates.month(last)), undo = { db.fixedCosts().update(f) })
+            _snack.value = Snack(tr("«{0}» läuft bis {1}", ch.privat.budget.util.BookingName.inline(f.name), ch.privat.budget.util.Dates.month(last)), undo = { db.fixedCosts().update(old) })
         }
     }
 
@@ -1289,7 +1356,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         .putString("pwKeyIv", iv).putString("pwKey", wrapped).commit()
                 }.isSuccess
             }
-            _passwordOn.value = stored
+            // Misslungen: der bisherige Schutz gilt weiter, nie ohne ihn sichern (FM-27Q1-031)
+            _passwordOn.value = backupPrefs.getString("pwKey", null) != null
             if (!stored) _backupResult.value = BackupResult.Failed(tr("Das Passwort konnte auf diesem Handy nicht eingerichtet werden."))
             else if (_auto.value.folder != null) autoBackupIfDue(force = true)
         }
@@ -1362,13 +1430,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoFolder(tree: Uri?) {
         val resolver = getApplication<Application>().contentResolver
         val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        _auto.value.folder?.let { old -> runCatching { resolver.releasePersistableUriPermission(old, flags) } }
+        // Ohne dauerhafte Freigabe liefe nach einem Neustart keine Sicherung mehr: gleich sagen, der bisherige Ordner bleibt (FM-27Q1-094)
+        if (tree != null && runCatching { resolver.takePersistableUriPermission(tree, flags) }.isFailure) {
+            _backupResult.value = BackupResult.Failed(tr("Dieser Ordner erlaubt keine automatische Sicherung. Wähle einen anderen."))
+            return
+        }
+        _auto.value.folder?.takeIf { it != tree }?.let { old -> runCatching { resolver.releasePersistableUriPermission(old, flags) } }
         if (tree == null) {
             backupPrefs.edit().remove("autoFolder").remove("autoFolderName").remove("autoError").apply()
             _auto.value = loadAutoState()
             return
         }
-        runCatching { resolver.takePersistableUriPermission(tree, flags) }
         val name = runCatching {
             val doc = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
             resolver.query(doc, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
@@ -1668,12 +1740,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     var prefillGoal: Long? = null
 
     /** Sparziel abschliessen oder wieder öffnen */
-    fun closeGoal(id: Long, close: Boolean) {
+    fun closeGoal(id: Long, close: Boolean, edit: GoalEdit? = null) {
         viewModelScope.launch {
             val old = db.goals().get(id) ?: return@launch
-            db.goals().update(old.copy(closedAt = if (close) System.currentTimeMillis() else null))
-            _snack.value = Snack(tr("Sparziel «{0}» ", old.name) + if (close) tr("abgeschlossen") else tr("wieder offen"), undo = {
-                db.goals().get(id)?.let { db.goals().update(it.copy(closedAt = old.closedAt)) }
+            // Geänderte Felder aus dem Fenster gelten mit (FM-27Q1-081)
+            val new = if (edit == null) old else old.with(edit)
+            db.goals().update(new.copy(closedAt = if (close) System.currentTimeMillis() else null))
+            _snack.value = Snack(tr("Sparziel «{0}» ", new.name) + if (close) tr("abgeschlossen") else tr("wieder offen"), undo = {
+                db.goals().get(id)?.let { db.goals().update(it.copy(name = old.name, target = old.target, targetMonth = old.targetMonth, saved = it.saved - new.saved + old.saved, closedAt = old.closedAt)) }
             })
         }
     }
@@ -1838,7 +1912,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val all = db.btc().all()
             if (old != null && uncovers(all, all.mapNotNull { if (!it.isOpening) it else if (sats > 0) it.copy(sats = sats) else null })) return@launch
             when {
-                sats <= 0 -> old?.let { db.btc().delete(it.id) }
+                sats <= 0 -> old?.let {
+                    db.btc().delete(it.id)
+                    _snack.value = Snack(tr("Startbestand gelöscht"), undo = { db.btc().insert(it) })
+                }
                 old == null -> db.btc().insert(
                     BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = LocalDate.now().toEpochDay(), note = tr("Startbestand"), isOpening = true)
                 )
@@ -1858,19 +1935,19 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val y = b != null && yearly
             // So hoch wie das Budget ist dasselbe wie leer
             val e = expected?.takeIf { b != null && it in 0 until b }
-            if (id == null) {
+            changingCategories(id) { if (id == null) {
                 db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y, icon = icon, isRefund = refund && kind == BookingKind.INCOME, budgetExpected = e))
             } else {
-                val old = db.categories().get(id) ?: return@launch
+                val old = db.categories().get(id) ?: return@changingCategories
                 db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y, icon = icon ?: old.icon, isRefund = refund && old.kind == BookingKind.INCOME, budgetExpected = e, budgetEarlier = earlier.takeIf { old.kind == BookingKind.EXPENSE }))
-            }
+            } }
         }
     }
 
     fun setCategoryHidden(id: Long, hidden: Boolean) {
         viewModelScope.launch {
             val old = db.categories().get(id) ?: return@launch
-            db.categories().update(old.copy(archived = hidden))
+            changingCategories(id) { db.categories().update(old.copy(archived = hidden)) }
         }
     }
 
@@ -1927,12 +2004,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.goals().insert(ch.privat.budget.data.SavingsGoal(name = n, target = target, saved = saved.coerceAtLeast(0), targetMonth = month?.toString(), sortOrder = order))
             } else {
                 val old = db.goals().get(id) ?: return@launch
-                // Mit Sparkonto kommt «zurückgelegt» vom Konto: der gespeicherte Wert bleibt unberührt
-                val keep = if (state.value.savings != null) old.saved else saved.coerceAtLeast(0)
-                db.goals().update(old.copy(name = n, target = target, saved = keep, targetMonth = month?.toString()))
+                db.goals().update(old.with(GoalEdit(n, target, saved, month)))
             }
         }
     }
+
+    /** Mit Sparkonto kommt «zurückgelegt» vom Konto: der gespeicherte Wert bleibt unberührt */
+    private fun ch.privat.budget.data.SavingsGoal.with(e: GoalEdit) =
+        copy(name = e.name.trim(), target = e.target, saved = if (state.value.savings != null) saved else e.saved.coerceAtLeast(0), targetMonth = e.month?.toString())
 
     /** Betrag zum Ziel legen (positiv) oder herausnehmen (negativ) */
     fun addToGoal(id: Long, delta: Long) {
@@ -1954,19 +2033,23 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Merkt, wie viel im laufenden Lohnmonat in Sparziele zurückgelegt wurde (für «Frei bis zum Lohn»). */
-    private suspend fun trackSetAside(delta: Long) {
-        if (delta == 0L) return
+    /** Merkt, wie viel im laufenden Lohnmonat in Sparziele zurückgelegt wurde (für «Frei bis zum Lohn»). Gibt zurück, um wie viel sich der Vermerk änderte. */
+    private suspend fun trackSetAside(delta: Long): Long {
+        if (delta == 0L) return 0
         val key = SettingKeys.SET_ASIDE_PREFIX + state.value.pay.of(today.value.toEpochDay())
         val cur = db.settings().all().firstOrNull { it.key == key }?.value?.toLongOrNull() ?: 0
-        db.settings().put(Setting(key, (cur + delta).coerceAtLeast(0).toString()))
+        val new = (cur + delta).coerceAtLeast(0)
+        db.settings().put(Setting(key, new.toString()))
+        return new - cur
     }
 
     fun deleteGoal(id: Long) {
         viewModelScope.launch {
             val old = db.goals().get(id) ?: return@launch
             db.goals().delete(id)
-            _snack.value = Snack(tr("Sparziel «{0}» gelöscht", old.name), undo = { db.goals().insert(old) })
+            // Ohne Sparkonto ist das Geld wieder frei, also auch nicht mehr weggelegt, wie beim Abheben (FM-27Q1-193)
+            val moved = if (state.value.savings == null) trackSetAside(-old.saved) else 0
+            _snack.value = Snack(tr("Sparziel «{0}» gelöscht", old.name), undo = { db.goals().insert(old); trackSetAside(-moved) })
         }
     }
 
@@ -2006,7 +2089,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             if (!st.loaded) return@combine null
             // Audit B1: Lohn dieses Monats ist fällig, aber noch nicht gebucht. Das gilt, bis er gebucht oder übersprungen ist (Audit 7, Nr. 9).
             val salaryOpen = dueList.firstOrNull { it.kind == DueKind.SALARY }?.let { d ->
-                val latest = Recurring.salaryDate(YearMonth.from(d.date).plusMonths(d.more.toLong()), day)
+                val latest = Recurring.salaryDate((d.term ?: YearMonth.from(d.date)).plusMonths(d.more.toLong()), day)
                 latest.takeIf { !it.isAfter(now) }
             }
             // Monats-Sparziel des Lohnmonats: Soll, und was schon weggelegt ist

@@ -37,6 +37,27 @@ class DueListTest {
         assertEquals(1L, s.categoryId)
     }
 
+    /** Lohntag 1 am Sonntag: bezahlt am 30. Oktober, erledigt wird der November (FM-27Q1-029) */
+    @Test fun salaryPaidInPreviousMonth() {
+        val set = salary + (SettingKeys.SALARY_DAY to "1") + (SettingKeys.SALARY_DONE to "2026-10")
+        assertTrue(run(LocalDate.of(2026, 10, 29), settings = set).open.none { it.kind == DueKind.SALARY })
+        for (day in listOf(LocalDate.of(2026, 10, 30), LocalDate.of(2026, 11, 3))) {
+            val s = run(day, settings = set).open.single { it.kind == DueKind.SALARY }
+            assertEquals(LocalDate.of(2026, 10, 30), s.date)
+            assertEquals(java.time.YearMonth.of(2026, 11), s.term)
+        }
+        assertTrue(run(LocalDate.of(2026, 11, 3), settings = set + (SettingKeys.SALARY_DONE to "2026-11")).open.none { it.kind == DueKind.SALARY })
+        // 13. Monatslohn im Januar 2028: der 1. ist ein Samstag, bezahlt am 31. Dezember 2027
+        val s13 = run(LocalDate.of(2027, 12, 31), settings = set + (SettingKeys.SALARY_DONE to "2028-01") + (SettingKeys.SALARY_13 to "1") + (SettingKeys.SALARY_13_MONTH to "1") + (SettingKeys.SALARY13_DONE to "2027"))
+            .open.single { it.kind == DueKind.SALARY13 }
+        assertEquals(java.time.YearMonth.of(2028, 1), s13.term)
+    }
+
+    /** Beschädigte Sicherung: ein Kauftag ausserhalb der Woche lässt die App nicht abstürzen (FM-27Q1-062) */
+    @Test fun invalidWeekdayIsIgnored() {
+        assertTrue(run(LocalDate.of(2026, 11, 21), settings = mapOf(SettingKeys.BTC_WEEKDAY to "9"), lastBtc = 10_000).open.none { it.kind == DueKind.BTC })
+    }
+
     @Test fun salaryAlreadyBookedIsTickedOff() {
         val r = run(LocalDate.of(2026, 11, 21), entries = listOf(income(LocalDate.of(2026, 11, 20))))
         assertTrue(r.open.none { it.kind == DueKind.SALARY })

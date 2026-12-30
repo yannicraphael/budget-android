@@ -191,7 +191,7 @@ fun GoalScreen(
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
     onAdd: (Long, Long) -> Unit,
     onDelete: (Long) -> Unit,
-    onClose: (Long, Boolean) -> Unit,
+    onClose: (Long, Boolean, ch.privat.budget.ui.GoalEdit?) -> Unit,
     onPay: (Long) -> Unit,
     onOpen: (ch.privat.budget.ui.Entry) -> Unit,
     onOpenSavings: () -> Unit,
@@ -252,7 +252,7 @@ internal fun GoalDialog(
     onSave: (Long?, String, Long, Long, YearMonth?) -> Unit,
     onDelete: (Long) -> Unit,
     savingsMode: Boolean = false,
-    onClose: (Long, Boolean) -> Unit = { _, _ -> },
+    onClose: (Long, Boolean, ch.privat.budget.ui.GoalEdit?) -> Unit = { _, _, _ -> },
 ) {
     var name by remember { mutableStateOf(current?.name ?: "") }
     var targetText by remember { mutableStateOf(current?.let { Money.format(it.target, withCurrency = false) } ?: "") }
@@ -268,6 +268,9 @@ internal fun GoalDialog(
     }
     val target = Money.parse(targetText)?.takeIf { it > 0 }
     val saved = if (savedText.isBlank()) 0L else Money.parse(savedText)
+    val ok = name.isNotBlank() && target != null && saved != null
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
+    var tried by remember { mutableStateOf(false) }
     InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) tr("Neues Sparziel") else tr("Sparziel bearbeiten")) },
@@ -275,13 +278,13 @@ internal fun GoalDialog(
             Column {
                 FormField(
                     value = name, onValueChange = { name = it }, label = { Text(tr("Wofür, z. B. Ferien")) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, isError = tried && name.isBlank(), modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 Spacer(Modifier.height(8.dp))
                 FormField(
                     value = targetText, onValueChange = { targetText = it }, label = { Text(tr("Zielbetrag in CHF")) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, isError = (tried || targetText.isNotBlank()) && target == null, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 // Mit Sparkonto kommt «zurückgelegt» vom Kontostand (Yannic 19.12.2026)
@@ -297,14 +300,18 @@ internal fun GoalDialog(
                 FormRow(tr("Bis wann?"), month?.let { Dates.month(it) } ?: tr("Ohne Termin")) { pickMonth = true }
                 if (current != null) {
                     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    FormAction(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"), if (current.closedAt == null) AppIcons.Check else AppIcons.Refresh) { onClose(current.id, current.closedAt == null); onDismiss() }
+                    FormAction(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"), if (current.closedAt == null) AppIcons.Check else AppIcons.Refresh) {
+                        // Geänderte Felder gelten mit (FM-27Q1-081); mit ungültigen Angaben bleibt das Fenster offen
+                        if (ok) { onClose(current.id, current.closedAt == null, ch.privat.budget.ui.GoalEdit(name, target ?: 0, saved ?: 0, month)); onDismiss() }
+                        else { tried = true; feedback.reject() }
+                    }
                     FormAction(tr("Ziel löschen"), AppIcons.Trash, danger = true) { onDelete(current.id); onDismiss() }
                 }
             }
         },
         confirmButton = {
             FormConfirm(
-                enabled = name.isNotBlank() && target != null && saved != null,
+                enabled = ok,
                 onClick = { onSave(current?.id, name, target ?: 0, saved ?: 0, month); onDismiss() },
             ) { Text(tr("Speichern")) }
         },

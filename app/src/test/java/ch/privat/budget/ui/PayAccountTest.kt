@@ -51,6 +51,8 @@ class PayAccountTest {
         assertTrue(a.back.isEmpty())
         assertEquals(100_000L, a.start)
         assertEquals(bank(st), a.end(left(st, a)))
+        // Was noch aufs Sparkonto geht, liegt am Ende nicht mehr auf dem Lohnkonto (FM-27Q1-107)
+        assertEquals(bank(st) - 70_000, a.end(left(st, a), planned = 70_000))
     }
 
     /** Dauerauftrag: 500 gehen am Lohntag weg, auch wenn erst 100 gekauft sind; Käufe über dem Monatsbetrag zahlt das Guthaben vom Vormonat */

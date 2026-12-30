@@ -611,6 +611,30 @@ class AppFlowTest {
             click("Sparprojektion")
             waitFor("Pro Jahr")
         }
+        step("Gelöschtes Sparziel ohne Sparkonto macht nicht freier") {
+            // Weggelegtes zählt fürs Monats-Sparziel, nach dem Löschen nicht mehr (FM-27Q1-193)
+            vm().setSavingsTarget(ch.privat.budget.util.SavingsTarget.Target(false, 100_000))
+            vm().saveGoal(null, "Rücklage Test", 100_000, 0, null)
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            tab("Übersicht")
+            fun missing() = vm().freeToSpend.value?.saveMissing
+            rule.waitUntil(10_000) { (missing() ?: 0) > 50_000 && vm().goals.value.any { it.name == "Rücklage Test" } }
+            val before = missing()!!
+            val id = vm().goals.value.first { it.name == "Rücklage Test" }.id
+            vm().addToGoal(id, 50_000)
+            rule.waitUntil(10_000) { missing() == before - 50_000 }
+            vm().deleteGoal(id)
+            rule.waitUntil(10_000) { missing() == before }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { missing() == before - 50_000 }
+            vm().deleteGoal(id)
+            rule.waitUntil(10_000) { missing() == before }
+            vm().setSavingsTarget(null)
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            tab("Vermögen")
+            click("Sparprojektion")
+            waitFor("Pro Jahr")
+        }
         step("Vermögensziel und einmalige Ausgabe in der Sparprojektion") {
             // Eingabefenster bleiben in Robolectric hängen: Werte über dieselbe Funktion wie das Fenster
             vm().setWealthGoal(10_000_000)
@@ -1059,6 +1083,69 @@ class AppFlowTest {
             vm().deleteFixedCost(cost)
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.id == cost.id } }
         }
+        step("Eingaben überleben einen Neuaufbau, Beenden nimmt Änderungen mit") {
+            val today = java.time.LocalDate.now()
+            val now = YearMonth.now()
+            // Bitcoin: der eigene Betrag bleibt, der Vorschlag des letzten Kaufs kommt nicht wieder (FM-27Q1-069)
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            click("Bitcoin")
+            type("Bezahlt in CHF", "77.35")
+            scenario!!.recreate()
+            rule.waitForIdle()
+            waitFor("77.35")
+            clickIcon("Abbrechen")
+            click("Verwerfen")
+            waitGone("Neue Buchung")
+            // Fixkost: nach dem Neuaufbau stehen Änderungen und Fixkost noch da (FM-27Q1-024)
+            vm().saveFixedCost(null, "Neuaufbau Test", 6_000, 1, categoryId("Diverses"), today.plusMonths(1))
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.any { it.name == "Neuaufbau Test" } }
+            val cost = vm().plan.value.fixedCosts.first { it.name == "Neuaufbau Test" }
+            tab("Vermögen")
+            click("Mein Plan")
+            click("Neuaufbau Test")
+            click("Bearbeiten")
+            waitFor("Fixkost beenden")
+            type("Zahlung an", "Neuaufbau Neu")
+            scenario!!.recreate()
+            rule.waitForIdle()
+            waitFor("Neuaufbau Neu")
+            // «Fixkost beenden» speichert den neuen Namen mit (FM-27Q1-079), «Rückgängig» stellt alles her
+            // Monatswahl selbst: SheetDialogsTest
+            vm().endFixedCost(ch.privat.budget.ui.fixedCostOf(cost, "Neuaufbau Neu", 6_500, 1, cost.categoryId, today.plusMonths(1), null, false, 100, null, null), now)
+            fun stored() = vm().plan.value.fixedCosts.first { it.id == cost.id }
+            rule.waitUntil(10_000) { stored().end == now && stored().name == "Neuaufbau Neu" && stored().amount == 6_500L }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { stored().end == null && stored().name == "Neuaufbau Test" && stored().amount == 6_000L }
+            clickIcon("Abbrechen")
+            click("Verwerfen")
+            repeat(3) { if (!exists("Übersicht")) clickIcon("Zurück") }
+            vm().deleteFixedCost(stored())
+            rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.id == cost.id } }
+        }
+        step("Misslungenes Passwort lässt den bisherigen Schutz stehen, Ziel abschliessen speichert mit") {
+            // Der Schlüsselspeicher von Android fehlt im Testsystem, das Ändern misslingt hier also immer (FM-27Q1-031)
+            val prefs = ApplicationProvider.getApplicationContext<android.content.Context>().getSharedPreferences("backup", android.content.Context.MODE_PRIVATE)
+            prefs.edit().putString("pwKey", "alt").commit()
+            vm().setBackupPassword("Neues Passwort 1")
+            rule.waitUntil(30_000) { vm().backupResult.value is ch.privat.budget.ui.BudgetViewModel.BackupResult.Failed }
+            assertTrue("Schutz muss an bleiben", vm().backupPasswordOn.value)
+            assertEquals("alt", prefs.getString("pwKey", null))
+            vm().clearBackupResult()
+            vm().setBackupPassword(null)
+            // Sparziel: geänderte Felder gelten beim Abschliessen mit (FM-27Q1-081)
+            vm().saveGoal(null, "Abschluss Test", 50_000, 0, null)
+            rule.waitUntil(10_000) { vm().goals.value.any { it.name == "Abschluss Test" } }
+            val id = vm().goals.value.first { it.name == "Abschluss Test" }.id
+            vm().closeGoal(id, true, ch.privat.budget.ui.GoalEdit("Abschluss Neu", 60_000, 0, null))
+            rule.waitUntil(10_000) { vm().goalHistory.value.closed.any { it.id == id && it.name == "Abschluss Neu" && it.target == 60_000L } }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().goals.value.any { it.id == id && it.name == "Abschluss Test" && it.target == 50_000L } }
+            vm().deleteGoal(id)
+            rule.waitUntil(10_000) { vm().goals.value.none { it.id == id } }
+        }
         step("Speichern und nächste behält das Formular offen") {
             tab("Übersicht")
             clickIcon("Buchung erfassen")
@@ -1105,9 +1192,9 @@ class AppFlowTest {
             type("Betrag in MXN", "350")
             type("Zahlung an", "Tacos")
             category("Diverses")
-            // Ohne Internet noch kein Kurs: wird nicht gespeichert
+            // Für Pesos kein Kurs bekannt: wird nicht gespeichert
             click("Speichern")
-            waitFor("CHF-Betrag fehlt")
+            waitFor("CHF-Betrag laut Karte eintragen")
             clickIcon("Abbrechen")
             click("Verwerfen")
             waitGone("Neue Buchung")

@@ -23,11 +23,11 @@ object Fx {
 
     /**
      * Kurs für eine Buchung am [date]: der letzte veröffentlichte bis zu diesem Tag (am Wochenende gibt es keinen neuen),
-     * vor dem ältesten bekannten Tag der älteste. null = noch nie geladen.
+     * null = noch nie geladen oder der Tag liegt vor dem ältesten bekannten Kurs: dann gilt der Betrag laut Karte (FM-27Q1-118).
      */
     fun rate(days: List<Day>, currency: String, date: LocalDate): Rate? {
         val usable = days.filter { it.perEur.containsKey(HOME) && (currency == "EUR" || it.perEur.containsKey(currency)) }
-        val day = usable.filter { !it.date.isAfter(date) }.maxByOrNull { it.date } ?: usable.minByOrNull { it.date } ?: return null
+        val day = usable.filter { !it.date.isAfter(date) }.maxByOrNull { it.date } ?: return null
         val chf = day.perEur.getValue(HOME)
         return Rate(if (currency == "EUR") chf else chf / day.perEur.getValue(currency), day.date)
     }

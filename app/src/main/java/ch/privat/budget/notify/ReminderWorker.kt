@@ -20,9 +20,7 @@ import ch.privat.budget.R
 import ch.privat.budget.data.BookingKind
 import ch.privat.budget.data.SettingKeys
 import ch.privat.budget.ui.DueList
-import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.buildEntries
-import ch.privat.budget.ui.salaryCategoryId
 import ch.privat.budget.util.PayPeriods
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -62,11 +60,10 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val settings = db.settings().all().associate { it.key to it.value }
         val lastBtc = btc.filter { !it.isOpening && !it.isSale }.maxWithOrNull(compareBy({ it.date }, { it.id }))?.chfAmount
         val open = DueList.compute(settings, db.fixedCosts().all(), entries, categories, lastBtc,
-            ch.privat.budget.util.SavingsAccount.open(db.goals().all(), ch.privat.budget.ui.goalSpent(entries)), today).open
+            ch.privat.budget.util.SavingsAccount.open(db.goals().all(), ch.privat.budget.ui.goalSpent(entries, if (db.accounts().all().any { it.type == ch.privat.budget.data.AccountType.SAVINGS }) today else null)), today).open
         // Monatsrückblick: am Tag nach Beginn des neuen Lohnmonats, wenn der letzte Monat noch nicht als erledigt markiert ist
-        val lohnCat = salaryCategoryId(settings, categories)
         val pay = PayPeriods(
-            entries.filter { it.type == EntryType.INCOME && lohnCat != null && it.categoryId == lohnCat }.map { LocalDate.ofEpochDay(it.date) },
+            ch.privat.budget.ui.salaryDates(settings, categories, entries),
             settings[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 },
         )
         val cur = pay.of(today)

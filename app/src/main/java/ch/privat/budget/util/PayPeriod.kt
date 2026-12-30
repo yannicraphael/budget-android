@@ -19,7 +19,9 @@ class PayPeriods(salaryDates: List<LocalDate>, private val salaryDay: Int?) {
     fun start(m: YearMonth): LocalDate {
         val day = typicalDay ?: return m.atDay(1)
         val nominal = Recurring.salaryDate(m, day)
-        val b = booked[m].orEmpty()
+        // Lohntag 1 oder 2: am Wochenende kommt der Lohn schon Ende des Vormonats (FM-27Q1-041)
+        val early = if (YearMonth.from(nominal) < m) booked[m.minusMonths(1)].orEmpty() else emptyList()
+        val b = booked[m].orEmpty() + early
         return b.minByOrNull { kotlin.math.abs(it.toEpochDay() - nominal.toEpochDay()) }
             ?.takeIf { kotlin.math.abs(it.toEpochDay() - nominal.toEpochDay()) <= 12 }
             ?: nominal
@@ -32,7 +34,7 @@ class PayPeriods(salaryDates: List<LocalDate>, private val salaryDay: Int?) {
     /** Zu welchem Lohnmonat gehört dieser Tag? */
     fun of(d: LocalDate): YearMonth {
         val m = YearMonth.from(d)
-        return if (d.isBefore(start(m))) m.minusMonths(1) else m
+        return if (!d.isBefore(start(m.plusMonths(1)))) m.plusMonths(1) else if (d.isBefore(start(m))) m.minusMonths(1) else m
     }
 
     fun of(epochDay: Long): YearMonth = of(LocalDate.ofEpochDay(epochDay))

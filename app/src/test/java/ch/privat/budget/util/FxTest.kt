@@ -28,8 +28,8 @@ class FxTest {
     @Test fun usesTheRateOfTheBookingDay() {
         // Sonntag: der Kurs vom Freitag davor
         assertEquals(LocalDate.of(2026, 12, 18), Fx.rate(days, "MXN", LocalDate.of(2026, 12, 20))!!.date)
-        // Älter als alles Bekannte: der älteste Kurs
-        assertEquals(LocalDate.of(2026, 12, 18), Fx.rate(days, "MXN", LocalDate.of(2026, 1, 1))!!.date)
+        // Älter als alles Bekannte: kein Kurs von einem anderen Tag (FM-27Q1-118)
+        assertNull(Fx.rate(days, "MXN", LocalDate.of(2026, 12, 17)))
         assertNull(Fx.rate(emptyList(), "MXN", LocalDate.of(2026, 12, 20)))
     }
 

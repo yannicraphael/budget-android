@@ -22,8 +22,8 @@ internal data class PayAccount(
 
     val backTotal: Long get() = back.sumOf { it.amount }
 
-    /** Stand am letzten Tag des Lohnmonats, wenn vom Gesparten [left] auf dem Lohnkonto bleibt */
-    fun end(left: Long): Long = start + backTotal - fromGoals + left
+    /** Stand am letzten Tag des Lohnmonats, wenn vom Gesparten [left] auf dem Lohnkonto bleibt und noch [planned] aufs Sparkonto geht (FM-27Q1-107) */
+    fun end(left: Long, planned: Long = 0): Long = start + backTotal - fromGoals + left - planned
 }
 
 internal fun payAccountIn(st: UiState, month: YearMonth): PayAccount {

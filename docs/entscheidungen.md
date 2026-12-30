@@ -191,9 +191,19 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Liste hinter «Ausgaben» unter Buchungen** zeigt dieselbe Summe wie der Kopf, mit den Zahlungen aus Sparzielen (FM-27Q1-142; Paket 2).
   - **Auswertung «Jahr»** zählt Vorerfasstes erst an seinem Datum (FM-27Q1-173; Paket 2).
   - **Übertrag vom Sparkonto und Bitcoin-Verkauf** sind grau statt grün (FM-27Q1-186; Paket 2).
-  - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3, offen).
+  - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Umsetzung von Paket 3 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln, keine DB-Änderung):**
+  - **Lohn am Monatsanfang:** Fällt der Lohntag 1 oder 2 aufs Wochenende, kommt der Lohn schon Ende des Vormonats. Er zählt trotzdem zu seinem Monat (`Recurring.salaryMonth`), auch beim Abhaken unter «Fällig».
+  - **Andere Lohn-Kategorie:** Sie gilt ab dem Lohn, bei dem sie gewählt wurde. Frühere Löhne bleiben Löhne (`util/SalaryCategory.kt`).
+  - **Sparziele mit Sparkonto:** Eine vorerfasste Zahlung zählt erst an ihrem Tag, bis dahin liegt das Geld beim Ziel. Für weitere Zahlungen ist es nicht mehr verfügbar.
+  - **Fremdwährung:** Für Tage vor dem ältesten bekannten Kurs nennt die App keinen Kurs mehr, es gilt der CHF-Betrag laut Karte.
+  - **Startbestand Bitcoin ohne bezahlten Betrag** zählt weder für den Kaufkurs noch für den Gewinn, überall gleich.
+  - **Vermögenskurve:** Der Abstand entspricht der Zeit, auch wenn ein Monat fehlt. Ein Kurs, der nicht vom Monatsende stammt, ist angeschrieben.
+  - **Sicherung:** Format 2. Eine ältere App weist neuere Dateien ab, unlesbare Einträge werden weggelassen und gemeldet. Das Sicherungs-Passwort bleibt bestehen, wenn das Ändern misslingt.
+  - **Beenden und Abschliessen** (Fixkost, Sparziel) speichern geänderte Felder mit. «Überspringen» fragt nach, wenn etwas eingetippt ist.
+  - **Negative Beträge** nimmt nur der Stand eines Kontos an.
 - **Umsetzung von Paket 2 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):**
   - **Suche:** Summe oben, Monat, Tag und «Vorerfasst» rechnen gleich (`BookingFilter.sumOf`). Bei «Alle» zählt Bitcoin nicht, wie in der Monatsansicht. Eine Rückerstattung gehört auch zur Kategorie, die sie entlastet, mit der Art «Ausgaben» ebenso.
   - **Auswertung:** Der Kopf ist immer die Summe aller Ausgaben, die Listen ergeben sie. Was mehr zurückbrachte als kostete, steht ohne Balken mit Minus am Schluss, Rückerstattungen ohne Kategorie als eigene Zeile.

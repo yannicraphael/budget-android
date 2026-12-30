@@ -526,7 +526,16 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 ),
             ) { back ->
                 val id = back.arguments?.getLong("id") ?: -1L
-                val current = plan.fixedCosts.firstOrNull { it.id == id }
+                val stored = plan.fixedCosts.firstOrNull { it.id == id }
+                // Bleibt nach dem Löschen bis zum Schliessen stehen
+                val last = androidx.compose.runtime.remember { arrayOfNulls<ch.privat.budget.data.FixedCost>(1) }
+                if (stored != null) last[0] = stored
+                val current = stored ?: last[0]
+                if (id > 0 && current == null) {
+                    // Nach einem Neustart ist der Plan noch nicht geladen: ein leeres Formular überschriebe die Fixkost (FM-27Q1-024)
+                    ch.privat.budget.ui.components.SubPage(tr("Fixkost"), { navController.popBackStack() }) {}
+                    return@page
+                }
                 // Nach dem Löschen auch die Seite der Fixkost schliessen
                 var deleted by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 ch.privat.budget.ui.screens.FixedCostScreen(
@@ -685,7 +694,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
             title = if (r is BudgetViewModel.BackupResult.Failed) tr("Hat nicht geklappt") else tr("Wiederhergestellt"), onDismiss = vm::clearBackupResult,
             main = tr("Fertig"), onMain = vm::clearBackupResult,
             text = when (r) {
-                is BudgetViewModel.BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
+                is BudgetViewModel.BackupResult.Imported -> ch.privat.budget.ui.screens.importedText(r.summary)
                 is BudgetViewModel.BackupResult.Failed -> r.message
                 is BudgetViewModel.BackupResult.Exported -> tr("Gesichert.")
                 is BudgetViewModel.BackupResult.NeedsPassword -> null

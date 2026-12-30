@@ -51,7 +51,6 @@ import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import java.time.YearMonth
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** Ruhige Farbpalette für Kategorien, im dunklen Modus aufgehellt */
 @Composable
@@ -184,7 +183,7 @@ fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth
 
 /** Linie: Gesamtvermögen pro Monat. Antippen oder waagrecht Wischen zeigt den Stand eines Monats, wie in der Sparprojektion. */
 @Composable
-fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
+fun NetWorthLine(points: List<Pair<YearMonth, Long>>, priceDays: Map<YearMonth, java.time.LocalDate> = emptyMap()) {
     val line = chartPalette()[0]
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -213,7 +212,11 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
             style = MaterialTheme.typography.bodySmall,
             color = if (diff >= 0) ch.privat.budget.ui.theme.Positive else MaterialTheme.colorScheme.error,
         ) else Text(tr("Beginn der Kurve"), style = MaterialTheme.typography.bodySmall, color = muted)
+        priceDays[month]?.let { Text(tr("Bitcoin-Kurs vom {0}", Dates.dayMonth(it)), style = MaterialTheme.typography.bodySmall, color = muted) }
         Spacer(Modifier.height(12.dp))
+        // Abstand nach der Zeit: fehlt ein Monat, bleibt die Lücke sichtbar (FM-27Q1-111)
+        val at = points.map { java.time.temporal.ChronoUnit.MONTHS.between(points.first().first, it.first).toInt() }
+        val span = at.last().coerceAtLeast(1)
         val lo = points.minOf { it.second }
         val hi = points.maxOf { it.second }
         val step = niceStep(((hi - lo) / 3).coerceAtLeast(1))
@@ -226,7 +229,8 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
         val gutter = with(density) { if (hide) 0f else axis.maxOf { it.size.width } + 8.dp.toPx() }
         val right = with(density) { 6.dp.toPx() } // Platz für den Punkt des letzten Monats
         fun pick(x: Float, width: Float) {
-            val i = ((x - gutter) / ((width - gutter - right) / (points.size - 1))).roundToInt().coerceIn(0, points.lastIndex)
+            val m = (x - gutter) / ((width - gutter - right) / span)
+            val i = at.indices.minBy { kotlin.math.abs(at[it] - m) }
             if (i != selected) selected = i
         }
         Canvas(
@@ -234,7 +238,7 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
                 .pointerInput(points.size, gutter) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
                 .pointerInput(points.size, gutter) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width.toFloat()) } }
         ) {
-            val stepX = (size.width - gutter - right) / (points.size - 1)
+            val stepX = (size.width - gutter - right) / span
             val head = 8.dp.toPx() // halbe Höhe der obersten Beschriftung
             val foot = 8.dp.toPx()
             fun y(v: Long) = size.height - foot - (size.height - head - foot) * (v - minV) / (maxV - minV)
@@ -244,11 +248,11 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>) {
             }
             val path = Path()
             points.forEachIndexed { i, (_, v) ->
-                val p = Offset(gutter + i * stepX, y(v))
+                val p = Offset(gutter + at[i] * stepX, y(v))
                 if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
             }
             drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            val sx = gutter + i0 * stepX
+            val sx = gutter + at[i0] * stepX
             drawLine(line.copy(alpha = 0.35f), Offset(sx, 0f), Offset(sx, size.height), 1.dp.toPx())
             drawCircle(surface, 6.dp.toPx(), Offset(sx, y(value)))
             drawCircle(line, 4.5.dp.toPx(), Offset(sx, y(value)))

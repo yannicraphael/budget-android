@@ -327,8 +327,8 @@ object YearPlan {
             .groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.counted } }
 
     /** Stand am Monatsende: Lohnkonto, Sparkonto, alles zusammen mit Bitcoin; [toSavings] = im Monat aufs Sparkonto (negativ = von dort geholt),
-     * [behind] = so viel liegt der Plan am Monatsende hinter dem Sparziel zurück */
-    data class Balance(val cash: Long, val total: Long, val savings: Long = 0, val toSavings: Long = 0, val behind: Long = 0)
+     * [planned] = der Teil davon, der noch nicht erfasst ist, [behind] = so viel liegt der Plan am Monatsende hinter dem Sparziel zurück */
+    data class Balance(val cash: Long, val total: Long, val savings: Long = 0, val toSavings: Long = 0, val behind: Long = 0, val planned: Long = 0)
 
     /**
      * Sparkonto in der Planung (Yannic 23.12.2026): jeden Monat geht das Sparziel vom Lohnkonto aufs Sparkonto.
@@ -417,7 +417,7 @@ object YearPlan {
                 cash -= move
                 saved += move
             }
-            if (f.month.year <= untilYear) out[f.month] = Balance(cash, cash + saved + btc, saved, f.booked + move, behind)
+            if (f.month.year <= untilYear) out[f.month] = Balance(cash, cash + saved + btc, saved, f.booked + move, behind, move)
         }
         return out
     }

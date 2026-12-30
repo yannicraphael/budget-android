@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -284,7 +285,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
     val thisMonth = java.time.YearMonth.from(today)
     val latest = plan.btcMonthly
     val planned = plan.btcChangeAt
-    val nextTransfer = if (ch.privat.budget.util.Recurring.salaryDate(thisMonth, day).isAfter(today)) thisMonth else thisMonth.plusMonths(1)
+    val nextTransfer = ch.privat.budget.util.Recurring.lastSalaryMonth(today, day).plusMonths(1)
     var changeFrom by remember { mutableStateOf<java.time.YearMonth?>(planned ?: nextTransfer) }
     val running = plan.btcFirst?.let { !ch.privat.budget.util.Recurring.salaryDate(it, day).isAfter(today) } == true
     val askFrom = running && latest != null && amount != null && (amount != latest || planned != null)
@@ -299,7 +300,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
         text = {
             Column {
                 AmountField(text, { text = it }, tr("Betrag pro Monat in CHF"))
-                if (invalid) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (invalid && Money.parse(text) == 0L) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(8.dp))
                 if (askFrom) ValidFrom(
                     changeFrom, planned ?: nextTransfer,
@@ -668,8 +669,8 @@ internal fun niceStep(raw: Long): Long {
 }
 
 @Composable
-internal fun AmountField(text: String, onChange: (String) -> Unit, label: String) {
-    val parsed = Money.parse(text)
+internal fun AmountField(text: String, onChange: (String) -> Unit, label: String, negative: Boolean = false) {
+    val parsed = Money.parse(text)?.takeIf { negative || it >= 0 }
     FormField(
         value = text,
         onValueChange = onChange,
@@ -710,17 +711,17 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
     var text13 by remember { mutableStateOf(plan.salary13Latest?.let { Money.format(it, withCurrency = false) } ?: "") }
     // Yannic 19.12.2026: Monat des 13. wählbar wie beim Bonus
     var month13 by remember { mutableStateOf(plan.month13) }
-    val parsed13 = Money.parse(text13)
+    val parsed13 = Money.parse(text13)?.takeIf { it >= 0 }
     val ok13 = !thirteenth || text13.isBlank() || parsed13 != null
     var day by remember { mutableStateOf(plan.salaryDay) }
     var pickDay by remember { mutableStateOf(false) }
     var pickMonth13 by remember { mutableStateOf(false) }
-    val parsed = Money.parse(text)
+    val parsed = Money.parse(text)?.takeIf { it >= 0 }
     // Neuer Lohn: gilt ab dem nächsten, noch nicht ausbezahlten Monat, frühere Monate behalten den alten
     val now = java.time.YearMonth.now()
     val latest = plan.salaryLatest?.takeIf { it > 0 }
     val planned = plan.salaryEarlier.lastOrNull()?.until?.takeIf { it > now }
-    val nextSalary = plan.salaryDay?.let { if (ch.privat.budget.util.Recurring.salaryDate(now, it).isAfter(java.time.LocalDate.now())) now else now.plusMonths(1) } ?: now
+    val nextSalary = plan.salaryDay?.let { ch.privat.budget.util.Recurring.lastSalaryMonth(java.time.LocalDate.now(), it).plusMonths(1) } ?: now
     var from by remember { mutableStateOf<java.time.YearMonth?>(planned ?: nextSalary) }
     val askFrom = latest != null && parsed != null && (parsed != latest || planned != null)
     val latestStep = ch.privat.budget.util.AmountSteps.Step(now, latest ?: 0)
@@ -787,7 +788,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
 @Composable
 internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?) -> Unit) {
     var text by remember { mutableStateOf(plan.variableOverride?.let { Money.format(it, withCurrency = false) } ?: "") }
-    val parsed = Money.parse(text)
+    val parsed = Money.parse(text)?.takeIf { it >= 0 }
     InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(tr("Übrige Ausgaben")) },
@@ -827,28 +828,31 @@ internal fun FixedCostScreen(
     /** F13: Termin fehlt -> Datumsauswahl gleich öffnen */
     askDate: Boolean = false,
 ) {
-    var endMonth by remember { mutableStateOf(current?.end) }
+    var endMonth by rememberSaveable { mutableStateOf(current?.end) }
     var pickEnd by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf(false) }
-    var nextDue by remember { mutableStateOf(current?.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }) }
-    var pickDate by remember { mutableStateOf(askDate) }
+    var nextDue by rememberSaveable { mutableStateOf(current?.nextDue?.let { java.time.LocalDate.ofEpochDay(it) }) }
+    var pickDate by rememberSaveable { mutableStateOf(askDate) }
     // «Zahlung an» und «Wofür» wie bei den Ausgaben (Yannic 28.12.2026), eines der beiden genügt
-    var shop by remember { mutableStateOf(current?.let { ch.privat.budget.util.BookingName.shop(it.name) } ?: "") }
-    var what by remember { mutableStateOf(current?.let { ch.privat.budget.util.BookingName.split(it.name).second } ?: "") }
+    var shop by rememberSaveable { mutableStateOf(current?.let { ch.privat.budget.util.BookingName.shop(it.name) } ?: "") }
+    var what by rememberSaveable { mutableStateOf(current?.let { ch.privat.budget.util.BookingName.split(it.name).second } ?: "") }
     val name = ch.privat.budget.util.BookingName.join(shop, what)
-    var text by remember { mutableStateOf(current?.let { Money.format(it.amount, withCurrency = false) } ?: "") }
-    var interval by remember { mutableStateOf(current?.intervalMonths ?: 1) }
-    var categoryId by remember { mutableStateOf(current?.categoryId) }
-    var standingOrder by remember { mutableStateOf(current?.standingOrder ?: false) }
+    var text by rememberSaveable { mutableStateOf(current?.let { Money.format(it.amount, withCurrency = false) } ?: "") }
+    var interval by rememberSaveable { mutableStateOf(current?.intervalMonths ?: 1) }
+    var categoryId by rememberSaveable { mutableStateOf(current?.categoryId) }
+    var standingOrder by rememberSaveable { mutableStateOf(current?.standingOrder ?: false) }
     // Mein Anteil: Prozent oder fester CHF-Betrag (Yannics Wahl)
-    var shareChf by remember { mutableStateOf(current?.shareAmount != null) }
-    var shareText by remember {
+    var shareChf by rememberSaveable { mutableStateOf(current?.shareAmount != null) }
+    var shareText by rememberSaveable {
         mutableStateOf(
             current?.shareAmount?.let { Money.format(it, withCurrency = false) }
                 ?: current?.sharePct?.takeIf { it in 1..99 }?.toString() ?: ""
         )
     }
-    var sharing by remember { mutableStateOf(shareText.isNotBlank()) }
+    var sharing by rememberSaveable { mutableStateOf(shareText.isNotBlank()) }
+    // Anteil, der beim Aus- und Einschalten wiederkommt, und die zuletzt eingegebenen Prozente (FM-27Q1-075, 076)
+    var keptShare by rememberSaveable { mutableStateOf("50") }
+    var pctText by rememberSaveable { mutableStateOf(shareText.takeIf { !shareChf && it.isNotBlank() } ?: "50") }
     val amount = Money.parse(text)?.takeIf { it > 0 }
     val share = shareText.trim().toIntOrNull()
     val shareRappen = Money.parse(shareText)
@@ -860,7 +864,7 @@ internal fun FixedCostScreen(
     val thisMonth = java.time.YearMonth.now()
     val planned = current?.changeAfter(thisMonth)
     val nextPayment = current?.nextDue?.let { java.time.YearMonth.from(java.time.LocalDate.ofEpochDay(it)) } ?: thisMonth
-    var from by remember { mutableStateOf<java.time.YearMonth?>(planned ?: nextPayment) }
+    var from by rememberSaveable { mutableStateOf<java.time.YearMonth?>(planned ?: nextPayment) }
     val askFrom = current != null && amount != null && shareOk &&
         (planned != null || amount != current.amount || newPct != current.sharePct || newShare != current.shareAmount)
     val earlier = when {
@@ -869,8 +873,8 @@ internal fun FixedCostScreen(
         else -> ch.privat.budget.util.AmountSteps.encode(ch.privat.budget.util.AmountSteps.change(current.steps, current.step(thisMonth), from))
     }
     // Änderungen merken: Zurück ohne Speichern fragt nach, statt still zu verwerfen
-    val snapshot = listOf(name, text, interval, categoryId, nextDue, standingOrder, shareChf, shareText, endMonth, from)
-    val initial = remember { snapshot }
+    val snapshot = listOf(name, text, interval, categoryId, nextDue, standingOrder, shareChf, shareText, endMonth, from).joinToString("\n")
+    val initial = rememberSaveable { snapshot }
     val dirty = snapshot != initial
     var confirmDiscard by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (dirty) confirmDiscard = true else onBack() }
@@ -944,12 +948,11 @@ internal fun FixedCostScreen(
         FormCard {
             FormSwitch(tr("Kosten teilen"), sharing, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { on ->
                 sharing = on
-                shareText = if (on) "50" else ""
-                if (on) shareChf = false
+                if (on) shareText = keptShare else { if (shareText.isNotBlank()) keptShare = shareText; shareText = "" }
             }
             if (sharing) ShareInput(shareText, shareChf, error = !shareOk, onText = { shareText = it }, onChf = { chf ->
-                shareText = if (chf && amount != null && share != null && share in 1..100) Money.format(ch.privat.budget.util.Share.own(amount, share, null) ?: amount, withCurrency = false)
-                else if (chf) "" else "50"
+                if (chf && share != null) pctText = shareText
+                shareText = ch.privat.budget.ui.components.switchedShare(chf, shareText, pctText, amount)
                 shareChf = chf
             })
         }
@@ -971,7 +974,15 @@ internal fun FixedCostScreen(
         val selected = endMonth ?: paid
         MonthPickerSheet(
             minOf(paid, selected, thisMonth), maxOf(thisMonth.plusYears(10), selected), selected,
-            onPick = { if (ending && current != null) { onEnd(current, it); onBack() } else endMonth = it },
+            onPick = {
+                if (!ending || current == null) endMonth = it
+                // Beenden nimmt geänderte Felder mit (FM-27Q1-079); mit ungültigen Angaben bleibt die Seite offen
+                else if (!dirty) { onEnd(current, it); onBack() }
+                else if (name.isNotBlank() && amount != null && shareOk) {
+                    onEnd(ch.privat.budget.ui.fixedCostOf(current, name, amount, interval, categoryId, nextDue, endMonth, standingOrder, newPct, newShare, earlier), it)
+                    onBack()
+                } else { tried = true; feedback.reject() }
+            },
             title = tr("Letzte Zahlung"), nearestFirst = true,
         ) { pickEnd = false; ending = false }
     }

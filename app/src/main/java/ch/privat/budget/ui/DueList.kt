@@ -44,19 +44,19 @@ object DueList {
             val done = settings[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
             val open = Recurring.openSalaryMonths(now, salaryDay, done)
             open.firstOrNull()?.let { m ->
-                val title = if (m == YearMonth.from(now)) tr("Lohn") else tr("Lohn {0}", m.format(monthTitleFmt))
+                val title = if (m >= YearMonth.from(now)) tr("Lohn") else tr("Lohn {0}", m.format(monthTitleFmt))
                 // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
-                items += withLater(DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat), open.drop(1).map { Recurring.salaryDate(it, salaryDay) })
+                items += withLater(DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, term = m), open.drop(1).map { Recurring.salaryDate(it, salaryDay) })
             }
             // 13. Monatslohn: in seinem Monat (Standard Dezember, wählbar), verpasst auch noch in den zwei Monaten danach
             val m13 = settings[SettingKeys.SALARY_13_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 12
-            val dec = if (now.monthValue >= m13) YearMonth.of(now.year, m13) else YearMonth.of(now.year - 1, m13)
+            val dec = YearMonth.of(Recurring.last13Year(now, m13, salaryDay), m13)
             val done13 = settings[SettingKeys.SALARY13_DONE]?.toIntOrNull()
             val date13 = Recurring.salaryDate(dec, salaryDay)
             val inWindow = java.time.temporal.ChronoUnit.MONTHS.between(dec, YearMonth.from(now)) <= 2
             if (settings[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
                 val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
-                items += DueItem(DueKind.SALARY13, tr("13. Monatslohn"), 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat)
+                items += DueItem(DueKind.SALARY13, tr("13. Monatslohn"), 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat, term = dec)
             }
         }
         fixed.forEach { f ->
@@ -72,7 +72,7 @@ object DueList {
                     sharePct = c.sharePct.takeIf { c.shared && c.shareAmount == null }, shareAmount = c.shareAmount.takeIf { c.shared }, term = YearMonth.from(d))
             }
         }
-        val weekday = settings[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
+        val weekday = settings[SettingKeys.BTC_WEEKDAY]?.toIntOrNull()?.takeIf { it in 1..7 }
         if (weekday != null) {
             val done = settings[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
             val open = Recurring.openWeekdays(now, DayOfWeek.of(weekday), done)
@@ -92,7 +92,7 @@ object DueList {
         }
         if (lastSalary != null && lohnCat != null) {
             val salaryDate = LocalDate.ofEpochDay(lastSalary.date)
-            val period = YearMonth.from(salaryDate)
+            val period = if (salaryDay != null) Recurring.salaryMonth(salaryDate, salaryDay) else YearMonth.from(salaryDate)
             goalList.filter { it.saved < it.target }.forEach { g ->
                 if (settings[SettingKeys.GOAL_DONE_PREFIX + g.id] == period.toString()) return@forEach
                 val per = ch.privat.budget.ui.screens.goalPerMonth(g, period) ?: 0

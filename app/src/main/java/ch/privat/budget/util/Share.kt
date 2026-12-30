@@ -12,6 +12,9 @@ object Share {
         else -> null
     }
 
+    /** Fester Anteil in Prozent, gerundet (1 bis 99) */
+    fun percent(amount: Long, own: Long): Int = if (amount <= 0) 50 else Math.round(own * 100.0 / amount).toInt().coerceIn(1, 99)
+
     /** Kosten für mich: der eigene Anteil, nie mehr als nach den Rückzahlungen übrig bleibt */
     fun cost(amount: Long, own: Long?, repaid: Long): Long = minOf(own ?: amount, amount - repaid).coerceAtLeast(0)
 
