@@ -1,5 +1,7 @@
 package ch.privat.budget.flows
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -71,10 +73,14 @@ class LockFlowTest {
             lock.edit().putBoolean("lock", true).commit()
             sc.recreate(); settle()
             assertFalse("Drehen sperrt nicht", locked())
-            // Im Hintergrund beendet und mit gemerktem Zustand neu aufgebaut: gesperrt
+            // Im Hintergrund beendet und mit gemerktem Zustand neu aufgebaut: gesperrt. Die Kennung wechselt erst nach dem Merken,
+            // das lässt sich mit recreate() nicht nachstellen, darum direkt am Merker geprüft.
+            val saver = AppLock.saver(ctx)
+            val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+            val saved = with(saver) { scope.save(mutableStateOf(false)) }!!
+            assertFalse("Gleicher Lauf bleibt offen", saver.restore(saved)!!.value)
             AppLock.process = "neuer Lauf"
-            sc.recreate(); settle()
-            assertTrue("Neuaufbau nach dem Beenden sperrt", locked())
+            assertTrue("Neuaufbau nach dem Beenden sperrt", saver.restore(saved)!!.value)
         } finally {
             lock.edit().clear().commit()
             sc.close()
