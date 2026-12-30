@@ -69,4 +69,14 @@ class ReminderWorkerTest {
         assertTrue(shown.isEmpty())
         assertEquals(0, planned())
     }
+
+    /** FM-27Q1-066: antippen holt die offene App nach vorn und baut sie nicht neu auf */
+    @Test fun `antippen verwirft keine offene Eingabe`() {
+        ReminderSettings.setEnabled(app, true)
+        run()
+        val intent = shadowOf(shown[0].contentIntent).savedIntent
+        assertEquals(0, intent.flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val info = app.packageManager.getActivityInfo(android.content.ComponentName(app, ch.privat.budget.MainActivity::class.java), 0)
+        assertEquals(android.content.pm.ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
+    }
 }

@@ -53,4 +53,28 @@ class BookingFilterTest {
         assertTrue(f.matches(e(EntryType.INCOME, 100, today, null)))
         assertFalse(f.matches(e(EntryType.EXPENSE, 100, today, null)))
     }
+
+    private val refund = Entry(2, EntryType.INCOME, 8_000, today.toEpochDay(), "Rückerstattung", "", categoryId = 9, isRefund = true, refundCategoryId = 5)
+
+    /** FM-27Q1-120: Kleider 200, Rücksendung 80 dafür: der Filter zeigt beide und 120, wie die Kategorie-Seite */
+    @Test fun rueckerstattungGehoertZurEntlastetenKategorie() {
+        val all = listOf(e(EntryType.EXPENSE, 20_000, today, 5), refund, e(EntryType.EXPENSE, 3_000, today, 1))
+        listOf(TypeFilter.ALL, TypeFilter.EXPENSE).forEach { t ->
+            val f = BookingFilter(type = t, categoryIds = setOf(5))
+            val hits = all.filter { f.matches(it) }
+            assertEquals(2, hits.size)
+            assertEquals(-12_000L, hits.sumOf { f.sumOf(it) })
+        }
+        assertFalse(BookingFilter(categoryIds = setOf(1)).matches(refund))
+    }
+
+    /** FM-27Q1-042: jede Zahl in der Suche rechnet gleich */
+    @Test fun summeJeNachArt() {
+        val salary = e(EntryType.INCOME, 500_000, today, 3)
+        val buy = Entry(3, EntryType.BTC, 10_000, today.toEpochDay(), "Bitcoin-Kauf", "", sats = 1_000)
+        val transfer = Entry(4, EntryType.TRANSFER, 30_000, today.toEpochDay(), "Aufs Sparkonto", "")
+        assertEquals(500_000L, listOf(salary, refund).sumOf { BookingFilter(type = TypeFilter.INCOME).sumOf(it) })
+        assertEquals(508_000L, listOf(salary, refund, buy, transfer).sumOf { BookingFilter().sumOf(it) })
+        assertEquals(-10_000L, BookingFilter(type = TypeFilter.BTC).sumOf(buy))
+    }
 }

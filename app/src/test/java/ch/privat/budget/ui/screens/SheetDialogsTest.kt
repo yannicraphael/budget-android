@@ -3,7 +3,9 @@ package ch.privat.budget.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import ch.privat.budget.data.Category
@@ -29,6 +31,9 @@ class SheetDialogsTest {
     @get:Rule
     val rule = createComposeRule()
 
+    /** 1'234.50, 0.05000000 BTC oder CHF 1'234 */
+    private val AMOUNT = Regex("""\d\.\d{2}(?!\d)|\d\.\d{3,8} BTC|CHF -?\d""")
+
     private val plan = PlanState(salary = 500_000, salaryDay = 22, btcMonthly = 20_000)
     private val cat = Category(id = 1, name = "Wohnen", kind = "EXPENSE", monthlyBudget = 100_000)
     private val fixed = FixedCost(id = 1, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 1)
@@ -48,6 +53,10 @@ class SheetDialogsTest {
             )
         },
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
+        d("Bonus") { BonusDialog(plan.copy(bonusAverage = 400_000), {}, { _, _, _ -> }) },
+        d("Aus «Ferien» abheben") { GoalMoveDialog(goal, false, java.time.YearMonth.of(2026, 12), onDismiss = {}, onSave = {}) },
+        d("Bitcoin-Startbestand") { BtcOpeningDialog(ch.privat.budget.data.BtcPurchase(accountId = 1, chfAmount = 0, sats = 1_000_000, date = 0, note = "", isOpening = true), 8_000_000_00, {}, { _, _ -> }) },
+        d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}, btcAppRest = 5_000) },
         // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
         d("Fixkost") {
             FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
@@ -132,11 +141,18 @@ class SheetDialogsTest {
     fun alleEingabefensterOeffnenOhneAbsturz() {
         rule.mainClock.autoAdvance = false
         var index by mutableIntStateOf(0)
-        rule.setContent { BudgetTheme { androidx.compose.runtime.key(index) { dialogs[index].second() } } }
+        var hide by mutableStateOf(false)
+        rule.setContent {
+            BudgetTheme {
+                androidx.compose.runtime.CompositionLocalProvider(ch.privat.budget.ui.LocalHideAmounts provides hide) {
+                    androidx.compose.runtime.key(index, hide) { dialogs[index].second() }
+                }
+            }
+        }
         val failures = mutableListOf<String>()
-        dialogs.forEachIndexed { i, (title, _) ->
+        listOf(false, true).forEach { hidden -> dialogs.forEachIndexed { i, (title, _) ->
             runCatching {
-                rule.runOnIdle { index = i }
+                rule.runOnIdle { index = i; hide = hidden }
                 // Bis zu 4 s Bildzeit warten: ganze Seiten (Fixkost) brauchen länger als Fenster
                 var shown = false
                 for (f in 0 until 240) {
@@ -152,8 +168,16 @@ class SheetDialogsTest {
                     }.getOrDefault("?")
                     failures += "$title: Fenster nicht sichtbar, sichtbar: $texts"
                 }
+                // «Beträge verbergen»: kein fertiger Text zeigt einen Betrag, eigene Eingaben in Feldern schon. Ausnahme: das Fenster zum eben getippten Fremdbetrag
+                if (hidden && !title.startsWith("MXN")) {
+                    val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("alle") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+                    nodes.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text) }.flatten().map { it.text }
+                        .filter { AMOUNT.containsMatchIn(it) && it.removePrefix("CHF ") != "0.00" /* leeres Feld */ }.forEach { failures += "$title: Betrag trotz Verbergen sichtbar: $it" }
+                    if (title == "Sparkonto abgleichen") nodes.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text }
+                        .filter { it.isNotEmpty() }.forEach { failures += "$title: Feld ist nicht leer: $it" }
+                }
             }.onFailure { failures += "$title: ${it::class.simpleName}: ${it.message?.lineSequence()?.firstOrNull()}" }
-        }
+        } }
         assertTrue("Eingabefenster mit Fehler:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 }

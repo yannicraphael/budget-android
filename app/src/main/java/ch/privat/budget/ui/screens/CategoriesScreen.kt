@@ -484,7 +484,7 @@ internal fun CategoryDialog(
                     ValidFrom(from, preset, before = { m ->
                         // Einheit nur, wenn sie wechselt: sonst bricht die Zeile um
                         val old = category.budgetAt(m.minusMonths(1))
-                        old.monthlyBudget?.let { Money.format(it, withCurrency = false) + if (old.budgetYearly == yearly) "" else if (old.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget")
+                        old.monthlyBudget?.let { ch.privat.budget.ui.money(it, withCurrency = false) + if (old.budgetYearly == yearly) "" else if (old.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget")
                     }) { allMonths = it == null; if (it != null) chosenFrom = it }
                 }
                 val current = ch.privat.budget.ui.CategoryIcons.forCategory(name, iconKey)

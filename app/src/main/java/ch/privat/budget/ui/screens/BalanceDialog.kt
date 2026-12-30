@@ -82,8 +82,8 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
         text = {
             Column {
                 Text(
-                    (if (btcAppRest > 0) tr("SpendSense zeigt {0}. Davon liegen {1} schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also {2} sein. ", Money.format(balance), Money.format(btcAppRest), Money.format(bank))
-                    else tr("SpendSense zeigt {0}. ", Money.format(balance))) +
+                    (if (btcAppRest > 0) tr("SpendSense zeigt {0}. Davon liegen {1} schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also {2} sein. ", ch.privat.budget.ui.money(balance), ch.privat.budget.ui.money(btcAppRest), ch.privat.budget.ui.money(bank))
+                    else tr("SpendSense zeigt {0}. ", ch.privat.budget.ui.money(balance))) +
                         tr("Stand laut Bank-App heute."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
@@ -98,7 +98,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     supportingText = {
                         when {
                             text.isNotBlank() && parsed == null -> Text(tr("Ungültiger Betrag"))
-                            diff != null && diff != 0L -> Text(tr("Unterschied: {0}{1}", if (diff > 0) "+" else "-", Money.format(kotlin.math.abs(diff), withCurrency = false)))
+                            diff != null && diff != 0L -> Text(tr("Unterschied: {0}{1}", if (diff > 0) "+" else "-", ch.privat.budget.ui.money(kotlin.math.abs(diff), withCurrency = false)))
                             diff == 0L -> Text(tr("Stimmt schon überein"))
                         }
                     },

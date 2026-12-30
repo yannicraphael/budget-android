@@ -126,6 +126,8 @@ data class Entry(
     /** Zählt in einer Ausgabenkategorie: Ausgaben, dazu Rückerstattungen, die eine Kategorie entlasten */
     val inExpenseCategory: Boolean get() = type == EntryType.EXPENSE || (isRefund && refundCategoryId != null)
     val expenseCategoryId: Long? get() = if (isRefund) refundCategoryId else categoryId
+    /** Zählt bei «Ausgaben»: wie [inExpenseCategory], dazu Rückerstattungen ohne Kategorie */
+    val inExpenses: Boolean get() = type == EntryType.EXPENSE || isRefund
 
     internal val forFixed: ch.privat.budget.util.FixedMonth.Booking
         get() = ch.privat.budget.util.FixedMonth.Booking(id, LocalDate.ofEpochDay(date), amount, categoryId, note, own = if (own != null || fromGoal > 0) savingsExpense else null,
@@ -276,6 +278,8 @@ data class DueItem(
     val fixedCostId: Long? = null,
     /** Wie viele weitere gleiche Posten danach noch offen sind (verpasste Monate/Wochen) */
     val more: Int = 0,
+    /** Der jüngste davon, für die Mitteilung am Tag selbst (FM-27Q1-086); null = nur dieser */
+    val last: LocalDate? = null,
     /** 13. Monatslohn in derselben Kategorie wie der Lohn: braucht zwei Buchungen, um als erledigt zu gelten */
     val sameCategoryAsSalary: Boolean = false,
     /** B33: Sparziel, für das nach dem Lohn zurückgelegt werden soll */
@@ -997,13 +1001,20 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 DueKind.BTC -> db.settings().put(Setting(SettingKeys.BTC_DONE, item.date.toEpochDay().toString()))
                 DueKind.FIXED -> {
                     val f = db.fixedCosts().all().firstOrNull { it.id == item.fixedCostId }
-                    // Schon abgehakt (z. B. zweimal ausgelöst): sonst rückte der Termin zwei Zahlungen weiter
-                    if (f?.nextDue != null && f.payDate(LocalDate.ofEpochDay(f.nextDue)) != item.date) return@launch
-                    term = f?.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }
-                    if (f?.dueDay != null) {
-                        // Vom gespeicherten Termin aus weiterrechnen, nicht vom (evtl. vorgezogenen) Zahltag
-                        val next = Recurring.nextDue(f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: item.date, f.dueDay, f.intervalMonths)
-                        db.fixedCosts().update(f.copy(nextDue = next.toEpochDay()))
+                    val nextTerm = f?.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) }
+                    if (f != null && nextTerm != null && item.term != null && item.term > nextTerm) {
+                        // Spätere Zahlung, während eine ältere offen ist (Lohnmonat, FM-27Q1-085): nur sie buchen, der Termin bleibt bei der älteren
+                        term = item.term
+                        if (!book || db.bookings().all().any { it.fixedId == f.id && it.fixedMonth == term.toString() }) return@launch
+                    } else {
+                        // Schon abgehakt (z. B. zweimal ausgelöst): sonst rückte der Termin zwei Zahlungen weiter
+                        if (f?.nextDue != null && f.payDate(LocalDate.ofEpochDay(f.nextDue)) != item.date) return@launch
+                        term = nextTerm
+                        if (f?.dueDay != null) {
+                            // Vom gespeicherten Termin aus weiterrechnen, nicht vom (evtl. vorgezogenen) Zahltag
+                            val next = Recurring.nextDue(f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: item.date, f.dueDay, f.intervalMonths)
+                            db.fixedCosts().update(f.copy(nextDue = next.toEpochDay()))
+                        }
                     }
                 }
             }
@@ -1539,7 +1550,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     /** Übertrag zwischen Lohn- und Sparkonto erfassen oder ändern (toSavings = vom Lohnkonto aufs Sparkonto) */
     fun saveTransfer(id: Long?, toSavings: Boolean, amount: Long, date: LocalDate, note: String) {
         viewModelScope.launch {
-            if (id == null) { insertTransfer(toSavings, amount, date, note); return@launch }
+            if (id == null) { if (insertTransfer(toSavings, amount, date, note) != null) saved(); return@launch }
             val st = state.value
             val lohn = st.account?.id ?: return@launch
             val spar = st.savings?.id ?: return@launch
@@ -1550,6 +1561,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     amount = amount, date = date.toEpochDay(), note = note.trim(),
                 )
             )
+            saved()
         }
     }
 
@@ -1587,9 +1599,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
             val expense = kind == BookingKind.EXPENSE
+            var hinted = false
             if (expense) {
                 val repaid = state.value.entries.firstOrNull { it.type == EntryType.EXPENSE && it.id == id }?.repaid ?: 0
-                budgetHint(categoryId, date, (Share.cost(amount, Share.own(amount, sharePct, shareAmount), repaid) - goalAmount).coerceAtLeast(0), id, paid = amount, note = note, fixedId = fixedId)
+                hinted = budgetHint(categoryId, date, (Share.cost(amount, Share.own(amount, sharePct, shareAmount), repaid) - goalAmount).coerceAtLeast(0), id, paid = amount, note = note, fixedId = fixedId)
             }
             val cost = if (!expense || fixedId == null) null else db.fixedCosts().all().firstOrNull { it.id == fixedId }
             val term = if (cost == null) null else fixedMonth ?: ch.privat.budget.util.FixedMonth.monthNear(cost, date)
@@ -1617,6 +1630,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             if (absorbed.isNotEmpty()) _snack.value = Snack(tr("Rest übernommen, Rückzahlung erledigt"), undo = { absorbed.forEach { db.bookings().update(it) } })
+            else if (!hinted) saved()
         }
     }
 
@@ -1743,17 +1757,20 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun snackShown(s: Snack) { if (_snack.value?.id == s.id) _snack.value = null }
     fun undo(s: Snack) { viewModelScope.launch { s.undo?.invoke() } }
 
-    /** Budget-Hinweis nach dem Speichern einer Ausgabe (B29) */
-    private fun budgetHint(categoryId: Long?, date: LocalDate, amount: Long, replacingId: Long?, paid: Long = amount, note: String = "", fixedId: Long? = null) {
+    /** Kurze Bestätigung nach dem Erfassen, vor allem bei «Und nächste» (FM-27Q1-023); ein Budget-Hinweis sagt es schon */
+    private fun saved() { _snack.value = Snack(tr("Gespeichert")) }
+
+    /** Budget-Hinweis nach dem Speichern einer Ausgabe (B29); false = es gab nichts zu melden */
+    private fun budgetHint(categoryId: Long?, date: LocalDate, amount: Long, replacingId: Long?, paid: Long = amount, note: String = "", fixedId: Long? = null): Boolean {
         val st = state.value
         val m = st.pay.of(date)
         val cat = st.allCategories.firstOrNull { it.id == categoryId }?.let { c ->
             // Jahresbudgets gelten im Kalenderjahr, Monatsbudgets im Lohnmonat der Buchung
             c.budgetAt(m).takeIf { !it.budgetYearly } ?: c.budgetAt(YearMonth.from(date))
-        } ?: return
-        val budget = cat.monthlyBudget?.takeIf { it > 0 } ?: return
+        } ?: return false
+        val budget = cat.monthlyBudget?.takeIf { it > 0 } ?: return false
         // Ganz aus einem Sparziel oder von jemand anderem bezahlt: das Budget bleibt, wie es war
-        if (amount == 0L) return
+        if (amount == 0L) return false
         // Jahresbudget: alles im Kalenderjahr der Buchung
         val spent = st.entries.filter {
             it.inExpenseCategory && it.expenseCategoryId == cat.id && it.id != replacingId &&
@@ -1766,7 +1783,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             extra = ch.privat.budget.util.FixedMonth.Booking(-1, date, paid, cat.id, note, own = amount, fixedId = fixedId),
         )[cat.id] ?: 0L
         // Reine Fixkosten-Zahlung: zum Budget gibt es nichts zu melden
-        if (fixedPaid > 0 && spent - fixedPaid <= 0) return
+        if (fixedPaid > 0 && spent - fixedPaid <= 0) return false
         val used = (spent - fixedPaid).coerceAtLeast(0)
         val left = budget - used
         val pct = used * 100 / budget
@@ -1776,6 +1793,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             else if (left >= 0) tr("{0}: noch {1} übrig im {2}", cat.label, ch.privat.budget.util.Money.format(left), monthName)
             else tr("{0}: {1} über dem Budget im {2}", cat.label, ch.privat.budget.util.Money.format(-left), monthName)
         )
+        return true
     }
 
     /** Bezahlte und vorerfasste Fixkosten pro Kategorie im Lohnmonat [m], mit dem gebuchten Betrag (wie unter Monat) */
@@ -1808,6 +1826,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 val old = db.btc().get(id) ?: return@launch
                 db.btc().update(old.copy(chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim(), isSale = sale))
             }
+            saved()
         }
     }
 

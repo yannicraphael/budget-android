@@ -97,11 +97,24 @@ internal data class BookingFilter(
     val maxAmount: Long? = null,
 ) {
     fun matches(e: Entry): Boolean =
-        (type.type == null || e.type == type.type) &&
-            (categoryIds.isEmpty() || e.categoryId in categoryIds) &&
+        (type.type == null || e.type == type.type || (type == TypeFilter.EXPENSE && relieves(e))) &&
+            (categoryIds.isEmpty() || e.categoryId in categoryIds || relieves(e)) &&
             (from == null || e.date >= from.toEpochDay()) &&
             (to == null || e.date <= to.toEpochDay()) &&
             e.amounts.any { (minAmount == null || it >= minAmount) && (maxAmount == null || it <= maxAmount) }
+
+    /** Rückerstattung, die eine gewählte Kategorie entlastet: gehört wie auf der Kategorie-Seite dazu (FM-27Q1-120) */
+    private fun relieves(e: Entry): Boolean = e.isRefund && e.refundCategoryId != null && e.refundCategoryId in categoryIds
+
+    /**
+     * Was eine Buchung zur Summe beiträgt, mit Vorzeichen: Rückerstattungen sind keine Einnahme, Bitcoin zählt nur beim Filter «Bitcoin»
+     * (Kaufen ist Umschichten), Überträge nie.
+     */
+    fun sumOf(e: Entry): Long = when {
+        e.isTransfer || (e.type == EntryType.BTC && type != TypeFilter.BTC) -> 0
+        type == TypeFilter.INCOME -> e.savingsIncome
+        else -> e.ownSigned
+    }
 
     /** Zahl der gesetzten Filter (Art, Zeitraum, Kategorien, Betrag je einer) */
     val activeCount: Int

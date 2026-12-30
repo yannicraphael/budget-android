@@ -50,6 +50,8 @@ fun AnalysisScreen(
     state: UiState, plan: PlanState, startMonth: YearMonth?, onOpenCategory: (Long, YearMonth) -> Unit, onOpenPart: (YearMonth, String) -> Unit,
     /** Buchungen eines Jahres: Kategorie (null = ohne Kategorie) */
     onOpenYearCategory: (Int, Long?) -> Unit,
+    /** Teil der Buchungen eines Jahres ([BookingsPart]) */
+    onOpenYearPart: (Int, String) -> Unit,
     /** Buchungen bei einem Geschäft (leer = ohne Bezeichnung) in einem Lohnmonat oder Jahr */
     onOpenShop: (YearMonth?, Int?, String) -> Unit,
     onBack: () -> Unit,
@@ -67,7 +69,9 @@ fun AnalysisScreen(
     var year by rememberSaveable { mutableStateOf(thisYear) }
     val firstYear = minOf(state.entries.minOfOrNull { LocalDate.ofEpochDay(it.date).year } ?: thisYear, thisYear)
 
-    val entries = state.entries.filter { if (byYear) LocalDate.ofEpochDay(it.date).year == year else pay.of(it.date) == month }
+    // Im Jahr zählt Vorerfasstes erst an seinem Datum, wie beim Jahresbudget (FM-27Q1-173)
+    val today = LocalDate.now().toEpochDay()
+    val entries = state.entries.filter { if (byYear) it.date <= today && LocalDate.ofEpochDay(it.date).year == year else pay.of(it.date) == month }
     val cats = state.allCategories.filter { it.kind == BookingKind.EXPENSE }
     // Ausgaben ohne Kategorie haben keine eigene Seite: dort die Buchungen zeigen
     fun open(id: Long?) = when {
@@ -82,10 +86,15 @@ fun AnalysisScreen(
         val name = cat?.name ?: "Ohne Kategorie"
         val noBudget = (cat?.monthlyBudget ?: 0) <= 0 && sum > (fixedByCat[id] ?: 0) && !(byYear && plan.fixedCosts.any { it.categoryId == id })
         RankItem(id, own(name), CategoryIcons.forCategory(name, cat?.icon).vector, sum, if (noBudget) tr("ohne Budget") else null)
-    }.filter { it.amount > 0 }
+    } + listOfNotNull(
+        // Entlastet keine Kategorie, mindert die Ausgaben aber trotzdem: eigene Zeile, damit die Liste die Summe im Kopf ergibt (FM-27Q1-121)
+        entries.filter { it.isRefund && it.refundCategoryId == null }.sumOf { it.savingsExpense }.takeIf { it != 0L }?.let {
+            RankItem(null, tr("Rückerstattungen"), CategoryIcons.of("refund")?.vector, it, tr("Ohne Kategorie"), part = BookingsPart.REFUND_NO_CATEGORY)
+        },
+    )
     val ranking = if (!byShop) byCategory else ShopRanking.compute(
-        entries.filter { it.inExpenseCategory }.map { ShopRanking.Use(it.note, it.date, it.expenseCategoryId, it.savingsExpense, purchase = it.type == EntryType.EXPENSE) }
-    ).map { RankItem(null, it.name.ifEmpty { tr("Ohne Bezeichnung") }, null, it.amount, if (it.count == 1) tr("1 Mal") else tr("{0} Mal", it.count), shop = it.name) }
+        entries.filter { it.inExpenses }.map { ShopRanking.Use(it.note, it.date, it.expenseCategoryId, it.savingsExpense, purchase = it.type == EntryType.EXPENSE) }
+    ).map { RankItem(null, it.name.ifEmpty { tr("Ohne Bezeichnung") }, null, it.amount, if (it.count == 0) null else if (it.count == 1) tr("1 Mal") else tr("{0} Mal", it.count), shop = it.name) }
 
     SubPage(
         tr("Auswertung"), onBack, top = SheetTop.card,
@@ -107,18 +116,19 @@ fun AnalysisScreen(
                 modifier = Modifier.headerSwitcherWidth(), onHeader = true,
                 onPick = if (first < last) ({ pickMonth = true }) else null,
             )
-            SubFigure(tr("Ausgaben"), money(byCategory.sumOf { it.amount }))
+            SubFigure(tr("Ausgaben"), money(entries.sumOf { it.savingsExpense }))
         },
     ) {
         Box(Modifier.padding(horizontal = 16.dp)) { FormSegments(listOf(false to tr("Kategorie"), true to tr("Zahlung an")), byShop) { byShop = it } }
         Spacer(Modifier.height(12.dp))
-        if (ranking.isEmpty()) AppCard {
+        if (ranking.none { it.amount != 0L }) AppCard {
             Text(tr("Keine Ausgaben"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         } else ChartCard {
             // Eigener Zustand je Ansicht: sonst bliebe eine lange Liste nach dem Umschalten aufgeklappt
             androidx.compose.runtime.key(byShop, byYear, month, year) {
                 ExpenseRanking(ranking) { r ->
-                    if (r.shop == null) open(r.id) else onOpenShop(if (byYear) null else month, if (byYear) year else null, r.shop)
+                    if (r.part != null) { if (byYear) onOpenYearPart(year, r.part) else onOpenPart(month, r.part) }
+                    else if (r.shop == null) open(r.id) else onOpenShop(if (byYear) null else month, if (byYear) year else null, r.shop)
                 }
             }
         }

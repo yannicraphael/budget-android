@@ -150,14 +150,16 @@ internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (L
 @Composable
 internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit, onBook: (Long) -> Unit = {}) {
     var book by remember { mutableStateOf(true) }
-    var text by remember { mutableStateOf(Money.format(current, withCurrency = false)) }
+    // Einziges Feld, das bei «Beträge verbergen» leer bleibt: es ist kein Betrag, den man gerade ändert, sondern der Kontostand (FM-27Q1-005)
+    val hide = ch.privat.budget.ui.LocalHideAmounts.current
+    var text by remember { mutableStateOf(if (hide) "" else Money.format(current, withCurrency = false)) }
     val parsed = Money.parse(text)
     InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(tr("Sparkonto abgleichen")) },
         text = {
             Column {
-                Text(tr("Laut SpendSense: {0}", Money.format(current)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Laut SpendSense: {0}", ch.privat.budget.ui.money(current)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 AmountField(text, { text = it }, tr("Stand heute laut Bank"))
                 if (parsed != null && parsed != current) DifferenceChoice(parsed - current, book) { book = it }

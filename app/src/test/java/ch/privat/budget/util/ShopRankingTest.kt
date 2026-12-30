@@ -25,6 +25,7 @@ class ShopRankingTest {
     @Test
     fun ruecksendung_mindert_und_zaehlt_nicht_als_einkauf() {
         val r = ShopRanking.compute(listOf(Use("Zalando", 1, 1, 10_000), Use("Zalando", 5, 1, -4_000, purchase = false), Use("Ikea", 5, 1, -4_000, purchase = false)))
-        assertEquals(listOf(Shop("Zalando", 1, 6_000)), r)
+        // Nur eine Rücksendung: bleibt als Entlastung sichtbar, damit die Liste die Ausgaben ergibt (FM-27Q1-143)
+        assertEquals(listOf(Shop("Zalando", 1, 6_000), Shop("Ikea", 0, -4_000)), r)
     }
 }

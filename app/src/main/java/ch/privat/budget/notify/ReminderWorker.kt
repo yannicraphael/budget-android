@@ -92,7 +92,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         val open = PendingIntent.getActivity(
             ctx, 0,
-            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            // Wie ein Antippen des App-Symbols: holt die offene App nach vorn, eine angefangene Eingabe bleibt (FM-27Q1-066)
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(ctx, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // Auf dem Sperrbildschirm nur «SpendSense: Erinnerung»

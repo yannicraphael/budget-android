@@ -75,7 +75,8 @@ fun OverviewScreen(
     onOpenSavings: () -> Unit,
     onOpenPlan: () -> Unit = {},
     onRefreshPrice: () -> Unit,
-    onOpenSettings: () -> Unit,
+    /** Einstellungen, null = von oben, sonst gleich beim Abschnitt ([SettingsPart]) */
+    onOpenSettings: (String?) -> Unit,
     onToggleHide: () -> Unit,
     lastBackup: Long?,
     lastManualBackup: Long? = null,
@@ -107,6 +108,8 @@ fun OverviewScreen(
     /** Kategorie-Seite für diesen Lohnmonat (null = laufender) */
     onOpenCategory: (Long, java.time.YearMonth?) -> Unit = { _, _ -> },
     onOpenYear: (Int) -> Unit = {},
+    /** Buchungen einer Kategorie in einem Kalenderjahr */
+    onOpenYearCategory: (Int, Long) -> Unit = { _, _ -> },
 ) {
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
@@ -143,7 +146,7 @@ fun OverviewScreen(
                         tint = Color.White,
                     )
                 }
-                IconButton(onClick = onOpenSettings) {
+                IconButton(onClick = { onOpenSettings(null) }) {
                     Icon(AppIcons.Settings, contentDescription = tr("Einstellungen"), tint = Color.White)
                 }
             }
@@ -182,7 +185,7 @@ fun OverviewScreen(
                         HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + if (free.reserved > 0) tr(" unter deinen Rücklagen") else tr(" fehlen bis zum Lohn")) { showFreeDetails = true }
                     fixedWithoutDate.isNotEmpty() ->
                         HeaderWarning(if (fixedWithoutDate.size == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", fixedWithoutDate.size)) { fixedWithoutDate.singleOrNull()?.let(onOpenFixed) ?: onOpenPlan() }
-                    state.price.keyHint != null -> HeaderWarning(state.price.keyHint, onOpenSettings)
+                    state.price.keyHint != null -> HeaderWarning(state.price.keyHint) { onOpenSettings(SettingsPart.PRICE) }
                 }
                 Spacer(Modifier.height(8.dp))
                 HeaderLink(tr("Vermögen"), fmt(state.netWorth), tr("Zu Vermögen"), onOpenWealth)
@@ -235,7 +238,7 @@ fun OverviewScreen(
                     HintCard(
                         tr("Sicherung fehlgeschlagen"),
                         lastBackup?.let { tr("Letzte Sicherung am {0}", backupDate(it)) } ?: tr("Noch nie gesichert."),
-                        onOpenSettings, action = tr("Beheben"), alert = true,
+                        { onOpenSettings(SettingsPart.AUTO_BACKUP) }, action = tr("Beheben"), alert = true,
                     )
                 } else if (backupDue) {
                     Spacer(Modifier.height(16.dp))
@@ -246,7 +249,7 @@ fun OverviewScreen(
                             lastBackup == null -> tr("Noch nie gesichert.")
                             else -> tr("Letzte Sicherung vor über 30 Tagen.")
                         },
-                        onOpenSettings,
+                        { onOpenSettings(SettingsPart.BACKUP) },
                     )
                 }
 
@@ -286,7 +289,7 @@ fun OverviewScreen(
 
                 yearReview?.let { r ->
                     SectionLabel(tr("Rückblick {0}", r.year))
-                    YearReviewCard(r, onOpenCategory = { onOpenCategory(it, null) }, onOpenYear = { onOpenYear(r.year) }, onOpenBitcoin = onOpenBitcoin) { onDismissYearReview(r.year) }
+                    YearReviewCard(r, onOpenCategory = { onOpenYearCategory(r.year, it) }, onOpenYear = { onOpenYear(r.year) }, onOpenBitcoin = onOpenBitcoin) { onDismissYearReview(r.year) }
                 }
 
                 review?.let { r ->

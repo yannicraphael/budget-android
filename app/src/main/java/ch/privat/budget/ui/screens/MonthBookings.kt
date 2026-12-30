@@ -82,6 +82,7 @@ object BookingsPart {
     const val GOAL = "goal"
     const val NO_CATEGORY = "nocat"
     const val NO_NAME = "noname"
+    const val REFUND_NO_CATEGORY = "refund"
 
     fun title(part: String?): String? = when (part) {
         INCOME -> tr("Einnahmen")
@@ -90,6 +91,7 @@ object BookingsPart {
         GOAL -> tr("Aus Sparzielen")
         NO_CATEGORY -> tr("Ohne Kategorie")
         NO_NAME -> tr("Ohne Bezeichnung")
+        REFUND_NO_CATEGORY -> tr("Rückerstattungen")
         else -> null
     }
 
@@ -100,7 +102,8 @@ object BookingsPart {
         BTC -> e.type == ch.privat.budget.ui.EntryType.BTC
         GOAL -> e.fromGoal > 0
         NO_CATEGORY -> e.inExpenseCategory && e.expenseCategoryId == null
-        NO_NAME -> e.inExpenseCategory && e.note.isBlank()
+        NO_NAME -> e.inExpenses && e.note.isBlank()
+        REFUND_NO_CATEGORY -> e.isRefund && e.refundCategoryId == null && e.savingsExpense != 0L
         else -> true
     }
 }
@@ -119,8 +122,8 @@ fun FilteredBookingsScreen(
     year: Int? = null, shop: String? = null,
 ) {
     val cat = state.allCategories.firstOrNull { it.id == categoryId }
-    // Wie der Kopf der Buchungen: im laufenden Kalendermonat nur bis heute
-    val until = if (part != null && !payPeriod && month == YearMonth.now()) LocalDate.now().toEpochDay() else Long.MAX_VALUE
+    // Wie der Kopf der Buchungen und die Auswertung «Jahr»: im laufenden Kalendermonat oder -jahr nur bis heute
+    val until = if ((part != null && !payPeriod && month == YearMonth.now()) || year == LocalDate.now().year) LocalDate.now().toEpochDay() else Long.MAX_VALUE
     // Aus Sparen: Lohnmonat (vom Lohn bis zum Tag vor dem nächsten Lohn), sonst Kalendermonat
     val byPay = payPeriod && state.pay.active
     val inMonth = { e: Entry ->
@@ -129,12 +132,14 @@ fun FilteredBookingsScreen(
     }
     val shown = state.entries.filter { e ->
         BookingsPart.matches(part, e) && e.date <= until && inMonth(e) && (categoryId == null || e.categoryId == categoryId || e.refundCategoryId == categoryId) &&
-            (shop == null || (e.inExpenseCategory && ch.privat.budget.util.BookingName.key(e.note) == ch.privat.budget.util.BookingName.key(shop)))
+            (shop == null || (e.inExpenses && ch.privat.budget.util.BookingName.key(e.note) == ch.privat.budget.util.BookingName.key(shop)))
     }
     // Bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben (wie unter Monat)
     val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
     val income = shown.sumOf { it.savingsIncome } + btc.coerceAtLeast(0)
-    val out = shown.sumOf { it.savingsExpense } + (-btc).coerceAtLeast(0)
+    // Hinter dem Kopf der Buchungen zählen auch Zahlungen aus Sparzielen, wie dort (FM-27Q1-142)
+    val withGoals = part == BookingsPart.EXPENSE && !payPeriod
+    val out = shown.sumOf { if (withGoals) it.listExpense else it.savingsExpense } + (-btc).coerceAtLeast(0)
     val fromGoals = shown.sumOf { it.fromGoal }
     SubListPage(
         listOfNotNull(BookingsPart.title(part), cat?.label, shop, year?.toString(), month?.let { if (andLater) tr("ab {0}", Dates.month(it)) else Dates.month(it) }).joinToString(", "),
@@ -144,11 +149,11 @@ fun FilteredBookingsScreen(
                 val count = if (shown.size == 1) tr("1 Buchung") else tr("{0} Buchungen", shown.size)
                 val period = if (byPay && month != null) state.pay.label(month) else null
                 // Nur eine Richtung: ein grosser Betrag. Beide: Einnahmen und Ausgaben nebeneinander
-                if (income > 0 && out > 0) {
+                if (income > 0 && out != 0L) {
                     SubLine(listOfNotNull(count, period).joinToString("\n"))
                     SubStats(listOf(SubStat(tr("Einnahmen"), money(income, withCurrency = false)), SubStat(tr("Ausgaben"), money(out, withCurrency = false))))
-                } else SubFigure(count, money(maxOf(income, out).takeIf { it > 0 } ?: fromGoals), listOfNotNull(period))
-                if (fromGoals > 0 && (income > 0 || out > 0)) SubLine(tr("Aus Sparzielen bezahlt {0}", money(fromGoals)), modifier = Modifier.padding(top = 8.dp))
+                } else SubFigure(count, money(if (income > 0) income else if (out != 0L) out else fromGoals), listOfNotNull(period))
+                if (fromGoals > 0 && (income > 0 || out != 0L)) SubLine(if (withGoals) tr("Davon aus Sparzielen {0}", money(fromGoals)) else tr("Aus Sparzielen bezahlt {0}", money(fromGoals)), modifier = Modifier.padding(top = 8.dp))
             }
         },
     ) {

@@ -71,7 +71,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
     val auto by vm.autoBackup.collectAsStateWithLifecycle()
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { vm.importFrom(uri); onDone() }
+        if (uri != null) vm.importFrom(uri)
     }
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.setAutoFolder(uri)

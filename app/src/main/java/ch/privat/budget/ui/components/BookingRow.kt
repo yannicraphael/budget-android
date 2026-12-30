@@ -76,8 +76,8 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 Text(
                     (if (income) "+" else "-") + amountText(hide, shown, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false,
                     color = when {
-                        // Rückerstattungen sind keine Einnahme: grau statt grün, ob verknüpft oder nicht (Yannic 23.12.2026)
-                        e.isRefund || (e.linked > 0 && e.linked == e.amount) -> muted
+                        // Grün ist nur eine Einnahme: Rückerstattungen (Yannic 23.12.2026), Überträge vom Sparkonto und Bitcoin-Verkäufe (30.12.2026) sind grau
+                        e.isRefund || e.sale || e.incoming || (e.linked > 0 && e.linked == e.amount) -> muted
                         income -> Positive
                         else -> MaterialTheme.colorScheme.onSurface
                     },

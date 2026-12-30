@@ -151,8 +151,7 @@ fun BookingsScreen(
     fun find(f: BookingFilter): List<Entry> = state.ledger.filter { f.matches(it) && matchesQuery(it, query) }
     val results = if (searchOpen) find(filter) else emptyList()
     fun sumText(f: BookingFilter, list: List<Entry>): String {
-        // Überträge erscheinen in den Treffern, zählen aber wie in der Monatsansicht nicht zur Summe
-        val sum = if (f.type == TypeFilter.INCOME) list.sumOf { it.savingsIncome } else list.filter { !it.isTransfer }.sumOf { it.ownSigned }
+        val sum = list.sumOf { f.sumOf(it) }
         val value = if (f.type == TypeFilter.EXPENSE || f.type == TypeFilter.BTC) -sum else sum
         return (if (f.type == TypeFilter.ALL && value > 0) "+" else "") + ch.privat.budget.ui.amountText(hide, value)
     }
@@ -202,9 +201,10 @@ fun BookingsScreen(
     }
 
     val shown = if (searchOpen) results else state.ledger.filter { onBookingsPage(it, month, thisMonth) }
-    // Monatssummen in der Suche (ohne Bitcoin, wie die Tagessummen)
-    val monthSums = if (searchOpen) shown.filter { it.date <= todayDay && it.type != EntryType.BTC && !it.isTransfer }
-        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { it.ownSigned } } else emptyMap()
+    // Tag, Monat und «Vorerfasst» rechnen wie die Summe oben, zusammen ergeben sie sie (FM-27Q1-042)
+    val sums = if (searchOpen) filter else BookingFilter()
+    val monthSums = if (searchOpen) shown.filter { it.date <= todayDay }
+        .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.mapValues { (_, l) -> l.sumOf { sums.sumOf(it) } } else emptyMap()
     val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }
     val byDay = shown.filter { it.date <= todayDay }.groupBy { it.date }
     // Der obere Rand des Blatts (runde Ecken) samt Abstand gehört schon zum Kopf
@@ -214,7 +214,7 @@ fun BookingsScreen(
             // Alles Vorerfasste nach Monaten, nur Monate mit Inhalt
             upcoming.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.entries.forEachIndexed { n, (ym, list) ->
                 item(key = "f$ym") {
-                    val sum = list.filter { it.type != EntryType.BTC && !it.isTransfer }.sumOf { it.ownSigned }
+                    val sum = list.sumOf { sums.sumOf(it) }
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (n == 0) 0.dp else 16.dp)
                             .then(if (onOpenYearMonth != null) Modifier.clickable(onClickLabel = tr("In der Jahresübersicht zeigen")) { onOpenYearMonth(ym) } else Modifier)
@@ -242,7 +242,7 @@ fun BookingsScreen(
         } else if (upcoming.isNotEmpty()) {
             item(key = "pre") {
                 // Gleiche Linie und Tagessumme wie alle anderen Buchungen (Audit 7, Nr. 22)
-                val sum = upcoming.filter { it.type != EntryType.BTC && !it.isTransfer }.sumOf { it.ownSigned }
+                val sum = upcoming.sumOf { sums.sumOf(it) }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = firstTop, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Vorerfasst"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
@@ -278,7 +278,7 @@ fun BookingsScreen(
             val first = upcoming.isEmpty() && day == byDay.keys.first()
             item(key = "d$day") {
                 val date = LocalDate.ofEpochDay(day)
-                val daySum = list.filter { it.type != EntryType.BTC && it.type != EntryType.TRANSFER }.sumOf { it.ownSigned }
+                val daySum = list.sumOf { sums.sumOf(it) }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (first) firstTop else 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Dates.dayHeader(date, today), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
