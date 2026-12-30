@@ -202,10 +202,10 @@ Yannic hat das Audit am 30. Dezember 2026 abgebrochen, bevor die Funde gegengepr
 
 ### Offene Fragen an Yannic
 
-Noch nicht beantwortet, also keine Entscheide.
+Nur Frage 2 ist beantwortet, die übrigen sind keine Entscheide.
 
 1. **App-Sperre und offene Fenster:** Soll ein offenes Fenster samt Eingabe nach dem Entsperren wieder dastehen oder beim Sperren geschlossen werden? Schliessen ist einfacher, aber Eingetipptes geht verloren. *Empfehlung: verdecken und behalten.*
-2. **«Beträge verbergen»:** Sollen auch Prozentwerte, Balken, Kurven und vorausgefüllte Eingabefelder verschwinden? Prozent und Balken verraten keinen Betrag. Ein vorausgefülltes Feld schon, dort will man aber bewusst etwas ändern. *Empfehlung: nur fertige Texte mit Beträgen verbergen, dazu das vorausgefüllte Feld beim Sparkonto leeren.*
+2. **«Beträge verbergen»:** Sollen auch Prozentwerte, Balken, Kurven und vorausgefüllte Eingabefelder verschwinden? Prozent und Balken verraten keinen Betrag. Ein vorausgefülltes Feld schon, dort will man aber bewusst etwas ändern. *Empfehlung: nur fertige Texte mit Beträgen verbergen, dazu das vorausgefüllte Feld beim Sparkonto leeren.* **Beantwortet am 30.12.2026: gemäss Empfehlung.**
 3. **Aktionen neben Titeln («Alle», «Bearbeiten»):** Mit Pfeil oder als kleiner Knopf? Siehe Entwurf 2. *Empfehlung: Pfeil (Variante A).*
 4. **Grössere Tippflächen gegen kürzere Seiten:** 48 dp pro Zeile verhindert Danebentippen, macht Rechnungen und die Jahresübersicht aber deutlich länger. *Empfehlung: 48 dp, wo Zeilen direkt untereinander antippbar sind, sonst nichts ändern.*
 5. **Gold oder Grün für Gespartes:** Im Kopf ist es Gold, in Rückblick und Jahresübersicht Grün. Gold überall hält die Regel ein. Grün zeigt in Tabellen klarer, ob ein Monat im Plus war. *Empfehlung: Gold, und Minus weiterhin Rot.*
