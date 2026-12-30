@@ -10,7 +10,7 @@ Kennzeichen: `[Belegt]`, `[Wahrscheinlich / abgeleitet]`, `[Nicht beurteilbar]`.
 |---|---|---|
 | 0 | Aufräumen, Branch vorbereiten | erledigt am 30.12.2026 |
 | 1 | Layout, Geometrie, Design-System, 384 dp und 130 % Schrift | erledigt am 30.12.2026 |
-| 2 | Daten, Rechenlogik, States, Privacy-Masking | offen |
+| 2 | Daten, Rechenlogik, States, Privacy-Masking | erledigt am 30.12.2026 |
 | 3 | Typografie, Copy, Sprachen, Alltags-Flows | offen |
 | 4 | Konsolidierte Pflicht-Outputs 1 bis 5 | offen |
 
@@ -33,9 +33,13 @@ Hinweis für Pass 1: Die verbotenen Bausteine (`OutlinedTextField`, `AlertDialog
 
 **Pass 1 in Kürze:** 250 Einzelstellen, davon 0 Blocker, 30 Major und 220 Minor. Viele Minor-Zeilen sind dieselbe Ursache an mehreren Orten, wegen der Anti-Kürzungs-Regel ist jeder Ort einzeln aufgeführt. Alle Zeilennummern wurden gegen den Code dieses Branches geprüft.
 
+**Pass 2 in Kürze:** 196 Einzelstellen, davon 0 Blocker, 25 Major und 171 Minor (Tabellen N, S, V, U, D). Die wichtigsten Funde: der Bitcoin-Sparplan rechnet einen neuen Betrag rückwirkend, Lohn und Kontostand sind trotz «Beträge verbergen» in mehreren Fenstern lesbar, und eine beschädigte Sicherung kann die App lahmlegen.
+
 Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: `screens/OverviewScreen.kt:435` ist `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, Zeile 435.
 
 **So wurde gemessen:** Test-Suite des Projekts auf GitHub Actions (Lauf 52701886285, grün) samt Layout-Bericht. Dazu 276 echte App-Bilder aus Robolectric mit erfundenen Beträgen (Läufe 52703211930 und 52705274153): alle Seiten und 41 Eingabefenster bei 384 dp hell, dunkel und mit 130 % Schrift. Der Bild-Test lag nur auf einem vorübergehenden Zweig, App-Code wurde nicht geändert.
+
+**So wurde in Pass 2 geprüft:** Jede Rechen-, Daten- und Anzeigedatei gelesen, dazu ein vorübergehender Test auf GitHub Actions (Lauf 52707395387, grün), der Verdachtsfälle mit erfundenen Beträgen nachrechnet. «Test» in den Tabellen meint diesen Lauf. Er lag nur auf dem Testzweig und ist dort wieder entfernt.
 
 ## Stärken
 
@@ -47,6 +51,16 @@ Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: 
 - **Beträge bündig:** gleich breite Ziffern, Beträge stehen in Listen sauber untereinander. [Belegt]
 - **Rückerstattungen grau, eigener Anteil gross:** in allen Bildern nach Regel. [Belegt]
 - **Keine verschachtelten Scroll-Bereiche:** alle Scroll-Stellen im Code geprüft, keine Absturzgefahr gefunden. [Belegt]
+
+- **Beträge ohne Rundungsfehler:** gespeichert und summiert wird in ganzen Rappen und Satoshi, Kommazahlen kommen nur bei Kursen und Prozenten vor. [Belegt]
+- **Aufteilungen ergeben immer 100 %** (`app/src/main/java/ch/privat/budget/util/Shares.kt`). [Belegt]
+- **Sicherung vollständig:** alle 11 Tabellen mit allen Spalten, zuerst gelesen und geprüft, dann in einem Schritt ersetzt. Scheitert das Einlesen, bleiben die alten Daten. [Belegt]
+- **Alte Datenbanken bleiben lesbar:** Schemas 1 bis 22 liegen vollständig vor, `MigrationTest` prüft jede. [Belegt]
+- **Unlesbare Monate bei Sparzielen und Fixkosten** aus einer beschädigten Sicherung werden überlesen, ohne Absturz (Test). [Belegt]
+- **«Rückgängig» beim Löschen** von Buchung, Bitcoin-Kauf, Übertrag, Sparziel, Anlass, Favorit und Fixkost. [Belegt]
+- **«Neue Buchung» gegen Doppeltippen geschützt** (`screens/EditBookingScreen.kt:419`) und behält Eingaben bei einem Neuaufbau. [Belegt]
+- **Leere Seiten erklärt:** Buchungen, Suche, Budgets, Anlässe, Fixkosten, Rückzahlungen und Auswertung haben einen passenden Text. [Belegt]
+- **Mitteilungen ohne Beträge und Namen**, Meldungen nach dem Speichern verbergen Beträge. [Belegt]
 
 ## Mängel und Reibung
 
@@ -367,7 +381,234 @@ Sichtbar ist heute kein Unterschied (gleicher Farbwert). Bei 70 und 80 % Weiss g
 
 ### Daten, Logik und States
 
-_Offen (Pass 2)._ Dafür vorgemerkt: Bei «Beträge verbergen» bleiben Prozentwerte sichtbar (Vermögen: Aufteilung «89 %», Lohnmonat: Sparquote) sowie die Länge der Balken. In Pass 2 prüfen, ob das gewollt ist.
+#### Tabelle N: Rechenregeln, Rundung, Stichtage, Kurse
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| N-01 | Major | [Belegt] | `app/src/main/java/ch/privat/budget/util/BtcStanding.kt:25` | Der Rest bei Bitpanda ist «Anzahl Überweisungen × heutiger Betrag». Wird der Sparplan geändert und «Ab» bleibt stehen, gilt der neue Betrag rückwirkend für alle Monate. Im Test (7 Überweisungen à CHF 500, alles gekauft) springt der Rest nach Erhöhung auf CHF 600 von 0 auf CHF 700. Um so viel sinken «Lohnkonto» und «Frei bis zum Lohn». | Frühere Beträge wie bei Lohn und Fixkosten merken (`AmountSteps`). Regel: neue Beträge gelten erst ab ihrem Monat. |
+| N-02 | Major | [Belegt] | `screens/ProjectionScreen.kt:272` | Das Fenster «Bitcoin-Sparplan» füllt «Ab» mit dem alten Startmonat aus und sagt nicht, dass ein neuer Betrag rückwirkend gilt. Wählt man stattdessen den neuen Monat, vergisst die App den noch nicht gekauften Rest davor (Test: CHF 500 fehlen, angezeigt werden 0). | «Gilt ab» wie beim Lohn, alter Rest bleibt. |
+| N-03 | Major | [Belegt] | `app/src/main/java/ch/privat/budget/util/PayPeriod.kt:35` | Lohntag 1. oder 2. und der Tag fällt aufs Wochenende: Der Lohn kommt am Freitag im Vormonat, die App ordnet diese Tage aber noch dem alten Lohnmonat zu. Test Lohntag 1, August 2027: Beginn 30.7., `of(30.7.)` und `of(31.7.)` liefern trotzdem Juli. Lohntage ab dem 3. sind nicht betroffen. | Auch den nächsten Lohnmonat prüfen (`d >= start(m + 1)`). |
+| N-04 | Major | [Belegt] | `BudgetViewModel.kt:970` | Gleicher Fall: «Überspringen» merkt den Monat des Zahltags (Juli) statt den Lohnmonat (August). Test: «Lohn» ist am 1.8. wieder fällig, obwohl Juli als erledigt gilt, und lässt sich so nicht abhaken. | Lohnmonat im `DueItem` mitgeben statt aus dem Datum ableiten. |
+| N-05 | Minor | [Belegt] | `BudgetViewModel.kt:865` | Speichert nur einen Betrag und einen Startmonat, der frühere Betrag geht verloren (Ursache der zwei Funde oben). | Früheren Betrag mitspeichern. |
+| N-06 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:971` | Gleicher Fall beim 13. Monatslohn im Januar mit Lohntag 1 oder 2: gemerkt wird das Vorjahr, die Erinnerung kommt wieder. | Jahr des Lohnmonats merken. |
+| N-07 | Minor | [Belegt] | `DueList.kt:91` | Der Vorschlag fürs Sparziel nimmt den Kalendermonat des Lohns statt den Lohnmonat. Kommt der Lohn am Wochenende im Vormonat, gilt der Vorschlag als schon erledigt oder zählt zum falschen Monat. | `PayPeriods.of` verwenden. |
+| N-08 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/Recurring.kt:47` | Gleicher Fall: Am Freitag vor dem 1. ist der Lohn noch nicht «Fällig», weil nur der laufende Kalendermonat geprüft wird (Test 30.7.2027: leer). Er erscheint erst am 1. | Nächsten Monat mitprüfen. |
+| N-09 | Minor | [Belegt] | `screens/EditBookingScreen.kt:291` | Betrag in EUR oder MXN eingetippt, danach oben auf «Bitcoin» gewechselt: Die Währung fällt still weg, aus «MXN 500» wird «CHF 500». Nur die Beschriftung des Feldes ändert sich. | Beim Wechsel den Betrag umrechnen oder leeren. |
+| N-10 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/Fx.kt:30` | Buchung vor dem ältesten bekannten Tag (Liste der EZB: 90 Tage): Es gilt still der älteste Kurs, egal wie weit weg. Sichtbar nur am Datum «Kurs vom …». | Ab einigen Tagen Abstand als «ungefähr» kennzeichnen. |
+| N-11 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/Fx.kt:30` | Umgekehrt gilt ohne Internet auch ein sehr alter Kurs für heute (Test: Kurs vom 1.1.2025 für den 30.12.2026) ohne Warnung. | Hinweis, wenn der Kurs älter als eine Woche ist. |
+| N-12 | Minor | [Belegt] | `BudgetViewModel.kt:1633` | «Heute nochmals» bei einer Fremdwährung ohne bekannten Kurs übernimmt den alten CHF-Betrag, die Meldung sagt nur «Kopie für heute erstellt». | In der Meldung erwähnen. |
+| N-13 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/PriceCheck.kt:36` | Springt der Bitcoin-Kurs um mehr als 30 % und nur eine Quelle antwortet, bleibt der alte Kurs beliebig lange stehen (Test bestätigt). Angezeigt wird «(offline)», obwohl ein Kurs geliefert wurde. | Eigener Text «neuer Kurs nicht bestätigt». |
+| N-14 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/PriceCheck.kt:29` | Der allererste Kurs wird ungeprüft übernommen (Test: 1 Rappen pro Bitcoin wird akzeptiert). | Erstkurs mit zweiter Quelle vergleichen. |
+| N-15 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/Btc.kt:70` | Ein Verkauf mit einem Datum vor dem Startbestand oder vor dem ersten Kauf wird im Bestand ganz ignoriert (Test: Bestand bleibt 0.01 statt 0.006), auf dem Lohnkonto zählt der Erlös aber. | Beim Speichern prüfen, ob es an diesem Datum genug Bestand gab. |
+| N-16 | Minor | [Belegt] | `screens/EditBookingScreen.kt:377` | «Du hast …» beim Verkauf prüft den Bestand von heute, nicht den am gewählten Datum (Ursache des Funds oben). | Bestand am Datum rechnen. |
+| N-17 | Minor | [Belegt] | `screens/OverviewScreen.kt:397` | Gewinn in Prozent wird abgeschnitten statt gerundet: 9.99 % erscheinen als 9.9 %. Sparquoten werden dagegen gerundet. | Überall runden. |
+| N-18 | Minor | [Belegt] | `screens/BitcoinScreen.kt:111` | Gleiches Abschneiden auf der Bitcoin-Seite. | Überall runden. |
+| N-19 | Minor | [Belegt] | `screens/SavingsScreen.kt:626` | Ist ein Konto im Minus, fehlt es in der Aufteilung des Vermögens. Die Prozente ergeben 100, die Beträge daneben aber nicht das Gesamtvermögen darüber. | Minus-Konto als eigene Zeile ohne Prozent zeigen. |
+| N-20 | Minor | [Belegt] | `screens/SavingsScreen.kt:516` | Vermögenskurve: Es gibt nur Punkte für Monate, in denen die App einen Kurs geladen hat. Fehlt ein Monat, rücken die Nachbarn zusammen, als läge kein Monat dazwischen. | Lücken auf der Zeitachse stehen lassen. |
+| N-21 | Minor | [Belegt] | `BudgetViewModel.kt:1375` | Der «Monatsendkurs» der Kurve ist der letzte Kurs, der im Monat beim Öffnen geladen wurde. Wer die App zuletzt am 5. öffnet, sieht unter «Ende <Monat>» den Kurs vom 5. | «Ende …» weglassen oder Datum des Kurses nennen. |
+| N-22 | Minor | [Belegt] | `screens/Charts.kt:217` | Die Vermögenskurve beginnt nicht bei null, kleine Schwankungen wirken gross. Mit sichtbaren Beträgen erklärt das die Beschriftung, bei verborgenen Beträgen fehlt sie. | So lassen oder Nulllinie nur bei verborgenen Beträgen. |
+| N-23 | Minor | [Belegt] | `screens/ProjectionScreen.kt:757` | Beim Monatslohn lässt sich ein Minusbetrag speichern (Test: −5000 landet in den Einstellungen). Danach gilt der Lohn als fehlend. | Nur Beträge über 0 zulassen. |
+| N-24 | Minor | [Belegt] | `screens/ProjectionScreen.kt:694` | Ebenso beim Betrag des 13. Monatslohns: Minus wird angenommen und dann still wie «leer» behandelt. | Nur Beträge über 0 zulassen. |
+| N-25 | Minor | [Belegt] | `screens/ProjectionScreen.kt:786` | Ebenso bei «Übrige Ausgaben»: Eine Reserve von −100 wird gespeichert und erhöht das geplante Sparen. | Nur Beträge ab 0 zulassen. |
+| N-26 | Minor | [Belegt] | `screens/SetupScreen.kt:90` | Ebenso in der Ersteinrichtung beim Lohn. | Nur Beträge über 0 zulassen. |
+| N-27 | Minor | [Belegt] | `screens/SetupScreen.kt:98` | Ebenso beim bezahlten Betrag für Bitcoin: Minus wird angenommen. | Nur Beträge ab 0 zulassen. |
+| N-28 | Minor | [Belegt] | `screens/SetupScreen.kt:98` | «Dafür bezahlt» leer gelassen: Hier wird 0 gespeichert (zählt nicht beim Gewinn), im Fenster «Bitcoin-Startbestand» zählt dagegen der heutige Wert. Zwei Regeln für dieselbe Angabe. | Eine Regel für beide Stellen. |
+| N-29 | Minor | [Belegt] | `screens/BtcOpeningDialog.kt:36` | Ein ohne Kaufbetrag gespeicherter Bestand öffnet mit «0.00» statt leer; der Hinweis «Leer lassen: Es zählt der heutige Wert» erscheint darum nicht. | Bei 0 leer anzeigen. |
+| N-30 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/Money.kt:42` | Keine Obergrenze: Eine überlange Zahl läuft über und wird zu einem falschen Betrag (Test mit 17 Neunen). Nur bei Tippfehlern oder Einfügen möglich. | Höchstens z. B. 9 Stellen zulassen. |
+| N-31 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/Btc.kt:29` | Dasselbe bei der Bitcoin-Menge. | Höchstens 21 Millionen zulassen. |
+
+#### Tabelle S: Leere, ladende und fehlerhafte Zustände, Offline
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| S-01 | Major | [Belegt] | `BudgetViewModel.kt:581` | Ein unlesbarer Monat im Kursverlauf (aus einer beschädigten Sicherung) wird beim Einlesen angenommen und wirft danach bei jeder Abfrage einen Fehler (Test: `DateTimeParseException`). Die App würde ab dann beim Öffnen abstürzen. | Unlesbare Monate überspringen, wie es `Entities.kt` bei Fixkosten und Zielen tut. |
+| S-02 | Major | [Belegt] | `DueList.kt:73` | Ein ungültiger Kauftag in den Einstellungen (z. B. 8, aus einer beschädigten Sicherung) wirft beim Rechnen von «Fällig» einen Fehler (Test: `DateTimeException`), auch im täglichen Erinnerungslauf. | Nur 1 bis 7 übernehmen, wie beim Monat des 13. Lohns. |
+| S-03 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:602` | Bleibt die App über Mitternacht offen, rechnen Kontostand und «Vorerfasst» weiter mit gestern, bis sich etwas ändert. Der Tag wird nur beim Zurückkehren neu gesetzt (`BudgetApp.kt:222`). | `today` in die Berechnung aufnehmen und um Mitternacht erneuern. |
+| S-04 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:611` | Ebenso der laufende Lohnmonat am Lohntag. | Wie oben. |
+| S-05 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:689` | Ebenso der Plan am Monatswechsel. | Wie oben. |
+| S-06 | Minor | [Wahrscheinlich / abgeleitet] | `screens/OverviewScreen.kt:193` | Der Kopf zeigt «Lohntag in Mein Plan eintragen», solange «Frei bis zum Lohn» noch nicht gerechnet ist. Beim Öffnen kann das kurz aufblitzen, obwohl der Lohntag eingetragen ist. | Eigenen Zustand «wird gerechnet» unterscheiden. |
+| S-07 | Minor | [Belegt] | `screens/Goals.kt:204` | Gibt es das Ziel nicht (mehr), erscheint eine leere Seite ohne Text. Bei Anlass und Sparkonto steht dort ein Satz. | `EmptyState` wie bei `OccasionScreens.kt:115`. |
+| S-08 | Minor | [Belegt] | `screens/FixedDetailScreen.kt:60` | Ebenso bei einer gelöschten Fixkost. | `EmptyState`. |
+| S-09 | Minor | [Belegt] | `screens/EditBookingScreen.kt:514` | Fremdwährung ohne Internet: Es steht «Noch kein Kurs geladen», ob gerade geladen wird, ob die Verbindung fehlt oder ob es fehlschlug, ist nicht erkennbar. | «Kurs wird geladen …» und «Kein Kurs (keine Verbindung)» wie beim Bitcoin. |
+| S-10 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/FxService.kt:21` | Ursache: «noch frisch» und «keine Verbindung» liefern dieselbe Antwort. | Ergebnis unterscheiden. |
+| S-11 | Minor | [Belegt] | `screens/EditBookingScreen.kt:292` | Schlägt das Laden fehl, gibt es keinen Knopf für einen zweiten Versuch. Man muss die Währung wechseln oder den Betrag von Hand eintragen. | Antippen der Kurszeile lädt neu. |
+| S-12 | Minor | [Belegt] | `screens/BookingFilter.kt:210` | Ungültiger Betrag im Filter («abc», «12.345») wird still ignoriert, die Treffer sehen wie ungefiltert aus. | Feld rot mit «Ungültiger Betrag». |
+| S-13 | Minor | [Belegt] | `screens/BookingFilter.kt:104` | «Ab» grösser als «Bis» ergibt einfach 0 Treffer ohne Erklärung. Beim Datum wird die andere Grenze angepasst. | Gleich lösen wie beim Datum. |
+| S-14 | Minor | [Belegt] | `screens/BackupPassword.kt:76` | «Wiederherstellen» ohne Passwort macht nichts und sagt nichts. | Knopf erst mit Eingabe aktiv. |
+| S-15 | Minor | [Belegt] | `screens/BtcOpeningDialog.kt:84` | Ohne Kurs und ohne Kaufbetrag bleibt «Speichern» grau; die Ersteinrichtung erlaubt dasselbe. | Eine Regel für beide. |
+| S-16 | Minor | [Belegt] | `screens/SetupScreen.kt:74` | Wiederherstellen in der Ersteinrichtung beendet diese sofort. Schlägt das Einlesen fehl oder bricht man beim Passwort ab, steht man in der leeren App ohne Einrichtung. | Erst nach erfolgreichem Einlesen beenden. |
+| S-17 | Minor | [Belegt] | `BudgetViewModel.kt:1332` | Jeder Fehler der automatischen Sicherung meldet «Ordner nicht mehr erreichbar», auch voller Speicher. | Speicherplatz und Ordner unterscheiden. |
+| S-18 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/PriceService.kt:136` | Ein gesperrter Bitpanda-Schlüssel mit Antwort 403 löst keinen Hinweis aus, die App nimmt still die Ersatzquelle. Beim Prüfen gelten 401 und 403 als abgelehnt (`PriceService.kt:108`). | 403 gleich behandeln. |
+| S-19 | Minor | [Wahrscheinlich / abgeleitet] | `app/src/main/java/ch/privat/budget/data/PriceService.kt:103` | «Abbrechen» während «Wird geprüft …»: Die laufende Prüfung kann den Schlüssel trotzdem noch speichern. | Vor dem Speichern prüfen, ob abgebrochen wurde. |
+
+#### Tabelle V: «Beträge verbergen»
+
+Geprüft wurde jede Stelle im Code, die einen Betrag, eine Bitcoin-Menge oder einen Prozentwert anzeigt. Regel in `CLAUDE.md`: «gilt überall, auch in Meldungen».
+
+**Entscheidfrage für Yannic (gehört zu allen Zeilen mit diesem Hinweis):** Sollen bei verborgenen Beträgen auch Prozentwerte, Balken, Kurven und vorausgefüllte Eingabefelder verschwinden? Festgehalten ist dazu nichts. Vorschlag: Fertige Texte immer verbergen. Prozentwerte, Balken und Kurven zeigen lassen, weil sie keinen Betrag verraten. Eingabefelder zeigen, weil man dort bewusst etwas ändert.
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| V-01 | Major | [Belegt] | `screens/BalanceDialog.kt:85` | Kontostand abgleichen: Kontostand, Rest bei Bitpanda und Banksaldo stehen im Klartext. | `money()`. |
+| V-02 | Major | [Belegt] | `screens/BalanceDialog.kt:86` | Ebenso ohne Sparplan: Kontostand im Klartext. | `money()`. |
+| V-03 | Major | [Belegt] | `screens/SavingsAccountScreen.kt:160` | «Laut SpendSense: …» zeigt den Stand des Sparkontos. | `money()`. |
+| V-04 | Major | [Belegt] | `screens/SavingsAccountScreen.kt:153` | Stand des Sparkontos zusätzlich vorausgefüllt im Feld. Beim Lohnkonto ist dasselbe Feld leer (`BalanceDialog.kt:74`). | Feld leer lassen wie beim Lohnkonto. |
+| V-05 | Major | [Belegt] | `screens/ProjectionScreen.kt:746` | Schnitt der letzten Löhne im Klartext. | `money()`. |
+| V-06 | Major | [Belegt] | `screens/ProjectionScreen.kt:721` | «Bis …»: bisheriger Lohn im Klartext. | `money()`. |
+| V-07 | Major | [Belegt] | `screens/ProjectionScreen.kt:739` | Bisheriger 13. Monatslohn im Klartext. | `money()`. |
+| V-08 | Major | [Belegt] | `screens/ProjectionScreen.kt:333` | Schnitt der Boni im Klartext. | `money()`. |
+| V-09 | Major | [Belegt] | `screens/EditBookingScreen.kt:577` | Verkauf: ganzer Bitcoin-Bestand im Klartext. | «•••• BTC». |
+| V-10 | Major | [Belegt] | `screens/EditBookingScreen.kt:578` | Ebenso der Hinweis «Du hast …». | «•••• BTC». |
+| V-11 | Major | [Belegt] | `screens/EditBookingScreen.kt:738` | Stand des Sparziels («Verfügbar in …») im Klartext. | `money()` in `ShareLine`. |
+| V-12 | Major | [Belegt] | `screens/Goals.kt:338` | «Höchstens …» nennt den ganzen Stand des Sparziels. | `money()`. |
+| V-13 | Major | [Belegt] | `screens/BtcOpeningDialog.kt:72` | Heutiger Wert des Bestands im Klartext. | `money()`. |
+| V-14 | Minor | [Belegt] | `screens/BalanceDialog.kt:101` | Unterschied zur Bank im Klartext. | `money()`. |
+| V-15 | Minor | [Belegt] | `screens/BalanceDialog.kt:33` | Startsaldo als vorausgefülltes Feld. | Siehe Entscheidfrage über der Tabelle. |
+| V-16 | Minor | [Belegt] | `screens/ProjectionScreen.kt:886` | Bisheriger Betrag einer Fixkost im Klartext. | `money()`. |
+| V-17 | Minor | [Belegt] | `screens/ProjectionScreen.kt:141` | Sparprojektion: Bitcoin-Menge am Ende («≈ … BTC») bleibt im Kopf sichtbar, während der Betrag daneben verborgen ist. | «•••• BTC» wie auf der Bitcoin-Seite. |
+| V-18 | Minor | [Belegt] | `screens/ProjectionScreen.kt:397` | Einmalige Ausgabe der Annahme im Klartext. | `moneyWhole()`. |
+| V-19 | Minor | [Belegt] | `screens/ProjectionScreen.kt:389` | Selbst angenommener Bitcoin-Kurs im Klartext (Annahme, kein eigenes Geld). | So lassen oder verbergen. |
+| V-20 | Minor | [Belegt] | `screens/EditBookingScreen.kt:551` | Favoriten zeigen beim Öffnen von «Neue Buchung» ihre Beträge. | `money()`. |
+| V-21 | Minor | [Belegt] | `screens/EditBookingScreen.kt:784` | «Es fehlen …» im Klartext. | `money()`. |
+| V-22 | Minor | [Belegt] | `screens/EditBookingScreen.kt:875` | Gemeinsamer Baustein `ShareLine`: «Mein Anteil», «Rückzahlung», «Aus dem Sparziel», «Zählt als Ausgabe». | `money()`. |
+| V-23 | Minor | [Belegt] | `screens/EditBookingScreen.kt:674` | Aufteilen: Restbetrag im Klartext. | `money()`. |
+| V-24 | Minor | [Belegt] | `screens/EditBookingScreen.kt:688` | Aufteilen: «Zusammen …» im Klartext. | `money()`. |
+| V-25 | Minor | [Belegt] | `screens/EditBookingScreen.kt:512` | Umgerechneter CHF-Betrag im Kopf. | Siehe Entscheidfrage über der Tabelle. |
+| V-26 | Minor | [Belegt] | `screens/EditBookingScreen.kt:831` | Titel des Fensters nennt den Originalbetrag. | Siehe Entscheidfrage über der Tabelle. |
+| V-27 | Minor | [Belegt] | `screens/Goals.kt:343` | Monatsbetrag des Sparziels im Klartext. | `money()`. |
+| V-28 | Minor | [Belegt] | `screens/CategoriesScreen.kt:487` | Bisheriges Budget im Klartext. | `money()`. |
+| V-29 | Minor | [Belegt] | `screens/BookingFilter.kt:125` | Chip «von – bis» im Kopf der Suche: selbst eingetippte Grenze. | Siehe Entscheidfrage über der Tabelle. |
+| V-30 | Minor | [Belegt] | `screens/BookingFilter.kt:126` | Chip «ab …», wie oben. | Siehe Entscheidfrage über der Tabelle. |
+| V-31 | Minor | [Belegt] | `screens/BookingFilter.kt:127` | Chip «bis …», wie oben. | Siehe Entscheidfrage über der Tabelle. |
+| V-32 | Minor | [Belegt] | `screens/BookingsScreen.kt:72` | Suche nach Betrag funktioniert auch bei verborgenen Beträgen: Wer «5200» sucht, sieht am Treffer den Betrag. | So lassen oder Betragssuche dann ausschalten. |
+| V-33 | Minor | [Belegt] | `screens/EditBookingScreen.kt:177` | Übertrag bearbeiten: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-34 | Minor | [Belegt] | `screens/EditBookingScreen.kt:185` | Buchung bearbeiten: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-35 | Minor | [Belegt] | `screens/EditBookingScreen.kt:194` | Buchung in Fremdwährung bearbeiten: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-36 | Minor | [Belegt] | `screens/EditBookingScreen.kt:212` | Bitcoin-Kauf bearbeiten: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-37 | Minor | [Belegt] | `screens/EditBookingScreen.kt:213` | Bitcoin-Menge bearbeiten: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-38 | Minor | [Belegt] | `screens/EditBookingScreen.kt:238` | «Erhalten»: Summe der offenen Rückzahlungen: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-39 | Minor | [Belegt] | `screens/EditBookingScreen.kt:250` | «Fällig» ändern: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-40 | Minor | [Belegt] | `screens/EditBookingScreen.kt:264` | Neuer Bitcoin-Kauf: Betrag des letzten Kaufs, ohne dass man etwas eingetippt hat: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-41 | Minor | [Belegt] | `screens/EditBookingScreen.kt:160` | Fester Anteil: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-42 | Minor | [Belegt] | `screens/CategoriesScreen.kt:375` | Budget: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-43 | Minor | [Belegt] | `screens/CategoriesScreen.kt:379` | «Rechne mit»: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-44 | Minor | [Belegt] | `screens/Goals.kt:258` | Zielbetrag: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-45 | Minor | [Belegt] | `screens/Goals.kt:259` | «Schon zurückgelegt»: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-46 | Minor | [Belegt] | `screens/OccasionScreens.kt:66` | Budget eines Anlasses: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-47 | Minor | [Belegt] | `screens/PlanScreen.kt:244` | Sparziel pro Monat: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-48 | Minor | [Belegt] | `screens/ProjectionScreen.kt:269` | Bitcoin-Sparplan: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-49 | Minor | [Belegt] | `screens/ProjectionScreen.kt:319` | Bonus: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-50 | Minor | [Belegt] | `screens/ProjectionScreen.kt:410` | Angenommener Kurs: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-51 | Minor | [Belegt] | `screens/ProjectionScreen.kt:441` | Einmalige Ausgabe: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-52 | Minor | [Belegt] | `screens/ProjectionScreen.kt:501` | Vermögensziel: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-53 | Minor | [Belegt] | `screens/ProjectionScreen.kt:688` | Monatslohn: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-54 | Minor | [Belegt] | `screens/ProjectionScreen.kt:690` | 13. Monatslohn: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-55 | Minor | [Belegt] | `screens/ProjectionScreen.kt:769` | Übrige Ausgaben: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-56 | Minor | [Belegt] | `screens/ProjectionScreen.kt:819` | Betrag der Fixkost: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-57 | Minor | [Belegt] | `screens/ProjectionScreen.kt:827` | Anteil an der Fixkost: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-58 | Minor | [Belegt] | `screens/OverviewScreen.kt:636` | Betrag fürs Sparziel unter «Fällig»: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-59 | Minor | [Belegt] | `screens/BtcOpeningDialog.kt:35` | Bitcoin-Startbestand: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-60 | Minor | [Belegt] | `screens/BtcOpeningDialog.kt:36` | Kaufbetrag des Startbestands: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-61 | Minor | [Belegt] | `screens/CurrencySheets.kt:61` | CHF-Betrag laut Karte: vorausgefülltes Feld im Klartext. | Siehe Entscheidfrage über der Tabelle. |
+| V-62 | Minor | [Belegt] | `screens/OverviewScreen.kt:398` | Gewinn oder Verlust von Bitcoin in % (Karte Konten) bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-63 | Minor | [Belegt] | `screens/OverviewScreen.kt:677` | Sparquote im Jahresrückblick bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-64 | Minor | [Belegt] | `screens/OverviewScreen.kt:678` | Sparquote des Vorjahrs bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-65 | Minor | [Belegt] | `screens/OverviewScreen.kt:783` | Sparquote im Monatsrückblick, mit Vormonat bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-66 | Minor | [Belegt] | `screens/OverviewScreen.kt:788` | Sparziel in % bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-67 | Minor | [Belegt] | `screens/BitcoinScreen.kt:114` | Gewinn oder Verlust seit Start in % bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-68 | Minor | [Belegt] | `screens/SavingsScreen.kt:191` | Sparquote im Kopf des Lohnmonats bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-69 | Minor | [Belegt] | `screens/SavingsScreen.kt:197` | Sparziel in % bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-70 | Minor | [Belegt] | `screens/SavingsScreen.kt:647` | Aufteilung des Vermögens in % bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-71 | Minor | [Belegt] | `screens/PlanScreen.kt:215` | Sparziel in % bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-72 | Minor | [Belegt] | `BudgetViewModel.kt:1705` | Meldung nach dem Speichern: «… % vom Budget gebraucht» (offenbar so gewollt, als Ersatz für den Betrag) bleibt sichtbar. | Siehe Entscheidfrage über der Tabelle. |
+| V-73 | Minor | [Belegt] | `screens/SavingsScreen.kt:566` | Budgetbalken: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-74 | Minor | [Belegt] | `screens/SavingsScreen.kt:632` | Balken der Vermögensaufteilung: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-75 | Minor | [Belegt] | `screens/SavingsScreen.kt:688` | Balken der bezahlten Fixkosten: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-76 | Minor | [Belegt] | `screens/CategoriesScreen.kt:107` | Balken «Noch zu verteilen»: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-77 | Minor | [Belegt] | `screens/Goals.kt:136` | Balken der Sparziele: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-78 | Minor | [Belegt] | `screens/OccasionScreens.kt:130` | Balken des Anlasses: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-79 | Minor | [Belegt] | `screens/Charts.kt:90` | Balken der Rangliste: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-80 | Minor | [Belegt] | `screens/Charts.kt:173` | Säulen Einnahmen und Ausgaben: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-81 | Minor | [Belegt] | `screens/Charts.kt:247` | Vermögenskurve: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+| V-82 | Minor | [Belegt] | `screens/ProjectionScreen.kt:610` | Kurve der Sparprojektion: Länge oder Form bleibt sichtbar (Verhältnis, kein Betrag). | Siehe Entscheidfrage über der Tabelle. |
+
+#### Tabelle U: Doppeltippen, Datenverlust, «Rückgängig»
+
+Zum Doppeltippen: Die Tests haben die Funktionen hinter den Knöpfen zweimal direkt nacheinander aufgerufen. Ob ein echter schneller Doppeltipp auf dem Handy durchkommt, ist damit nicht bewiesen, darum `[Wahrscheinlich / abgeleitet]`. Bei Eingabefenstern ist es kaum möglich, weil sie nach dem ersten Tipp sofort verschwinden.
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| U-01 | Major | [Wahrscheinlich / abgeleitet] | `screens/ProjectionScreen.kt:878` | Neue Fixkost: kein Schutz vor zweimaligem Antippen. Im Test legen zwei schnelle Aufrufe zwei gleiche Fixkosten an, beide zählen in jeder Planung. Beim Verlassen bleibt die Seite während der Animation (220 bis 260 ms, `BudgetApp.kt:320`) noch antippbar. Der zweite Tipp schliesst zudem noch eine Seite. | `saving`-Sperre wie in `EditBookingScreen.kt:419`. |
+| U-02 | Major | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:932` | «Zurücklegen» unter «Fällig»: Kein Schutz vor zweimaligem Antippen, nur Fixkosten haben ihn (Zeile 976). Mit Sparkonto legt laut Code jeder Aufruf einen eigenen Übertrag an, «Rückgängig» nimmt nur den letzten zurück. Getestet ist nur der Weg ohne Sparkonto, dort blieb es bei einer Einzahlung. | Marke prüfen, bevor gebucht wird. |
+| U-03 | Major | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:1436` | Sparkonto einrichten: Die Prüfung schaut auf die Anzeige statt in die Datenbank, zwei schnelle Aufrufe legen zwei Sparkonten an (Test). Das zweite wäre in der App unsichtbar und nicht löschbar. | In der Datenbank prüfen, alles in einer Transaktion. |
+| U-04 | Major | [Belegt] | `BudgetViewModel.kt:1455` | Sparkonto abgleichen mit «Startsaldo anpassen» überschreibt den alten Wert ohne «Rückgängig» und ohne Meldung. Den alten Startsaldo zeigt die App nirgends. | «Rückgängig» wie beim Buchen des Unterschieds. |
+| U-05 | Major | [Belegt] | `screens/ProjectionScreen.kt:816` | Fixkost erfassen: Alle Felder überleben einen Neuaufbau der Seite nicht (Wechsel Hell/Dunkel mit «System», andere Schriftgrösse, Android beendet die App im Hintergrund). Das Formular ist danach still leer. `EditBookingScreen` und der Filter merken sich alles (`rememberSaveable`). | `rememberSaveable` für alle Felder. |
+| U-06 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:1409` | Kontostand abgleichen: zwei schnelle Aufrufe buchen den Unterschied zweimal (Test). | Sperre bis gespeichert. |
+| U-07 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:1836` | Einzahlen ins Sparziel: Mit Sparkonto legt laut Code jeder Aufruf einen eigenen Übertrag an. Ohne Sparkonto blieb es im Test bei einer Einzahlung. | Sperre bis gespeichert. |
+| U-08 | Minor | [Wahrscheinlich / abgeleitet] | `screens/EditBookingScreen.kt:812` | «Heute nochmals»: ohne Sperre, zwei schnelle Tipps ergeben zwei Kopien (Test des Modells). Beim Verlassen bleibt die Seite während der Animation (220 bis 260 ms, `BudgetApp.kt:320`) noch antippbar. | `saving` setzen. |
+| U-09 | Minor | [Belegt] | `components/Form.kt:476` | Der gemeinsame Speichern-Knopf hat selbst keinen Schutz. Die Eingabefenster verlassen sich darauf, dass sie nach dem ersten Tipp sofort verschwinden. | Schutz einmal hier einbauen. |
+| U-10 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:1319` | «Jetzt sichern» (`SettingsScreen.kt:279`) startet bei zweimaligem Antippen zwei Sicherungen gleichzeitig und meldet Erfolg nur über das geänderte Datum. | Sperre und kurze Meldung. |
+| U-11 | Minor | [Belegt] | `BudgetViewModel.kt:964` | «Rückgängig» nach «Zurücklegen» (ohne Sparkonto) löscht die Marke des Vormonats, statt sie wiederherzustellen (Test). Die zwei anderen Wege machen es richtig (Zeilen 938 und 950). | `oldDone ?: ""` einsetzen. |
+| U-12 | Minor | [Belegt] | `BudgetViewModel.kt:962` | Gleiche Stelle: Wurde inzwischen etwas aus dem Ziel entnommen, stimmt der Stand nach «Rückgängig» nicht genau. | Alten Stand wiederherstellen. |
+| U-13 | Minor | [Belegt] | `BudgetViewModel.kt:1402` | Ebenso der Startsaldo des Lohnkontos. | «Rückgängig». |
+| U-14 | Minor | [Belegt] | `BudgetViewModel.kt:1743` | Bitcoin-Startbestand «Entfernen» löscht ohne «Rückgängig» (Käufe haben es, Zeile 1783). Regel: Löschen immer mit «Rückgängig». | «Rückgängig». |
+| U-15 | Minor | [Belegt] | `BudgetViewModel.kt:1747` | Startbestand ändern: alter Wert ohne «Rückgängig» weg. | «Rückgängig». |
+| U-16 | Minor | [Belegt] | `BudgetViewModel.kt:1775` | Kategorie ausblenden: keine Meldung, kein «Rückgängig». Umkehrbar über «Ausgeblendet», aber ihr Budget fällt sofort aus dem Plan. | Meldung mit «Rückgängig». |
+| U-17 | Minor | [Belegt] | `BudgetViewModel.kt:1850` | Einzahlen und Abheben ohne Sparkonto: keine Meldung, kein «Rückgängig». Mit Sparkonto gibt es beides (Zeile 1843). | Gleich behandeln. |
+| U-18 | Minor | [Belegt] | `screens/ProjectionScreen.kt:405` | «Zurücksetzen auf «wie heute»» verwirft alle Annahmen ohne «Rückgängig». | «Rückgängig». |
+| U-19 | Minor | [Belegt] | `screens/CategoriesScreen.kt:514` | «Kategorie ausblenden» im Bearbeiten-Fenster verwirft still, was man darin schon geändert hat (Name, Budget). | Änderungen mitspeichern. |
+| U-20 | Minor | [Belegt] | `screens/Goals.kt:300` | «Ziel abschliessen» verwirft ebenso still Änderungen an Name, Betrag und Termin. | Änderungen mitspeichern. |
+| U-21 | Minor | [Belegt] | `screens/PlanScreen.kt:258` | Sparziel: Umschalten zwischen «In Prozent» und «In CHF» löscht die Eingabe, auch beim Zurückschalten. | Beide Werte merken. |
+| U-22 | Minor | [Belegt] | `screens/ProjectionScreen.kt:932` | Anteil einer Fixkost: von % auf CHF und zurück ergibt immer 50 %, auch wenn vorher 30 % stand. | Prozentwert merken. |
+| U-23 | Minor | [Belegt] | `screens/ProjectionScreen.kt:927` | «Kosten teilen» aus und wieder ein: Der eigene Anteil ist weg. | Letzten Wert merken. |
+| U-24 | Minor | [Belegt] | `screens/EditBookingScreen.kt:721` | Dasselbe beim Erfassen einer Ausgabe. | Prozentwert merken. |
+| U-25 | Minor | [Belegt] | `screens/EditBookingScreen.kt:490` | Ausgabe, Einnahme und zurück: Die gewählte Kategorie ist weg (nötig, weil jede Art eigene Kategorien hat). | Kategorie pro Art merken. |
+| U-26 | Minor | [Belegt] | `screens/CategoriesScreen.kt:431` | «Pro Monat» auf «Pro Jahr» umgeschaltet behält die Zahl: Aus 500 im Monat werden 500 im Jahr. | Betrag mal oder durch 12 vorschlagen. |
+| U-27 | Minor | [Belegt] | `screens/BalanceDialog.kt:74` | Kontostand abgleichen (gerade hier wechselt man zur Bank-App): Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-28 | Minor | [Belegt] | `screens/BalanceDialog.kt:33` | Startsaldo: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-29 | Minor | [Belegt] | `screens/SavingsAccountScreen.kt:153` | Sparkonto abgleichen: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-30 | Minor | [Belegt] | `screens/SavingsAccountScreen.kt:118` | Sparkonto einrichten: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-31 | Minor | [Belegt] | `screens/BtcOpeningDialog.kt:35` | Bitcoin-Startbestand: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-32 | Minor | [Belegt] | `screens/CategoriesScreen.kt:374` | Kategorie bearbeiten: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-33 | Minor | [Belegt] | `screens/Goals.kt:257` | Sparziel bearbeiten: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-34 | Minor | [Belegt] | `screens/Goals.kt:317` | Einzahlen und Abheben: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-35 | Minor | [Belegt] | `screens/OccasionScreens.kt:63` | Anlass: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-36 | Minor | [Belegt] | `screens/PlanScreen.kt:243` | Sparziel pro Monat: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-37 | Minor | [Belegt] | `screens/ProjectionScreen.kt:688` | Monatslohn: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-38 | Minor | [Belegt] | `screens/ProjectionScreen.kt:319` | Bonus: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-39 | Minor | [Belegt] | `screens/ProjectionScreen.kt:269` | Bitcoin-Sparplan: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-40 | Minor | [Belegt] | `screens/ProjectionScreen.kt:769` | Übrige Ausgaben: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-41 | Minor | [Belegt] | `screens/ProjectionScreen.kt:501` | Vermögensziel: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-42 | Minor | [Belegt] | `screens/ProjectionScreen.kt:441` | Einmalige Ausgabe: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-43 | Minor | [Belegt] | `screens/ProjectionScreen.kt:410` | Angenommener Bitcoin-Kurs: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-44 | Minor | [Belegt] | `screens/OverviewScreen.kt:636` | Betrag fürs Sparziel: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-45 | Minor | [Belegt] | `screens/CurrencySheets.kt:61` | CHF-Betrag laut Karte: Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-46 | Minor | [Belegt] | `screens/BitpandaKeyDialog.kt:34` | Bitpanda-Schlüssel (aus der Bitpanda-App kopiert): Eingabe geht bei einem Neuaufbau still verloren. | `rememberSaveable`. |
+| U-47 | Minor | [Belegt] | `screens/EditBookingScreen.kt:171` | Fälliger Posten beim Erfassen: Die Felder bleiben, aber die Verbindung zu «Fällig» geht verloren, der Posten wird nach dem Speichern nicht direkt abgehakt. | `rememberSaveable`. |
+| U-48 | Minor | [Belegt] | `components/InputSheet.kt:45` | Hinunterwischen oder daneben tippen schliesst jedes Eingabefenster ohne Rückfrage, auch mit Eingaben. Ganze Seiten fragen nach («Änderungen verwerfen?»). | Bei geänderten Feldern nachfragen, mindestens bei Kategorie, Lohn und Sparziel. |
+| U-49 | Minor | [Belegt] | `screens/EditBookingScreen.kt:439` | Aufgeteilter Einkauf: Die zwei Buchungen entstehen in zwei getrennten Schritten. Wird die App dazwischen beendet, fehlt eine Hälfte. | Beide in einer Transaktion. |
+
+#### Tabelle D: Datensicherung und Umstellung der Datenbank
+
+Alle Funde setzen eine beschädigte oder von Hand veränderte Datei voraus, ausser wo es anders steht. Mit Sicherungen, die SpendSense selbst schreibt, trat kein Fehler auf.
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| D-01 | Major | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:155` | Monate im Kursverlauf werden nicht geprüft: Eine Sicherung mit «2026-13» wird angenommen und macht die App danach unbrauchbar (siehe Zustände, `BudgetViewModel.kt:581`). | Beim Einlesen prüfen und Unlesbares weglassen. |
+| D-02 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:173` | Einstellungen werden ungeprüft übernommen (Test: Kauftag 8). | Bekannte Werte prüfen. |
+| D-03 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:122` | Unbekannte Art einer Buchung wird angenommen (Test: «XYZ»). Sie zählt dann weder als Einnahme noch als Ausgabe. | Ablehnen mit klarer Meldung. |
+| D-04 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:122` | Negative Beträge werden angenommen (Test: −5 Rappen), aus einer Ausgabe wird rechnerisch eine Einnahme. | Ablehnen. |
+| D-05 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:128` | Verweis auf ein Sparziel, das es in der Datei nicht gibt, wird übernommen (Test: 999). Kategorien und Rückzahlungen werden dagegen bereinigt. | Wie `categoryId` bereinigen. |
+| D-06 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:134` | Ebenso der Verweis auf eine Fixkost. | Bereinigen. |
+| D-07 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:196` | Ebenso der Verweis eines Übertrags auf eine Buchung. | Bereinigen. |
+| D-08 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:94` | Fehlt der Teil «accounts» ganz, erscheint eine englische Fachmeldung statt «Die Sicherung enthält kein Konto.» (Test). | `optJSONArray` wie bei den anderen. |
+| D-09 | Minor | [Belegt] | `BudgetViewModel.kt:1358` | Andere Fehler zeigen den englischen Text von Android oder der Datenbank (Test: doppelte Nummer). | Verständlicher Satz, Fachtext klein darunter. |
+| D-10 | Minor | [Belegt] | `BudgetViewModel.kt:1255` | Dasselbe beim Einlesen mit Passwort, z. B. bei einer unvollständigen geschützten Datei (Test: «No value for salt»). | Wie oben. |
+| D-11 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/data/Backup.kt:228` | Nach dem Einlesen nennt die App nur Buchungen und Bitcoin. Ob Fixkosten, Sparziele und Überträge dabei waren, sieht man nicht. | Zahlen ergänzen. |
+| D-12 | Minor | [Belegt] | `BudgetViewModel.kt:1229` | Neues Passwort: Es entsteht eine geschützte Sicherung, die älteren ungeschützten (bis 7) bleiben im Ordner liegen. Das Fenster sagt «Alle Sicherungen werden verschlüsselt». | Hinweis oder alte Dateien nach der ersten geschützten Sicherung löschen. |
+| D-13 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:1227` | Schlägt das Ändern eines bestehenden Passworts fehl, gilt der Schutz bis zum Neustart als aus. Eine Sicherung in dieser Zeit wäre unverschlüsselt. | Alten Zustand behalten. |
+| D-14 | Minor | [Wahrscheinlich / abgeleitet] | `BudgetViewModel.kt:1306` | Gibt Android den Ordner nicht dauerhaft frei, wird der Fehler verschluckt. Die erste Sicherung klappt, spätere scheitern (dann mit Hinweis auf der Übersicht). | Fehler gleich melden. |
+| D-15 | Minor | [Belegt] | `app/src/test/java/ch/privat/budget/flows/BackupRoundTripTest.kt:37` | Kein Test liest eine beschädigte oder eine echte alte Sicherungsdatei ein. Ältere Fassungen sind nur durch die `has`- und `isNull`-Abfragen im Code gedeckt. | Je eine alte und eine beschädigte Datei als Test ablegen. |
 
 ### Flow und Interaktion
 
@@ -428,6 +669,19 @@ _Alltags-Abläufe folgen in Pass 3._
 - **Lange Namen auf zwei Zeilen** («Krankenkasse & Gesundheit», «Restaurant & Ausgang», «Bonus & 13. Monatslohn», «Rückzahlungen, 1 offen»): vorgesehen, sauber zwischen Wörtern umgebrochen.
 - **Englisch «Current account»/«Savings account» und Spanisch «Cuenta de nómina»/«Cuenta de ahorro» auf der Karte Konten auf zwei Zeilen:** laut Layout-Bericht, die Kachel ist dafür gebaut (`screens/OverviewScreen.kt:433`, zwei Zeilen erlaubt).
 
+**Aus Pass 2:**
+
+- **Beschriftung der Diagramm-Achsen:** wird mit «Beträge verbergen» ausgeblendet (`screens/Charts.kt:149`, `screens/ProjectionScreen.kt:619`). Kein Fund.
+- **Bitcoin-Kurs bleibt sichtbar, wenn Beträge verborgen sind:** öffentlicher Kurs, kein eigenes Geld.
+- **Bildschirmfotos nur mit App-Sperre blockiert:** Absicht.
+- **Summen in ganzen Franken können um 1 von den Zeilen abweichen:** Folge der Regel «Schätzungen in ganzen Franken».
+- **Anteil wird auf den Rappen abgerundet:** höchstens 1 Rappen, der Rest zählt zur Rückzahlung, nichts geht verloren.
+- **Feiertage zählen nicht, verpasste Mitteilungen kommen nicht nach, 4 Sekunden «Rückgängig», «Frei bis zum Lohn» ohne Budgets und Bonus:** alles entschieden.
+- **Einstellungen des Geräts, Sicherungsordner und Passwort nicht in der Sicherung:** Absicht.
+- **Kopie vor dem Einlesen, «Zuletzt gelöscht», stärkere Verschlüsselung:** abgelehnt am 25.12.2026.
+- **Drehen des Handys verwirft Eingaben:** nein, die App bleibt hochkant.
+- **`Projection.extrapolateMonth` und `averageVariable`:** werden nirgends benutzt, es gibt also keine Hochrechnung in der App (nur aufzuräumen).
+
 ## Blinde Flecken und Abdeckung
 
 - **Ersteinrichtung** (`screens/SetupScreen.kt`): Alle Schritte konnten in zwei Anläufen nicht gerendert werden, nur im Code gelesen. [Nicht beurteilbar] im Bild.
@@ -439,3 +693,8 @@ _Alltags-Abläufe folgen in Pass 3._
 - **Tippflächen bei 130 %:** nur bei normaler Schrift ausgewertet, grössere Schrift macht sie eher höher.
 - **Fehlende Grundlagen-Dateien:** `docs/quellen.md`, `docs/icon.svg`, `docs/backlog-erledigt.md` gibt es nicht, für Pass 1 ohne Folgen.
 - **Hilfreich wären Handy-Bilder von:** Ersteinrichtung, Sperrbildschirm, Vermögen mit Kurs, Erfassen mit offener Tastatur.
+- **Pass 2, echte Doppeltipps:** nur die Funktionen dahinter getestet, nicht der Finger auf dem Handy. [Nicht beurteilbar]
+- **Pass 2, Neuaufbau und Mitternacht:** aus dem Code abgeleitet, nicht auf einem Gerät nachgestellt.
+- **Pass 2, Kurse mit Internet:** Bitpanda, CoinGecko, Kraken und Europäische Zentralbank wurden nicht echt abgefragt, geprüft sind Code und nachgestellte Kurse.
+- **Pass 2, Sicherungsordner:** Verhalten von Android bei vollem Speicher, gelöschtem Ordner oder Cloud-Ordnern nicht prüfbar.
+- **Pass 2, echte Sicherungsdatei von Yannic:** nicht vorhanden und nicht nötig, geprüft mit erfundenen Daten.
