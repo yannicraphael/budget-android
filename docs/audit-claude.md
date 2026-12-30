@@ -11,7 +11,7 @@ Kennzeichen: `[Belegt]`, `[Wahrscheinlich / abgeleitet]`, `[Nicht beurteilbar]`.
 | 0 | Aufräumen, Branch vorbereiten | erledigt am 30.12.2026 |
 | 1 | Layout, Geometrie, Design-System, 384 dp und 130 % Schrift | erledigt am 30.12.2026 |
 | 2 | Daten, Rechenlogik, States, Privacy-Masking | erledigt am 30.12.2026 |
-| 3 | Typografie, Copy, Sprachen, Alltags-Flows | offen |
+| 3 | Typografie, Copy, Sprachen, Alltags-Flows | erledigt am 30.12.2026 |
 | 4 | Konsolidierte Pflicht-Outputs 1 bis 5 | offen |
 
 ## Grundlagen-Dateien (Pass 0)
@@ -35,11 +35,15 @@ Hinweis für Pass 1: Die verbotenen Bausteine (`OutlinedTextField`, `AlertDialog
 
 **Pass 2 in Kürze:** 196 Einzelstellen, davon 0 Blocker, 25 Major und 171 Minor (Tabellen N, S, V, U, D). Die wichtigsten Funde: der Bitcoin-Sparplan rechnet einen neuen Betrag rückwirkend, Lohn und Kontostand sind trotz «Beträge verbergen» in mehreren Fenstern lesbar, und eine beschädigte Sicherung kann die App lahmlegen.
 
+**Pass 3 in Kürze:** 100 Einzelstellen, davon 0 Blocker, 4 Major und 96 Minor (Tabelle C ab C-25, Tabellen Q, J, F). Die wichtigsten Funde: die App-Sperre lässt sich in zwei Fällen umgehen (offenes Eingabefenster, Neuaufbau durch Android), das Feld für den Bitpanda-Schlüssel heisst auf Englisch «Spanner», und «Heute nochmals» verwirft ungespeicherte Änderungen ohne Rückfrage.
+
 Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: `screens/OverviewScreen.kt:435` ist `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, Zeile 435.
 
 **So wurde gemessen:** Test-Suite des Projekts auf GitHub Actions (Lauf 52701886285, grün) samt Layout-Bericht. Dazu 276 echte App-Bilder aus Robolectric mit erfundenen Beträgen (Läufe 52703211930 und 52705274153): alle Seiten und 41 Eingabefenster bei 384 dp hell, dunkel und mit 130 % Schrift. Der Bild-Test lag nur auf einem vorübergehenden Zweig, App-Code wurde nicht geändert.
 
 **So wurde in Pass 2 geprüft:** Jede Rechen-, Daten- und Anzeigedatei gelesen, dazu ein vorübergehender Test auf GitHub Actions (Lauf 52707395387, grün), der Verdachtsfälle mit erfundenen Beträgen nachrechnet. «Test» in den Tabellen meint diesen Lauf. Er lag nur auf dem Testzweig und ist dort wieder entfernt.
+
+**So wurde in Pass 3 geprüft:** Ein Skript hat das ganze Repository nach dem Eszett durchsucht und alle 1050 Texte in drei Sprachen verglichen (fehlend, ungenutzt, doppelt, Platzhalter, Satzzeichen). Danach wurden alle Texte einzeln gelesen und die Alltags-Abläufe im Code durchgespielt. Ein vorübergehender Test auf GitHub Actions (Lauf 52714213675, grün) prüfte die Verdachtsfälle zur Übersetzung und zur App-Sperre, er ist wieder entfernt.
 
 ## Stärken
 
@@ -61,6 +65,15 @@ Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: 
 - **«Neue Buchung» gegen Doppeltippen geschützt** (`screens/EditBookingScreen.kt:419`) und behält Eingaben bei einem Neuaufbau. [Belegt]
 - **Leere Seiten erklärt:** Buchungen, Suche, Budgets, Anlässe, Fixkosten, Rückzahlungen und Auswertung haben einen passenden Text. [Belegt]
 - **Mitteilungen ohne Beträge und Namen**, Meldungen nach dem Speichern verbergen Beträge. [Belegt]
+
+- **Kein Eszett in App-Code und Texten:** 0 Treffer. Ausserhalb der App kommt es nur dort vor, wo die Regel selbst beschrieben ist (`CLAUDE.md`, `docs/entscheidungen.md:134`, Playbook, `LangTest`). [Belegt]
+- **Übersetzungen vollständig:** 1050 Texte in Deutsch, Englisch und Spanisch, keiner fehlt, keiner ist ungenutzt oder doppelt, alle Platzhalter stimmen überein. `LangTest` sichert das bei jedem Bau. [Belegt]
+- **Spanisch durchgehend mit «tú»** und mexikanischen Wörtern, Englisch britisch. [Belegt]
+- **Texte knapp:** in der App selbst keine «Tippe …»-Anleitung (Ausnahme: eine Mitteilung, Tabelle C). [Belegt]
+- **«So wird gerechnet»** steht bei Budgets, Jahresübersicht, Projektion und Mein Plan, «Frei bis zum Lohn» und «Gespart» lassen sich aufklappen. [Belegt]
+- **Kurze Wege:** siehe Tabelle der Tipps unter «Flow und Interaktion». [Belegt]
+- **Zurück ohne Datenverlust:** Buchung und Fixkost fragen nach, wenn etwas geändert wurde. Gewählter Monat und Suche bleiben nach dem Bearbeiten stehen. [Belegt]
+- **Jahreswechsel stimmig:** Der Dezember läuft bis zum Tag vor dem Januarlohn, alle Seiten rechnen mit demselben Zeitraum. [Belegt]
 
 ## Mängel und Reibung
 
@@ -258,7 +271,7 @@ Die meisten Zeilen haben einen Pfeil von 16 dp mit 6 dp Abstand (z. B. `Form.kt:
 
 ### Typografie und Copy
 
-Copy, Sprachen und Alltagstexte folgen vertieft in Pass 3. Hier steht, was in den Bildern und bei der Code-Suche auffiel.
+C-01 bis C-24 stammen aus Pass 1 (Bilder und Code-Suche), ab C-25 aus Pass 3 (alle Texte einzeln gelesen).
 
 | ID | Stufe | Beleg | Ort | Fund | Vorschlag |
 |---|---|---|---|---|---|
@@ -286,6 +299,104 @@ Copy, Sprachen und Alltagstexte folgen vertieft in Pass 3. Hier steht, was in de
 | C-22 | Minor | [Belegt] | `screens/SavingsAccountScreen.kt:59` | «Kein Sparkonto»: ebenso. | Wie eben. |
 | C-23 | Minor | [Belegt] | `screens/OccasionScreens.kt:115` | «Anlass gelöscht»: ebenso. | Wie eben. |
 | C-24 | Minor | [Belegt] | `screens/BookingsScreen.kt:157` | Suche und Filter: Die Summe steht als «+CHF 12'362.53», im Minus als «CHF -1'721.20». Das Vorzeichen wechselt den Platz, in Listen steht es direkt vor der Zahl. | Immer direkt vor der Zahl: «CHF +12'362.53». |
+| C-25 | Minor | [Belegt] | `screens/ProjectionScreen.kt:131` | Komma fehlt: «mehr aus als du verdienst». | «mehr aus, als du verdienst». |
+| C-26 | Minor | [Belegt] | `screens/OverviewScreen.kt:669` | «Gespart in 2026» und «Mehr ausgegeben in 2026» sind Englisch gedacht. Auf der Jahresübersicht steht richtig «Gespart im Jahr 2026». | «im Jahr 2026» oder ohne «in». |
+| C-27 | Minor | [Belegt] | `screens/YearScreen.kt:192` | Dieselbe Zahl heisst je nach Lage «Gespart im Jahr 2026», «Bisher gespart 2026» und «Gespart 2026, voraussichtlich». | Eine Bauart. |
+| C-28 | Minor | [Belegt] | `BudgetApp.kt:679` | Meldung nach einer missglückten Sicherung aus der Ersteinrichtung: «Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.» Dort liegt nicht die Einrichtung, sondern nur das Einlesen. | «Eine Sicherung kannst du später in den Einstellungen einlesen.». |
+| C-29 | Minor | [Belegt] | `screens/SetupScreen.kt:182` | Pfeil im Text als Wegbeschreibung. | «Fixkosten später in «Mein Plan» eintragen.». |
+| C-30 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/notify/Reminders.kt:60` | Mitteilung: «Zum Erfassen antippen.» ist eine Tipp-Anleitung, gegen die Regel. Es ist die einzige in der App. | «Bereit zum Erfassen.» oder weglassen. |
+| C-31 | Minor | [Belegt] | `screens/BookingsScreen.kt:311` | Suchfeld «Bezeichnung oder Betrag»: Die Felder heissen seit dem 28.12.2026 «Zahlung an» und «Wofür», eine «Bezeichnung» gibt es bei Ausgaben nicht mehr. | «Text oder Betrag». |
+| C-32 | Minor | [Belegt] | `screens/OccasionScreens.kt:79` | Anlass: ebenso «mit diesem Wort in der Bezeichnung». | «mit diesem Wort in «Zahlung an» oder «Wofür»». |
+| C-33 | Minor | [Belegt] | `screens/OccasionScreens.kt:139` | Leerer Anlass: «Bezeichnung mit «…» im Zeitraum» ist zudem kein verständlicher Satz. | «Keine Buchung mit «…» in diesem Zeitraum». |
+| C-34 | Minor | [Belegt] | `screens/AnalysisScreen.kt:88` | Auswertung nach «Zahlung an»: Rest heisst «Ohne Bezeichnung». | «Ohne «Zahlung an»». |
+| C-35 | Minor | [Belegt] | `screens/MonthBookings.kt:92` | Titel der Liste dazu: ebenso. | Wie eben. |
+| C-36 | Minor | [Wahrscheinlich / abgeleitet] | `screens/EditBookingScreen.kt:524` | Zweitknopf «Und nächste» sagt nicht, dass er speichert. Englisch steht «Save and next». | «Speichern, nächste» oder «Noch eine». |
+| C-37 | Minor | [Belegt] | `screens/Goals.kt:109` | Drei Wörter für dasselbe Ende eines Sparziels: «eingelöst» in der Liste, … | Ein Wort, z. B. «abgeschlossen». |
+| C-38 | Minor | [Belegt] | `screens/Goals.kt:144` | … «Eingelöst» als Stand, … | Wie eben. |
+| C-39 | Minor | [Belegt] | `screens/Goals.kt:300` | … «Ziel abschliessen» als Knopf … | Wie eben. |
+| C-40 | Minor | [Belegt] | `BudgetViewModel.kt:1595` | … und «abgeschlossen» in der Meldung. Auf Spanisch gemischt «cumplida» und «cerrada». | Wie eben. |
+| C-41 | Minor | [Belegt] | `screens/PlanScreen.kt:206` | Der Zielbetrag pro Monat heisst in Mein Plan «Sparziel pro Monat», … | Überall «Sparziel pro Monat», damit es sich von den Sparzielen (Ferien usw.) abhebt. |
+| C-42 | Minor | [Belegt] | `screens/CategoriesScreen.kt:200` | … unter Kategorien und Budgets «Monats-Sparziel», … | Wie eben. |
+| C-43 | Minor | [Belegt] | `screens/OverviewScreen.kt:728` | … in «Frei bis zum Lohn» «Monats-Sparziel, noch offen», … | Wie eben. |
+| C-44 | Minor | [Belegt] | `screens/SavingsScreen.kt:207` | … im Lohnmonat nur «Ziel». | Wie eben. |
+| C-45 | Minor | [Belegt] | `screens/PlanScreen.kt:96` | «13. Lohn» in der Zeile, sonst überall «13. Monatslohn» (auch die Kategorie). | Einheitlich «13. Monatslohn», falls die Breite reicht. |
+| C-46 | Minor | [Belegt] | `screens/PlanScreen.kt:97` | Ebenso bei der Änderung ab einem Monat. | Wie eben. |
+| C-47 | Minor | [Belegt] | `screens/SetupScreen.kt:139` | Derselbe Kontostand: «laut E-Banking» bei der Einrichtung, … | Ein Ausdruck, z. B. «laut Bank». |
+| C-48 | Minor | [Belegt] | `screens/BalanceDialog.kt:87` | … «laut Bank-App» beim Abgleichen, … | Wie eben. |
+| C-49 | Minor | [Belegt] | `screens/SavingsAccountScreen.kt:126` | … «laut Bank» beim Sparkonto. | Wie eben. |
+| C-50 | Minor | [Belegt] | `screens/AnalysisScreen.kt:84` | «ohne Budget» hier, «kein Budget» unter Kategorien (`screens/CategoriesScreen.kt:314`). | Ein Ausdruck. |
+| C-51 | Minor | [Belegt] | `screens/CategoriesScreen.kt:314` | Kategorien: «/ Mt.» neben dem Budget. Daneben steht auf anderen Zeilen ausgeschrieben «pro Monat», «/ Jahr» ist nicht gekürzt. | «/ Monat», falls die Breite reicht. |
+| C-52 | Minor | [Belegt] | `screens/CategoriesScreen.kt:342` | Kategorien: «Fixkosten … / Mt.». Daneben steht auf anderen Zeilen ausgeschrieben «pro Monat», «/ Jahr» ist nicht gekürzt. | «/ Monat», falls die Breite reicht. |
+| C-53 | Minor | [Belegt] | `screens/CategoriesScreen.kt:487` | Budget ändern: «/ Mt.» beim bisherigen Betrag. Daneben steht auf anderen Zeilen ausgeschrieben «pro Monat», «/ Jahr» ist nicht gekürzt. | «/ Monat», falls die Breite reicht. |
+| C-54 | Minor | [Belegt] | `screens/SavingsScreen.kt:416` | Vermögen, «Mein Plan»: «/ Mt.». Daneben steht auf anderen Zeilen ausgeschrieben «pro Monat», «/ Jahr» ist nicht gekürzt. | «/ Monat», falls die Breite reicht. |
+| C-55 | Minor | [Belegt] | `screens/PlanScreen.kt:196` | Mein Plan, Sparplan: «/ Mt.». Daneben steht auf anderen Zeilen ausgeschrieben «pro Monat», «/ Jahr» ist nicht gekürzt. | «/ Monat», falls die Breite reicht. |
+| C-56 | Minor | [Belegt] | `screens/YearScreen.kt:218` | Warnkarte: «Gleichmässig verteilt. Termin in Mein Plan eintragen» endet ohne Punkt, der erste Satz hat einen. | Punkt oder zweite Zeile als Knopf. |
+| C-57 | Minor | [Belegt] | `screens/YearScreen.kt:227` | Warnkarte: «… Budget entfernen» ohne Punkt, wirkt wie ein abgebrochener Satz. | Wie eben. |
+| C-58 | Minor | [Belegt] | `screens/YearScreen.kt:228` | Dieselbe Karte bei mehreren Kategorien. | Wie eben. |
+| C-59 | Minor | [Belegt] | `screens/YearScreen.kt:236` | Warnkarte: «… Mein Plan öffnen» ohne Punkt. | Wie eben. |
+| C-60 | Minor | [Belegt] | `screens/OverviewScreen.kt:193` | «Lohntag in Mein Plan eintragen»: Mein Plan ohne «», in anderen Hinweisen mit. | Einheitlich mit «». |
+| C-61 | Minor | [Belegt] | `BudgetViewModel.kt:1233` | «Sicherungs-Passwort» mit Bindestrich, im Deutschen ein Wort. | «Passwort der Sicherung». |
+| C-62 | Minor | [Belegt] | `screens/SettingsScreen.kt:339` | «Passwort-Schutz» ebenso. | «Passwortschutz». |
+| C-63 | Minor | [Wahrscheinlich / abgeleitet] | `screens/BitcoinScreen.kt:113` | Die Bitcoin-Seite zeigt Gewinn und Durchschnittspreis, sagt aber nirgends, dass Gebühren nicht eingerechnet sind. Mein Plan, Projektion, Jahresübersicht und Budgets haben dafür «So wird gerechnet». | «So wird gerechnet» am Seitenende. |
+
+#### Tabelle Q: Sprachen, Grammatik, Datum
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| Q-01 | Major | [Belegt] | `screens/BitpandaKeyDialog.kt:56` | Das Feld für den Bitpanda-Schlüssel heisst auf Englisch «Spanner» und auf Spanisch «Llave de tuercas», also Schraubenschlüssel. Das Feld und das Kategorie-Symbol teilen sich denselben Eintrag (`app/src/main/java/ch/privat/budget/util/Texts.kt:218`). | Eigener Text, z. B. «Bitpanda-Schlüssel» / «API key» / «Clave API». |
+| Q-02 | Minor | [Belegt] | `CategoryIcons.kt:42` | Gegenstück dazu: Das Symbol heisst «Schlüssel», gezeigt wird ein Schraubenschlüssel. Auf Deutsch ist das zweideutig. | Beschriftung «Schraubenschlüssel». |
+| Q-03 | Minor | [Belegt] | `screens/OverviewScreen.kt:171` | Spanisch am Tag vor dem Lohn: «faltan 1 día». Richtig ist «falta 1 día», das Verb steht fest im ersten Satzteil. | Zwei ganze Sätze, für 1 Tag und für mehrere. |
+| Q-04 | Minor | [Belegt] | `components/Form.kt:284` | Spanisch: «Todo» für alle Kategorien. Richtig ist «Todas». | Eigener Eintrag je Stelle. |
+| Q-05 | Minor | [Belegt] | `screens/OverviewScreen.kt:317` | Spanisch: «Todo» neben «Letzte Bewegungen». Richtig ist «Todos». | Eigener Eintrag je Stelle. |
+| Q-06 | Minor | [Belegt] | `screens/BookingFilter.kt:58` | Spanisch: Filter «Todo» neben «Gastos» und «Ingresos». Verständlich, aber «Todos» passt zur Reihe. | Eigener Eintrag je Stelle. |
+| Q-07 | Minor | [Belegt] | `screens/EditBookingScreen.kt:713` | Spanisch: Bei «Gasto fijo» steht «Ninguna». Das Wort ist männlich, richtig ist «Ninguno». | Eigener Eintrag für die Fixkost. |
+| Q-08 | Minor | [Belegt] | `screens/EditBookingScreen.kt:896` | Dasselbe in der Auswahlliste der Fixkosten. | Eigener Eintrag für die Fixkost. |
+| Q-09 | Minor | [Belegt] | `screens/OverviewScreen.kt:209` | Alter Name des Bereichs in allen drei Sprachen («Zum Monat», «Go to Month», «Ir a Mes»). Der Bereich heisst «Lohnmonat». Nur als Vorlesetext vorhanden. | «Zum Lohnmonat». |
+| Q-10 | Minor | [Belegt] | `screens/Common.kt:352` | Einzelne Posten in «Frei bis zum Lohn» und anderen Rechnungen zeigen das Datum immer ohne Jahr. Ende Dezember steht «21. Jan.» statt «21. Jan. 2027», auf derselben Seite schreibt die App das Jahr sonst dazu. | `Dates.dayMonth` benutzen. |
+| Q-11 | Minor | [Belegt] | `screens/YearScreen.kt:153` | Jahresübersicht: «Voraussichtlich am 21. Jan.» beim Dezember, obwohl das Datum im nächsten Jahr liegt. | `Dates.dayMonth` benutzen. |
+| Q-12 | Minor | [Belegt] | `screens/YearScreen.kt:160` | Jahresübersicht: «Stand am …» ebenso ohne Jahr, auch wenn ein vergangenes Jahr offen ist. | `Dates.dayMonth` benutzen. |
+| Q-13 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/util/PayPeriod.kt:53` | Zeitraum des Lohnmonats immer ohne Jahr («22. Dez. – 21. Jan.»). Der Monat mit Jahr steht darüber, darum nur ein Grenzfall. | Als Ausnahme festhalten oder Jahr am Ende ergänzen. |
+
+#### Tabelle J: Aus Satzstücken zusammengesetzte Texte
+
+Regel in `CLAUDE.md`: «ganze Sätze mit Platzhaltern». Diese Stellen kleben Satzstücke aneinander. Heute liest sich das in allen drei Sprachen richtig (Ausnahme: Tabelle Q, `screens/OverviewScreen.kt:171`), bei Änderungen entstehen dort aber leicht Fehler.
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| J-01 | Minor | [Belegt] | `screens/OverviewScreen.kt:171` | «bis …, noch 5» + « Tage» + «etwa … pro Tag». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-02 | Minor | [Belegt] | `screens/OverviewScreen.kt:182` | Betrag + « unter deinen Rücklagen» / « fehlen bis zum Lohn». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-03 | Minor | [Belegt] | `screens/OverviewScreen.kt:504` | «Kurs …» + « (USD …)». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-04 | Minor | [Belegt] | `screens/OverviewScreen.kt:515` | Kurszeile + « (offline)». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-05 | Minor | [Belegt] | `screens/OverviewScreen.kt:563` | Datum + «Danach noch … weitere». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-06 | Minor | [Belegt] | `screens/OverviewScreen.kt:783` | «Sparquote … %» + « (im November … %)». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-07 | Minor | [Belegt] | `app/src/main/java/ch/privat/budget/notify/Reminders.kt:52` | «Lohn, 2 Zahlungen» + « und » + «fällig». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-08 | Minor | [Belegt] | `BudgetViewModel.kt:1421` | Betrag + « als Einnahme gebucht». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-09 | Minor | [Belegt] | `BudgetViewModel.kt:1421` | Betrag + « als Ausgabe gebucht». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-10 | Minor | [Belegt] | `BudgetViewModel.kt:1595` | «Sparziel «…» » + «abgeschlossen» / «wieder offen». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-11 | Minor | [Belegt] | `BudgetViewModel.kt:1844` | Betrag + « aufs Sparkonto übertragen». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-12 | Minor | [Belegt] | `BudgetViewModel.kt:1844` | Betrag + « aufs Lohnkonto übertragen». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-13 | Minor | [Belegt] | `screens/BalanceDialog.kt:85` | drei Sätze + «Stand laut Bank-App heute.». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-14 | Minor | [Belegt] | `screens/BalanceDialog.kt:86` | «SpendSense zeigt … » + «Stand laut Bank-App heute.». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-15 | Minor | [Belegt] | `screens/BitcoinScreen.kt:127` | Titel + «, Verkauf». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-16 | Minor | [Belegt] | `screens/CategoriesScreen.kt:314` | Betrag + « / Jahr» / « / Mt.». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-17 | Minor | [Belegt] | `screens/CategoriesScreen.kt:487` | Betrag + « / Jahr» / « / Mt.». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-18 | Minor | [Belegt] | `screens/Charts.kt:139` | «Bisher gespart » / «Gespart » + Betrag. | Ganze Sätze mit Platzhaltern je Fall. |
+| J-19 | Minor | [Belegt] | `screens/FixedDetailScreen.kt:74` | «Mein Anteil, » + Rhythmus. | Ganze Sätze mit Platzhaltern je Fall. |
+| J-20 | Minor | [Belegt] | `screens/MonthBookings.kt:297` | Vorlesetext aus drei Teilen. | Ganze Sätze mit Platzhaltern je Fall. |
+| J-21 | Minor | [Belegt] | `screens/PlanScreen.kt:84` | «Lohn» + « mit 13. Monatslohn» + « und Bonus». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-22 | Minor | [Belegt] | `screens/PlanScreen.kt:96` | «13. Lohn im …» + «, wie Monatslohn». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-23 | Minor | [Belegt] | `screens/PlanScreen.kt:158` | «Ab …: …» + « von …». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-24 | Minor | [Belegt] | `screens/PlanScreen.kt:194` | «Dauerauftrag am Lohntag» + «Ab …». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-25 | Minor | [Belegt] | `screens/ProjectionScreen.kt:120` | «Vermögen …» + «, mit deinen Annahmen». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-26 | Minor | [Belegt] | `screens/ProjectionScreen.kt:384` | «Im … . » / «In 5 Jahren. » + Betrag. | Ganze Sätze mit Platzhaltern je Fall. |
+| J-27 | Minor | [Belegt] | `screens/ProjectionScreen.kt:915` | «Am Wochenende: Freitag davor.» + « Diesmal …». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-28 | Minor | [Belegt] | `screens/SavingsScreen.kt:179` | «Gespart im …» + «, erwartet». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-29 | Minor | [Belegt] | `screens/SavingsScreen.kt:207` | «Ziel …» + « voraussichtlich erreicht» / « erreicht». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-30 | Minor | [Belegt] | `screens/SavingsScreen.kt:590` | «Noch …» + « übrig» / « übrig bis Ende Jahr». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-31 | Minor | [Belegt] | `screens/SavingsScreen.kt:591` | Zeile darüber + «Fixkosten aus Mein Plan». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-32 | Minor | [Belegt] | `screens/SavingsScreen.kt:711` | «Bezahlt » / «Vorerfasst » + «… statt …». | Ganze Sätze mit Platzhaltern je Fall. |
+| J-33 | Minor | [Belegt] | `screens/SettingsScreen.kt:202` | «Jeden » + Wochentag. | Ganze Sätze mit Platzhaltern je Fall. |
+| J-34 | Minor | [Belegt] | `screens/YearScreen.kt:351` | Name + « (verteilt)». | Ganze Sätze mit Platzhaltern je Fall. |
 
 ### Kontrast und Accessibility
 
@@ -652,7 +763,37 @@ Regel: «Was als antippbar wahrgenommen werden könnte, ist antippbar.» Umgekeh
 | E-07 | Minor | [Belegt] | `screens/ProjectionScreen.kt:634` | Sparprojektion: «wie heute» ist in der Legende durchgezogen, im Diagramm (Zeile 608) gestrichelt. | Legende gestrichelt. |
 | E-08 | Minor | [Belegt] | `screens/LockScreen.kt:102` | Sperrbildschirm: «Entsperren» ist ein Text mit Farbfläche statt eines echten Knopfs, die Fläche beim Drücken ist eckig statt rund, Höhe nicht festgelegt. | Normaler `Button`, 52 dp. |
 
-_Alltags-Abläufe folgen in Pass 3._
+#### Tabelle F: Alltags-Abläufe
+
+| ID | Stufe | Beleg | Ort | Fund | Vorschlag |
+|---|---|---|---|---|---|
+| F-01 | Major | [Belegt] | `BudgetApp.kt:685` | Ein offenes Eingabefenster bleibt trotz App-Sperre bedienbar. Im Test war «Kontostand abgleichen» offen, die App lag gut 2 Minuten im Hintergrund: Der Sperrbildschirm erscheint, das Fenster mit dem Kontostand liegt aber darüber und nimmt weiter Eingaben an. | Beim Sperren offene Fenster verdecken: Sperrbildschirm in ein eigenes Fenster darüber legen oder Eingabefenster beim Sperren schliessen. |
+| F-02 | Major | [Belegt] | `screens/EditBookingScreen.kt:812` | «Heute nochmals» in der Bearbeitung: Wer vorher etwas geändert hat, verliert die Änderung ohne Rückfrage, und kopiert wird die alte gespeicherte Buchung. Sonst fragt die Maske bei jedem Verlassen nach. | Bei Änderungen zuerst nachfragen oder die geänderten Werte kopieren. |
+| F-03 | Major | [Belegt] | `BudgetApp.kt:116` | App-Sperre wird nach einem Neuaufbau übergangen: «entsperrt» wird gemerkt, die Zeit im Hintergrund (Zeile 118) nicht. Im Test ist die Sperre eingeschaltet, nach dem Neuaufbau aber offen, ohne Fingerabdruck. Derselbe Weg gilt laut Code, wenn Android die App im Hintergrund beendet und man sie über den App-Wechsler wieder öffnet, auch nach Stunden (auf dem Handy nicht nachgestellt). | Beim Neuaufbau immer gesperrt beginnen oder den Zeitpunkt mitspeichern. |
+| F-04 | Minor | [Belegt] | `components/InputSheet.kt:44` | Ursache dazu: Alle Eingabefenster (auch `AskSheet`, `DateSheet`) liegen in einem eigenen Fenster über dem App-Inhalt, der Sperrbildschirm liegt im App-Inhalt. | Eine Lösung hier wirkt für alle Fenster. |
+| F-05 | Minor | [Wahrscheinlich / abgeleitet] | `screens/SettingsScreen.kt:478` | Auswahl der Uhrzeit für Mitteilungen: liegt ebenfalls in einem eigenen Fenster über der Sperre. Zeigt nur Uhrzeiten, nichts Privates. | Wie eben. |
+| F-06 | Minor | [Wahrscheinlich / abgeleitet] | `screens/LockScreen.kt:41` | Der Sperrbildschirm fängt «Zurück» nicht ab. Beim erneuten Sperren wirkt die Geste auf die Seite darunter: Sie wird verlassen, oder «Eingaben verwerfen?» geht über der Sperre auf. | «Zurück» bei gesperrter App abfangen. |
+| F-07 | Minor | [Belegt] | `screens/EditBookingScreen.kt:522` | Fälliger Posten, «Überspringen»: Schon eingetippte Änderungen gehen ohne Rückfrage verloren. «Rückgängig» holt nur den Posten zurück. | Bei Änderungen nachfragen. |
+| F-08 | Minor | [Belegt] | `BudgetViewModel.kt:1683` | Alte Ausgabe ohne Kategorie bearbeiten: Nach dem Speichern kommt keine Bestätigung (neue Ausgaben brauchen eine Kategorie). | Kurze Meldung «Gespeichert». |
+| F-09 | Minor | [Belegt] | `BudgetViewModel.kt:1684` | Ausgabe in einer Kategorie ohne Budget: ebenso keine Bestätigung. Mit «Und nächste» leeren sich nur die Felder, man sieht nicht, ob gespeichert wurde. | Wie eben, vor allem bei «Und nächste». |
+| F-10 | Minor | [Belegt] | `screens/EditBookingScreen.kt:371` | Aufteilen geht nur beim Erfassen. Eine gespeicherte Buchung aufzuteilen heisst: Betrag verkleinern, zweite Buchung von Hand anlegen, Zahlung an, Datum und Betrag nochmals tippen. | Aufteilen auch beim Bearbeiten anbieten (ergibt weiterhin zwei Buchungen). |
+| F-11 | Minor | [Belegt] | `screens/OverviewScreen.kt:238` | «Sicherung fehlgeschlagen», Knopf «Beheben»: öffnet die Einstellungen ganz oben. Die Datensicherung ist der siebte Abschnitt (`screens/SettingsScreen.kt:213`), man muss suchen. | Direkt zum Abschnitt springen. |
+| F-12 | Minor | [Belegt] | `screens/OverviewScreen.kt:249` | «Daten sichern»: ebenso. Der Knopf sagt «Sichern», sichert aber nicht. | Direkt die Sicherung starten oder zum Abschnitt springen. |
+| F-13 | Minor | [Belegt] | `screens/OverviewScreen.kt:185` | Hinweis zum Bitpanda-Schlüssel: ebenso, der Abschnitt «Bitcoin-Kurs» liegt weiter unten. | Direkt zum Abschnitt springen. |
+| F-14 | Minor | [Belegt] | `BudgetViewModel.kt:1524` | Einnahme gespeichert: keine Bestätigung, weder neu noch geändert. | Kurze Meldung «Gespeichert». |
+
+#### Tipps pro Alltags-Aufgabe (aus dem Code gezählt)
+
+| Aufgabe | Weg | Tipps |
+|---|---|---|
+| Ausgabe mit Favorit | «+», Favorit, Speichern | 3 |
+| Ausgabe, neues Geschäft | «+», Betrag, Weiter, «Zahlung an», Kategorie, Speichern | 4 plus Tippen |
+| Ausgabe, bekanntes Geschäft | wie eben, die Kategorie kommt von selbst | 3 plus Tippen |
+| Fällige Fixkost buchen | «Buchen» auf der Übersicht | 1 |
+| Alles Fällige am Lohntag | «Alle buchen» | 1 |
+| Buchung löschen | wischen, bei Bedarf «Rückgängig» | 1 |
+| Rückzahlung erfassen | Kachel, «Erhalten», Speichern | 3 |
+| Datensicherung von Hand | Zahnrad, weit nach unten scrollen, sichern, Ort wählen | 3 plus Scrollen |
 
 ## Explizit entkräftet / Bewusst so lassen
 
@@ -682,6 +823,17 @@ _Alltags-Abläufe folgen in Pass 3._
 - **Drehen des Handys verwirft Eingaben:** nein, die App bleibt hochkant.
 - **`Projection.extrapolateMonth` und `averageVariable`:** werden nirgends benutzt, es gibt also keine Hochrechnung in der App (nur aufzuräumen).
 
+**Aus Pass 3:**
+
+- **«…» am Ende von Texten:** Gekürzt werden nur eigene, lange Namen, keine Beschriftungen der App. Ausnahme ist L-01.
+- **`BookingRow.kt` mit «·»:** in der zweiten Zeile einer Buchung ausdrücklich erlaubt.
+- **«Bezeichnung (freiwillig)» bei Überträgen und Bitcoin:** entspricht der Regel.
+- **«+» unter Vermögen öffnet den Bitcoin-Kauf:** Entscheid von Yannic.
+- **Kein Wechsel zwischen Buchung und Bitcoin beim Bearbeiten, Aufteilen nicht zusammen mit Anteil, Sparziel oder Fremdwährung:** Absicht.
+- **Neue Buchung mit geändertem Datum oder geänderter Kategorie allein fragt beim Verlassen nicht nach:** Absicht, es ist noch nichts Eigenes eingetippt.
+- **Spanisch «Coche», «Lunch», Englisch «Pay month», verschiedene Anführungszeichen je Sprache:** richtig für die jeweilige Sprache.
+- **Meldung mit «Rückgängig» verschwindet beim Öffnen einer Unterseite** (`BudgetApp.kt:146`): Absicht, sonst läge sie über «Speichern».
+
 ## Blinde Flecken und Abdeckung
 
 - **Ersteinrichtung** (`screens/SetupScreen.kt`): Alle Schritte konnten in zwei Anläufen nicht gerendert werden, nur im Code gelesen. [Nicht beurteilbar] im Bild.
@@ -698,3 +850,8 @@ _Alltags-Abläufe folgen in Pass 3._
 - **Pass 2, Kurse mit Internet:** Bitpanda, CoinGecko, Kraken und Europäische Zentralbank wurden nicht echt abgefragt, geprüft sind Code und nachgestellte Kurse.
 - **Pass 2, Sicherungsordner:** Verhalten von Android bei vollem Speicher, gelöschtem Ordner oder Cloud-Ordnern nicht prüfbar.
 - **Pass 2, echte Sicherungsdatei von Yannic:** nicht vorhanden und nicht nötig, geprüft mit erfundenen Daten.
+- **Pass 3, Englisch und Spanisch:** im Text gelesen, nicht als Bilder angeschaut. Ob ein übersetzter Text knapp wirkt, stammt aus dem Layout-Bericht.
+- **Pass 3, Spanisch aus Mexiko:** geprüft nach Sprachregeln, nicht von einer Person aus Mexiko gegengelesen.
+- **Pass 3, Tipps:** aus dem Code gezählt. Wischen, echte Tastatur und Tempo sind nur auf dem Handy beurteilbar. [Nicht beurteilbar]
+- **Pass 3, App-Sperre:** Fingerabdruck und Verhalten nach 2 Minuten auf dem echten Handy nicht geprüft, nur im Test nachgestellt.
+- **Pass 3, Mitteilungen:** Text im Code gelesen, Aussehen auf dem Handy nicht geprüft.
