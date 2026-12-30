@@ -371,6 +371,21 @@ class AppFlowTest {
             click("Rückgängig")
             waitGone("Kopie für heute erstellt")
         }
+        step("«Heute nochmals» fragt bei ungespeicherten Änderungen") {
+            fun copies() = vm().state.value.entries.filter { it.note.contains("Testnotiz") }
+            rule.waitUntil(10_000) { copies().size == 1 }
+            click("Testnotiz", substring = true)
+            waitFor("Buchung bearbeiten")
+            type("Betrag in CHF", "30")
+            click("Heute nochmals")
+            waitFor("Eingaben verwerfen?")
+            assertEquals(1, copies().size)
+            click("Verwerfen")
+            waitFor("Kopie für heute erstellt")
+            assertEquals(listOf(2_500L, 2_500L), copies().map { it.amount })
+            click("Rückgängig")
+            rule.waitUntil(10_000) { copies().size == 1 }
+        }
         step("Budget zeigt Verbrauch und Rest") {
             tab("Lohnmonat")
             waitFor("Budgets festlegen")
@@ -830,6 +845,22 @@ class AppFlowTest {
             vm().bookDifference(1_250, savings = true)
             rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
         }
+        step("Kontostand anpassen lässt sich rückgängig machen") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            tab("Übersicht")
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            val s = vm().state.value
+            vm().setOpeningBalance(s.account!!.openingBalance + 77_700)
+            rule.waitUntil(10_000) { vm().state.value.balance == s.balance + 77_700 }
+            waitFor("Kontostand angepasst")
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().state.value.balance == s.balance }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            vm().setSavingsBalance(s.savingsBalance + 5_000)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 5_000 }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance }
+        }
         step("Zahlung an und Wofür, Einkauf auf zwei Kategorien aufteilen") {
             tab("Übersicht")
             clickIcon("Buchung erfassen")
@@ -944,6 +975,18 @@ class AppFlowTest {
             assertEquals(0, booked())
             // Mit nur einer fälligen Fixkost braucht es die Karte nicht
             waitGone("Alle buchen")
+            // Gebucht und wieder gelöscht: die Zahlung ist wieder fällig (FM-27Q1-030), «Rückgängig» stellt beides her
+            vm().handleDue(vm().due.value.first { it.title == names[1] }, book = true)
+            rule.waitUntil(10_000) { booked() == 1 && fixed(names[1])!!.nextDue!! > today.toEpochDay() }
+            fun bookingId() = vm().state.value.entries.first { it.note == names[1] }.id
+            vm().deleteBooking(bookingId())
+            rule.waitUntil(10_000) { booked() == 0 && fixed(names[1])!!.nextDue == today.toEpochDay() }
+            waitFor("Buchung gelöscht")
+            click("Rückgängig")
+            rule.waitUntil(10_000) { booked() == 1 && fixed(names[1])!!.nextDue!! > today.toEpochDay() }
+            vm().deleteBooking(bookingId())
+            rule.waitUntil(10_000) { booked() == 0 }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
             names.forEach { vm().deleteFixedCost(fixed(it)!!) }
             rule.waitUntil(10_000) { names.all { fixed(it) == null } }
         }

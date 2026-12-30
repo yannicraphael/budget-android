@@ -265,20 +265,30 @@ internal fun AssumptionRow(title: String, subtitle: String, value: String, onCli
  * einzeln; die App kennt so den noch nicht gekauften Rest.
  */
 @Composable
-internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, java.time.LocalDate?) -> Unit) {
+internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?, java.time.LocalDate?, String?) -> Unit) {
     var text by remember { mutableStateOf(plan.btcMonthly?.let { Money.format(it, withCurrency = false) } ?: "") }
     val today = java.time.LocalDate.now()
     val day = plan.salaryDay ?: 22
     // Erste Überweisung: gespeicherter Monat, sonst der nächste Lohntag (heute zählt mit)
     var firstMonth by remember {
         mutableStateOf(
-            plan.btcMonthlyFrom?.let { java.time.YearMonth.from(it) }
+            plan.btcFirst
                 ?: java.time.YearMonth.from(today).let { if (ch.privat.budget.util.Recurring.salaryDate(it, day).isBefore(today)) it.plusMonths(1) else it },
         )
     }
     var pickMonth by remember { mutableStateOf(false) }
     val amount = Money.parse(text)?.takeIf { it > 0 }
     val invalid = text.isNotBlank() && amount == null
+    // Neuer Betrag in einem laufenden Sparplan: gilt ab der nächsten Überweisung, frühere behalten den alten (FM-27Q1-014, 015)
+    val steps = ch.privat.budget.util.AmountSteps
+    val thisMonth = java.time.YearMonth.from(today)
+    val latest = plan.btcMonthly
+    val planned = plan.btcChangeAt
+    val nextTransfer = if (ch.privat.budget.util.Recurring.salaryDate(thisMonth, day).isAfter(today)) thisMonth else thisMonth.plusMonths(1)
+    var changeFrom by remember { mutableStateOf<java.time.YearMonth?>(planned ?: nextTransfer) }
+    val running = plan.btcFirst?.let { !ch.privat.budget.util.Recurring.salaryDate(it, day).isAfter(today) } == true
+    val askFrom = running && latest != null && amount != null && (amount != latest || planned != null)
+    val latestStep = ch.privat.budget.util.AmountSteps.Step(thisMonth, latest ?: 0)
     if (pickMonth) {
         val now = java.time.YearMonth.from(today)
         MonthPickerSheet(minOf(firstMonth, now.minusYears(1)), maxOf(firstMonth, now.plusYears(1)), firstMonth, onPick = { firstMonth = it }) { pickMonth = false }
@@ -291,12 +301,22 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
                 AmountField(text, { text = it }, tr("Betrag pro Monat in CHF"))
                 if (invalid) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(8.dp))
-                ch.privat.budget.ui.components.FormRow(tr("Ab"), Dates.month(firstMonth)) { pickMonth = true }
+                if (askFrom) ValidFrom(
+                    changeFrom, planned ?: nextTransfer,
+                    before = { m -> Money.format((steps.at(plan.btcEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
+                ) { changeFrom = it }
+                else ch.privat.budget.ui.components.FormRow(tr("Ab"), Dates.month(firstMonth)) { pickMonth = true }
             }
         },
         confirmButton = {
             FormConfirm(enabled = !invalid, onClick = {
-                onSave(amount, ch.privat.budget.util.Recurring.salaryDate(firstMonth, day))
+                val first = if (askFrom) plan.btcFirst ?: firstMonth else firstMonth
+                val earlier = when {
+                    !askFrom -> plan.btcEarlier
+                    // Ab dem ersten Monat oder früher: der neue Betrag galt schon immer
+                    else -> steps.change(plan.btcEarlier, latestStep, changeFrom?.takeIf { it > first })
+                }.filter { it.until > first }
+                onSave(amount, ch.privat.budget.util.Recurring.salaryDate(first, day), steps.encode(earlier))
                 onDismiss()
             }) { Text(tr("Speichern")) }
         },

@@ -96,8 +96,9 @@ object FreeToSpend {
         val plannedIn = planned.filter { it.date.isAfter(today) && it.date.isBefore(payday) }
         val plannedSum = plannedIn.sumOf { it.amount }
         val days = ChronoUnit.DAYS.between(today, payday).coerceAtLeast(1)
+        // Höchstens das Sparziel: Geld, das vom Sparkonto zurückkommt, ist frei (FM-27Q1-013).
         // Wartet der Lohn noch, gehört das Sparziel zum nächsten Lohnmonat: noch nicht abziehen
-        val missing = if (open != null) 0L else (saveTarget - setAside).coerceAtLeast(0)
+        val missing = if (open != null) 0L else (saveTarget - setAside).coerceIn(0, saveTarget.coerceAtLeast(0))
         val raw = balance - fixedSum - reserved - plannedSum - missing + refundDue.coerceAtLeast(0)
         return Result(
             payday = payday, fixed = fixedSum, fixedCount = fixedItems.size,

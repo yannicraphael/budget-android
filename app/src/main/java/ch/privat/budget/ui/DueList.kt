@@ -101,6 +101,51 @@ object DueList {
         return Result(open.sortedBy { it.date } + goalItems, matched)
     }
 
+    /**
+     * [deleted] wird gelöscht: Vermerke «erledigt», die nur wegen dieser Buchung galten, gehen einen Schritt zurück (Schlüssel -> neuer Wert).
+     * Nur der letzte erledigte Termin; [entries] = alle Buchungen samt [deleted].
+     */
+    fun reopenSettings(settings: Map<String, String>, categories: List<Category>, entries: List<Entry>, deleted: Entry): Map<String, String> {
+        val rest = entries.filterNot { it.id == deleted.id && it.type == deleted.type }
+        fun freed(d: DueItem) = alreadyRecorded(d, entries) && !alreadyRecorded(d, rest)
+        val out = mutableMapOf<String, String>()
+        if (deleted.type == EntryType.INCOME) {
+            val day = settings[SettingKeys.SALARY_DAY]?.toIntOrNull() ?: return out
+            val lohnCat = salaryCategoryId(settings, categories)
+            settings[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }?.let { m ->
+                val d = DueItem(DueKind.SALARY, "", 0, Recurring.salaryDate(m, day), BookingKind.INCOME, lohnCat)
+                if (freed(d)) out[SettingKeys.SALARY_DONE] = m.minusMonths(1).toString()
+            }
+            settings[SettingKeys.SALARY13_DONE]?.toIntOrNull()?.takeIf { settings[SettingKeys.SALARY_13] == "1" }?.let { y ->
+                val m13 = settings[SettingKeys.SALARY_13_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 12
+                val cat = categories.firstOrNull { it.kind == BookingKind.INCOME && !it.archived && it.name.startsWith("Bonus") }?.id ?: lohnCat
+                val d = DueItem(DueKind.SALARY13, "", 0, Recurring.salaryDate(YearMonth.of(y, m13), day), BookingKind.INCOME, cat, sameCategoryAsSalary = cat == lohnCat)
+                if (freed(d)) out[SettingKeys.SALARY13_DONE] = (y - 1).toString()
+            }
+        }
+        if (deleted.isBtcBuy && settings[SettingKeys.BTC_WEEKDAY]?.toIntOrNull() != null) {
+            settings[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }?.let { last ->
+                if (freed(DueItem(DueKind.BTC, "", 0, last, EntryType.BTC, null))) out[SettingKeys.BTC_DONE] = last.minusWeeks(1).toEpochDay().toString()
+            }
+        }
+        return out
+    }
+
+    /** Wie [reopenSettings] für Fixkosten: Nummer -> Termin der gelöschten Zahlung, wenn es die letzte abgehakte war */
+    fun reopenFixed(fixed: List<FixedCost>, entries: List<Entry>, deleted: Entry): Map<Long, Long> {
+        if (deleted.type != EntryType.EXPENSE) return emptyMap()
+        val expenses = entries.filter { it.type == EntryType.EXPENSE }
+        val until = LocalDate.ofEpochDay(expenses.maxOf { it.date }).plusDays(45)
+        val before = ch.privat.budget.util.FixedMonth.booked(fixed, expenses.map { it.forFixed }, until)
+        val after = ch.privat.budget.util.FixedMonth.booked(fixed, expenses.filter { it.id != deleted.id }.map { it.forFixed }, until)
+        return fixed.mapNotNull { f ->
+            val next = f.nextDue?.let { LocalDate.ofEpochDay(it) } ?: return@mapNotNull null
+            val day = f.dueDay ?: return@mapNotNull null
+            val last = YearMonth.from(next).minusMonths(f.intervalMonths.coerceAtLeast(1).toLong())
+            if ((f.id to last) in before && (f.id to last) !in after) f.id to Recurring.dayIn(last, day).toEpochDay() else null
+        }.toMap()
+    }
+
     /** Gibt es schon eine passende Buchung zu dieser Erinnerung? Fixkosten gleicht [compute] zusammen ab (jede Buchung zählt nur für eine). */
     fun alreadyRecorded(d: DueItem, entries: List<Entry>): Boolean {
         fun near(e: Entry, days: Long) = kotlin.math.abs(e.date - d.date.toEpochDay()) <= days

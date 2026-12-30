@@ -68,6 +68,16 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 7. «Kategorien und Budgets» auch unter Vermögen → Planen, direkt unter «Mein Plan» (28. Dezember 2026, **umgesetzt**)
 8. Aus dem externen Audit: Prozente ergeben 100, Buchungszeile ohne abgeschnittene Kategorie, «kein Budget» nur ohne Fixkosten, «Fixkosten im Lohnmonat», Rechnen im Betragsfeld entfernt, Konten mit Symbolen, auf der Übersicht als Raster 2×2 (28. Dezember 2026, **umgesetzt**)
 
+## Funktions-Audit 2027-q1 (30. Dezember 2026)
+
+Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Request, Start auf Auftrag von Yannic.
+
+| Paket | Inhalt | Stand |
+|---|---|---|
+| 1 | App-Sperre, «Frei bis zum Lohn», Sparkonto, Bitcoin-Sparplan, Bitcoin-Verkauf, Verlust von Eingaben und Ständen (FM-27Q1-001, 002, 003, 013, 014, 015, 018, 022, 026, 027, 030, 039, 040, 072, 073, 084, 098, 099, 100, 101, 105, 106, 165, 170) | umgesetzt |
+| 2 bis 4 | siehe Bericht, dazu die Entscheide zu FM-27Q1-142, 173, 186 (Paket 2) und 107 (Paket 3) | offen |
+| P3 | 106 kleinere Punkte | offen |
+
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
 
 Yannic hat das Audit am 30. Dezember 2026 abgebrochen, bevor die Funde gegengeprüft waren. **Nichts davon ist gewählt oder umgesetzt.** Die neuen Audits nach `docs/vorlagen/` bestätigen oder verwerfen die Funde und nennen die alte Nummer («bekannt: BL-001» oder «bekannt: F-01»).

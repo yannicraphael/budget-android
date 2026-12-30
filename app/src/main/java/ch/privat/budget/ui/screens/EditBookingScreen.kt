@@ -280,11 +280,13 @@ fun EditBookingScreen(
         else (v[0].isNotBlank() && v[0] != b[0] && v[0] != state.lastBtcAmount?.let { Money.format(it, withCurrency = false) }) || v[1] != b[1] || v[2] != b[2]
     } ?: false
     var confirmDiscard by remember { mutableStateOf(false) }
+    // «Heute nochmals» mit ungespeicherten Änderungen: erst nach dem Verwerfen kopieren (FM-27Q1-018)
+    var copyAfter by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = dirty && !saving) { confirmDiscard = true }
     if (confirmDiscard) ch.privat.budget.ui.components.AskSheet(
-        title = tr("Eingaben verwerfen?"), onDismiss = { confirmDiscard = false },
-        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false },
-        other = tr("Verwerfen"), onOther = { confirmDiscard = false; onClose() },
+        title = tr("Eingaben verwerfen?"), onDismiss = { confirmDiscard = false; copyAfter = false },
+        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false; copyAfter = false },
+        other = tr("Verwerfen"), onOther = { confirmDiscard = false; if (copyAfter && bookingId != null) vm.duplicateBooking(bookingId); onClose() },
     )
 
     val typed = Money.parse(amountText)?.takeIf { it > 0 }
@@ -372,10 +374,14 @@ fun EditBookingScreen(
     val splitting = split && canSplit
     val splitAmount = if (splitting) Money.parse(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
     val splitOk = !splitting || (splitAmount != null && splitCategory != null)
-    // Beim Bearbeiten eines Verkaufs ist seine eigene Menge wieder verfügbar
-    val ownSaleSats = remember(btcId, state.entries) { state.entries.firstOrNull { it.type == EntryType.BTC && it.id == btcId && it.sale }?.sats ?: 0L }
-    val available = state.btcSats + ownSaleSats
+    // Der Bestand am gewählten Tag, ohne die Buchung, die gerade bearbeitet wird (FM-27Q1-022, 072)
+    val btcAll = remember(state.entries, state.btcOpening) { ch.privat.budget.ui.btcMoves(state) }
+    val btcOthers = remember(btcAll, btcId) { btcAll.filter { it.opening || it.id != btcId } }
+    val available = remember(btcOthers, dateEpoch) { Btc.free(btcOthers, dateEpoch) }
     val tooMuch = isBtc && sale && sats != null && sats > available
+    // Ein Kauf, von dem schon verkauft ist, kann nicht kleiner oder später werden (FM-27Q1-073)
+    val soldAlready = isBtc && !sale && btcId != null && sats != null &&
+        Btc.missing(btcOthers + Btc.Move(dateEpoch, btcId, sats, 0, sale = false)) > Btc.missing(btcAll)
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
     val visibleCategories = remember(categories, kind, state.entries, presetCategory) {
@@ -426,7 +432,7 @@ fun EditBookingScreen(
                     onClose()
                 } else feedback.reject()
             } else if (isBtc) {
-                if (amount != null && sats != null && !tooMuch) {
+                if (amount != null && sats != null && !tooMuch && !soldAlready) {
                     saving = true
                     feedback.confirm()
                     vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
@@ -569,11 +575,12 @@ fun EditBookingScreen(
                 onValueChange = { satsText = it },
                 label = { Text(if (sale) tr("Verkaufte Menge in BTC") else tr("Erhaltene Menge in BTC")) },
                 singleLine = true,
-                isError = (triedSave && sats == null) || tooMuch,
+                isError = (triedSave && sats == null) || tooMuch || soldAlready,
                 supportingText = {
                     Text(
                         when {
                             triedSave && sats == null -> tr("Menge fehlt")
+                            soldAlready -> tr("Davon ist schon verkauft. Lösche zuerst den Verkauf.")
                             tooMuch -> tr("Du hast nur {0}. Stimmt die Menge?", Btc.format(available))
                             sale -> tr("Wie in deiner App angezeigt. Du hast {0}.", Btc.format(available))
                             else -> tr("Wie in der Kauf-App, nach Gebühren")
@@ -809,7 +816,9 @@ fun EditBookingScreen(
         }
 
         if (!isNew) FormCard {
-            if (plain && bookingId != null) FormAction(tr("Heute nochmals"), AppIcons.Copy) { vm.duplicateBooking(bookingId); onClose() }
+            if (plain && bookingId != null) FormAction(tr("Heute nochmals"), AppIcons.Copy) {
+                if (dirty) { copyAfter = true; confirmDiscard = true } else { vm.duplicateBooking(bookingId); onClose() }
+            }
             // Ohne Rückfrage: danach erscheint kurz «Rückgängig» (B31)
             FormAction(
                 if (isTransfer) tr("Übertrag löschen") else if (isBtc && sale) tr("Verkauf löschen") else if (isBtc) tr("Kauf löschen") else tr("Buchung löschen"),

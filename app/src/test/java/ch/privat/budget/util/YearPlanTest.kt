@@ -397,4 +397,25 @@ class YearPlanTest {
         assertEquals(0L, b[YearMonth.of(2027, 12)]!!.behind)
         assertEquals(200_000L + 13 * 100_000, b[YearMonth.of(2027, 12)]!!.savings)
     }
+
+    /** FM-27Q1-101: ein Sparplan ab Mai kostet vorher nichts, ein neuer Betrag gilt erst ab seinem Monat */
+    @Test fun sparplanErstAbBeginn() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 0, btcPerMonth = 40_000, salaryCategoryId = 9,
+            btcFrom = YearMonth.of(2027, 5), btcEarlier = listOf(AmountSteps.Step(YearMonth.of(2027, 8), 30_000)))
+        val months = YearPlan.compute(2027, LocalDate.of(2027, 1, 10), emptyList(), plan, PayPeriods.CALENDAR).associate { it.month.monthValue to it.planBtc }
+        assertEquals(listOf(0L, 0L, 30_000L, 30_000L, 40_000L), listOf(1, 4, 5, 7, 8).map { months[it] })
+        val i = Projection.Input(start = YearMonth.of(2027, 3), cash = 0, btcValue = 0, salary = 500_000, salary13 = false, fixedPerMonth = 0, variablePerMonth = 0,
+            btcPerMonth = 40_000, months = 2, btcFrom = YearMonth.of(2027, 5))
+        assertEquals(listOf(0L, 0L, 40_000L), Projection.run(i).map { it.btc })
+        assertEquals(960_000L, Projection.run(i).last().cash)
+    }
+
+    /** FM-27Q1-105: vom Sparkonto geholtes Geld wird nicht wieder dorthin zurückgeplant */
+    @Test fun rueckzugWirdNichtZurueckgeplant() {
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 100_000, btcPerMonth = 0, salaryCategoryId = 9)
+        val s = YearPlan.Savings(50_000, transfers = listOf(heute.toEpochDay() to -150_000L))
+        val b = YearPlan.balances(heute, listOf(lohn), plan, lohnTag, cashToday = 450_000, btcToday = 0, untilYear = 2027, savings = s)
+        assertEquals(50_000L, b[YearMonth.of(2026, 12)]!!.savings)
+        assertEquals(50_000L, b[YearMonth.of(2027, 1)]!!.savings)
+    }
 }

@@ -81,4 +81,28 @@ class PayAccountTest {
         assertEquals(0L, b.fromGoals)
         assertEquals(bank(with), b.end(left(with, b)))
     }
+
+    /** FM-27Q1-099: Guthaben vom Vormonat zählt nicht nochmals als weggelegt, vom Lohn gingen nur 300 weg */
+    @Test fun weggelegtMitDauerauftrag() {
+        val order = BtcStanding.Order(30_000, LocalDate.of(2026, 11, 20), 22)
+        val st = state(salary, Entry(2, EntryType.BTC, 20_000, d(1), "", ""), Entry(3, EntryType.BTC, 40_000, d(26), "", ""), order = order)
+        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 28)).btc)
+        // Vor dem Kauf ist der Monatsbetrag schon weg
+        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 23)).btc)
+    }
+
+    /** FM-27Q1-098: ein vorerfasster Kauf zählt wie ein vorerfasster Übertrag schon als weggelegt */
+    @Test fun vorerfassterKaufZaehltAlsWeggelegt() {
+        val st = state(salary, Entry(2, EntryType.BTC, 20_000, d(30), "", ""))
+        assertEquals(20_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 23)).btc)
+    }
+
+    /** FM-27Q1-100: der Erlös eines Verkaufs kommt aufs Lohnkonto und vergrössert das Guthaben in der Kauf-App nicht */
+    @Test fun verkaufMitDauerauftrag() {
+        val sale = Entry(2, EntryType.BTC, 100_000, d(26), "", "", sale = true)
+        val st = state(salary, sale, order = BtcStanding.Order(30_000, payday, 22))
+        val a = payAccountIn(st, dec)
+        assertEquals(-70_000L, a.btc)
+        assertEquals(bank(st, rest = 30_000), a.end(left(st, a)))
+    }
 }

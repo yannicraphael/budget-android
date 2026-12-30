@@ -84,7 +84,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
         when (step) {
             1 -> if (balance.isNotBlank()) {
                 val v = Money.parse(balance) ?: return false.also { error = tr("Ungültiger Betrag") }
-                vm.setOpeningBalance(v)
+                vm.initOpeningBalance(v)
             }
             2 -> if (salary.isNotBlank() || salaryDay.isNotBlank()) {
                 val v = if (salary.isBlank()) 0L else Money.parse(salary) ?: return false.also { error = tr("Ungültiger Betrag") }

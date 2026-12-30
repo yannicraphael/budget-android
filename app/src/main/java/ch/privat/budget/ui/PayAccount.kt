@@ -31,7 +31,7 @@ internal fun payAccountIn(st: UiState, month: YearMonth): PayAccount {
     val first = from.toEpochDay()
     val inMonth = st.entries.filter { st.pay.of(it.date) == month }
     // Dauerauftrag: vom Lohnkonto geht der Monatsbetrag ab, Käufe zahlt danach das Guthaben in der Kauf-App
-    val buys = st.entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to -it.signed }
+    val buys = st.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }
     val restBefore = st.btcOrder?.restAfter(month.minusMonths(1), from, buys) ?: 0
     val restAfter = st.btcOrder?.restAfter(month, st.pay.end(month).plusDays(1), buys) ?: 0
     val earlier = st.entries.filter { it.type == EntryType.EXPENSE && it.date < first }

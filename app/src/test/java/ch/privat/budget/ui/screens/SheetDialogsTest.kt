@@ -38,7 +38,15 @@ class SheetDialogsTest {
     private fun d(title: String, content: @Composable () -> Unit) = title to content
 
     private val dialogs = listOf(
-        d("Bitcoin-Sparplan") { BtcPlanDialog(plan, {}, { _, _ -> }) },
+        d("Bitcoin-Sparplan") { BtcPlanDialog(plan, {}, { _, _, _ -> }) },
+        // Sparplan mit schon eingetragenem neuem Betrag (FM-27Q1-014)
+        d("Gilt ab") {
+            val now = java.time.YearMonth.now()
+            BtcPlanDialog(
+                plan.copy(btcFirst = now.minusMonths(3), btcEarlier = listOf(ch.privat.budget.util.AmountSteps.Step(now.plusMonths(1), 10_000))),
+                {}, { _, _, _ -> },
+            )
+        },
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
         // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
         d("Fixkost") {

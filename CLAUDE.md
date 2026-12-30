@@ -42,7 +42,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 
 - **Monat = Lohnmonat** (`util/PayPeriod.kt`, vom gebuchten Lohn bis zum Tag vor dem nächsten). Ausnahmen mit Kalendermonat oder -jahr: Buchungen (Kontoauszug), Jahresbudgets, Jahresrückblick, Auswertung «Jahr», Projektion. Verglichen wird nur mit ganzen Lohnmonaten (`UiState.firstWholeMonth`).
 - **Ausgabensummen immer mit `savingsExpense`/`spentByCategory()`, nie mit `amount`.** Listen unter Buchungen rechnen mit `ownSigned`/`listExpense`, der Kontostand mit `signed`. Rechnungen nutzen `UiState.entries` (ohne Überträge), Listen und Kontostand `ledger`.
-- **Beträge von Fixkosten immer über `f.at(monat).amount`**, Lohn über `salaryIn(monat)`, 13. Monatslohn über `salary13In(monat)`, Budgets über `category.budgetAt(monat)` (Planung: `YearPlan.Plan.inMonth`): neue Beträge gelten erst ab ihrem Monat.
+- **Beträge von Fixkosten immer über `f.at(monat).amount`**, Lohn über `salaryIn(monat)`, Bitcoin-Sparplan über `btcIn(monat)`, 13. Monatslohn über `salary13In(monat)`, Budgets über `category.budgetAt(monat)` (Planung: `YearPlan.Plan.inMonth`): neue Beträge gelten erst ab ihrem Monat.
 - Jede Buchung gehört höchstens zu einer Fixkost (`FixedMonth`): fest über `bookings.fixedId`/`fixedMonth` (0 = keine, null = die App erkennt sie). Zugeordnet wird immer über die Nummer, nie über den Namen. Eine Fixkost erscheint erst ab ihrer nächsten Zahlung. Daueraufträge am Wochenende zählen am Freitag davor (`payDate()`), Feiertage nicht.
 - Vorerfasstes zählt erst an seinem Datum im Kontostand.
 - «Frei bis zum Lohn»: nur Lohnkonto, minus offene Fixkosten, Vorerfasstes und reserviertes Geld (dazu gehört der Bitcoin-Sparplan). Kennt **weder Budgets noch 13. Monatslohn noch Bonus**, auch kein Hinweis darauf.
@@ -50,6 +50,8 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - «Gespart, erwartet» (`YearPlan.budgetsAhead`): Von Monatsbudgets zählt nur der Teil für die restlichen Tage, höchstens was noch übrig ist. Jahresbudgets zählen im laufenden Monat erst mit einer Buchung.
 - **Keine Durchschnitte, keine Hochrechnung, keine Teuerung und keine Kursprognose in der Planung.** Vergangenes kommt immer aus den Buchungen.
 - Bitcoin-Kauf ist kein Ausgeben, sondern Umschichten vom Lohnkonto, und zählt zum Sparziel. Gewinn ohne Gebühren.
+- Guthaben in der Kauf-App nur über `BtcStanding.Order` (nur Käufe übergeben, nie Verkäufe). Verkäuflich ist, was am gewählten Tag da war (`Btc.free`).
+- Wird die Buchung des letzten erledigten Termins gelöscht, ist er wieder fällig (`DueList.reopenSettings`/`reopenFixed`).
 - Nichts wird automatisch gebucht. Fälliges bucht Yannic auf der Übersicht, Löschen und Buchen immer mit «Rückgängig» statt Rückfrage.
 
 ## Erfassen

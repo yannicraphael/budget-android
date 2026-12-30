@@ -69,7 +69,11 @@ object Projection {
         val salary13Earlier: List<AmountSteps.Step> = emptyList(),
         /** Übrige Ausgaben vor schon eingetragenen neuen Budgets: [variablePerMonth] gilt erst nach dem letzten Schritt */
         val variableEarlier: List<AmountSteps.Step> = emptyList(),
+        /** Beginn des Bitcoin-Sparplans (null = gilt schon) und frühere Beträge: [btcPerMonth] gilt erst nach dem letzten Schritt */
+        val btcFrom: YearMonth? = null,
+        val btcEarlier: List<AmountSteps.Step> = emptyList(),
     ) {
+        fun btcIn(m: YearMonth): Long = BtcStanding.amountIn(btcPerMonth, btcFrom, btcEarlier, m)
         fun salary13In(m: YearMonth): Long = AmountSteps.thirteenth(salary13Earlier, salary13Amount, m) ?: salaryIn(m)
         fun variableIn(m: YearMonth): Long = AmountSteps.at(variableEarlier, m)?.amount ?: variablePerMonth
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
@@ -102,7 +106,8 @@ object Projection {
             val income = salary + (if (i.salary13 && m.monthValue == i.month13) salary13 else 0) + (if (m.monthValue == i.bonusMonth) i.bonus else 0)
             val fixed = i.fixedCosts?.let { FixedSchedule.ownTotalIn(it, m) }
                 ?: (i.fixedPerMonth - i.fixedEnding.filter { (_, end) -> m.isAfter(end) }.sumOf { it.first })
-            cash += income - fixed - i.variableIn(m) - i.btcPerMonth
+            val btcBuy = i.btcIn(m)
+            cash += income - fixed - i.variableIn(m) - btcBuy
             // Einmalige Ausgabe im gewählten Monat (liegt sie im laufenden Monat, zählt sie im ersten Schritt)
             if (i.oneOff != 0L && i.oneOffMonth != null && (m == i.oneOffMonth || (k == 1 && !i.oneOffMonth.isAfter(i.start)))) cash -= i.oneOff
             // Rest des laufenden Monats kommt mit dem ersten Schritt dazu
@@ -111,11 +116,11 @@ object Projection {
             if (target != null) {
                 val pm = i.priceMonths ?: i.months
                 val price = now!! + (target - now).toDouble() * minOf(k, pm) / pm
-                sats += (i.btcPerMonth + restBtc) * Btc.SATS_PER_BTC / price
+                sats += (btcBuy + restBtc) * Btc.SATS_PER_BTC / price
                 btc = Math.round(sats * price / Btc.SATS_PER_BTC)
             } else {
-                if (now != null) sats += (i.btcPerMonth + restBtc) * Btc.SATS_PER_BTC / now.toDouble()
-                btc += i.btcPerMonth + restBtc
+                if (now != null) sats += (btcBuy + restBtc) * Btc.SATS_PER_BTC / now.toDouble()
+                btc += btcBuy + restBtc
             }
             out += Point(m, cash, btc, satsOrNull())
         }

@@ -184,6 +184,16 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Durchschnitte:** Der Durchschnitt der letzten 3 Löhne und der Bonus aus früheren Boni bleiben in «Mein Plan», als freiwillige Ausnahme von «Keine Durchschnitte in der Planung».
   - **Bitcoin-Verkauf mit früherem Datum:** Es gilt der Bestand am gewählten Tag, nicht der heutige.
   - **«Beträge verbergen»:** Gilt für fertige Texte mit Beträgen. Prozente, Balken und vorausgefüllte Felder bleiben sichtbar, ausser dem Feld für den Stand des Sparkontos: Es ist dann leer.
+- **Entscheide zum Funktions-Audit (Yannic, 30.12.2026, alle «gemäss Vorschlag»; Bericht: `docs/func-audit-master.md`):**
+  - **Gelöschtes ist wieder fällig:** Ein gelöschter Lohn, eine gelöschte Fixkost und ein gelöschter Bitcoin-Kauf am Kauftag stehen wieder unter «Fällig», sofern es der letzte erledigte Termin war (FM-27Q1-030, 084, 165; Paket 1). Gilt auch für den 13. Monatslohn.
+  - **Schon verkaufte Bitcoin:** Ein Kauf oder der Startbestand lässt sich nicht löschen oder verkleinern, wenn davon schon verkauft ist. Kurze Meldung statt stiller Falschrechnung (FM-27Q1-073; Paket 1).
+  - **Offenes Fenster beim Sperren:** Eingetipptes ist nach dem Entsperren noch da und bis dahin ganz verdeckt (FM-27Q1-002; Paket 1).
+  - **Liste hinter «Ausgaben» unter Buchungen** zeigt dieselbe Summe wie der Kopf, mit den Zahlungen aus Sparzielen (FM-27Q1-142; Paket 2, offen).
+  - **Auswertung «Jahr»** zählt Vorerfasstes erst an seinem Datum (FM-27Q1-173; Paket 2, offen).
+  - **Übertrag vom Sparkonto und Bitcoin-Verkauf** sind grau statt grün (FM-27Q1-186; Paket 2, offen).
+  - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3, offen).
+  - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
+- **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
 
 ## Fahrplan der ersten Etappen
 

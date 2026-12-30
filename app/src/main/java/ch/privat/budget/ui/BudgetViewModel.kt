@@ -142,6 +142,12 @@ internal fun monthReview(st: UiState, month: YearMonth): ch.privat.budget.util.M
     return ch.privat.budget.util.MonthReview.compute(items, month, st.firstWholeMonth) { st.pay.of(it) }
 }
 
+private fun BtcPurchase.move() = Btc.Move(date, id, sats, chfAmount, isSale, isOpening)
+
+/** Käufe, Verkäufe und Startbestand für die Prüfung, ob ein Verkauf gedeckt ist */
+internal fun btcMoves(st: UiState): List<Btc.Move> =
+    st.entries.filter { it.type == EntryType.BTC }.map { Btc.Move(it.date, it.id, it.sats, it.amount, it.sale) } + listOfNotNull(st.btcOpening?.move())
+
 /** Was in einem Lohnmonat weggelegt ist: Bitcoin, Sparkonto und (ohne Sparkonto) in Sparziele zurückgelegt */
 internal data class SetAside(val btc: Long, val savings: Long, val goals: Long) {
     val total: Long get() = btc + savings + goals
@@ -149,9 +155,15 @@ internal data class SetAside(val btc: Long, val savings: Long, val goals: Long) 
 
 /** Für «Frei bis zum Lohn» und «Sparziel … weggelegt» unter Monat, bis und mit [until] */
 internal fun setAsideIn(st: UiState, settings: Map<String, String>, period: YearMonth, until: LocalDate): SetAside {
-    val bought = st.entries.filter { it.isBtcBuy && st.pay.of(it.date) == period && it.date <= until.toEpochDay() }.sumOf { it.amount }
-    // Per Dauerauftrag ist der Monatsbetrag am Lohntag schon an die Kauf-App gegangen
-    val btc = if (st.btcStandingActive && period == st.currentPeriod) maxOf(bought, settings[SettingKeys.BTC_MONTHLY]?.toLongOrNull() ?: 0) else bought
+    val order = st.btcOrder?.takeIf { period <= st.currentPeriod }
+    // Ohne Dauerauftrag zählen vorerfasste Käufe wie vorerfasste Überträge schon jetzt (FM-27Q1-098)
+    val bought = st.entries.filter { it.isBtcBuy && st.pay.of(it.date) == period && (order == null || it.date <= until.toEpochDay()) }.sumOf { it.amount }
+    // Per Dauerauftrag zählt, was vom Lohnkonto abging: der Monatsbetrag und Käufe über das Guthaben hinaus (FM-27Q1-099, wie [PayAccount.btc])
+    val btc = if (order == null) bought else {
+        val buys = st.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }
+        val end = minOf(until, st.pay.end(period))
+        bought + order.restAfter(period, end.plusDays(1), buys) - order.restAfter(period.minusMonths(1), st.pay.start(period), buys)
+    }
     // Überträge aufs Sparkonto (minus Rückzüge), auch vorerfasste; Zahlungen aus einem Sparziel nicht
     val savings = st.transfers.filter { it.forBooking == null && st.pay.of(it.date) == period }.sumOf { -it.signed }
     return SetAside(btc, savings, settings[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0)
@@ -317,6 +329,9 @@ data class PlanState(
     /** Bitcoin per Dauerauftrag: Betrag pro Monat und erste Überweisung (null = kein Sparplan) */
     val btcMonthly: Long? = null,
     val btcMonthlyFrom: LocalDate? = null,
+    /** Beginn als Monat (null = gilt schon) und frühere Beträge; [btcMonthly] ist der neueste, [btcPerMonth] der von heute */
+    val btcFirst: YearMonth? = null,
+    val btcEarlier: List<ch.privat.budget.util.AmountSteps.Step> = emptyList(),
     val points: List<Projection.Point> = emptyList(),
     val savedPerMonth: Long = 0,
     /** Dasselbe ab dem Monat, für den schon ein neuer Lohn oder Fixkosten-Betrag eingetragen ist; null = keiner oder gleich viel */
@@ -363,6 +378,9 @@ data class PlanState(
     val plannedSalaryEarlier: List<ch.privat.budget.util.AmountSteps.Step> get() = if (averaged) emptyList() else salaryEarlier
     /** Monat, ab dem ein schon eingetragener neuer Lohn gilt */
     val salaryChangeAt: YearMonth? get() = salaryEarlier.lastOrNull()?.until?.takeIf { !averaged && it > YearMonth.now() }
+    /** Bitcoin-Sparplan im Monat [m], 0 vor seinem Beginn */
+    fun btcIn(m: YearMonth): Long = ch.privat.budget.util.BtcStanding.amountIn(btcMonthly ?: 0, btcFirst, btcEarlier, m)
+    val btcChangeAt: YearMonth? get() = btcEarlier.lastOrNull()?.until?.takeIf { it > YearMonth.now() }
     val salary13ChangeAt: YearMonth? get() = salary13Earlier.lastOrNull()?.until?.takeIf { salary13 && it > YearMonth.now() }
     /** Nächster Monat mit einem schon eingetragenen neuen Betrag (Lohn, 13. Monatslohn, Fixkost oder Budget) */
     val changeAt: YearMonth? get() {
@@ -391,6 +409,8 @@ internal fun upcomingNotPlanned(
     btcPerMonth: Long = 0, today: LocalDate = LocalDate.now(),
     /** Budgets vor schon eingetragenen neuen; [budgets] und [yearly] gelten danach */
     earlier: List<YearPlan.BudgetSet> = emptyList(),
+    /** Sparplan im einzelnen Monat (Beginn und neue Beträge) */
+    btcIn: (YearMonth) -> Long = { btcPerMonth },
 ): UpcomingMoney {
     fun setAt(m: YearMonth) = earlier.filter { m < it.until }.minByOrNull { it.until }
     fun budgetsIn(m: YearMonth) = setAt(m)?.budgets ?: budgets
@@ -411,7 +431,7 @@ internal fun upcomingNotPlanned(
     val btc = st.entries.filter { it.date > today.toEpochDay() && it.type == EntryType.BTC }
         .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }.entries.sumOf { (m, l) ->
             val buys = l.filter { it.isBtcBuy }.sumOf { it.amount }
-            l.filter { it.sale }.sumOf { it.amount } - (if (m > now) (buys - btcPerMonth).coerceAtLeast(0) else buys)
+            l.filter { it.sale }.sumOf { it.amount } - (if (m > now) (buys - btcIn(m)).coerceAtLeast(0) else buys)
         }
     // Vorerfasste Ausgaben in Budget-Kategorien brauchen das Budget auf, das die Projektion schon mitrechnet
     val later = future.filter { it.id !in skip && it.type == EntryType.EXPENSE }
@@ -601,7 +621,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val entries = buildEntries(own, ownBtc, repayments)
         val todayEpoch = LocalDate.now().toEpochDay()
         // Vorerfasste Käufe zählen wie alles andere erst an ihrem Datum, sonst wäre das Vermögen bis dahin zu hoch
-        val pos = Btc.position(btc.filter { it.date <= todayEpoch || it.isOpening }.map { Btc.Move(it.date, it.id, it.sats, it.chfAmount, it.isSale) })
+        val pos = Btc.position(btc.filter { it.date <= todayEpoch || it.isOpening }.map { it.move() })
         // Lohnmonat: vom gebuchten Lohn bis zum Tag vor dem nächsten Lohn
         val lohnCat = salaryCategoryId(settingsMap, categories)
         val pay = ch.privat.budget.util.PayPeriods(
@@ -613,11 +633,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val btcMonthly = settingsMap[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
         val btcFrom = settingsMap[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
         val btcDay = settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 } ?: btcFrom?.dayOfMonth ?: 22
-        val btcActive = btcMonthly != null && btcFrom != null && ch.privat.budget.util.BtcStanding.transfers(btcFrom, btcDay, LocalDate.now()).isNotEmpty()
-        val btcRest = if (!btcActive) 0L else ch.privat.budget.util.BtcStanding.rest(
-            btcMonthly!!, btcFrom!!, btcDay, LocalDate.now(),
-            entries.filter { it.type == EntryType.BTC }.map { LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount) },
-        )
+        val btcOrder = if (btcMonthly == null || btcFrom == null) null else ch.privat.budget.util.BtcStanding.Order(
+            btcMonthly, btcFrom, btcDay, ch.privat.budget.util.AmountSteps.parse(settingsMap[SettingKeys.BTC_MONTHLY_EARLIER]),
+        ).takeIf { it.active(LocalDate.now()) }
+        // Der Erlös eines Verkaufs kommt aufs Lohnkonto, nicht in die Kauf-App (FM-27Q1-100)
+        val btcRest = btcOrder?.restOn(LocalDate.now(), entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }) ?: 0L
         val inMonth = entries.filter { pay.of(it.date) == month }
         // Überträge Lohnkonto <-> Sparkonto, aus Sicht des Lohnkontos
         val transfers = if (account == null || savings == null) emptyList() else
@@ -646,8 +666,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             currentPeriod = month,
             pay = pay,
             btcAppRest = btcRest,
-            btcStandingActive = btcActive,
-            btcOrder = if (btcActive) ch.privat.budget.util.BtcStanding.Order(btcMonthly!!, btcFrom!!, btcDay) else null,
+            btcStandingActive = btcOrder != null,
+            btcOrder = btcOrder,
             categories = categories.filter { !it.archived },
             allCategories = categories,
             btcSats = pos.sats,
@@ -715,6 +735,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val btcMonthly = map[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
             ?: map[SettingKeys.BTC_WEEKLY]?.toLongOrNull()?.takeIf { it > 0 }?.let { Projection.weeklyToMonthly(it) }
         val btcPerMonth = btcMonthly ?: 0
+        val btcMonthlyFrom = map[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
+        val btcFirst = btcMonthlyFrom?.let { ch.privat.budget.util.BtcStanding.firstMonth(it, map[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { d -> d in 1..31 } ?: it.dayOfMonth) }
+        val btcEarlier = ch.privat.budget.util.AmountSteps.parse(map[SettingKeys.BTC_MONTHLY_EARLIER])
         // Abgelaufene befristete Fixkosten zählen nicht mehr
         val activeFixed = fixed.filter { it.activeIn(now) }
         val fixedPerMonth = activeFixed.sumOf { it.at(now).ownPerMonth }
@@ -738,8 +761,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val base = PlanState(
             salary = salary, salaryLatest = salaryLatest, salaryEarlier = salaryEarlier, salaryCategoryId = lohnCat, bonusCategoryId = bonusCat, salary13 = salary13, salary13Amount = salary13Amount, salary13Latest = salary13Latest, salary13Earlier = salary13Earlier, salaryDay = map[SettingKeys.SALARY_DAY]?.toIntOrNull(), fixedCosts = fixed, fixedPerMonth = fixedPerMonth,
             variableOverride = override, variableAverage = avg,
-            variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, variableEarlier = if (override != null) emptyList() else budgetsEarlier.map { ch.privat.budget.util.AmountSteps.Step(it.until, it.variable) }, expectedUsed = categoriesNow.any { it.budgetExpected != null }, btcPerMonth = btcPerMonth,
-            btcMonthly = btcMonthly, btcMonthlyFrom = map[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) },
+            variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, variableEarlier = if (override != null) emptyList() else budgetsEarlier.map { ch.privat.budget.util.AmountSteps.Step(it.until, it.variable) }, expectedUsed = categoriesNow.any { it.budgetExpected != null },
+            btcPerMonth = ch.privat.budget.util.AmountSteps.at(btcEarlier, now)?.amount ?: btcPerMonth,
+            btcMonthly = btcMonthly, btcMonthlyFrom = btcMonthlyFrom, btcFirst = btcFirst, btcEarlier = btcEarlier,
             salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
             scenarioBtcPrice = map[SettingKeys.SC_BTC_PRICE]?.toLongOrNull()?.takeIf { it > 0 && st.price.price != null },
@@ -762,20 +786,20 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salary = base.plannedSalary, salaryEarlier = base.plannedSalaryEarlier, salary13 = salary13, bonus = base.effectiveBonus, bonusMonth = base.bonusMonth,
             fixed = fixed, variable = variableLatest, budgetsEarlier = budgetsEarlier, btcPerMonth = btcPerMonth, salaryCategoryId = lohnCat,
             budgets = budgetMap, salary13Amount = salary13Latest, salary13Earlier = salary13Earlier, bonusCategoryId = bonusCat, month13 = month13, yearBudgets = yearBudgets,
-            yearlyCategories = yearlyCategories(st.categories),
+            yearlyCategories = yearlyCategories(st.categories), btcFrom = btcFirst, btcEarlier = btcEarlier,
         )
         val monthRest = YearPlan.rest(yPlan, now, now.atDay(1), now.atEndOfMonth(), today, yBookings)
         val ahead = upcomingNotPlanned(
             st, fixed, lohnCat, now, budgetMap, yearBudgets,
             bonusCat = bonusCat, bonusMonths = setOfNotNull(month13.takeIf { salary13 }, base.bonusMonth.takeIf { base.effectiveBonus > 0 }),
-            btcPerMonth = btcPerMonth, earlier = budgetsEarlier,
+            btcPerMonth = btcPerMonth, earlier = budgetsEarlier, btcIn = base::btcIn,
         )
         val aheadSats = base.btcPriceNow?.let { p -> Btc.satsFor(ahead.btc, p) } ?: 0
         val input = Projection.Input(
             start = now, cash = st.cashTotal + ahead.cash, btcValue = (st.btcValue ?: st.btcInvested) + ahead.btc,
             restCash = monthRest.cash, restBtc = monthRest.btc,
             salary = base.plannedSalary, salaryEarlier = base.plannedSalaryEarlier, salary13 = salary13, salary13Amount = salary13Latest, salary13Earlier = salary13Earlier, fixedPerMonth = fixedPerMonth,
-            variablePerMonth = variableLatest, variableEarlier = base.variableEarlier, btcPerMonth = btcPerMonth,
+            variablePerMonth = variableLatest, variableEarlier = base.variableEarlier, btcPerMonth = btcPerMonth, btcFrom = btcFirst, btcEarlier = btcEarlier,
             fixedEnding = activeFixed.mapNotNull { f -> f.end?.let { f.at(now).ownPerMonth to it } },
             fixedCosts = fixed,
             bonus = base.effectiveBonus, bonusMonth = base.bonusMonth, month13 = month13,
@@ -858,12 +882,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { db.settings().put(Setting(SettingKeys.SAVE_TARGET, ch.privat.budget.util.SavingsTarget.encode(t))) }
     }
 
-    /** Bitcoin-Sparplan: Betrag pro Monat (null = keiner), ab [from] am Lohntag an die Kauf-App */
-    fun setBtcPlan(monthly: Long?, from: LocalDate?) {
+    /** Bitcoin-Sparplan: Betrag pro Monat (null = keiner), ab [from] am Lohntag an die Kauf-App. [earlier] = frühere Beträge ([AmountSteps]) */
+    fun setBtcPlan(monthly: Long?, from: LocalDate?, earlier: String? = null) {
         viewModelScope.launch {
             db.settings().put(Setting(SettingKeys.BTC_WEEKLY, ""))
             db.settings().put(Setting(SettingKeys.BTC_MONTHLY, monthly?.toString() ?: ""))
             db.settings().put(Setting(SettingKeys.BTC_MONTHLY_FROM, if (monthly != null && from != null) from.toEpochDay().toString() else ""))
+            db.settings().put(Setting(SettingKeys.BTC_MONTHLY_EARLIER, earlier?.takeIf { monthly != null } ?: ""))
         }
     }
 
@@ -1012,9 +1037,38 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
      * Wartet, bis gelöschte Buchungen auch aus [state] verschwunden sind. Käme der alte Termin vorher zurück, hielte
      * das Abhaken (F9) die eben gelöschte Buchung für die Zahlung und rückte ihn gleich wieder weiter.
      */
-    private suspend fun awaitGone(ids: List<Long>) {
+    private suspend fun awaitGone(ids: List<Long>, btc: Boolean = false) {
         kotlinx.coroutines.withTimeoutOrNull(3_000) {
-            state.first { st -> st.entries.none { it.id in ids && (it.type == EntryType.EXPENSE || it.type == EntryType.INCOME) } }
+            state.first { st -> st.entries.none { it.id in ids && (if (btc) it.type == EntryType.BTC else it.type == EntryType.EXPENSE || it.type == EntryType.INCOME) } }
+        }
+    }
+
+    /**
+     * Gelöschte Zahlung, gelöschter Lohn oder Kauf: unter «Fällig» steht der Posten wieder (Yannic 30.12.2026).
+     * Muss vor dem Löschen aufgerufen werden; das Ergebnis führt es danach aus und gibt zurück, wie es rückgängig geht.
+     */
+    private suspend fun reopenAfter(deleted: Entry?): suspend () -> (suspend () -> Unit) {
+        val entries = state.value.entries
+        val gone = deleted ?: return { {} }
+        val settings = db.settings().all().associate { it.key to it.value }
+        val newSettings = DueList.reopenSettings(settings, state.value.allCategories, entries, gone)
+        val fixed = db.fixedCosts().all()
+        val newFixed = DueList.reopenFixed(fixed, entries, gone)
+        if (newSettings.isEmpty() && newFixed.isEmpty()) return { {} }
+        return {
+            awaitGone(listOf(gone.id), btc = gone.type == EntryType.BTC)
+            db.withTransaction {
+                newSettings.forEach { (k, v) -> db.settings().put(Setting(k, v)) }
+                newFixed.forEach { (id, next) -> db.fixedCosts().all().firstOrNull { it.id == id }?.let { db.fixedCosts().update(it.copy(nextDue = next)) } }
+            }
+            suspend {
+                db.withTransaction {
+                    newSettings.keys.forEach { k -> db.settings().put(Setting(k, settings[k] ?: "")) }
+                    newFixed.keys.forEach { id ->
+                        db.fixedCosts().all().firstOrNull { it.id == id }?.let { cur -> db.fixedCosts().update(cur.copy(nextDue = fixed.first { it.id == id }.nextDue)) }
+                    }
+                }
+            }
         }
     }
 
@@ -1397,9 +1451,21 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         priceState.update { it.copy(keyHint = prices.keyStatus().hint()) }
     }
 
-    fun setOpeningBalance(rappen: Long) {
+    /** Startsaldo aus der Ersteinrichtung, ohne Meldung */
+    fun initOpeningBalance(rappen: Long) {
         val acc = state.value.account ?: return
         viewModelScope.launch { db.accounts().setOpeningBalance(acc.id, rappen) }
+    }
+
+    fun setOpeningBalance(rappen: Long) { state.value.account?.let { changeOpening(it, rappen) } }
+
+    /** Verschiebt den Stand aller Tage: ein Tippfehler muss sich zurücknehmen lassen (FM-27Q1-026, 027) */
+    private fun changeOpening(acc: Account, rappen: Long) {
+        if (rappen == acc.openingBalance) return
+        viewModelScope.launch {
+            db.accounts().setOpeningBalance(acc.id, rappen)
+            _snack.value = Snack(tr("Kontostand angepasst"), undo = { db.accounts().setOpeningBalance(acc.id, acc.openingBalance) })
+        }
     }
 
     /**
@@ -1452,7 +1518,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun setSavingsBalance(balanceToday: Long) {
         val st = state.value
         val acc = st.savings ?: return
-        viewModelScope.launch { db.accounts().setOpeningBalance(acc.id, acc.openingBalance + (balanceToday - st.savingsBalance)) }
+        changeOpening(acc, acc.openingBalance + (balanceToday - st.savingsBalance))
     }
 
     private suspend fun insertTransfer(toSavings: Boolean, amount: Long, date: LocalDate, note: String): Long? {
@@ -1648,11 +1714,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             // Zugeordnete Rückzahlungen verschwinden mit der Buchung und kommen mit «Rückgängig» wieder
             val links = db.repayments().all().filter { it.refundBookingId == id || it.expenseBookingId == id }
             val transfer = db.transfers().all().firstOrNull { it.bookingId == id }
+            val reopen = reopenAfter(state.value.entries.firstOrNull { it.id == id && (it.type == EntryType.EXPENSE || it.type == EntryType.INCOME) })
             db.withTransaction {
                 db.bookings().delete(id)
                 moveGoalMoney(old, null)
             }
+            val close = reopen()
             _snack.value = Snack(tr("Buchung gelöscht"), undo = {
+                // Zuerst der Termin, sonst hakte die App die zurückgekehrte Buchung selbst nochmals ab
+                close()
                 db.bookings().insert(old)
                 if (transfer != null) db.transfers().insert(transfer) else if (state.value.savings == null) moveGoalMoney(null, old)
                 val ids = db.bookings().all().map { it.id }.toSet()
@@ -1722,6 +1792,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         return YearPlan.fixedPaidByCategory(items, to)
     }
 
+    /** Bitcoin, die schon verkauft sind, lassen sich nicht nachträglich entfernen (Yannic 30.12.2026): Meldung, und es bleibt, wie es war */
+    private fun uncovers(before: List<BtcPurchase>, after: List<BtcPurchase>): Boolean {
+        if (Btc.missing(after.map { it.move() }) <= Btc.missing(before.map { it.move() })) return false
+        _snack.value = Snack(tr("Davon ist schon verkauft. Lösche zuerst den Verkauf."))
+        return true
+    }
+
     fun saveBtc(id: Long?, chf: Long, sats: Long, date: LocalDate, note: String, sale: Boolean = false) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
@@ -1739,6 +1816,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
             val old = db.btc().opening()
+            val all = db.btc().all()
+            if (old != null && uncovers(all, all.mapNotNull { if (!it.isOpening) it else if (sats > 0) it.copy(sats = sats) else null })) return@launch
             when {
                 sats <= 0 -> old?.let { db.btc().delete(it.id) }
                 old == null -> db.btc().insert(
@@ -1779,8 +1858,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteBtc(id: Long) {
         viewModelScope.launch {
             val old = db.btc().get(id) ?: return@launch
+            val all = db.btc().all()
+            if (uncovers(all, all.filter { it.id != id })) return@launch
+            val reopen = reopenAfter(state.value.entries.firstOrNull { it.id == id && it.type == EntryType.BTC })
             db.btc().delete(id)
-            _snack.value = Snack(if (old.isSale) tr("Verkauf gelöscht") else tr("Kauf gelöscht"), undo = { db.btc().insert(old) })
+            val close = reopen()
+            _snack.value = Snack(if (old.isSale) tr("Verkauf gelöscht") else tr("Kauf gelöscht"), undo = { close(); db.btc().insert(old) })
         }
     }
 
@@ -1962,7 +2045,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val cats = st.allCategories.filter { it.kind == BookingKind.EXPENSE && !it.archived }.map { it.budgetAt(month) }
         return ch.privat.budget.util.BudgetPlan.compute(
             salary = salary, salary13Yearly = if (p.salary13) salary13 else 0, bonusYearly = p.effectiveBonus,
-            fixed = p.fixedCosts, month = month, btcPerMonth = p.btcPerMonth,
+            fixed = p.fixedCosts, month = month, btcPerMonth = p.btcIn(month),
             target = p.savingsTarget,
             monthlyBudgets = cats.filter { !it.budgetYearly }.sumOf { it.budgetPerMonth },
             yearlyBudgetsPerMonth = cats.filter { it.budgetYearly }.sumOf { plannedBudget(it, p.fixedCosts, month = month) },
