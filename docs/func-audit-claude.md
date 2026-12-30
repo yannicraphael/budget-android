@@ -33,7 +33,8 @@ Nach `docs/vorlagen/functional-audit-playbook.md` (v4.1). Geprüfter Stand: `mai
 |---|---|
 | 0 | erledigt am 30.12.2026, Steckbrief bestätigt |
 | 1 | erledigt am 30.12.2026 |
-| 2A bis 4 | offen, erst auf Abruf |
+| 2A | erledigt am 30.12.2026 |
+| 2B bis 4 | offen, erst auf Abruf |
 
 Pass 0 vergibt keine Fund-IDs. Pass 1 beginnt mit `FC-001`.
 
@@ -1013,3 +1014,533 @@ Pfade ab `app/src/main/java/ch/privat/budget/`.
 - `app/src/main/java/ch/privat/budget/util/PriceCheck.kt` (teilweise)
 - `app/src/main/java/ch/privat/budget/util/PayPeriod.kt` (teilweise)
 - `app/src/main/java/ch/privat/budget/util/Money.kt` (teilweise)
+
+## Pass 2A – Zahlen, Formeln, Kappungen und Stresstest
+
+Alle Beträge sind erfunden. Die Beispiele sind mit einem Skript ausserhalb des Repositorys nachgerechnet, das die Formeln des Codes nachbildet. Die App selbst und ihre Tests liefen dabei nicht (kein Android-Baukasten vorhanden). «[Belegt]» heisst: im Code gelesen und nachgerechnet.
+
+### «Frei bis zum Lohn»
+
+#### FC-080 – Geld vom Sparkonto zurückholen macht nicht freier
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, «Frei bis zum Lohn», `app/src/main/java/ch/privat/budget/util/FreeToSpend.kt`, `compute`
+- **Zitat:** `val missing = if (open != null) 0L else (saveTarget - setAside).coerceAtLeast(0)`
+- **Heute:** Ein Rückzug zählt als «minus weggelegt» und wird wieder abgezogen, auch wenn kein Sparziel gesetzt ist. Lohnkonto 3'000, kein Sparziel, 1'500 vom Sparkonto geholt: Das Lohnkonto steigt auf 4'500, abgezogen werden aber «Monats-Sparziel, noch offen 1'500», frei bleiben 3'000. Mit Sparziel 1'000 sind es 2'500 «noch offen», also mehr als das ganze Ziel, und frei bleiben 2'000 statt 3'500.
+- **Soll:** Abgezogen wird höchstens das gesetzte Sparziel, ohne Ziel nichts (Steckbrief Nr. 3 und 4: «noch nicht weggelegter Teil des Sparziels»). Richtig wären 4'500 und 3'500. Kein Test deckt einen Rückzug ab.
+- **Bekannt:** nein
+
+#### FC-081 – Vorerfasster Bitcoin-Kauf wird doppelt abgezogen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, «Frei bis zum Lohn», `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `setAsideIn`
+- **Zitat:** `it.isBtcBuy && st.pay.of(it.date) == period && it.date <= until.toEpochDay()`
+- **Heute:** Ohne Dauerauftrag: Lohnkonto 4'000, Sparziel 1'000, Kauf von 200 auf nächste Woche vorerfasst. Abgezogen werden die 200 als Vorerfasstes und zusätzlich das ganze Sparziel: frei 2'800. Am Kauftag springt die Zahl ohne Zutun auf 3'000. Ein vorerfasster Übertrag aufs Sparkonto über 200 ergibt dagegen sofort 3'000.
+- **Soll:** Vorerfasste Käufe vor dem nächsten Lohn zählen wie vorerfasste Überträge schon als weggelegt, frei wären durchgehend 3'000 (Steckbrief Nr. 3 und 4; `docs/entscheidungen.md`: der Bitcoin-Kauf zählt zum Sparziel).
+- **Bekannt:** nein
+
+#### FC-082 – Käufe aus dem Bitpanda-Guthaben des Vormonats zählen nochmals als weggelegt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, «Frei bis zum Lohn», `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `setAsideIn`
+- **Zitat:** `maxOf(bought, settings[SettingKeys.BTC_MONTHLY]?.toLongOrNull() ?: 0)`
+- **Heute:** Dauerauftrag 300 pro Monat, aus dem Vormonat liegen noch 100 bei Bitpanda, diesen Monat werden 400 gekauft. Vom Lohn gingen nur 300 weg, die App zählt 400. Lohnkonto 4'000, Sparziel 1'000: noch offen 600 statt 700, frei 3'400 statt 3'300.
+- **Soll:** Mit Dauerauftrag zählt der Monatsbetrag (`docs/entscheidungen.md`, 28.12.2026). Die Karte «Lohnkonto» im Lohnmonat rechnet bereits so (`PayAccount.btc`).
+- **Bekannt:** nein
+
+#### FC-083 – Lohn einige Tage früher gebucht: «Frei» ist bis zum Lohntag zu hoch
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, «Frei bis zum Lohn», `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `setAsideIn`
+- **Zitat:** `if (st.btcStandingActive && period == st.currentPeriod)`
+- **Heute:** Der Dauerauftrag gilt schon ab dem gebuchten Lohn als weggelegt, vom Lohnkonto abgezogen wird er erst am eingestellten Lohntag. Lohnkonto 5'000, Sparziel 1'000, Dauerauftrag 300, Lohn einen Tag früher gebucht: heute frei 4'300, morgen 4'000.
+- **Soll:** Beide Rechnungen verwenden denselben Stichtag, frei wären an beiden Tagen 4'000 (Steckbrief Nr. 7: Der Lohnmonat beginnt mit dem gebuchten Lohn).
+- **Bekannt:** nein
+
+### Bitcoin-Sparplan und Guthaben bei Bitpanda
+
+#### FC-084 – Neuer Sparplan-Betrag gilt rückwirkend
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Zahlen
+- **Wo:** Sparprojektion, Sparplan; Wirkung auf Übersicht und Vermögen, `app/src/main/java/ch/privat/budget/util/BtcStanding.kt`, `rest`
+- **Zitat:** `return (t.size * monthly - bought).coerceAtLeast(0)`
+- **Heute:** 7 Überweisungen zu 500, alles gekauft, Rest bei Bitpanda 0. Betrag auf 600 geändert, das Fenster schlägt den alten Beginn vor: Die App rechnet 7 × 600 − 3'500 = 700 bei Bitpanda. Lohnkonto und «Frei» sind sofort 700 zu tief.
+- **Soll:** Neue Beträge gelten erst ab ihrem Monat (`CLAUDE.md`, Rechenregeln). Richtig bleibt 0.
+- **Bekannt:** BL-004 / N-01, N-05
+
+#### FC-085 – Neuer Beginn beim Sparplan löscht den Rest bei Bitpanda
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Sparprojektion, Sparplan «Ab», `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `BtcPlanDialog`
+- **Zitat:** `plan.btcMonthlyFrom?.let { java.time.YearMonth.from(it) }`
+- **Heute:** 500 überwiesen, noch nicht gekauft. Wird für den neuen Betrag «Ab» nächster Monat gewählt, vergisst die App die alten Überweisungen: Der Rest fällt von 500 auf 0, das Lohnkonto steht 500 zu hoch.
+- **Soll:** Der bisherige Betrag bleibt bis zum neuen Beginn gespeichert, der Rest bleibt 500 (`CLAUDE.md`: neue Beträge gelten erst ab ihrem Monat).
+- **Bekannt:** BL-004 / N-02
+
+#### FC-086 – Mehr gekauft als überwiesen: Der Überschuss frisst die nächste Überweisung
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Vermögen, Bitpanda und Lohnkonto, `app/src/main/java/ch/privat/budget/util/BtcStanding.kt`, `rest`
+- **Zitat:** `val bought = buys.filter { (d, _) -> !d.isBefore(t.first()) && !d.isAfter(today) }.sumOf { it.second }`
+- **Heute:** Lohnkonto 5'000, Dauerauftrag 300, im ersten Monat für 500 gekauft (200 zusätzlich vom Lohnkonto). Rest 0, richtig. Nach der nächsten Überweisung rechnet die App 600 − 500 = 100 statt 300. Das Lohnkonto zeigt 4'400, auf der Bank sind 4'200.
+- **Soll:** Der Rest wird der Reihe nach geführt und nie unter 0 vorgetragen: 300 − 500 ergibt 0, plus 300 ergibt 300 (Steckbrief Nr. 12: Der Kontostand entspricht allen Bewegungen).
+- **Bekannt:** nein
+
+#### FC-087 – Bitcoin-Verkauf mit Dauerauftrag: Der Erlös erscheint bei Bitpanda statt auf dem Lohnkonto
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Bitcoin verkaufen, Übersicht, Vermögen, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `btcRest`
+- **Zitat:** `LocalDate.ofEpochDay(it.date) to (if (it.sale) -it.amount else it.amount)`
+- **Heute:** Lohnkonto 4'700, Bitpanda 300, Verkauf für 1'000. Das Lohnkonto bleibt bei 4'700, Bitpanda steigt auf 1'300. Ohne Dauerauftrag stiege das Lohnkonto auf 5'700.
+- **Soll:** Das Formular fragt «Was aufs Lohnkonto kommt», und `docs/entscheidungen.md` hält fest, dass das Geld aufs Lohnkonto kommt: 5'700 und 300. Ob der Erlös in Wirklichkeit zuerst bei Bitpanda bleibt, muss Yannic sagen.
+- **Bekannt:** nein
+
+#### FC-088 – Später beginnender Sparplan wird in der Planung schon ab jetzt abgezogen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Jahresübersicht, Sparprojektion, `app/src/main/java/ch/privat/budget/util/YearPlan.kt`, `compute`
+- **Zitat:** `btc = (plan.btcPerMonth - bought).coerceAtLeast(0),`
+- **Heute:** Im Januar einen Dauerauftrag von 300 ab Mai eingetragen. Die Jahresübersicht plant ihn auch von Januar bis April, das erwartete Lohnkonto Ende April ist 4 × 300 = 1'200 zu tief und Bitcoin um gleich viel zu hoch. «Gespart» bleibt richtig, weil es nur umgeschichtet wird.
+- **Soll:** Der Betrag zählt erst ab seinem Beginn (`CLAUDE.md`: neue Beträge gelten erst ab ihrem Monat).
+- **Bekannt:** nein
+
+#### FC-089 – Der Rest bei Bitpanda wird auf zwei Arten gerechnet
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat, Karte «Lohnkonto»; Vermögen, `app/src/main/java/ch/privat/budget/util/BtcStanding.kt`, `restAfter`
+- **Zitat:** `val count = ChronoUnit.MONTHS.between(first, through) + 1`
+- **Heute:** `rest` zählt die Überweisungen nach dem Lohntag, `restAfter` nach Lohnmonaten. Meist gleich, um einen früher gebuchten Lohn herum verschieden: Bei 300 pro Monat zeigt die eine Rechnung noch 0, die andere schon 300.
+- **Soll:** Eine gemeinsame Rechnung, damit eine Korrektur (FC-084 bis FC-086) nicht nur an einer Stelle greift.
+- **Bekannt:** nein
+
+### Bitcoin-Bestand und Gewinn
+
+#### FC-090 – Verkauf vor dem Datum des Startbestands wird im Bestand übergangen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Vermögen, Bitcoin, `app/src/main/java/ch/privat/budget/util/Btc.kt`, `position`
+- **Zitat:** `if (total <= 0) return@forEach`
+- **Heute:** Der Startbestand trägt den Tag der Eingabe. Startbestand 0.5 BTC am 20.12. eingetragen, danach Verkauf von 0.1 BTC mit Datum 10.12. erfasst: Der Bestand bleibt 0.5 statt 0.4, der Erlös kommt trotzdem dazu. Die Vermögenskurve rechnet mit 0.4.
+- **Soll:** Der Startbestand gilt vor allen Käufen und Verkäufen, der Bestand ist 0.4 (Steckbrief Nr. 15).
+- **Bekannt:** BL-034 / N-15, verwandt mit FC-022
+
+#### FC-091 – Startbestand ohne Kaufbetrag: je nach Eingabeort eine andere Regel
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Ersteinrichtung; Bitcoin, Startbestand, `app/src/main/java/ch/privat/budget/ui/screens/BtcOpeningDialog.kt`, `BtcOpeningDialog`
+- **Zitat:** `if (sats != null) onSave(sats, chf ?: fallback ?: 0)`
+- **Heute:** 0.01 BTC ohne Kaufbetrag bei Kurs 80'000: In der Ersteinrichtung wird «bezahlt 0» gespeichert, im Fenster auf der Bitcoin-Seite «bezahlt 800». Steigt der Kurs auf 90'000, zeigt der eine Weg keinen Gewinn und der andere +100. Das Fenster sagt es immerhin («Es zählt der heutige Wert»), die Ersteinrichtung rechnet anders.
+- **Soll:** Ein Startbestand ohne Kaufbetrag zählt weder für den Kaufkurs noch für den Gewinn (`docs/entscheidungen.md`), auf beiden Wegen gleich.
+- **Bekannt:** BL-041 / N-28
+
+#### FC-092 – Übersicht: Bitcoin-Prozente werden abgeschnitten statt gerundet
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, Kachel Bitcoin, `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`, `btcChange`
+- **Zitat:** `val pct = kotlin.math.abs(diff * 1000 / state.btcInvested)`
+- **Heute:** Bezahlt 10'000, Wert 10'299: +2.99 % erscheint als +2.9 %. Bei Wert 9'996 (−0.04 %) steht «-0.0 %».
+- **Soll:** Kaufmännisch gerundet: +3.0 % und 0.0 % ohne Vorzeichen, wie bei den gerundeten Sparquoten.
+- **Bekannt:** BL-037 / N-17
+
+#### FC-093 – Bitcoin-Seite: gleiche abgeschnittene Prozente
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Bitcoin, Gewinn, `app/src/main/java/ch/privat/budget/ui/screens/BitcoinScreen.kt`, `BitcoinScreen`
+- **Zitat:** `val pct = abs(g) * 1000 / invested`
+- **Heute:** Bezahlt 1'600, Gewinn 47.90 (2.99 %): angezeigt wird 2.9 %.
+- **Soll:** Eine gemeinsame, gerundete Prozentrechnung für beide Seiten: 3.0 %.
+- **Bekannt:** BL-037 / N-18
+
+### Lohnmonat, Jahresübersicht und Rückblick
+
+#### FC-094 – Lohntag am 1. oder 2. und Wochenende: Der Lohn landet im alten Lohnmonat
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat, alle Monatszahlen, `app/src/main/java/ch/privat/budget/util/PayPeriod.kt`, `of`
+- **Zitat:** `return if (d.isBefore(start(m))) m.minusMonths(1) else m`
+- **Heute:** Lohntag 1. Der 1.5.2027 ist ein Samstag, der Lohn kommt am 30.4. Der Mai beginnt laut App am 30.4., der 30.4. selbst wird aber dem April zugeordnet. Der April erhält zwei Löhne (10'000 statt 5'000), der Mai keinen. 2027 betrifft das Lohntag 1 im Mai und August, Lohntag 2 im Mai.
+- **Soll:** Der Lohnmonat geht vom gebuchten Lohn bis zum Tag vor dem nächsten (Steckbrief Nr. 7): Der 30.4. gehört zum Mai. Nur von Belang, falls der Lohntag je auf den 1. oder 2. fällt.
+- **Bekannt:** BL-005 / N-03; FC-043 betrifft nur «Fällig»
+
+#### FC-095 – Ohne Lohntag: Dauerauftrag am 1. fehlt, wenn der 1. auf ein Wochenende fällt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat, Fixkosten, `app/src/main/java/ch/privat/budget/util/FixedMonth.kt`, `items`
+- **Zitat:** `if (date.isBefore(from) || date.isAfter(to)) null else Due(`
+- **Heute:** Ohne eingetragenen Lohn gilt der Kalendermonat. Miete 1'500 am 1.5.2027 (Samstag) wird am 30.4. bezahlt. Sie erscheint weder im April noch im Mai, die offenen Fixkosten sind 1'500 zu tief. `FixedSchedule.amountInPeriod` zählt sie dagegen mit.
+- **Soll:** Jede Zahlung erscheint in genau einem Monat, hier im April, weil sie dann abgeht (`CLAUDE.md`: Daueraufträge am Wochenende zählen am Freitag davor).
+- **Bekannt:** nein
+
+#### FC-096 – Jahresübersicht plant einen Rückzug vom Sparkonto wieder zurück
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Jahresübersicht, «Aufs Sparkonto», `app/src/main/java/ch/privat/budget/util/YearPlan.kt`, `wantedTransfer`
+- **Zitat:** `return (wanted - done).coerceAtLeast(0)`
+- **Heute:** Kein Sparziel, 1'500 vom Sparkonto geholt: Geplant werden 1'500 «Aufs Sparkonto», das erwartete Lohnkonto ist 1'500 zu tief und das Sparkonto 1'500 zu hoch.
+- **Soll:** Geplant wird höchstens das gesetzte Ziel, ohne Ziel 0. Gleiche Ursache wie FC-080, eigene Stelle.
+- **Bekannt:** nein
+
+#### FC-097 – «Stand am …» für vergangene Monate zeigt das Lohnkonto ohne Abzug des Bitpanda-Guthabens
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Jahresübersicht, Monat aufgeklappt, `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt`, `balanceLines`
+- **Zitat:** `tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },`
+- **Heute:** 300 liegen Ende Monat noch bei Bitpanda. Die Jahresübersicht zeigt Lohnkonto 5'000, die Karte im Lohnmonat für denselben Zeitpunkt «Vor dem Lohn» 4'700.
+- **Soll:** Eine Zahl für denselben Tag: 4'700 (Steckbrief Nr. 12; das Bitpanda-Guthaben ist überall sonst vom Lohnkonto getrennt).
+- **Bekannt:** nein
+
+#### FC-098 – Zwei verschiedene erwartete Kontostände vor dem nächsten Lohn
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat, Karte «Lohnkonto»; Jahresübersicht, `app/src/main/java/ch/privat/budget/ui/PayAccount.kt`, `end`
+- **Zitat:** `fun end(left: Long): Long = start + backTotal - fromGoals + left`
+- **Heute:** Vor dem Lohn 1'000, erwartet gespart 1'200, Bitcoin 300, Sparziel 1'000, noch nichts überwiesen. Der Lohnmonat erwartet am Ende 1'000 + 1'200 − 300 = 1'900. Die Jahresübersicht zieht auch die noch geplanten 700 aufs Sparkonto ab und zeigt 1'200.
+- **Soll:** Beide Seiten nennen für denselben Tag denselben Betrag oder sagen, dass der geplante Übertrag fehlt (Prüfpunkt seitenübergreifender Abgleich, Steckbrief Nr. 12).
+- **Bekannt:** nein
+
+#### FC-099 – Vorerfasste Zahlung aus einem Sparziel macht andere Ziele vorübergehend voller
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Vermögen, Sparziele, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `goalSpent`
+- **Zitat:** `entries.filter { it.goalId != null && it.fromGoal > 0 }.groupBy { it.goalId!! }`
+- **Heute:** Sparkonto 3'000, Ziel A 2'000 (voll), Ziel B 3'000 mit 1'000. Für nächste Woche ist eine Zahlung von 1'500 aus A vorerfasst. A sinkt sofort, das Sparkonto noch nicht: B springt von 1'000 auf 2'500 und fällt am Zahltag wieder auf 1'000.
+- **Soll:** Vorerfasstes zählt erst an seinem Datum (`CLAUDE.md`, Rechenregeln), oder das Geld bleibt bis dahin für A reserviert. B zeigt durchgehend 1'000.
+- **Bekannt:** nein
+
+#### FC-100 – Jahresbudget: Meldung nach dem Speichern und Balken zeigen verschiedene Beträge
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Erfassen, Meldung; Lohnmonat, Jahresbudget, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `budgetHint`
+- **Zitat:** `(if (cat.budgetYearly) LocalDate.ofEpochDay(it.date).year == date.year else st.pay.of(it.date) == m)`
+- **Heute:** Jahresbudget 2'400, gebraucht 900, vorerfasst 600, neu 100. Die Meldung rechnet mit 1'600 und nennt 800 übrig, der Balken mit 1'000 und zeigt 1'400 übrig.
+- **Soll:** Meldung und Balken zählen dasselbe (`CLAUDE.md`: Vorerfasstes zählt erst an seinem Datum).
+- **Bekannt:** nein
+
+#### FC-101 – Auswertung «Jahr» zählt Vorerfasstes mit, das Jahresbudget nicht
+- **Nachweis:** [Wahrscheinlich] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Auswertung «Jahr», `app/src/main/java/ch/privat/budget/ui/screens/AnalysisScreen.kt`, `AnalysisScreen`
+- **Zitat:** `if (byYear) LocalDate.ofEpochDay(it.date).year == year else pay.of(it.date) == month`
+- **Heute:** Ferien: 900 ausgegeben, 600 für November vorerfasst. Die Auswertung zeigt für das laufende Jahr 1'500, der Jahresbudget-Balken 900. Dass künftige Buchungen enthalten sind, steht nirgends.
+- **Soll:** Gleicher Stichtag wie beim Budget oder das Vorerfasste erkennbar machen. Eine ausdrückliche Regel für diese Ansicht fehlt.
+- **Bekannt:** nein
+
+#### FC-102 – Jahresrückblick: «erfasst ab» stimmt nicht, wenn ein Monat leer blieb
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, Jahresrückblick, `app/src/main/java/ch/privat/budget/util/YearReview.kt`, `compute`
+- **Zitat:** `months = now.map { LocalDate.ofEpochDay(it.date).monthValue }.distinct().size,`
+- **Heute:** Von Januar bis Dezember erfasst, im August nichts. Die App zählt 11 Monate und folgert daraus «erfasst ab Februar».
+- **Soll:** Der erste Monat mit einer Buchung: Januar, also kein Hinweis.
+- **Bekannt:** nein
+
+#### FC-103 – Durchschnittslohn zählt auch vorerfasste Löhne
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Mein Plan, Monatslohn «Durchschnitt», `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `plan`
+- **Zitat:** `.let { averageSalary(it, salaryLatest, salary13, month13, salary13Latest, salary13Earlier) }`
+- **Heute:** Löhne 5'000, 5'200, 4'800 ergeben 5'000. Mit einem für Januar vorerfassten Lohn von 6'000 rechnet die App (5'200 + 4'800 + 6'000) / 3 = 5'333.33.
+- **Soll:** Der Durchschnitt nimmt nur Löhne bis heute (`CLAUDE.md`: Vorerfasstes zählt erst an seinem Datum).
+- **Bekannt:** nein
+
+#### FC-104 – Jahresübersicht rundet Minusbeträge anders als der Rest der App
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Jahresübersicht, `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt`, `fr`
+- **Zitat:** `val f = Math.round(rappen / 100.0)`
+- **Heute:** −0.50 wird hier 0 und auf anderen Seiten −1, −1.50 wird −1 statt −2. Die Tausender-Trennung ist ebenfalls ein zweites Mal gebaut.
+- **Soll:** Überall `Money.formatWhole` verwenden. Betrifft nur Beträge genau auf 50 Rappen, der Unterschied beträgt 1 Franken.
+- **Bekannt:** nein
+
+### Vermögen
+
+#### FC-105 – Aufteilung des Vermögens lässt ein Konto im Minus weg
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Vermögen, Aufteilung, `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`, `WealthSplit`
+- **Zitat:** `).filter { it.second > 0 }`
+- **Heute:** Lohnkonto −400, Sparkonto 3'000, Bitcoin 1'000: Gesamtvermögen 3'600, die Teile darunter ergeben 4'000.
+- **Soll:** Der Balken kann das Minus nicht zeichnen, die Zeile «Lohnkonto −400» soll aber stehen, damit die Summe stimmt.
+- **Bekannt:** BL-038 / N-19
+
+#### FC-106 – Vermögenskurve «Ende …» nimmt den zuletzt geladenen Kurs, nicht den vom Monatsende
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Vermögen, Verlauf, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `refreshPrice`
+- **Zitat:** `ch.privat.budget.data.BtcMonthPrice(YearMonth.now().toString(), fresh.rappenPerBtc, fresh.fetchedAt)`
+- **Heute:** 0.02 BTC, App zuletzt am 12. geöffnet bei Kurs 80'000, am Monatsende stand er bei 90'000. Die Kurve zeigt 1'600 statt 1'800 und beschriftet es mit «Ende».
+- **Soll:** Kurs vom Monatsende nachladen oder das Datum des Kurses nennen.
+- **Bekannt:** BL-039 / N-21
+
+#### FC-107 – Vermögenskurve: Fehlende Monate rücken zusammen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Vermögen, Verlauf, `app/src/main/java/ch/privat/budget/ui/screens/Charts.kt`, `NetWorthLine`
+- **Zitat:** `val p = Offset(gutter + i * stepX, y(v))`
+- **Heute:** Kurse für Januar, Februar und Juni: Der Juni steht gleich neben dem Februar. Ein Anstieg von 2'000 in vier Monaten sieht aus wie einer in einem Monat.
+- **Soll:** Der Abstand entspricht der Zeit oder die Lücke ist sichtbar.
+- **Bekannt:** BL-039 / N-20
+
+### Eingaben und Grenzwerte
+
+#### FC-108 – Sehr grosse Beträge werden zu einem falschen Betrag
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** alle Betragsfelder, `app/src/main/java/ch/privat/budget/util/Money.kt`, `parse`
+- **Zitat:** `val total = francs * 100 + cents`
+- **Heute:** 184467440737095517 ergibt 0.84, siebzehn Neunen ergeben einen negativen Betrag. Im Alltag nur durch langes Halten einer Taste.
+- **Soll:** Ab einer Obergrenze, zum Beispiel 1 Milliarde, als ungültig ablehnen.
+- **Bekannt:** BL-042 / N-30
+
+#### FC-109 – Sehr grosse Bitcoin-Mengen laufen ebenfalls über
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Bitcoin, Menge, `app/src/main/java/ch/privat/budget/util/Btc.kt`, `Btc.parse`
+- **Zitat:** `return whole * SATS_PER_BTC + frac`
+- **Heute:** 200000000000 BTC × 100'000'000 passt nicht mehr in die Zahl und ergibt eine falsche Menge.
+- **Soll:** Mehr als 21 Millionen BTC gibt es nicht: darüber ablehnen.
+- **Bekannt:** BL-042 / N-31
+
+#### FC-110 – «Übrige Ausgaben» nimmt negative Beträge an
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Sparprojektion, übrige Ausgaben, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `VariableDialog`
+- **Zitat:** `onClick = { onSave(if (text.isBlank()) null else parsed); onDismiss() },`
+- **Heute:** −100 statt 100 eingetippt: Die Planung rechnet jeden Monat 100 mehr Gespartes statt 100 weniger, im Jahr 2'400 Unterschied, ohne Hinweis.
+- **Soll:** Nur Beträge ab 0 zulassen, sonst «Ungültiger Betrag» wie bei den anderen Feldern.
+- **Bekannt:** BL-040 / N-25
+
+#### FC-111 – Monatslohn nimmt negative Beträge an
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Mein Plan, Monatslohn, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `SalaryDialog`
+- **Zitat:** `FormConfirm(enabled = (text.isBlank() || parsed != null) && ok13, onClick = {`
+- **Heute:** −5'000 lässt sich speichern, danach behandelt die App den Lohn als nicht eingetragen.
+- **Soll:** «Ungültiger Betrag» und Speichern gesperrt.
+- **Bekannt:** BL-040 / N-23
+
+#### FC-112 – Negativer 13. Monatslohn wird still zu «wie Monatslohn»
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Mein Plan, 13. Monatslohn, `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`, `SalaryDialog`
+- **Zitat:** `val ok13 = !thirteenth || text13.isBlank() || parsed13 != null`
+- **Heute:** Lohn 5'000, 13. Monatslohn −4'000 eingetippt: Kein Fehler, geplant werden 5'000.
+- **Soll:** «Ungültiger Betrag» und Speichern gesperrt.
+- **Bekannt:** BL-040 / N-24
+
+#### FC-113 – Ersteinrichtung nimmt einen negativen Lohn an
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Ersteinrichtung, Lohn, `app/src/main/java/ch/privat/budget/ui/screens/SetupScreen.kt`, `saveStep`
+- **Zitat:** `val v = if (salary.isBlank()) 0L else Money.parse(salary)`
+- **Heute:** −5'000 geht ohne Hinweis zum nächsten Schritt, danach fehlt der Lohn in der Planung.
+- **Soll:** Nur Beträge ab 0, sonst «Ungültiger Betrag».
+- **Bekannt:** BL-040 / N-26
+
+#### FC-114 – Alte Buchung in Fremdwährung nimmt still einen Kurs von einem anderen Tag
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Erfassen, Fremdwährung, `app/src/main/java/ch/privat/budget/util/Fx.kt`, `rate`
+- **Zitat:** `usable.minByOrNull { it.date } ?: return null`
+- **Heute:** Die App kennt rund 90 Tage. Eine Ausgabe von 100 EUR von vor einem halben Jahr (Kurs damals 0.96) wird mit dem ältesten bekannten Kurs 0.92 gerechnet: 92 statt 96. Sichtbar ist nur «Kurs vom …».
+- **Soll:** Kurs des Buchungstags (`docs/entscheidungen.md`), sonst ein klarer Hinweis, den Betrag laut Karte einzutragen.
+- **Bekannt:** BL-035 / N-10
+
+### Doppelte Rechenlogik
+
+#### FC-115 – Der Jahresplan wird an zwei Stellen zusammengestellt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Sparprojektion, Jahresübersicht, `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt`, `yearPlanOf`
+- **Zitat:** `return YearPlan.Plan(`
+- **Heute:** `yearPlanOf` und das ViewModel (`val yPlan = YearPlan.Plan(`) füllen dieselben Angaben getrennt ein. Heute gleiche Ergebnisse; ein neues Feld, das nur an einer Stelle dazukommt, ergäbe zwei verschiedene Prognosen.
+- **Soll:** Eine gemeinsame Funktion für beide.
+- **Bekannt:** nein
+
+#### FC-116 – Die Sparquote ist an vier Orten ausprogrammiert
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat, Monatsabschluss, Jahresrückblick, `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`, `SavingsScreen`
+- **Zitat:** `val rate = if (income > 0) (saved * 100.0 / income).roundToInt() else null`
+- **Heute:** Dieselbe Formel steht zweimal im Lohnmonat, dazu in `util/MonthReview.kt` und `util/YearReview.kt`. Heute überall gleich: 1'000 von 6'000 ergibt 17 %.
+- **Soll:** Eine gemeinsame Funktion.
+- **Bekannt:** nein
+
+#### FC-117 – Bezahlte Fixkosten pro Kategorie werden dreimal gerechnet
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat, Auswertung, Budget-Meldung, `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`, `paidFixedByCategory`
+- **Zitat:** `internal fun paidFixedByCategory(items: List<ch.privat.budget.util.FixedMonth.Item>): Map<Long, Long> =`
+- **Heute:** Weitere Fassungen sind `YearPlan.fixedPaidByCategory` und `fixedPaidInPeriod` im ViewModel. Der Betrag entscheidet, wie viel eines Budgets gebraucht ist. Heute bei normalen Buchungen gleich.
+- **Soll:** Eine gemeinsame Funktion, damit Balken, Prognose und Meldung nicht auseinanderlaufen.
+- **Bekannt:** nein
+
+#### FC-118 – Einnahmen und Ausgaben eines Lohnmonats werden mehrfach einzeln zusammengezählt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Übersicht, Lohnmonat, Monatsvergleich, `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`, `lastMonths`
+- **Zitat:** `MonthBar(m, l.sumOf { it.savingsIncome }, l.sumOf { it.savingsExpense })`
+- **Heute:** Dieselbe Auswahl und Summe steht auch in `SavingsScreen`, in `UiState.thisMonth` und in `util/MonthReview.kt`. Die Ergebnisse stimmen heute überein.
+- **Soll:** Eine Funktion «Zahlen eines Lohnmonats» für alle Seiten.
+- **Bekannt:** nein
+
+#### FC-119 – Der eigene Anteil wird für Buchungen und Fixkosten getrennt gerechnet
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Erfassen, Fixkosten, `app/src/main/java/ch/privat/budget/data/Entities.kt`, `FixedCost.own`
+- **Zitat:** `shareAmount == null && sharePct in 1..99 -> a * sharePct / 100`
+- **Heute:** `Share.own` lässt 0 % zu, `FixedCost.own` behandelt 0 % als «nicht geteilt». Eine Rechnung von 80 mit Anteil 0 % kostet als Buchung 0, als Fixkost 80. Ab 1 % sind beide gleich.
+- **Soll:** Eine gemeinsame Funktion mit derselben Grenze (Steckbrief Nr. 13).
+- **Bekannt:** nein
+
+### Stresstest mit vier Fällen
+
+A = leer oder null, B = normal, C = extrem, D = Gegenbewegung oder Grenze.
+
+**1. Frei bis zum Lohn**
+
+| Fall | Rechnung | Ergebnis |
+|---|---|---|
+| A | alles 0 | 0, in Ordnung |
+| B | Lohnkonto 4'200 − Fixkosten 1'650 − Vorerfasst 250 − Sparziel offen (1'000 − 300 = 700) + erwartete Rückzahlung 400 | 2'000; bei 14 Tagen 142.85 pro Tag, in Ordnung |
+| C | 1'200 − 1'650 − 250 − Reserve 500 − Sparziel offen 700 = −1'900 | 0, daneben «unter deinen Rücklagen» 1'900: Der Fehlbetrag geht nicht verloren, in Ordnung |
+| D | Mehr weggelegt als das Ziel (1'400 von 1'000): offen 0; 4'200 − 1'650 | 2'550, pro Tag 182.14, in Ordnung |
+| D2 | Rückzug 1'500 vom Sparkonto ohne Ziel: 4'500 − 1'500 | 3'000 statt 4'500, **Fehler, FC-080** |
+
+**2. Gespart, erwartet (laufender Lohnmonat)**
+
+Budgetrest = das Kleinere von «Budget − gebraucht» und «Budget × restliche Tage ÷ Tage des Monats», mindestens 0.
+
+| Fall | Rechnung | Ergebnis |
+|---|---|---|
+| A | keine Einnahmen und Ausgaben | 0, keine Sparquote, in Ordnung |
+| B | 6'000 − 2'200 − offene Fixkosten 800 − Budgetrest (kleiner von 400 und 900 × 10 ÷ 31 = 290.32) | 2'709.68, Quote 45 %, in Ordnung |
+| C | 6'000 − 8'500 − 800 − 0 (Budget 900 überzogen mit 1'400) | −3'300, Quote −55 %, ungekappt und richtig |
+| D | Mehr Rückerstattungen als Ausgaben (−300), letzter Tag: 6'000 + 300 − 0 − 29.03 | 6'270.97, Quote 105 %, rechnerisch richtig |
+
+**3. Kontostand und Gesamtvermögen**
+
+| Fall | Rechnung | Ergebnis |
+|---|---|---|
+| A | alles 0 | 0, in Ordnung |
+| B | Lohnkonto 2'000 + 5'000 − 1'650 − 300 (Bitcoin) − 500 (Übertrag) = 4'550; Sparkonto 500; 0.01 BTC × 80'000 = 800 | 5'850, in Ordnung |
+| C | 500 − 900 | Lohnkonto und Vermögen −400, richtig; in der Aufteilung fehlt die Zeile, FC-105 |
+| D | 2'000 + Verkauf 500 − 200 + Rückerstattung 120 = 2'420; 0.02 BTC × 40'000 = 800 | 3'220 ohne Dauerauftrag in Ordnung; mit Dauerauftrag siehe FC-087 |
+
+**4. Noch zu verteilen (Budgetplan, pro Monat)**
+
+| Fall | Rechnung | Ergebnis |
+|---|---|---|
+| A | nur Lohn 5'000 | 5'000, in Ordnung |
+| B | Lohn 5'000 + 13. Monatslohn 416.66 = 5'416.66; − Fixkosten 2'100 − Bitcoin 300 − Rest vom Sparziel (20 % = 1'083.33, minus 300 = 783.33) = 2'233.33; − Budgets 1'200 und 300 | 733.33, in Ordnung |
+| C | 5'000 − 3'200 − 300 − (1'500 − 300) = 300; − Budgets 900 | −600, wird als Minus gezeigt, in Ordnung |
+| D | Bitcoin 1'200 höher als Ziel 1'000: Rest vom Ziel 0; 5'000 − 2'100 − 1'200 = 1'700; − Budgets 1'000 | 700, in Ordnung |
+
+**5. Bitcoin-Gewinn**
+
+| Fall | Rechnung | Ergebnis |
+|---|---|---|
+| A | kein Bestand | keine Angabe, in Ordnung |
+| B | 0.02 BTC für 1'600, Kurs 90'000: Wert 1'800 | +200, +12.5 %, in Ordnung |
+| C | 0.01 BTC für 100: Wert 900 | +800, +800 %, ungekappt und richtig |
+| D | Aus B 0.005 BTC für 450 verkauft (Anteil Kaufpreis 400, realisiert +50): 0.015 BTC, bezahlt 1'200, Kurs 70'000, Wert 1'050 | −150, −12.5 %, in Ordnung |
+| D2 | alles verkauft | Bestand 0, realisierter Gewinn oder Verlust bleibt stehen, in Ordnung |
+
+### Klartext-Formeln
+
+Was der Code buchstäblich rechnet:
+
+- **Kontostand Lohnkonto:** Startsaldo + alle Bewegungen mit Datum bis heute (Einnahmen plus, Ausgaben und Bitcoin-Käufe minus, Verkäufe plus, Überträge je nach Richtung) − Rest bei Bitpanda, falls ein Dauerauftrag läuft.
+- **Rest bei Bitpanda:** Anzahl Überweisungen seit «Ab» × heutiger Monatsbetrag − (Käufe − Verkäufe) seit der ersten Überweisung, mindestens 0.
+- **Frei bis zum Lohn:** Lohnkonto − offene Fixkosten bis zum nächsten Lohn − Vorerfasstes bis dahin − reserviertes Geld − (Monats-Sparziel − schon weggelegt, mindestens 0) + erwartete Rückzahlungen, mindestens 0. Schon weggelegt = Bitcoin des Lohnmonats (mit Dauerauftrag das Grössere von Käufen und Monatsbetrag) + Überträge aufs Sparkonto − Rückzüge. Pro Tag: geteilt durch die Tage bis zum Lohn, abgerundet.
+- **Gespart (Lohnmonat):** eigene Einnahmen − eigener Anteil der Ausgaben. Rückerstattungen mindern die Ausgaben. Überträge und Bitcoin zählen nicht.
+- **Gespart, erwartet:** Gespart bis heute + noch erwartete Einnahmen − offene Fixkosten − Budgetrest. Budgetrest siehe Stresstest 2, gerechnet mit «Rechne mit», wo eingetragen.
+- **Sparquote:** Gespart ÷ Einnahmen × 100, auf ganze Prozent gerundet. Ohne Einnahmen keine Angabe.
+- **Budgetbalken:** eigene Ausgaben der Kategorie − ihre bezahlten Fixkosten, geteilt durch das Budget. Nur der gezeichnete Balken hört bei 100 % auf, der Betrag nicht.
+- **Noch zu verteilen:** Lohn + 13. Monatslohn ÷ 12 + übrige Einnahmen − Fixkosten pro Monat − Bitcoin − (Sparziel − Bitcoin, mindestens 0) − Monatsbudgets − Jahresbudgets ÷ 12.
+- **Gespart im Jahr:** Gespart aus den Buchungen der vergangenen Monate + laufender Monat, erwartet + Planwerte der restlichen Monate.
+- **Sparprojektion:** heutiges Vermögen + Monat für Monat das geplante Gesparte, ohne Zins, Teuerung und Kursänderung.
+- **Gesamtvermögen:** Lohnkonto + Rest bei Bitpanda + Sparkonto + Bitcoin-Menge × letzter Kurs (ohne Kurs: der bezahlte Betrag).
+- **Bitcoin-Gewinn:** Menge × Kurs − bezahlter Betrag. Ein Verkauf nimmt den Kaufpreis im Verhältnis zur verkauften Menge weg, der Rest ist realisierter Gewinn.
+- **Sparziele:** Sparkonto wird der Reihe nach auf die Ziele verteilt, abzüglich der Zahlungen aus dem jeweiligen Ziel (auch vorerfasster, FC-099).
+
+### Geprüft: kein Fund
+
+Pfade ab `app/src/main/java/ch/privat/budget/`.
+
+**Seitenübergreifender Abgleich**
+- «Gespart, erwartet» auf der Übersicht und im Lohnmonat kommen aus derselben Rechnung (`ui/BudgetViewModel.kt`, `ui/screens/SavingsScreen.kt`).
+- Gesamtvermögen auf Übersicht, Vermögen und Start der Sparprojektion ist dieselbe Zahl (`ui/screens/OverviewScreen.kt`, `util/Projection.kt`).
+- «Kontostand abgleichen» vergleicht mit dem Bankstand ohne den Rest bei Bitpanda (`ui/screens/BalanceDialog.kt`).
+- Mitteilungen und Übersicht nutzen dieselbe Liste für Fälliges (`notify/ReminderWorker.kt`, `ui/DueList.kt`).
+
+**Rechnen und Runden**
+- Beträge sind durchgehend ganze Rappen. Kommazahlen kommen nur bei Kursen, Prozenten und Zeichnungen vor und werden am Ende gerundet (`util/Money.kt`, `util/Fx.kt`, `util/Btc.kt`).
+- Anteile in Prozent ergeben zusammen immer 100 (`util/Shares.kt`). Anteil + Rückzahlung ergibt den Betrag (`util/Share.kt`).
+- Teilen durch 0: überall abgefangen, zum Beispiel ohne Einnahmen, ohne Budget und ohne Kaufpreis (`util/MonthReview.kt`, `util/YearReview.kt`, `ui/screens/BitcoinScreen.kt`).
+- Aufteilen auf zwei Kategorien: Der Rest geht vollständig auf, kein Rappen fehlt (`ui/screens/EditBookingScreen.kt`).
+- Zahlenformat hängt nicht von der Sprache des Handys ab (`util/Money.kt`, `util/Lang.kt`).
+- Differenzen von 1 Franken zwischen gerundeten Zeilen und Summe sowie der abgerundete eigene Anteil sind so entschieden.
+
+**Datum und Perioden**
+- Monatsende: Eine Fixkost am 31. fällt im Februar auf den 28. oder 29. und danach wieder auf den 31. Jahreswechsel und 29.2.2028 stimmen (`util/Recurring.kt`, `util/FixedSchedule.kt`).
+- Sommerzeit: Gerechnet wird mit Kalendertagen, vom 22.3. bis 22.4. sind es 31 Tage (`util/PayPeriod.kt`, `util/Dates.kt`).
+- Neue Beträge von Lohn, Fixkosten und Budgets gelten ab ihrem Monat (`util/AmountSteps.kt`, `util/BudgetSteps.kt`). Ausnahme ist der Sparplan, FC-084.
+- Kalenderjahr bei Jahresbudget und Jahresrückblick sowie Zwölftel in Budgetplan und Projektion sind so entschieden (`util/YearReview.kt`, `util/BudgetPlan.kt`).
+
+**Kappungen**
+- Budget, Sparziel und Monatsziel: Nur der Balken ist bei 100 % begrenzt, Betrag und Prozentzahl nicht (`ui/screens/SavingsScreen.kt`, `ui/screens/Goals.kt`, `util/BudgetStatus.kt`).
+- «Frei» wird nie negativ, der Fehlbetrag steht daneben (`util/FreeToSpend.kt`).
+- Ausgaben über den Fixkosten einer Kategorie werden nicht unter 0 gerechnet (`util/YearPlan.kt`).
+- Zielzeitpunkt der Projektion: Ohne Fortschritt erscheint kein Datum statt eines falschen (`util/Projection.kt`).
+
+**Netto und Gegenbewegung**
+- Rückerstattungen mindern Ausgaben, zählen nicht als Einnahme und werden nicht doppelt gezählt (`util/Refund.kt`, `util/Share.kt`).
+- Zahlung aus einem Sparziel belastet «Gespart» nicht ein zweites Mal (`util/SavingsAccount.kt`).
+- Bitcoin-Teilverkauf: Kaufpreis und realisierter Gewinn stimmen, siehe Stresstest 5 (`util/Btc.kt`).
+- Anlässe: Summe über den Zeitraum mit eigenem Anteil (`util/Occasions.kt`).
+
+**Nicht beurteilbar:** Verhalten der laufenden App und der Tests (kein Android-Baukasten vorhanden). Bitpandas eigener Wert wird nur gelesen, seine Rundung liess sich nicht vergleichen.
+
+### Pre-Scan
+
+`AUTO-FUNC-PRESCAN` fehlt im Repository, darum eigene Suche über `app/src/main` (`*.kt`).
+
+| Muster | Treffer | Dateien | Urteil |
+|---|---|---|---|
+| `coerceAtMost`, `coerceAtLeast`, `coerceIn`, `minOf(`, `maxOf(` | 140 | 33 | Kappungen von Zahlen mit Folgen: FC-080, FC-082, FC-084, FC-086, FC-096; sonst Zeichnung oder gewollte Untergrenze 0 |
+| `toDouble`, `toFloat`, `Double`, `roundToInt`, `Math.round`, `roundToLong` | 90 | 22 | Kurse, Prozente, Zeichnung; abweichende Rundung in FC-104 |
+| `.format(` | 98 | 28 | eigene Formatierung, kein `String.format` |
+| `Locale.` | 1 | 1 | nur Sprachwahl in `Lang.kt`, kein Einfluss auf Beträge |
+| `LocalDate.now`, `YearMonth.now` | 92 | 24 | durchgehend Ortszeit; Tageswechsel bei offener App gehört nicht zu diesem Pass |
+| `/ 100`, `* 100` | 20 | 13 | Rappen und Prozente, in Ordnung; Überlauf in FC-108 |
+| `/ 12` | 9 | 5 | Zwölftel in Budgetplan und Projektion, so entschieden |
+| `abs(` | 49 | 19 | Anzeige von Vorzeichen; abgeschnittene Prozente in FC-092 und FC-093 |
+
+### Geprüfte Dateien
+
+- `app/src/main/java/ch/privat/budget/util/AmountSteps.kt`
+- `app/src/main/java/ch/privat/budget/util/BookingName.kt`
+- `app/src/main/java/ch/privat/budget/util/Btc.kt`
+- `app/src/main/java/ch/privat/budget/util/BtcStanding.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetPlan.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetStatus.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetSteps.kt`
+- `app/src/main/java/ch/privat/budget/util/Dates.kt`
+- `app/src/main/java/ch/privat/budget/util/FixedMonth.kt`
+- `app/src/main/java/ch/privat/budget/util/FixedSchedule.kt`
+- `app/src/main/java/ch/privat/budget/util/FreeToSpend.kt`
+- `app/src/main/java/ch/privat/budget/util/Fx.kt`
+- `app/src/main/java/ch/privat/budget/util/Money.kt`
+- `app/src/main/java/ch/privat/budget/util/MonthReview.kt`
+- `app/src/main/java/ch/privat/budget/util/Occasions.kt`
+- `app/src/main/java/ch/privat/budget/util/PayPeriod.kt`
+- `app/src/main/java/ch/privat/budget/util/PriceCheck.kt`
+- `app/src/main/java/ch/privat/budget/util/Projection.kt`
+- `app/src/main/java/ch/privat/budget/util/Recurring.kt`
+- `app/src/main/java/ch/privat/budget/util/Refund.kt`
+- `app/src/main/java/ch/privat/budget/util/SavingsAccount.kt`
+- `app/src/main/java/ch/privat/budget/util/SavingsTarget.kt`
+- `app/src/main/java/ch/privat/budget/util/Share.kt`
+- `app/src/main/java/ch/privat/budget/util/Shares.kt`
+- `app/src/main/java/ch/privat/budget/util/ShopRanking.kt`
+- `app/src/main/java/ch/privat/budget/util/YearPlan.kt`
+- `app/src/main/java/ch/privat/budget/util/YearReview.kt`
+- `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`
+- `app/src/main/java/ch/privat/budget/ui/DueList.kt`
+- `app/src/main/java/ch/privat/budget/ui/PayAccount.kt`
+- `app/src/main/java/ch/privat/budget/ui/components/BookingRow.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/AnalysisScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BalanceDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BitcoinScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BookingFilter.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BtcOpeningDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/CategoriesScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/Charts.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/CurrencySheets.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/FixedDetailScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/Goals.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/MonthBookings.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/OccasionScreens.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/RepaymentsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SavingsAccountScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt`
+- `app/src/main/java/ch/privat/budget/notify/ReminderScheduler.kt`
+- `app/src/main/java/ch/privat/budget/notify/ReminderWorker.kt`
+- `app/src/main/java/ch/privat/budget/notify/Reminders.kt`
+- `app/src/main/java/ch/privat/budget/data/BitpandaApi.kt`
+- `app/src/main/java/ch/privat/budget/data/Entities.kt`
+- `app/src/main/java/ch/privat/budget/data/FxService.kt`
+- `app/src/main/java/ch/privat/budget/data/PriceService.kt`
+- `app/src/main/java/ch/privat/budget/ui/BudgetApp.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/Privacy.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/Common.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/SetupScreen.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/util/Lang.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/data/Daos.kt` (teilweise)
