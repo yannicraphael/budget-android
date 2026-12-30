@@ -12,7 +12,7 @@ Kennzeichen: `[Belegt]`, `[Wahrscheinlich / abgeleitet]`, `[Nicht beurteilbar]`.
 | 1 | Layout, Geometrie, Design-System, 384 dp und 130 % Schrift | erledigt am 30.12.2026 |
 | 2 | Daten, Rechenlogik, States, Privacy-Masking | erledigt am 30.12.2026 |
 | 3 | Typografie, Copy, Sprachen, Alltags-Flows | erledigt am 30.12.2026 |
-| 4 | Konsolidierte Pflicht-Outputs 1 bis 5 | offen |
+| 4 | Konsolidierte Pflicht-Outputs 1 bis 5 | erledigt am 30.12.2026 |
 
 ## Grundlagen-Dateien (Pass 0)
 
@@ -29,7 +29,13 @@ Hinweis für Pass 1: Die verbotenen Bausteine (`OutlinedTextField`, `AlertDialog
 
 ---
 
+**Inhalt:** Pflicht-Output 1 Audit, 2 priorisiertes Backlog, 3 Entwürfe, 4 Ideen, 5 offene Fragen an Yannic.
+
+---
+
 # Pflicht-Output 1: UI/UX-Audit
+
+**Gesamturteil:** SpendSense ist aufgeräumt, rechnet im Normalfall richtig und ist im Alltag schnell. Alle drei Durchgänge zusammen ergeben **546 Einzelstellen: 0 Blocker, 59 Major, 487 Minor**. Viele Minor-Zeilen sind dieselbe Ursache an mehreren Orten. Vier Dinge gehören zuerst behoben: zwei Lücken in der App-Sperre, lesbare Beträge trotz «Beträge verbergen» und der rückwirkende Bitcoin-Sparplan. Das vollständige Backlog steht in Pflicht-Output 2.
 
 **Pass 1 in Kürze:** 250 Einzelstellen, davon 0 Blocker, 30 Major und 220 Minor. Viele Minor-Zeilen sind dieselbe Ursache an mehreren Orten, wegen der Anti-Kürzungs-Regel ist jeder Ort einzeln aufgeführt. Alle Zeilennummern wurden gegen den Code dieses Branches geprüft.
 
@@ -47,6 +53,8 @@ Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: 
 
 ## Stärken
 
+- **Klares Denkmodell:** vier Bereiche, eine Hauptzahl je Bereich, überall derselbe nachtblaue Kopf mit hellem Blatt. «Frei bis zum Lohn» beantwortet die wichtigste Alltagsfrage auf den ersten Blick. [Belegt]
+- **Ruhige kleine Reaktionen:** kurze Bewegungen ohne Federn (`theme/Tokens.kt`, `Motion`), Vibration beim Speichern, «Rückgängig» statt Rückfragen. [Belegt]
 - **Einheitliches Gerüst:** Alle Unterseiten laufen über `page(…)`, `SubPage`/`SubListPage` und `FormPage`, alle 41 Eingabefenster über dieselbe Form. [Belegt]
 - **Keine verbotenen Bausteine:** `OutlinedTextField`, `AlertDialog` und `DatePickerDialog` kommen null Mal vor, `composable(…)` nur in `page(…)` selbst (`BudgetApp.kt:695`), «›» nur in Kommentaren. [Belegt]
 - **384 dp bei normaler Schrift:** Der Layout-Bericht meldet bei Yannics Handybreite kein Problem, in den Bildern bleiben wenige Stellen (Tabelle L). [Belegt]
@@ -55,7 +63,6 @@ Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: 
 - **Beträge bündig:** gleich breite Ziffern, Beträge stehen in Listen sauber untereinander. [Belegt]
 - **Rückerstattungen grau, eigener Anteil gross:** in allen Bildern nach Regel. [Belegt]
 - **Keine verschachtelten Scroll-Bereiche:** alle Scroll-Stellen im Code geprüft, keine Absturzgefahr gefunden. [Belegt]
-
 - **Beträge ohne Rundungsfehler:** gespeichert und summiert wird in ganzen Rappen und Satoshi, Kommazahlen kommen nur bei Kursen und Prozenten vor. [Belegt]
 - **Aufteilungen ergeben immer 100 %** (`app/src/main/java/ch/privat/budget/util/Shares.kt`). [Belegt]
 - **Sicherung vollständig:** alle 11 Tabellen mit allen Spalten, zuerst gelesen und geprüft, dann in einem Schritt ersetzt. Scheitert das Einlesen, bleiben die alten Daten. [Belegt]
@@ -65,7 +72,6 @@ Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: 
 - **«Neue Buchung» gegen Doppeltippen geschützt** (`screens/EditBookingScreen.kt:419`) und behält Eingaben bei einem Neuaufbau. [Belegt]
 - **Leere Seiten erklärt:** Buchungen, Suche, Budgets, Anlässe, Fixkosten, Rückzahlungen und Auswertung haben einen passenden Text. [Belegt]
 - **Mitteilungen ohne Beträge und Namen**, Meldungen nach dem Speichern verbergen Beträge. [Belegt]
-
 - **Kein Eszett in App-Code und Texten:** 0 Treffer. Ausserhalb der App kommt es nur dort vor, wo die Regel selbst beschrieben ist (`CLAUDE.md`, `docs/entscheidungen.md:134`, Playbook, `LangTest`). [Belegt]
 - **Übersetzungen vollständig:** 1050 Texte in Deutsch, Englisch und Spanisch, keiner fehlt, keiner ist ungenutzt oder doppelt, alle Platzhalter stimmen überein. `LangTest` sichert das bei jedem Bau. [Belegt]
 - **Spanisch durchgehend mit «tú»** und mexikanischen Wörtern, Englisch britisch. [Belegt]
@@ -78,6 +84,34 @@ Pfade ohne Anfang gelten ab `app/src/main/java/ch/privat/budget/ui/`. Beispiel: 
 ## Mängel und Reibung
 
 Jeder Fund einzeln, mit Einstufung (Blocker, Major, Minor), Kennzeichen, Dateipfad und Zeile.
+
+### Pro Seite
+
+Zugeordnet nach der Datei, in der der Fund liegt. Fett sind die Major-Funde. Jede Nummer steht unten in den Tabellen mit Zeile und Vorschlag.
+
+| Seite | Kurzurteil | Major | Minor | Funde |
+|---|---|---|---|---|
+| Übersicht | Stärkste Seite der App. Schwach sind der Kopf bei grosser Schrift und die goldene Warnzeile. | 8 | 57 | **G-01**, **G-02**, G-18, G-19, **T-04**, **T-10**, T-11, T-12, T-13, R-01, R-02, R-03, R-04, P-01, P-02, P-03, P-04, P-05, P-06, P-07, B-09, B-32, C-05, C-06, C-17, C-26, C-43, C-60, Q-03, Q-05, Q-09, J-01, J-02, J-03, J-04, J-05, J-06, **H-01**, **H-02**, **H-03**, H-04, H-10, H-11, X-02, X-03, X-04, X-05, X-06, X-07, N-17, S-06, V-58, V-62, V-63, V-64, V-65, V-66, U-44, A-14, A-19, F-11, F-12, F-13, N-07, **S-02** |
+| Buchungen, Suche und Filter | Übersichtlich. Der Filter schweigt bei ungültigen Eingaben. | 2 | 20 | **T-09**, T-23, R-11, R-12, P-10, C-09, C-24, C-31, X-16, X-17, V-32, A-10, A-11, **G-06**, C-16, Q-06, K-11, S-12, S-13, V-29, V-30, V-31 |
+| Lohnmonat und Vermögen | Inhaltlich dicht, aber geordnet. Vieles ist antippbar, ohne es zu zeigen. | 5 | 60 | **G-07**, **G-08**, **G-09**, G-14, G-20, G-21, **T-03**, T-14, T-15, T-16, **T-17**, T-18, T-19, T-20, R-05, R-06, R-07, R-08, R-23, P-08, P-09, B-04, B-05, B-06, B-10, B-11, B-12, B-31, B-35, B-36, B-37, C-04, C-07, C-08, C-11, C-14, C-44, C-54, J-28, J-29, J-30, J-31, J-32, X-08, X-09, X-10, X-11, X-12, X-13, X-14, X-15, N-19, N-20, V-68, V-69, V-70, V-73, V-74, V-75, A-04, A-05, A-06, A-07, A-08, A-09 |
+| Kategorie-Seite | Gut, nur Kleinigkeiten. | 0 | 5 | C-15, C-18, C-35, J-20, K-06 |
+| Auswertung und Diagramme | Klar. Legende und blasse Säulen verbessern. | 1 | 15 | P-12, C-34, C-50, **T-08**, P-14, P-15, B-39, J-18, K-05, H-08, H-09, N-22, V-79, V-80, V-81, A-20 |
+| Erfassen und Bearbeiten | Schnell und gut geschützt. «Heute nochmals» und «Überspringen» sind die Ausnahmen. | 5 | 47 | **L-01**, L-05, G-12, T-27, T-28, R-14, R-15, R-16, B-15, B-34, C-10, C-36, Q-07, Q-08, K-08, K-09, N-09, N-16, S-09, S-11, **V-09**, **V-10**, **V-11**, V-20, V-21, V-22, V-23, V-24, V-25, V-26, V-33, V-34, V-35, V-36, V-37, V-38, V-39, V-40, V-41, U-08, U-24, U-25, U-47, U-49, A-15, E-01, E-02, **F-02**, F-07, F-10, V-61, U-45 |
+| Kategorien und Budgets | Funktioniert gut, Zeilen teils zu niedrig. | 1 | 28 | L-10, **T-02**, T-30, T-31, R-13, R-17, R-18, R-19, R-20, R-21, R-22, P-16, P-17, B-01, C-42, C-51, C-52, C-53, J-16, J-17, V-28, V-42, V-43, V-76, U-19, U-26, U-32, A-13, A-16 |
+| Mein Plan | Ruhig und verständlich, kleine Wortunterschiede. | 0 | 16 | L-09, G-23, C-13, C-41, C-45, C-46, C-55, J-21, J-22, J-23, J-24, X-20, V-47, V-71, U-21, U-36 |
+| Sparprojektion, Fixkost, Lohn, Sparplan | Viele Fenster in einer Datei. Hier liegen die meisten lesbaren Beträge und die verlorenen Eingaben. | 9 | 50 | L-11, **G-04**, P-21, P-22, B-13, B-25, B-30, C-12, C-25, J-25, J-26, J-27, K-10, **H-05**, H-06, X-18, X-19, **N-02**, N-23, N-24, N-25, **V-05**, **V-06**, **V-07**, **V-08**, V-16, V-17, V-18, V-19, V-48, V-49, V-50, V-51, V-52, V-53, V-54, V-55, V-56, V-57, V-82, **U-01**, **U-05**, U-18, U-22, U-23, U-37, U-38, U-39, U-40, U-41, U-42, U-43, A-18, E-03, E-06, E-07, B-19, J-19, S-08 |
+| Jahresübersicht | Gute Zahlen, aber die kleinsten Tippflächen der App. | 2 | 15 | G-16, **T-01**, T-21, T-22, P-11, B-40, C-27, C-56, C-57, C-58, C-59, Q-11, Q-12, J-34, H-12, **A-02**, A-03 |
+| Sparziele | Gut, Begriffe und «Rückgängig» uneinheitlich. | 1 | 16 | L-08, G-22, B-07, B-08, C-37, C-38, C-39, K-04, S-07, **V-12**, V-27, V-44, V-45, V-77, U-20, U-33, U-34 |
+| Anlässe | Gut, alte Feldnamen im Text. | 0 | 7 | P-20, C-23, C-32, C-33, V-46, V-78, U-35 |
+| Offene Rückzahlungen | Gut. | 0 | 1 | C-21 |
+| Konten abgleichen, Sparkonto | Kontostand trotz «Beträge verbergen» lesbar. | 4 | 13 | L-06, L-07, C-48, J-13, J-14, **V-01**, **V-02**, V-14, V-15, U-27, U-28, C-22, C-49, **V-03**, **V-04**, U-29, U-30 |
+| Bitcoin | Klar. Schlüsselfeld falsch übersetzt. | 2 | 10 | C-63, J-15, N-18, V-67, N-29, S-15, **V-13**, V-59, V-60, U-31, **Q-01**, U-46 |
+| Einstellungen | Vollständig, aber lang. Knöpfe und Abstände uneinheitlich. | 2 | 24 | **L-02**, **L-03**, G-13, G-15, T-29, P-19, B-02, B-03, B-14, B-18, B-20, B-21, B-22, B-23, B-29, C-02, C-03, C-62, J-33, K-07, A-17, E-04, F-05, C-19, C-20, S-14 |
+| Ersteinrichtung | Nur im Code beurteilt. | 0 | 10 | B-16, B-17, B-24, C-29, C-47, N-26, N-27, N-28, S-16, E-05 |
+| Sperrbildschirm | Schön, liegt aber nicht über allem. | 0 | 6 | R-24, R-25, H-07, X-21, E-08, F-06 |
+| Mitteilungen | Ohne Beträge und Namen, gut. | 0 | 2 | C-30, J-07 |
+| Gemeinsame Bausteine | Eine Korrektur hier wirkt auf vielen Seiten. | 9 | 30 | C-28, **F-01**, **F-03**, Q-02, L-04, **G-03**, **G-05**, G-10, G-11, **G-17**, T-24, T-25, T-26, P-18, Q-04, K-13, X-01, U-09, U-48, F-04, A-12, **T-05**, **T-06**, **T-07**, R-09, R-10, P-13, B-26, B-27, B-28, B-33, B-38, Q-10, **A-01**, K-02, K-01, K-03, K-12, C-01 |
+| Rechnen, Daten, Kurse, Sicherung | Im Normalfall richtig, Fehler nur in Sonderfällen und beim Sparplan. | 8 | 55 | C-40, C-61, J-08, J-09, J-10, J-11, J-12, **N-04**, N-05, N-06, N-12, N-21, **S-01**, S-03, S-04, S-05, S-17, V-72, **U-02**, **U-03**, **U-04**, U-06, U-07, U-10, U-11, U-12, U-13, U-14, U-15, U-16, U-17, D-09, D-10, D-12, D-13, D-14, F-08, F-09, F-14, **D-01**, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-11, S-10, S-18, S-19, N-15, N-31, **N-01**, N-10, N-11, N-30, Q-13, **N-03**, N-13, N-14, N-08, D-15 |
 
 ### Layout und Geometrie
 
@@ -193,7 +227,7 @@ Regel in `CLAUDE.md`: «Farben, Abstände und Ecken aus `ui/theme/Tokens.kt`». 
 | R-22 | Minor | [Belegt] | `screens/CategoriesScreen.kt:227` | Zeile unter «Noch zu verteilen»: Ecke 6 dp, diesen Wert gibt es im Design-System nicht. | `Radius.chip`. |
 | R-23 | Minor | [Belegt] | `screens/SavingsScreen.kt:631` | Vermögen, geteilter Balken: Ecke 4 dp fest (halbe Balkenhöhe). | `CircleShape`, wie der Balken in `Charts.kt:89`. |
 | R-24 | Minor | [Belegt] | `screens/LockScreen.kt:82` | Sperrbildschirm, Strich: Ecke 1 dp fest. | `CircleShape`. |
-| R-25 | Minor | [Belegt] | `screens/LockScreen.kt:102` | Sperrbildschirm, Knopf: Ecke in Prozent fest. | Normaler `Button`, siehe F-Tabelle. |
+| R-25 | Minor | [Belegt] | `screens/LockScreen.kt:102` | Sperrbildschirm, Knopf: Ecke in Prozent fest. | Normaler `Button`, siehe E-08. |
 
 #### Pfeile in verschiedenen Grössen und Abständen
 
@@ -729,7 +763,7 @@ Regel: «Was als antippbar wahrgenommen werden könnte, ist antippbar.» Umgekeh
 
 | ID | Stufe | Beleg | Ort | Fund | Vorschlag |
 |---|---|---|---|---|---|
-| A-01 | Major | [Belegt] | `screens/Common.kt:71` | Aktionen neben Titeln («Alle», «Bearbeiten», «Mein Plan», «Neues Ziel», «Hinzufügen», «Neu», «Schliessen»): gleiche Farbe und fast gleiche Schrift wie der Titel links. Man liest zwei Überschriften nebeneinander. | Aktion mit Pfeil oder als kleiner Tonknopf; Varianten in Pass 4 zeigen. |
+| A-01 | Major | [Belegt] | `screens/Common.kt:71` | Aktionen neben Titeln («Alle», «Bearbeiten», «Mein Plan», «Neues Ziel», «Hinzufügen», «Neu», «Schliessen»): gleiche Farbe und fast gleiche Schrift wie der Titel links. Man liest zwei Überschriften nebeneinander. | Aktion mit Pfeil oder als kleiner Tonknopf; Varianten siehe Entwurf 2. |
 | A-02 | Major | [Belegt] | `screens/YearScreen.kt:374` | Jahresübersicht, Einzelheiten: antippbare Zeilen sehen genau gleich aus wie die nicht antippbaren darüber (Zeile 325). | Pfeil an antippbaren Zeilen. |
 | A-03 | Minor | [Belegt] | `screens/YearScreen.kt:284` | Jahresübersicht, Monatszeilen klappen auf, zeigen das aber nicht. | `FoldChevron`. |
 | A-04 | Minor | [Belegt] | `screens/SavingsScreen.kt:540` | Budgetzeilen im Lohnmonat, auf der Kategorie-Seite (`MonthBookings.kt:247`, `:251`) und bei Anlässen öffnen eine Seite, ohne Pfeil. | Pfeil neben dem Namen. |
@@ -855,3 +889,260 @@ Regel: «Was als antippbar wahrgenommen werden könnte, ist antippbar.» Umgekeh
 - **Pass 3, Tipps:** aus dem Code gezählt. Wischen, echte Tastatur und Tempo sind nur auf dem Handy beurteilbar. [Nicht beurteilbar]
 - **Pass 3, App-Sperre:** Fingerabdruck und Verhalten nach 2 Minuten auf dem echten Handy nicht geprüft, nur im Test nachgestellt.
 - **Pass 3, Mitteilungen:** Text im Code gelesen, Aussehen auf dem Handy nicht geprüft.
+
+---
+
+# Pflicht-Output 2: UX/UI-Backlog («Heute / Neu»)
+
+103 Punkte in Alltagssprache: 4 P0, 29 P1, 56 P2, 14 P3. Funde mit derselben Lösung stehen in einer Zeile, jede Fundnummer ist einzeln genannt. Ein Skript hat geprüft, dass alle 546 Funde genau einmal vorkommen. Neue Funktionen stehen getrennt in Pflicht-Output 4.
+
+Pfade ohne Anfang gelten wie oben ab `app/src/main/java/ch/privat/budget/ui/`. Aufwand ist eine Schätzung.
+
+## P0: Sofort beheben
+
+| ID | Prio | Wo (Seite und Datei) | Heute | Neu | Aufwand | Funde |
+|---|---|---|---|---|---|---|
+| BL-001 | P0 | App-Sperre: `BudgetApp.kt`, `components/InputSheet.kt`, `screens/SettingsScreen.kt`, `screens/LockScreen.kt` | Ist beim Sperren ein Eingabefenster offen, bleibt es vor dem Sperrbildschirm sichtbar und bedienbar. Die Zurück-Geste wirkt ausserdem auf die Seite darunter. | Die Sperre liegt über allem, auch über Fenstern und Menüs, und fängt «Zurück» ab. Siehe Entwurf 1. | Mittel | F-01, F-04, F-05, F-06 |
+| BL-002 | P0 | App-Sperre: `BudgetApp.kt` | Baut Android die App neu auf, öffnet sie ohne Fingerabdruck. Sehr wahrscheinlich auch, wenn Android sie im Hintergrund beendet hat. | Nach jedem Neuaufbau beginnt die App gesperrt, falls die Sperre eingeschaltet ist. | Klein | F-03 |
+| BL-003 | P0 | Kontostand, Sparkonto, Lohn, Bitcoin, Sparziel: `screens/BalanceDialog.kt`, `screens/SavingsAccountScreen.kt`, `screens/ProjectionScreen.kt`, `screens/EditBookingScreen.kt`, `screens/Goals.kt`, `screens/BtcOpeningDialog.kt` | Trotz «Beträge verbergen» stehen Kontostand, Lohn, Bitcoin-Bestand und Zielstände in mehreren Fenstern lesbar da. | Fertige Texte zeigen überall «••••». Der Stand des Sparkontos wird nicht mehr vorausgefüllt. | Mittel | V-01, V-02, V-03, V-04, V-05, V-06, V-07, V-08, V-09, V-10, V-11, V-12, V-13 |
+| BL-004 | P0 | Bitcoin-Sparplan: `../util/BtcStanding.kt`, `screens/ProjectionScreen.kt`, `BudgetViewModel.kt` | Ein neuer Betrag gilt rückwirkend für alle früheren Monate. Dadurch stimmen «Lohnkonto» und «Frei bis zum Lohn» nicht mehr. | «Gilt ab» wie beim Lohn. Frühere Monate behalten ihren Betrag, der noch nicht gekaufte Rest bleibt stehen. | Mittel | N-01, N-02, N-05 |
+
+## P1: Wichtig
+
+| ID | Prio | Wo (Seite und Datei) | Heute | Neu | Aufwand | Funde |
+|---|---|---|---|---|---|---|
+| BL-005 | P1 | Lohnmonat, Fällig: `../util/PayPeriod.kt`, `BudgetViewModel.kt`, `DueList.kt`, `../util/Recurring.kt` | Fällt ein Lohntag am 1. oder 2. aufs Wochenende, ordnet die App die Tage davor dem falschen Lohnmonat zu, und «Überspringen» wirkt nicht. Andere Lohntage sind nicht betroffen. | Lohnmonat und «Fällig» stimmen auch, wenn der Lohn schon Ende des Vormonats kommt. | Mittel | N-03, N-04, N-06, N-07, N-08 |
+| BL-006 | P1 | Datensicherung einlesen: `BudgetViewModel.kt`, `DueList.kt`, `../data/Backup.kt` | Eine beschädigte Sicherung mit einem ungültigen Monat oder Kauftag wird angenommen, danach stürzt die App beim Öffnen ab. | Unlesbare Werte werden beim Einlesen weggelassen, und die App hält sie auch sonst aus. | Klein | S-01, S-02, D-01, D-02 |
+| BL-007 | P1 | Buchung bearbeiten: `screens/EditBookingScreen.kt` | «Heute nochmals» verwirft ungespeicherte Änderungen ohne Rückfrage und kopiert die alte Buchung. | Bei Änderungen fragt die App zuerst nach. | Klein | F-02 |
+| BL-008 | P1 | Fällig: `screens/EditBookingScreen.kt` | «Überspringen» verwirft schon Eingetipptes ohne Rückfrage. | Bei Änderungen fragt die App zuerst nach. | Klein | F-07 |
+| BL-009 | P1 | Fixkost, Sparziel, Sparkonto, Einstellungen: `screens/ProjectionScreen.kt`, `BudgetViewModel.kt`, `screens/EditBookingScreen.kt`, `components/Form.kt` | Zwei schnelle Tipps können doppelt speichern: zwei Fixkosten, zwei Überträge, zwei Sparkonten, zwei Kopien. | Der Speichern-Knopf reagiert nur einmal, die Prüfung sitzt an einer gemeinsamen Stelle. | Mittel | U-01, U-02, U-03, U-06, U-07, U-08, U-09, U-10 |
+| BL-010 | P1 | Kontostand und Sparkonto abgleichen: `BudgetViewModel.kt` | «Startsaldo anpassen» überschreibt den alten Wert ohne «Rückgängig». | Meldung mit «Rückgängig», wie beim Buchen des Unterschieds. | Klein | U-04, U-13 |
+| BL-011 | P1 | Fixkost erfassen: `screens/ProjectionScreen.kt` | Baut Android die Seite neu auf (z. B. Wechsel auf Dunkel), ist das halb ausgefüllte Formular still leer. | Alle Eingaben bleiben stehen, wie bei Buchungen. | Klein | U-05 |
+| BL-012 | P1 | Übersicht, Karte Konten: `screens/OverviewScreen.kt` | Bei grosser Schrift ist die letzte Ziffer des Betrags abgeschnitten. | Der Betrag wird kleiner statt abgeschnitten. | Klein | G-01 |
+| BL-013 | P1 | Übersicht, Kopf: `screens/OverviewScreen.kt` | Bei grosser Schrift schrumpft der Pfeil neben «… gespart» zu einem Punkt. | Der Text bricht um, der Pfeil behält seine Grösse. | Klein | G-02 |
+| BL-014 | P1 | Filter, Fixkost: `components/Form.kt`, `screens/ProjectionScreen.kt` | Umschalter schneiden bei grosser Schrift Wörter ab («Einnahm», «Karte / Lastschri»). | Die Schrift im Umschalter wird bei Platzmangel kleiner. | Klein | G-03, G-04 |
+| BL-015 | P1 | Fixkost, Kategorie, Lohn, Filter: `components/Form.kt`, `screens/BookingFilter.kt` | Bei grosser Schrift ist der Wert rechts abgeschnitten, man sieht nicht, ab wann ein Betrag gilt. | Bei Platzmangel steht der Wert auf einer zweiten Zeile. | Klein | G-05, G-06 |
+| BL-016 | P1 | Lohnmonat, Fixkosten: `screens/SavingsScreen.kt` | «Bezahlt 429.00 statt …»: Bei grosser Schrift fehlt der geplante Betrag, über den man entscheiden soll. | Die Zeile darf zweizeilig werden. | Klein | G-07 |
+| BL-017 | P1 | Vermögen, Kopf: `screens/SavingsScreen.kt` | Bei grosser Schrift kleben Betrag und Prozent zusammen. | Prozentspalte passt sich an und hat Abstand. | Klein | G-08 |
+| BL-018 | P1 | Lohnmonat, Kopf: `screens/SavingsScreen.kt` | Bei grosser Schrift wird «Bitcoin gekauft» zu «Bitcoin». | Zwei Zeilen erlaubt. | Klein | G-09 |
+| BL-019 | P1 | Kategorie-Kacheln: `components/Form.kt` | Bei grosser Schrift brechen Namen mitten im Wort ohne Trennstrich («Rückerstattu / ng»). | Trennstrich oder etwas kleinere Schrift. | Klein | G-10, G-17 |
+| BL-020 | P1 | Einkauf aufteilen: `screens/EditBookingScreen.kt` | «Zweite Kategorie» ist abgeschnitten, obwohl daneben Platz leer ist. | Der Text nutzt die ganze freie Breite. | Klein | L-01, G-12 |
+| BL-021 | P1 | Einstellungen: `screens/SettingsScreen.kt` | Erklärtexte stossen direkt an den Schalter. | 16 dp Abstand. | Klein | L-02, L-03 |
+| BL-022 | P1 | Jahresübersicht, Einzelheiten: `screens/YearScreen.kt` | Antippbare Zeilen sind 26 dp hoch, liegen dicht aufeinander und sehen aus wie reiner Text. | 48 dp hoch und mit Pfeil, der Monat zeigt seinen Klapp-Pfeil. Siehe Entwurf 3. | Mittel | T-01, T-21, T-22, A-02, A-03 |
+| BL-023 | P1 | Übersicht, Vermögen, Buchungen, Auswertung, Sparkonto, Budgets: `screens/CategoriesScreen.kt`, `screens/SavingsScreen.kt`, `screens/OverviewScreen.kt`, `screens/Common.kt`, `screens/Charts.kt`, `screens/BookingsScreen.kt` | Zeilen, die direkt untereinander liegen, sind zu niedrig. Man tippt leicht daneben. | Jede antippbare Zeile 48 dp hoch. | Mittel | T-02, T-03, T-04, T-05, T-06, T-07, T-08, T-09, T-10, T-17 |
+| BL-024 | P1 | Übersicht, Kopf: `screens/OverviewScreen.kt` | Die Warnzeile ist golden wie das Gesparte direkt darunter. | Warnungen in der hellen Minusfarbe. Gold bleibt für Gespartes. Siehe Entwurf 2. | Klein | H-01, H-02, H-03, H-04 |
+| BL-025 | P1 | Sparprojektion: `screens/ProjectionScreen.kt` | Auch «Du gibst … mehr aus» steht in Gold. | Minus in der hellen Minusfarbe. | Klein | H-05, H-06 |
+| BL-026 | P1 | Alle Seiten mit Titelaktionen: `screens/Common.kt` | «Alle», «Bearbeiten», «Neues Ziel» sehen aus wie eine zweite Überschrift. | Mit Pfeil (Variante A) oder als kleiner Knopf (Variante B). Siehe Entwurf 2. | Mittel | A-01 |
+| BL-027 | P1 | Bitpanda-Schlüssel: `screens/BitpandaKeyDialog.kt`, `CategoryIcons.kt` | Das Feld heisst auf Englisch «Spanner» und auf Spanisch «Llave de tuercas». | Eigener Text für das Feld. Das Symbol heisst «Schraubenschlüssel». | Klein | Q-01, Q-02 |
+| BL-028 | P1 | Mehrere Seiten, Spanisch: `screens/OverviewScreen.kt`, `components/Form.kt`, `screens/BookingFilter.kt`, `screens/EditBookingScreen.kt` | Falsche Formen: «faltan 1 día», «Todo» statt «Todas/Todos», «Ninguna» statt «Ninguno». | Richtige Form an jeder Stelle. | Klein | Q-03, Q-04, Q-05, Q-06, Q-07, Q-08 |
+| BL-029 | P1 | Mehrere Fenster: `screens/BalanceDialog.kt`, `screens/ProjectionScreen.kt`, `screens/EditBookingScreen.kt`, `screens/Goals.kt`, `screens/CategoriesScreen.kt` | Kleinere Beträge bleiben trotz «Beträge verbergen» lesbar: Unterschied zur Bank, Favoriten, Anteile, bisheriges Budget, Annahmen. | Fertige Texte zeigen «••••». | Mittel | V-14, V-16, V-17, V-18, V-20, V-21, V-22, V-23, V-24, V-27, V-28 |
+| BL-030 | P1 | Buchung speichern: `BudgetViewModel.kt` | Nach dem Speichern kommt oft keine Bestätigung (Einnahme, Kategorie ohne Budget). Bei «Und nächste» leeren sich nur die Felder. | Kurze Meldung «Gespeichert». | Klein | F-08, F-09, F-14 |
+| BL-031 | P1 | Übersicht: `screens/OverviewScreen.kt` | «Beheben», «Sichern» und der Hinweis zum Schlüssel öffnen die Einstellungen ganz oben. Man muss den Abschnitt suchen. | Die Seite springt direkt zum passenden Abschnitt. | Klein | F-11, F-12, F-13 |
+| BL-032 | P1 | Mehrere Seiten: `screens/SavingsScreen.kt`, `screens/BookingsScreen.kt`, `screens/OccasionScreens.kt`, `screens/AnalysisScreen.kt`, `screens/MonthBookings.kt` | Texte nennen noch die alte «Bezeichnung», obwohl die Felder «Zahlung an» und «Wofür» heissen. Der Link sagt «Geschäft». | Überall die heutigen Feldnamen. | Klein | C-11, C-31, C-32, C-33, C-34, C-35 |
+| BL-033 | P1 | Buchung, Fremdwährung: `screens/EditBookingScreen.kt` | Wechselt man nach «MXN 500» auf Bitcoin, wird daraus still «CHF 500». | Betrag umrechnen oder leeren. | Klein | N-09 |
+
+## P2: Verbesserungen
+
+| ID | Prio | Wo (Seite und Datei) | Heute | Neu | Aufwand | Funde |
+|---|---|---|---|---|---|---|
+| BL-034 | P2 | Bitcoin verkaufen: `../util/Btc.kt`, `screens/EditBookingScreen.kt` | Ein Verkauf vor dem ersten Kauf wird im Bestand ignoriert, zählt aber auf dem Lohnkonto. Geprüft wird nur der Bestand von heute. | Beim Speichern zählt der Bestand am gewählten Datum. | Mittel | N-15, N-16 |
+| BL-035 | P2 | Fremdwährung: `../util/Fx.kt`, `BudgetViewModel.kt` | Sehr alte oder weit entfernte Kurse gelten ohne Warnung, auch bei «Heute nochmals». | Alter Kurs wird als «ungefähr» gekennzeichnet. | Klein | N-10, N-11, N-12 |
+| BL-036 | P2 | Bitcoin-Kurs: `../util/PriceCheck.kt` | Springt der Kurs stark und antwortet nur eine Quelle, steht «offline». Der allererste Kurs wird nie geprüft. | Eigener Text «neuer Kurs nicht bestätigt», Erstkurs mit zweiter Quelle vergleichen. | Mittel | N-13, N-14 |
+| BL-037 | P2 | Bitcoin: `screens/OverviewScreen.kt`, `screens/BitcoinScreen.kt` | Gewinn in Prozent wird abgeschnitten statt gerundet. | Überall gleich runden. | Klein | N-17, N-18 |
+| BL-038 | P2 | Vermögen: `screens/SavingsScreen.kt` | Ein Konto im Minus fehlt in der Aufteilung, die Summe passt dann nicht. | Eigene Zeile ohne Prozent. | Klein | N-19 |
+| BL-039 | P2 | Vermögenskurve: `screens/SavingsScreen.kt`, `BudgetViewModel.kt` | Fehlende Monate rücken zusammen, «Ende November» kann ein Kurs vom 5. sein. | Lücken stehen lassen, Datum des Kurses nennen. | Mittel | N-20, N-21 |
+| BL-040 | P2 | Lohn, Übrige Ausgaben, Einrichtung: `screens/ProjectionScreen.kt`, `screens/SetupScreen.kt` | Minusbeträge lassen sich speichern. | Nur sinnvolle Beträge zulassen. | Klein | N-23, N-24, N-25, N-26, N-27 |
+| BL-041 | P2 | Bitcoin-Startbestand: `screens/SetupScreen.kt`, `screens/BtcOpeningDialog.kt` | Ohne Kaufbetrag gelten an zwei Orten zwei Regeln, und das Feld zeigt «0.00» statt leer. | Eine Regel für beide Orte. | Klein | N-28, N-29, S-15 |
+| BL-042 | P2 | Betragsfelder: `../util/Money.kt`, `../util/Btc.kt` | Überlange Zahlen ergeben still einen falschen Betrag. | Obergrenze mit Hinweis. | Klein | N-30, N-31 |
+| BL-043 | P2 | Ganze App: `BudgetViewModel.kt` | Bleibt die App über Mitternacht offen, rechnet sie bis zur nächsten Änderung mit gestern. | Um Mitternacht rechnet sie neu. | Mittel | S-03, S-04, S-05 |
+| BL-044 | P2 | Übersicht: `screens/OverviewScreen.kt` | Beim Öffnen kann kurz «Lohntag eintragen» aufblitzen, obwohl er eingetragen ist. | Hinweis erst, wenn fertig gerechnet ist. | Klein | S-06 |
+| BL-045 | P2 | Sparziel, Fixkost, Rückzahlungen, Sparkonto, Anlass: `screens/Goals.kt`, `screens/FixedDetailScreen.kt`, `screens/RepaymentsScreen.kt`, `screens/SavingsAccountScreen.kt`, `screens/OccasionScreens.kt` | Leere Seiten zeigen nichts oder nur einen Titel mit unnötigem Leerraum. | Kurzer Satz, wie auf den anderen Seiten. | Klein | S-07, S-08, C-21, C-22, C-23 |
+| BL-046 | P2 | Fremdwährung ohne Internet: `screens/EditBookingScreen.kt`, `../data/FxService.kt` | Man sieht nicht, ob der Kurs lädt oder die Verbindung fehlt. Ein zweiter Versuch ist nicht möglich. | «Kurs wird geladen» oder «Keine Verbindung», Antippen lädt neu. | Mittel | S-09, S-10, S-11 |
+| BL-047 | P2 | Filter: `screens/BookingFilter.kt` | Ungültige Beträge werden still ignoriert, «ab» grösser als «bis» ergibt 0 Treffer. | Fehler am Feld zeigen, Grenzen anpassen wie beim Datum. | Klein | S-12, S-13 |
+| BL-048 | P2 | Sicherung mit Passwort: `screens/BackupPassword.kt` | «Wiederherstellen» ohne Passwort macht nichts. | Knopf erst mit Eingabe aktiv. | Klein | S-14 |
+| BL-049 | P2 | Ersteinrichtung: `screens/SetupScreen.kt`, `BudgetApp.kt` | Wiederherstellen beendet die Einrichtung sofort. Klappt es nicht, steht man in der leeren App, und die Meldung verweist auf den falschen Ort. | Erst nach Erfolg beenden, Meldung berichtigen. | Klein | S-16, C-28 |
+| BL-050 | P2 | Automatische Sicherung: `BudgetViewModel.kt` | Jeder Fehler heisst «Ordner nicht mehr erreichbar», ein nicht dauerhaft freigegebener Ordner fällt erst später auf. | Ursache nennen und gleich melden. | Klein | S-17, D-14 |
+| BL-051 | P2 | Bitpanda-Schlüssel: `../data/PriceService.kt` | Ein gesperrter Schlüssel fällt nicht auf. Nach «Abbrechen» kann er trotzdem gespeichert werden. | Hinweis zeigen, Abbrechen gilt. | Klein | S-18, S-19 |
+| BL-052 | P2 | Sparziel unter «Fällig»: `BudgetViewModel.kt` | «Rückgängig» stellt Marke und Stand nicht genau wieder her. | Genau der alte Zustand. | Klein | U-11, U-12 |
+| BL-053 | P2 | Bitcoin, Kategorie, Sparziel, Sparprojektion: `BudgetViewModel.kt`, `screens/ProjectionScreen.kt` | Einige Änderungen haben kein «Rückgängig»: Startbestand, Kategorie ausblenden, Einzahlen ohne Sparkonto, Annahmen zurücksetzen. | Überall Meldung mit «Rückgängig». | Mittel | U-14, U-15, U-16, U-17, U-18 |
+| BL-054 | P2 | Kategorie, Sparziel: `screens/CategoriesScreen.kt`, `screens/Goals.kt` | «Ausblenden» und «Ziel abschliessen» verwerfen still, was man im Fenster schon geändert hat. | Änderungen werden mitgespeichert. | Klein | U-19, U-20 |
+| BL-055 | P2 | Masken mit Umschalter: `screens/PlanScreen.kt`, `screens/ProjectionScreen.kt`, `screens/EditBookingScreen.kt` | Hin- und Herschalten löscht die Eingabe (Prozent/CHF, Kosten teilen, Ausgabe/Einnahme). | Die App merkt sich beide Werte. | Mittel | U-21, U-22, U-23, U-24, U-25 |
+| BL-056 | P2 | Budget: `screens/CategoriesScreen.kt` | Aus 500 pro Monat werden beim Umschalten 500 pro Jahr. | Betrag mal oder durch 12 vorschlagen. | Klein | U-26 |
+| BL-057 | P2 | Alle Eingabefenster: `screens/BalanceDialog.kt`, `screens/SavingsAccountScreen.kt`, `screens/BtcOpeningDialog.kt`, `screens/CategoriesScreen.kt`, `screens/Goals.kt`, `screens/OccasionScreens.kt`, `screens/PlanScreen.kt`, `screens/ProjectionScreen.kt`, `screens/OverviewScreen.kt`, `screens/CurrencySheets.kt`, `screens/BitpandaKeyDialog.kt`, `screens/EditBookingScreen.kt` | Baut Android die Seite neu auf, ist die Eingabe weg. | Eingaben bleiben stehen. | Mittel | U-27, U-28, U-29, U-30, U-31, U-32, U-33, U-34, U-35, U-36, U-37, U-38, U-39, U-40, U-41, U-42, U-43, U-44, U-45, U-46, U-47 |
+| BL-058 | P2 | Alle Eingabefenster: `components/InputSheet.kt` | Hinunterwischen verwirft Eingaben ohne Rückfrage. | Bei geänderten Feldern nachfragen. | Mittel | U-48 |
+| BL-059 | P2 | Einkauf aufteilen: `screens/EditBookingScreen.kt` | Die zwei Buchungen entstehen in zwei Schritten. | In einem Schritt, ganz oder gar nicht. | Klein | U-49 |
+| BL-060 | P2 | Buchung bearbeiten: `screens/EditBookingScreen.kt` | Aufteilen geht nur beim Erfassen. | Auch beim Bearbeiten möglich. | Mittel | F-10 |
+| BL-061 | P2 | Datensicherung einlesen: `../data/Backup.kt` | Ungültige Buchungen, Minusbeträge und Verweise ins Leere werden übernommen. | Prüfen, bereinigen oder mit klarer Meldung ablehnen. | Mittel | D-03, D-04, D-05, D-06, D-07 |
+| BL-062 | P2 | Datensicherung einlesen: `../data/Backup.kt`, `BudgetViewModel.kt` | Fehler erscheinen teils auf Englisch in Fachsprache. | Verständlicher Satz. | Klein | D-08, D-09, D-10 |
+| BL-063 | P2 | Datensicherung einlesen: `../data/Backup.kt` | Nach dem Einlesen fehlen in der Meldung Fixkosten, Sparziele und Überträge. | Zahlen ergänzen. | Klein | D-11 |
+| BL-064 | P2 | Sicherung mit Passwort: `BudgetViewModel.kt` | Alte ungeschützte Sicherungen bleiben im Ordner. Schlägt eine Passwort-Änderung fehl, ist der Schutz bis zum Neustart aus. | Hinweis auf alte Dateien, alter Schutz bleibt bestehen. | Klein | D-12, D-13 |
+| BL-065 | P2 | Tests: `app/src/test/java/ch/privat/budget/flows/BackupRoundTripTest.kt` | Kein Test liest eine alte oder beschädigte Sicherung ein. | Zwei Beispieldateien als Test. | Klein | D-15 |
+| BL-066 | P2 | Mehrere Seiten: `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt`, `screens/BookingsScreen.kt`, `components/Form.kt`, `screens/EditBookingScreen.kt`, `screens/SettingsScreen.kt`, `screens/CategoriesScreen.kt` | Einzeln stehende Tippflächen und kleine Knöpfe unter 48 dp. | 48 dp Tippfläche, kleine Knöpfe 40 dp hoch. | Mittel | T-11, T-12, T-13, T-14, T-15, T-16, T-18, T-19, T-20, T-23, T-24, T-25, T-26, T-27, T-28, T-29, T-30, T-31 |
+| BL-067 | P2 | Mehrere Seiten: `screens/SavingsScreen.kt`, `screens/BookingsScreen.kt`, `components/SubPage.kt`, `screens/CategoriesScreen.kt`, `screens/OverviewScreen.kt`, `screens/EditBookingScreen.kt`, `screens/SettingsScreen.kt`, `screens/ProjectionScreen.kt`, `screens/Charts.kt` | Antippbare Zeilen ohne Zeichen: Budgets, Aufteilung, Kopfzahlen, Symbol, Uhrzeit und weitere. | Kleiner Pfeil oder Klapp-Pfeil, überall gleich. | Mittel | A-04, A-05, A-06, A-07, A-08, A-09, A-10, A-11, A-12, A-13, A-14, A-15, A-16, A-17, A-18, A-19, A-20 |
+| BL-068 | P2 | Erfassen, Fixkost, Einstellungen, Einrichtung: `screens/EditBookingScreen.kt`, `screens/ProjectionScreen.kt`, `screens/SettingsScreen.kt`, `screens/SetupScreen.kt` | Mehrere Formen, um eines aus wenigen zu wählen (Felder, Chips, Kreise). | Eine Form. | Mittel | E-01, E-02, E-03, E-04, E-05 |
+| BL-069 | P2 | Erfassen, Fixkost, Filter, Einstellungen: `screens/SettingsScreen.kt`, `screens/EditBookingScreen.kt`, `screens/ProjectionScreen.kt`, `screens/BookingFilter.kt`, `theme/Theme.kt` | Ränder von Chips und Tageskreisen sind kaum sichtbar. | Graue Füllung statt Haarlinie. | Klein | K-07, K-08, K-09, K-10, K-11, K-12 |
+| BL-070 | P2 | Sparprojektion: `screens/ProjectionScreen.kt` | Linien in der Legende sehen anders aus als im Diagramm, die «0» liegt auf der Kurve. | Legende wie im Diagramm, Beschriftung daneben. | Klein | E-06, E-07, L-11 |
+| BL-071 | P2 | Sperrbildschirm: `screens/LockScreen.kt` | «Entsperren» ist goldener Text statt eines Knopfs. | Weisser Knopf, 52 dp. Siehe Entwurf 1. | Klein | E-08, H-07, R-25 |
+| BL-072 | P2 | Rückblick, Jahresübersicht: `screens/OverviewScreen.kt`, `screens/YearScreen.kt` | «Gespart» steht in Grün, im Kopf in Gold. | Eine Farbe. Frage 5. | Klein | H-10, H-11, H-12 |
+| BL-073 | P2 | Sparziel, Auswertung, Kategorie: `screens/Goals.kt`, `screens/Charts.kt`, `screens/MonthBookings.kt` | Goldener Balken und blasse Säulen sind schwach sichtbar. | Etwas mehr Kontrast. | Klein | K-04, K-05, K-06 |
+| BL-074 | P2 | Eingabefenster: `theme/Theme.kt`, `theme/Color.kt` | Rote Beschriftung und Goldschrift auf Grau liegen knapp unter dem Richtwert. | Rot minimal dunkler, Goldschrift nur auf Weiss. | Klein | K-01, K-02 |
+| BL-075 | P2 | Mehrere Seiten: `components/Form.kt`, `screens/EditBookingScreen.kt`, `screens/BalanceDialog.kt`, `screens/Goals.kt`, `screens/PlanScreen.kt`, `screens/CategoriesScreen.kt` | Beschriftungen und Knöpfe enden 8 dp neben dem Rand, manche Fenster haben zu viel Leerraum unter dem Feld. | Bündig und gleiche Abstände. | Klein | L-04, L-05, L-06, L-07, L-08, L-09, L-10 |
+| BL-076 | P2 | Einstellungen, Einzahlen, Lohnmonat, Jahresübersicht: `components/Form.kt`, `screens/SettingsScreen.kt`, `screens/SavingsScreen.kt`, `screens/YearScreen.kt` | Bei grosser Schrift unschöne Umbrüche. | Wert auf eigene Zeile, Währung und Betrag bleiben zusammen. | Klein | G-11, G-13, G-14, G-15, G-16 |
+| BL-077 | P2 | Sparziele: `screens/Goals.kt`, `BudgetViewModel.kt` | Drei Wörter fürs Ende eines Ziels: eingelöst, abschliessen, abgeschlossen. | Ein Wort. | Klein | C-37, C-38, C-39, C-40 |
+| BL-078 | P2 | Mein Plan, Budgets, Übersicht, Lohnmonat: `screens/PlanScreen.kt`, `screens/CategoriesScreen.kt`, `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt` | Der Sparbetrag pro Monat hat drei Namen. | Überall «Sparziel pro Monat». | Klein | C-41, C-42, C-43, C-44 |
+| BL-079 | P2 | Mehrere Seiten: `screens/ProjectionScreen.kt`, `screens/PlanScreen.kt`, `screens/SetupScreen.kt`, `screens/BalanceDialog.kt`, `screens/SavingsAccountScreen.kt`, `screens/AnalysisScreen.kt`, `screens/CategoriesScreen.kt`, `screens/SavingsScreen.kt` | Verschiedene Wörter für dasselbe: 13. Lohn, laut Bank-App, kein/ohne Budget, «/ Mt.», Trag/Trage. | Je ein Ausdruck. | Klein | C-12, C-13, C-45, C-46, C-47, C-48, C-49, C-50, C-51, C-52, C-53, C-54, C-55 |
+| BL-080 | P2 | Übersicht, Sparprojektion, Einrichtung, Jahresübersicht: `screens/ProjectionScreen.kt`, `screens/OverviewScreen.kt`, `screens/YearScreen.kt`, `screens/SetupScreen.kt`, `BudgetViewModel.kt`, `screens/SettingsScreen.kt` | Kommafehler, «Gespart in 2026», Pfeile im Text, Sätze ohne Punkt, unnötige Bindestriche. | Berichtigen. | Klein | C-25, C-26, C-27, C-29, C-56, C-57, C-58, C-59, C-60, C-61, C-62 |
+| BL-081 | P2 | Mitteilung: `../notify/Reminders.kt` | «Zum Erfassen antippen.» ist eine Tipp-Anleitung. | Weglassen oder «Bereit zum Erfassen.» | Klein | C-30 |
+| BL-082 | P2 | Erfassen: `screens/EditBookingScreen.kt` | «Und nächste» sagt nicht, dass gespeichert wird. Unlesbares im Betrag heisst «Betrag fehlt». | Klarer Knopftext, «Ungültiger Betrag». | Klein | C-10, C-36 |
+| BL-083 | P2 | Bitcoin: `screens/BitcoinScreen.kt` | Die Seite sagt nicht, dass der Gewinn ohne Gebühren gerechnet ist. | «So wird gerechnet» am Seitenende. | Klein | C-63 |
+| BL-084 | P2 | Lohnmonat, Kategorie, Filter, Fällig: `screens/SavingsScreen.kt`, `screens/MonthBookings.kt`, `screens/BookingFilter.kt`, `screens/OverviewScreen.kt` | Infos mit «·» aneinandergereiht. | Eigene Zeile, «Filter (2)». | Klein | C-14, C-15, C-16, C-17 |
+| BL-085 | P2 | Kategorie, Suche: `screens/MonthBookings.kt`, `screens/BookingsScreen.kt` | «CHF» und Vorzeichen stehen nicht überall am selben Ort. | Eine Schreibweise. | Klein | C-18, C-24 |
+| BL-086 | P2 | Übersicht, Jahresübersicht, Lohnmonat: `screens/OverviewScreen.kt`, `screens/Common.kt`, `screens/YearScreen.kt`, `../util/PayPeriod.kt` | Daten im nächsten Jahr stehen ohne Jahr. Der Vorlesetext sagt noch «Zum Monat». | Jahr dazu, «Zum Lohnmonat». | Klein | Q-09, Q-10, Q-11, Q-12, Q-13 |
+| BL-087 | P2 | Alle Hauptbereiche, Einstellungen: `theme/Type.kt`, `screens/SettingsScreen.kt`, `screens/SavingsScreen.kt`, `screens/OverviewScreen.kt`, `screens/BookingsScreen.kt` | Hauptzahlen in zwei Grössen, gleiche Zeilentitel mal fett, mal normal, Bindestriche zu breit. | Eine Grösse, eine Schrift, schmale Bindestriche. | Klein | C-01, C-02, C-03, C-04, C-05, C-06, C-07, C-08, C-09 |
+| BL-088 | P2 | Passwort-Fenster: `screens/BackupPassword.kt` | Einleitung in der Hauptfarbe statt grau. | Grau. | Klein | C-19, C-20 |
+| BL-089 | P2 | Mehrere Seiten: `screens/Goals.kt`, `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt`, `screens/ProjectionScreen.kt`, `screens/SettingsScreen.kt`, `screens/EditBookingScreen.kt`, `screens/SetupScreen.kt`, `screens/FixedDetailScreen.kt`, `screens/Common.kt` | Knöpfe für dasselbe sind verschieden hoch oder verschieden gebaut. «Schliessen» ist teils der kräftige Hauptknopf. | Gleiche Bausteine und Höhen, «Schliessen» immer hell. | Mittel | B-07, B-08, B-09, B-10, B-11, B-12, B-13, B-14, B-15, B-16, B-17, B-18, B-19, B-20, B-21, B-22, B-23, B-24, B-25, B-26, B-27, B-28, B-29 |
+
+## P3: Feinschliff und Prüfung
+
+| ID | Prio | Wo (Seite und Datei) | Heute | Neu | Aufwand | Funde |
+|---|---|---|---|---|---|---|
+| BL-090 | P3 | Mehrere Seiten: `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt`, `screens/BookingsScreen.kt`, `screens/YearScreen.kt`, `screens/AnalysisScreen.kt`, `screens/Common.kt`, `screens/Charts.kt`, `screens/CategoriesScreen.kt`, `components/Form.kt`, `screens/SettingsScreen.kt`, `screens/OccasionScreens.kt`, `screens/ProjectionScreen.kt` | Pfeile haben verschiedene Grössen und Abstände. | Ein gemeinsamer Baustein. | Klein | P-01, P-02, P-03, P-04, P-05, P-06, P-07, P-08, P-09, P-10, P-11, P-12, P-13, P-14, P-15, P-16, P-17, P-18, P-19, P-20, P-21, P-22, B-30, B-31, B-32, B-33 |
+| BL-091 | P3 | Mehrere Seiten: `screens/CategoriesScreen.kt`, `screens/SettingsScreen.kt`, `screens/SavingsScreen.kt` | Karten teils mit dem Android-Baustein statt dem eigenen. | Überall `AppCard`. | Klein | B-01, B-02, B-03, B-04, B-05, B-06 |
+| BL-092 | P3 | Code: `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt`, `screens/Common.kt`, `screens/BookingsScreen.kt`, `screens/CategoriesScreen.kt`, `screens/EditBookingScreen.kt`, `screens/LockScreen.kt` | Ecken als feste Werte statt aus dem Design-System. | Werte aus `Tokens.kt`. | Klein | R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-08, R-09, R-10, R-11, R-12, R-13, R-14, R-15, R-16, R-17, R-18, R-19, R-20, R-21, R-22, R-23, R-24 |
+| BL-093 | P3 | Code: `components/Form.kt`, `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt`, `screens/BookingsScreen.kt`, `screens/ProjectionScreen.kt`, `screens/PlanScreen.kt`, `screens/LockScreen.kt`, `screens/Charts.kt` | Weiss und Diagrammfarben fest eingetragen, drei Grautöne im Kopf. | Farben aus dem Design-System. | Klein | X-01, X-02, X-03, X-04, X-05, X-06, X-07, X-08, X-09, X-10, X-11, X-12, X-13, X-14, X-15, X-16, X-17, X-18, X-19, X-20, X-21, H-08, H-09, B-39 |
+| BL-094 | P3 | Code: `screens/EditBookingScreen.kt`, `screens/SavingsScreen.kt` | Vier Listen ohne feste Zuordnung pro Zeile. Beim Entfernen kann kurz die falsche Zeile aufleuchten. | `key` pro Zeile. | Klein | B-34, B-35, B-36, B-37 |
+| BL-095 | P3 | Code: `screens/Common.kt`, `screens/YearScreen.kt` | Unbenutzter Titel-Baustein, veralteter Kommentar. | Entfernen. | Klein | B-38, B-40 |
+| BL-096 | P3 | Code, Sprachen: `screens/OverviewScreen.kt`, `../notify/Reminders.kt`, `BudgetViewModel.kt`, `screens/BalanceDialog.kt`, `screens/BitcoinScreen.kt`, `screens/CategoriesScreen.kt`, `screens/Charts.kt`, `screens/FixedDetailScreen.kt`, `screens/MonthBookings.kt`, `screens/PlanScreen.kt`, `screens/ProjectionScreen.kt`, `screens/SavingsScreen.kt`, `screens/SettingsScreen.kt`, `screens/YearScreen.kt` | Texte aus Satzstücken zusammengesetzt. Heute richtig, bei Änderungen fehleranfällig. | Ganze Sätze, wenn man die Stelle ohnehin anfasst. | Mittel | J-01, J-02, J-03, J-04, J-05, J-06, J-07, J-08, J-09, J-10, J-11, J-12, J-13, J-14, J-15, J-16, J-17, J-18, J-19, J-20, J-21, J-22, J-23, J-24, J-25, J-26, J-27, J-28, J-29, J-30, J-31, J-32, J-33, J-34 |
+| BL-097 | P3 | Mehrere Fenster: `screens/BalanceDialog.kt`, `screens/EditBookingScreen.kt`, `screens/BookingFilter.kt`, `screens/CategoriesScreen.kt`, `screens/Goals.kt`, `screens/OccasionScreens.kt`, `screens/PlanScreen.kt`, `screens/ProjectionScreen.kt`, `screens/OverviewScreen.kt`, `screens/BtcOpeningDialog.kt`, `screens/CurrencySheets.kt` | Vorausgefüllte Felder und selbst Eingetipptes bleiben bei «Beträge verbergen» lesbar. | Vorschlag: so lassen. Frage 2. | Mittel | V-15, V-25, V-26, V-29, V-30, V-31, V-33, V-34, V-35, V-36, V-37, V-38, V-39, V-40, V-41, V-42, V-43, V-44, V-45, V-46, V-47, V-48, V-49, V-50, V-51, V-52, V-53, V-54, V-55, V-56, V-57, V-58, V-59, V-60, V-61 |
+| BL-098 | P3 | Übersicht, Lohnmonat, Vermögen, Mein Plan, Bitcoin: `screens/OverviewScreen.kt`, `screens/BitcoinScreen.kt`, `screens/SavingsScreen.kt`, `screens/PlanScreen.kt`, `BudgetViewModel.kt` | Prozentwerte bleiben bei «Beträge verbergen» sichtbar. | Vorschlag: so lassen. Frage 2. | Klein | V-62, V-63, V-64, V-65, V-66, V-67, V-68, V-69, V-70, V-71, V-72 |
+| BL-099 | P3 | Alle Diagramme und Balken: `screens/SavingsScreen.kt`, `screens/CategoriesScreen.kt`, `screens/Goals.kt`, `screens/OccasionScreens.kt`, `screens/Charts.kt`, `screens/ProjectionScreen.kt` | Balken und Kurven bleiben sichtbar. | Vorschlag: so lassen. Frage 2. | Klein | V-73, V-74, V-75, V-76, V-77, V-78, V-79, V-80, V-81, V-82 |
+| BL-100 | P3 | Sparprojektion, Suche: `screens/ProjectionScreen.kt`, `screens/BookingsScreen.kt` | Angenommener Kurs sichtbar, Suche nach Betrag findet auch bei verborgenen Beträgen. | Vorschlag: so lassen. | Klein | V-19, V-32 |
+| BL-101 | P3 | Vermögenskurve: `screens/Charts.kt` | Beginnt nicht bei null, kleine Schwankungen wirken gross. | Vorschlag: so lassen. | Klein | N-22 |
+| BL-102 | P3 | Mehrere Seiten: `screens/OverviewScreen.kt`, `screens/SavingsScreen.kt`, `screens/Goals.kt`, `screens/PlanScreen.kt` | Bei grosser Schrift zweizeilige Zeilen, gut lesbar. | Vorschlag: so lassen, zwei Texte allenfalls kürzen. | Klein | G-18, G-19, G-20, G-21, G-22, G-23 |
+| BL-103 | P3 | Dunkelmodus, Betragsfeld: `theme/Theme.kt`, `components/Form.kt` | Zwei Kontraste knapp am Richtwert. | Nur beobachten. | Klein | K-03, K-13 |
+
+`../` steht für `app/src/main/java/ch/privat/budget/`.
+
+---
+
+# Pflicht-Output 3: Entwürfe
+
+Drei Entwürfe zu den wichtigsten sichtbaren Punkten. Farben, Schrift Inter, Aufbau, Währung und Sprache sind aus der App übernommen, alle Beträge erfunden. Die Bilder sind in Originalgrösse (384 dp Breite) nachgebaut, keine Aufnahmen der App. Es wurde kein Bildgenerator benutzt.
+
+## Entwurf 1: Die App-Sperre liegt über allem (BL-001, BL-002, Sperrknopf aus P2)
+
+![Entwurf 1](audit-claude-entwuerfe/entwurf-1-app-sperre.png)
+
+Geändert: Reihenfolge der Ebenen, Knopf «Entsperren». Gleich bleiben: Zeichen, Name, goldene Linie, Ablauf der Fingerabdruck-Abfrage.
+
+| Teil | Spezifikation |
+|---|---|
+| Ebene | eigenes Fenster über Seiten, Eingabefenstern, Menüs und Tastatur; ganze Fläche nimmt Berührungen und «Zurück» entgegen |
+| Aufbau | senkrecht, mittig, Rand 32 dp, freier Platz oben zu unten 0.6 zu 1.4 |
+| Zeichen | 152 × 152 dp, Gold `#D4AF37`, danach 20 dp Abstand |
+| Name | `titleLarge`, Weiss, danach 10 dp, Linie 56 × 1.5 dp, danach 10 dp |
+| Hinweis | `bodySmall`, `#AEB8CC`, 8.01 zu 1 auf `#14213D` |
+| Knopf | 32 dp Abstand, 52 dp hoch, seitlich 28 dp, Fläche Weiss, Schrift `#14213D`, ohne Rand |
+| Zustände | wartet auf Fingerabdruck: ohne Knopf; abgebrochen oder fehlgeschlagen: Meldung statt «Gesperrt» und Knopf; entsperrt: Fenster darunter unverändert |
+
+```
+┌──────────────────────────────┐  384 dp, #14213D
+│                              │
+│             [S]              │  152 × 152
+│          SpendSense          │  titleLarge
+│            ──────            │  56 × 1.5
+│           Gesperrt           │  oder Meldung
+│                              │
+│        ( Entsperren )        │  52 hoch, nur nach Abbruch
+│                              │
+│                              │
+└──────────────────────────────┘
+   darunter, verdeckt: offenes Fenster samt Eingabe
+```
+
+## Entwurf 2: Kopf der Übersicht und Titelaktionen (Warnfarbe, Zeilenhöhe, A-01)
+
+![Entwurf 2](audit-claude-entwuerfe/entwurf-2-uebersicht.png)
+
+Geändert: Farbe der Warnzeile, Höhe der Zeilen, Aussehen von «Alle». Gleich bleiben: Reihenfolge, Texte, Hauptzahl. **Empfehlung: Variante A**, weil der Pfeil in der App schon überall «führt weiter» bedeutet. Der Kopf wird dadurch 10 dp höher. Führt eine Aktion nicht weiter, sondern klappt auf oder zu («Schliessen»), bekommt sie den Klapp-Pfeil.
+
+| Teil | Spezifikation |
+|---|---|
+| Kopf | senkrecht, Rand links 24, rechts 12, unten 36 dp, Fläche `Brand.colors.header` |
+| Warnzeile | 48 dp hoch, Symbol 16 dp, 6 dp Abstand, `bodySmall` mittel, `onHeaderNegative` `#FF8A80` (7.00 zu 1 hell, 6.23 dunkel) |
+| Vermögen | 48 dp hoch, Beschriftung `onHeaderMuted`, Betrag Weiss `bodyMedium`, 8 dp Abstand |
+| Gespart | mindestens 48 dp hoch, `#D4AF37`, Text bricht um, Pfeil behält 14 dp |
+| Pfeile | 14 dp, 4 dp Abstand, gleiche Farbe wie der Text der Zeile |
+| Titelaktion A | 48 dp hoch, `labelLarge` in `primary`, Pfeil 14 dp in `onSurfaceVariant`, rechts bündig mit der Karte |
+| Titelaktion B | 36 dp hoch (Tippfläche 48), seitlich 16 dp, Fläche `secondaryContainer`, Ecken rund |
+| Beträge verborgen | «CHF ••••» an denselben Stellen, Warntext ohne Betrag bleibt |
+
+```
+│ S SpendSense          (o) (*)│
+│ Frei bis zum Lohn v          │
+│ CHF 1'234.50                 │  displayMedium
+│ bis 21. Jan. 2027, noch 22 … │
+│ /!\ 2 Fixkosten ohne Termin >│  48, #FF8A80
+│ Vermögen CHF 12'345.00      >│  48
+│ CHF 640 gespart im Dezember >│  48, Gold
+├──────────────────────────────┤  helles Blatt
+│ Letzte Bewegungen     Alle > │  48
+│ ┌──────────────────────────┐ │
+│ │ Migros            -45.20 │ │
+```
+
+## Entwurf 3: Einzelheiten in der Jahresübersicht (T-01, T-21, T-22, A-02, A-03, Q-13)
+
+![Entwurf 3](audit-claude-entwuerfe/entwurf-3-jahresuebersicht.png)
+
+Geändert: Zeilenhöhe, Pfeile, Jahreszahl beim Enddatum. Gleich bleiben: Spalten, Reihenfolge, Farben, Strich beim laufenden Monat. Preis dafür: Ein aufgeklappter Monat mit elf antippbaren Zeilen wird rund 240 dp länger (Frage 4).
+
+| Teil | Spezifikation |
+|---|---|
+| Monatszeile | waagrecht, 48 dp hoch, Name 48 dp breit, drei gleich breite Spalten rechtsbündig, `FoldChevron` 14 dp mit 6 dp Abstand |
+| Laufender Monat | Strich links 4 dp in `primary` über die ganze Höhe |
+| Einzelheiten | Einzug links 48 dp, `bodySmall`, Betrag rechtsbündig unter der Spalte «Gespart» |
+| Antippbare Zeile | 48 dp hoch, Pfeil 14 dp mit 6 dp Abstand |
+| Nicht antippbare Zeile | Höhe wie heute, kein Pfeil, Platz des Pfeils bleibt frei, damit die Beträge bündig stehen |
+| Zustände | zu: Pfeil nach unten; offen: Pfeil nach oben; Monat ohne Buchung: «–», nicht aufklappbar |
+
+```
+│ Nov.    5'200   4'310    890 v│  48
+├───────────────────────────────┤
+▌ Dez.    5'200   4'560    640 ^│  48
+▌    22. Dez. – 21. Jan. 2027   │
+▌    Bisher gebucht             │
+▌    Einnahmen       +5'200.00 >│  48
+▌    Ausgaben        -3'180.40 >│  48
+▌    Buchungen ansehen >        │  48
+▌    Noch offen                 │
+▌    Miete                -980 >│  48
+```
+
+---
+
+# Pflicht-Output 4: Ideen für den Alltag
+
+Geprüft gegen «Nicht umsetzen» und «Zurückgestellt» in `docs/entscheidungen.md`. Keine Idee braucht Internet, ein Konto oder eine Mitteilung mehr. Ob es sie schon gibt, wurde im Code nachgesehen. Ein «Game-Changer» ist ehrlicherweise nicht dabei: Der Kern der App steht, was fehlt, sind kürzere Wege.
+
+| ID | Typ | Alltags-Situation heute | Feature-Idee (Neu) | Wo es organisch hinpasst | Aufwand und Risiko |
+|---|---|---|---|---|---|
+| I-1 | Alltags-Booster | Der Kontostand weicht um CHF 45.20 von der Bank ab. Die App kann den Unterschied nur buchen oder am Startsaldo anpassen, suchen muss man selbst. | Die App zeigt mögliche Gründe: eine Buchung mit genau diesem Betrag, zwei gleiche Buchungen kurz nacheinander, eine fällige Fixkost, die noch nicht gebucht ist. Antippen öffnet sie. | Im Fenster «Kontostand abgleichen» unter dem Unterschied, nur wenn etwas gefunden wurde. | Mittel. Keine Änderung an den Daten. Risiko: ein zufällig gleicher Betrag, darum nur als Vorschlag. |
+| I-2 | Quick Win | Ein Geschäft war mehrmals in der falschen Kategorie. Man muss jede Buchung einzeln öffnen und ändern. | Nach dem Ändern der Kategorie: «Auch 4 frühere von Migros ändern» mit «Rückgängig». | In der Meldung nach dem Speichern, keine neue Seite. | Klein. Risiko: frühere Monate und Budgets ändern sich, darum nur auf Antippen und nur für Buchungen mit der alten Kategorie. |
+| I-3 | Alltags-Booster | In den Ferien wählt man bei jeder Ausgabe die Währung, oder stellt die Startwährung in den Einstellungen um und danach wieder zurück. | Ein Anlass kann eine Währung haben. Während seines Zeitraums beginnt «+» mit ihr, danach von selbst wieder mit CHF. | Eine Zeile «Währung» in der Maske des Anlasses. Beim Erfassen bleibt alles, wie es ist. | Klein bis mittel. Muss in die Sicherung, ältere Sicherungen bleiben lesbar. Risiko: Ausgaben zu Hause während der Ferien, ein Tipp auf CHF genügt. |
+| I-4 | Quick Win | Etwas wird zurückgebracht: «+», Einnahme, Betrag, Kategorie «Rückerstattung» und die entlastete Kategorie wählen, obwohl die Ausgabe schon in der App steht. | «Geld zurück» bei einer gespeicherten Ausgabe öffnet die Einnahme fertig ausgefüllt: Geschäft, Betrag, Kategorie. Man passt nur noch den Betrag an. | Unten in der Buchung, neben «Heute nochmals». | Klein. Benutzt die bestehende Rückerstattung. Risiko: Verwechslung mit Rückzahlungen von Personen, darum nur bei nicht geteilten Ausgaben. |
+| I-5 | Alltags-Booster | Vor einem grösseren Kauf rechnet man im Kopf, was danach von «Frei bis zum Lohn» übrig bleibt. | Betrag eintippen und sehen: «Danach frei: CHF 834, etwa CHF 38 pro Tag». Nichts wird gespeichert, «Als Buchung erfassen» übernimmt den Betrag. | In der aufgeklappten Rechnung zu «Frei bis zum Lohn», als letzte Zeile. | Klein. Bewusst ohne Budget-Hinweis. Risiko: eine Zeile mehr auf der Übersicht, aber nur aufgeklappt. |
+
+**Empfohlene Reihenfolge:** I-4 und I-2 zuerst (klein, im Alltag oft nützlich), dann I-1. I-3 lohnt sich vor den nächsten Ferien im Ausland. I-5 nur, wenn du diese Rechnung wirklich oft machst.
+
+---
+
+# Pflicht-Output 5: Fragen an Yannic
+
+1. **App-Sperre und offene Fenster:** Soll ein offenes Fenster samt Eingabe nach dem Entsperren wieder dastehen oder beim Sperren geschlossen werden? Schliessen ist einfacher, aber Eingetipptes geht verloren. *Empfehlung: verdecken und behalten.*
+2. **«Beträge verbergen»:** Sollen auch Prozentwerte, Balken, Kurven und vorausgefüllte Eingabefelder verschwinden? Prozent und Balken verraten keinen Betrag. Ein vorausgefülltes Feld schon, dort will man aber bewusst etwas ändern. *Empfehlung: nur fertige Texte mit Beträgen verbergen, dazu das vorausgefüllte Feld beim Sparkonto leeren.*
+3. **Aktionen neben Titeln («Alle», «Bearbeiten»):** Mit Pfeil oder als kleiner Knopf? Siehe Entwurf 2. *Empfehlung: Pfeil (Variante A).*
+4. **Grössere Tippflächen gegen kürzere Seiten:** 48 dp pro Zeile verhindert Danebentippen, macht Rechnungen und die Jahresübersicht aber deutlich länger. *Empfehlung: 48 dp, wo Zeilen direkt untereinander antippbar sind, sonst nichts ändern.*
+5. **Gold oder Grün für Gespartes:** Im Kopf ist es Gold, in Rückblick und Jahresübersicht Grün. Gold überall hält die Regel ein. Grün zeigt in Tabellen klarer, ob ein Monat im Plus war. *Empfehlung: Gold, und Minus weiterhin Rot.*
+
+**Wie weiter:** Kein Punkt wird umgesetzt, bevor Yannic ihn auswählt. Danach entsteht auf Abruf ein Umsetzungs-Brief nur für die gewählten Punkte.
