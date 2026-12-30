@@ -704,6 +704,7 @@ private fun FixedMonthCard(
             fun row(it: ch.privat.budget.util.FixedMonth.Item) {
                 // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
                 val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
+                val what = ch.privat.budget.util.BookingName.detail(it.cost.name)
                 val name = @Composable { m: Modifier -> Text(ch.privat.budget.util.BookingName.title(it.cost.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m) }
                 val status = @Composable { m: Modifier ->
                     Text(
@@ -713,7 +714,7 @@ private fun FixedMonthCard(
                             it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> tr("Vorerfasst für {0}", Dates.dayMonth(it.date!!))
                             it.date == null -> tr("Termin fehlt")
                             else -> tr("Fällig am {0}", Dates.dayMonth(it.date))
-                        } + ch.privat.budget.util.BookingName.detail(it.cost.name).let { w -> if (w.isEmpty()) "" else " · $w" },
+                        } + (if (dueItem != null || what.isEmpty()) "" else " · $what"),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m,
                         color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
                     )
@@ -732,7 +733,12 @@ private fun FixedMonthCard(
                 ) {
                     CheckMark(it.done, Modifier.padding(top = if (dueItem != null) 0.dp else 1.dp))
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) { name(Modifier); status(Modifier) }
+                    Column(Modifier.weight(1f)) {
+                        name(Modifier)
+                        // Neben dem Knopf ist es enger: «Wofür» auf einer eigenen Zeile, sonst wird es abgeschnitten
+                        if (dueItem != null && what.isNotEmpty()) Text(what, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        status(Modifier)
+                    }
                     Spacer(Modifier.width(8.dp))
                     amount()
                     if (dueItem != null) {
