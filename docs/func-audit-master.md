@@ -6,6 +6,100 @@ Zusammengeführt am 30.12.2026 aus `docs/func-audit-claude.md` und `docs/func-au
 
 **Lesehilfe:** Bei verschiedener Priorität galt zuerst die höhere, in Pass 5B ist sie an die wirkliche Auswirkung angepasst. Pfade ohne Ordner beginnen bei `app/src/main/java/ch/privat/budget/`. Bekannte alte Nummern stehen in den beiden Einzelberichten.
 
+## Ergebnis von Pass 5
+
+217 Funde einzeln am Code geprüft: **196 `[VERIFIZIERT]`, 8 `[ENTKRÄFTET]`, 13 `[OFFEN]`** (6 Gerätetests, 7 Entscheide).
+
+Verifiziert nach Priorität: P0 4, P1 16, P2 69, P3 107.
+
+Grenzen dieser Prüfung: Geprüft wurde am Code und mit nachgerechneten Beispielen, nicht auf einem Gerät und ohne neue Tests. Das Playbook sieht für Pass 5 eine frische Sitzung vor. Yannic hat ihn in derselben Sitzung bestellt, die auch den Claude-Bericht erstellt hat. Bei den Funden von Claude ist der Prüfer darum nicht unabhängig.
+
+## Challenge-Fragen (5)
+
+1. **Gelöschte Buchung (FM-27Q1-084, FM-27Q1-165, betrifft auch FM-27Q1-030):** Soll ein gelöschter Lohn, eine gelöschte Fixkost oder ein gelöschter Freitagskauf wieder unter «Fällig» stehen? Vorschlag: ja.
+2. **Schon verkaufte Bitcoin (FM-27Q1-073):** Was geschieht, wenn du einen Kauf löschst oder verkleinerst, von dem schon verkauft wurde? Vorschlag: verhindern, mit kurzer Begründung.
+3. **Erwartetes Lohnkonto (FM-27Q1-107):** Soll der Lohnmonat den noch geplanten Übertrag aufs Sparkonto abziehen, wie die Jahresübersicht? Beispiel: heute 1'900 gegen 1'200. Vorschlag: ja, als eigene Zeile.
+4. **Zahlungen aus Sparzielen (FM-27Q1-142):** Soll die geöffnete Liste dieselben Ausgaben zeigen wie der angetippte Kopf unter Buchungen, also mit den Zahlungen aus Sparzielen? Vorschlag: ja.
+5. **Offenes Fenster beim Sperren (Lösungsweg zu FM-27Q1-002):** Soll das Eingetippte nach dem Entsperren noch da sein oder das Fenster geschlossen werden? Vorschlag: noch da, bis dahin verdeckt.
+
+### Alle Punkte «OFFEN – Entscheid»
+
+| ID | Worum es geht | Vorschlag |
+|---|---|---|
+| FM-27Q1-084 | Gelöschter Lohn wird nicht wieder fällig | Frage 1: wieder fällig |
+| FM-27Q1-107 | Zwei erwartete Kontostände vor dem Lohn | Frage 3: gleich rechnen |
+| FM-27Q1-142 | Ausgaben im Kopf und in der geöffneten Liste verschieden | Frage 4: gleiche Zahl |
+| FM-27Q1-147 | Bitcoin-Seite erklärt den Gewinn nicht | So lassen, weil du weniger Hinweistexte willst |
+| FM-27Q1-165 | Gelöschter Freitagskauf wird nicht wieder fällig | Frage 1: wieder fällig |
+| FM-27Q1-173 | Auswertung «Jahr» zählt Vorerfasstes mit | Erst an seinem Datum zählen, wie das Jahresbudget |
+| FM-27Q1-186 | Übertrag vom Sparkonto und Bitcoin-Verkauf sind grün | Grau, wie Rückerstattungen |
+
+## Offene Gerätetests
+
+Für das 15-Minuten-Geräte-Gate, am besten mit erfundenen Einträgen, die danach gelöscht werden.
+
+| ID | Testschritt | Erwartet |
+|---|---|---|
+| FM-27Q1-016 | App-Sperre ein. App öffnen und noch während der Animation mit dem «S» zum Startbildschirm wechseln. Dann zurück in die App. | Die Fingerabdruck-Abfrage oder der Knopf «Entsperren» erscheint. |
+| FM-27Q1-019 | Buchung öffnen und «Heute nochmals» zweimal ganz schnell antippen. | Es entsteht genau eine Kopie. |
+| FM-27Q1-025 | Neue Fixkost ausfüllen und «Speichern» zweimal ganz schnell antippen. | Die Fixkost steht einmal in Mein Plan. |
+| FM-27Q1-028 | Unter «Fällig» bei einem Sparziel «Zurücklegen» zweimal ganz schnell antippen. | Es entsteht genau ein Übertrag. |
+| FM-27Q1-065 | Eine Unterseite aus einer Unterseite öffnen und den Zurück-Pfeil zweimal ganz schnell antippen. | Die App bleibt bedienbar und zeigt nie eine leere Fläche. Zwei Seiten zurück wäre der Fehler. |
+| FM-27Q1-088 | App ganz schliessen und neu öffnen, dabei auf den Kopf der Übersicht achten. Lohntag ist eingetragen. | «Lohntag in Mein Plan eintragen» blitzt nicht auf. |
+
+## PR-Pakete für die Umsetzung (P0 bis P2)
+
+Alle 89 verifizierten Punkte von P0 bis P2 sind genau einem Paket zugeteilt. Jedes Paket ist ein eigener Pull Request, in dieser Reihenfolge. Paket 2 und 3 sind gross und lassen sich an den genannten Untergruppen nochmals teilen. Die 107 Punkte mit P3 bleiben im Master-Backlog.
+
+### Paket 1: Sperre, Kontostände, Sparplan und Bitcoin (P0 und P1)
+
+- App-Sperre: FM-27Q1-001, 002, 003
+- «Frei bis zum Lohn», Sparkonto und Sparplan: FM-27Q1-013, 014, 015, 039, 098, 099, 100, 101, 105, 106
+- Bitcoin-Verkauf und Bestand: FM-27Q1-022, 040, 072, 073
+- Verlust von Eingaben und Ständen: FM-27Q1-018, 026, 027, 030
+
+Regressionstests:
+- `AppFlowTest`: Neuaufbau nach Ablauf der Frist sperrt, offenes Fenster ist gesperrt nicht bedienbar, «Heute nochmals» nimmt die Änderungen mit, Abgleich hat «Rückgängig», gelöschte Fixkosten-Zahlung ist wieder fällig.
+- `FreeToSpendTest`: 1'500 vom Sparkonto zurückgeholt, vorerfasster Bitcoin-Kauf (2'800 wird 3'000), Käufe aus dem Vormonat (3'400 wird 3'300).
+- `BtcStandingTest`: neuer Betrag und neuer Beginn gelten nicht rückwirkend, mehr gekauft als überwiesen, Verkauf mit Dauerauftrag lässt den Rest bei 300.
+- `BtcPositionTest`: Verkauf mit früherem Datum, Verkauf vor dem Startbestand, Kauf mit schon verkauften Bitcoin.
+- `YearPlanTest`: späterer Beginn des Sparplans, Rückzug ohne Sparziel plant 0.
+
+### Paket 2: «Beträge verbergen», Listen und Wege (P1 und P2)
+
+- «Beträge verbergen»: FM-27Q1-004, 005, 006, 007, 008, 009, 010, 011, 012, 033, 034, 035, 036, 037, 038, 167
+- Listen und Summen: FM-27Q1-042, 120, 121, 143
+- Wege und Rückmeldungen: FM-27Q1-017, 023, 066, 067, 068, 085, 086, 089
+
+Regressionstests:
+- `AppFlowTest`: alle Seiten und Fenster mit «Beträge verbergen» öffnen, kein fertiger Text zeigt einen Betrag (Ausnahmen gemäss Entscheid vom 30.12.2026).
+- Neuer Test für Suche und Auswertung: Kopf gleich Summe der Monate, Rückerstattung unter «Kleider» gefunden, Ausgaben 520 statt 600.
+- `RemindersTest`: alter und heutiger Posten zugleich offen. `DueListTest`: «Buchen» beim Dezember bucht den Dezember.
+- `PriceServiceTest`: Antwort 403 gibt einen Hinweis.
+
+### Paket 3: Eingaben, Sicherung und übrige Rechnungen (P2)
+
+- Eingaben behalten: FM-27Q1-020, 021, 024, 069, 071, 075, 076, 079, 081, 082
+- Sicherung: FM-27Q1-031, 062, 063, 064, 094, 122, 195
+- Lohntag und Lohn-Kategorie: FM-27Q1-029, 041, 119
+- Ungültige Beträge: FM-27Q1-114, 115, 116, 117
+- Übrige Rechnungen: FM-27Q1-102, 108, 109, 110, 111, 118, 193
+
+Regressionstests:
+- `BackupRoundTripTest`: veränderte Datei mit ungültigem Kauftag, Monat und Verweis startet die App trotzdem, gelöschtes Sparziel gibt seine Nummer nicht weiter, neuere Sicherung löst die Warnung aus.
+- `PayPeriodTest`: Lohntag 1 am Wochenende (30.10.2026 zählt zum November). `DueListTest`: derselbe Fall unter «Fällig».
+- `AppFlowTest`: Neuaufbau während der Eingabe, «Fixkost beenden» und «Ziel abschliessen» mit Änderungen, negativer Lohn wird abgelehnt.
+- `SavingsAccountTest`: vorerfasste Zahlung aus einem Ziel lässt die anderen unverändert, gelöschtes Ziel macht nicht freier.
+- `FxTest`: Tag vor dem ältesten bekannten Kurs.
+
+### Paket 4: Texte (P2)
+
+- FM-27Q1-043, 044, 045, 051, 052, 123, 124, 132, 134
+
+Regressionstests:
+- `LangTest`: Rhythmus der Fixkost ist in allen drei Sprachen übersetzt.
+- `SheetDialogsTest`: Jahresbudget mit Fixkosten zeigt den richtigen Satz.
+
 ## Master-Backlog
 
 ### P0: sofort beheben (4)
