@@ -2,6 +2,8 @@
 
 Zuerst, was Yannic nicht will, danach der Verlauf aller Entscheide (bis 25. Dezember 2026 in `CLAUDE.md`). Die heute gültigen Regeln stehen kurz in `CLAUDE.md`. Steht hier etwas Älteres, das ein neuerer Eintrag ersetzt, gilt der neuere.
 
+Die im Verlauf genannten Berichte `docs/audit-2026-12*.md`, `docs/brief-audit-*.md`, `docs/erweiterungen-2026-12.md` und `docs/optimierung-2026-12-25.md` wurden am 30.12.2026 gelöscht. Ihr letzter Stand liegt im Git-Verlauf (Commit `04ec297`).
+
 ## Nicht umsetzen
 
 Was hier steht, wird nicht erneut vorgeschlagen, ausser Yannic fragt danach.
