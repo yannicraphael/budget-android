@@ -1276,6 +1276,11 @@ class AppFlowTest {
                 scanLayout("$label: Einstellungen")
                 clickIcon("Zurück")
                 tab("Übersicht"); clickIcon("Buchung erfassen"); waitFor("Neue Buchung"); scanLayout("$label: Erfassen"); clickIcon("Abbrechen"); waitFor("Übersicht")
+                // Rhythmus der Fixkost in der gewählten Sprache (FM-27Q1-134)
+                tab("Vermögen"); click("Mein Plan"); click("Hinzufügen"); waitFor("Rhythmus")
+                listOf("monatlich", "vierteljährlich", "halbjährlich", "jährlich").forEach { r -> waitFor(Lang.translate(r, code)!!.replaceFirstChar { it.uppercase() }) }
+                scanLayout("$label: Neue Fixkost")
+                clickIcon("Abbrechen"); clickIcon("Zurück"); tab("Übersicht")
             }
             step("Layout $label") { scanAllScreens("$label: ") }
         }

@@ -439,6 +439,11 @@ internal fun CategoryDialog(
                             Column {
                                 when {
                                     budgetInvalid -> Text(tr("Ungültiger Betrag"))
+                                    // Ein Jahresbudget umfasst auch die Fixkosten der Kategorie, ein Monatsbudget kommt dazu
+                                    yearly && fixedPerMonth > 0 -> {
+                                        Text(tr("Gilt vom 1. Januar bis 31. Dezember"))
+                                        Text(tr("Fixkosten von {0} / Mt. enthalten", ch.privat.budget.ui.moneyWhole(fixedPerMonth)))
+                                    }
                                     fixedPerMonth > 0 -> Text(tr("Zusätzlich zu den Fixkosten von {0} / Mt.", ch.privat.budget.ui.moneyWhole(fixedPerMonth)))
                                     yearly -> Text(tr("Gilt vom 1. Januar bis 31. Dezember"))
                                 }

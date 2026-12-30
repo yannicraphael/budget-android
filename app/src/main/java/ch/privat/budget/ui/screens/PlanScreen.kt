@@ -221,7 +221,7 @@ fun PlanScreen(
         }
 
         HowItWorks(
-            tr("Der Plan steuert «Frei bis zum Lohn», «Fällig», die Jahresübersicht und die Sparprojektion. Ausgaben in Kategorien mit Fixkost zählen nicht noch einmal als übrige Ausgaben."),
+            tr("Der Plan steuert «Frei bis zum Lohn», «Fällig», die Jahresübersicht und die Sparprojektion. Monatsbudgets zählen zusätzlich zu den Fixkosten der Kategorie, in Jahresbudgets sind die Fixkosten enthalten."),
             Modifier.padding(top = 12.dp),
         )
     }

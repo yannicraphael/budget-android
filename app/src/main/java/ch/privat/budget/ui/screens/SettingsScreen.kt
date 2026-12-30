@@ -259,7 +259,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                     Column(Modifier.weight(1f)) {
                         Text(tr("Mit Passwort schützen"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (passwordOn) tr("Alle Sicherungen sind verschlüsselt.")
+                            if (passwordOn) tr("Neue Sicherungen sind verschlüsselt. Ältere bleiben, wie sie sind.")
                             else tr("Ohne Passwort lesbar für alle mit Zugriff auf die Datei."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -350,7 +350,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         onMain = { confirmImport = false; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
     )
 
-    if (setPassword) SetBackupPasswordDialog(onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
+    if (setPassword) SetBackupPasswordDialog(change = passwordOn, onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
     if (confirmPasswordOff) ch.privat.budget.ui.components.AskSheet(
         title = tr("Passwort-Schutz ausschalten?"),
         text = tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort."),

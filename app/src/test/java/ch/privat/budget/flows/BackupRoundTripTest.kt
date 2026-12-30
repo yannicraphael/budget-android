@@ -107,6 +107,9 @@ class BackupRoundTripTest {
         // Ältere Formate bleiben lesbar, neuere weist die App ab
         assertEquals(2, Backup.import(db, file(1)).bookings)
         assertEquals(true, runCatching { Backup.import(db, file(Backup.FORMAT + 1)) }.exceptionOrNull() is Backup.InvalidBackup)
+        // Unvollständige Datei: nichts wird ersetzt (FM-27Q1-132)
+        assertEquals(true, runCatching { Backup.import(db, """{"app":"SpendSense","format":1}""") }.isFailure)
+        assertEquals(2, db.bookings().all().size)
         db.close()
     }
 }

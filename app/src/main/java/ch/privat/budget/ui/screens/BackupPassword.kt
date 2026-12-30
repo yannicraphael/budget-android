@@ -25,9 +25,9 @@ import androidx.compose.ui.unit.dp
 
 const val MIN_BACKUP_PASSWORD = 6
 
-/** Passwort für Sicherungen festlegen (zweimal eingeben, mit klarer Warnung). */
+/** Passwort für Sicherungen festlegen oder ändern ([change]), zweimal eingeben, mit klarer Warnung. */
 @Composable
-fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
+fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit, change: Boolean = false) {
     var pw by remember { mutableStateOf("") }
     var pw2 by remember { mutableStateOf("") }
     var tried by remember { mutableStateOf(false) }
@@ -39,7 +39,8 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    tr("Alle Sicherungen werden verschlüsselt, auch die automatischen."),
+                    if (change) tr("Gilt für neue Sicherungen, auch die automatischen. Ältere brauchen weiterhin das alte Passwort.")
+                    else tr("Alle Sicherungen werden verschlüsselt, auch die automatischen."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(

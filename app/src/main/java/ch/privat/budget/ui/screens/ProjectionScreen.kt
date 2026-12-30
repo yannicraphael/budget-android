@@ -224,7 +224,7 @@ fun ProjectionScreen(
         }
 
         HowItWorks(
-            tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Ausgaben in Kategorien, die einer Fixkost zugeordnet sind, zählen nicht noch einmal als übrige Ausgaben. Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
+            tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Monatsbudgets zählen zusätzlich zu den Fixkosten der Kategorie, in Jahresbudgets sind die Fixkosten enthalten. Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
             Modifier.padding(top = 12.dp),
         )
     }
@@ -924,7 +924,7 @@ internal fun FixedCostScreen(
         FormCard(tr("Rhythmus")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 intervals.forEach { (m, label) ->
-                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(label.replaceFirstChar { it.uppercase() }, softWrap = false) }, colors = chipColors())
+                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(tr(label).replaceFirstChar { it.uppercase() }, softWrap = false) }, colors = chipColors())
                 }
             }
         }

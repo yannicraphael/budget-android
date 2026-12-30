@@ -77,7 +77,7 @@ Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Reques
 | 1 | App-Sperre, «Frei bis zum Lohn», Sparkonto, Bitcoin-Sparplan, Bitcoin-Verkauf, Verlust von Eingaben und Ständen (FM-27Q1-001, 002, 003, 013, 014, 015, 018, 022, 026, 027, 030, 039, 040, 072, 073, 084, 098, 099, 100, 101, 105, 106, 165, 170) | umgesetzt |
 | 2 | «Beträge verbergen», Listen und Summen, Wege und Rückmeldungen (FM-27Q1-004 bis 012, 017, 023, 033 bis 038, 042, 066, 067, 068, 085, 086, 089, 120, 121, 142, 143, 167, 173, 186) | umgesetzt |
 | 3 | Eingaben behalten, Sicherung, Lohntag am Monatsanfang, Lohn-Kategorie, ungültige Beträge, übrige Rechnungen (FM-27Q1-020, 021, 024, 029, 031, 041, 062, 063, 064, 069, 071, 075, 076, 079, 081, 082, 094, 102, 107 bis 111, 114 bis 119, 122, 193, 195) | umgesetzt |
-| 4 | Texte, siehe Bericht | offen |
+| 4 | Texte (FM-27Q1-043, 044, 045, 051, 052, 123, 124, 132, 134) | umgesetzt |
 | P3 | 106 kleinere Punkte | offen |
 
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
