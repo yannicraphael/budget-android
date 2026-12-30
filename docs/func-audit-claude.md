@@ -34,7 +34,8 @@ Nach `docs/vorlagen/functional-audit-playbook.md` (v4.1). Geprüfter Stand: `mai
 | 0 | erledigt am 30.12.2026, Steckbrief bestätigt |
 | 1 | erledigt am 30.12.2026 |
 | 2A | erledigt am 30.12.2026 |
-| 2B bis 4 | offen, erst auf Abruf |
+| 2B | erledigt am 30.12.2026 |
+| 3 bis 4 | offen, erst auf Abruf |
 
 Pass 0 vergibt keine Fund-IDs. Pass 1 beginnt mit `FC-001`.
 
@@ -1544,3 +1545,301 @@ Pfade ab `app/src/main/java/ch/privat/budget/`.
 - `app/src/main/java/ch/privat/budget/ui/screens/SetupScreen.kt` (teilweise)
 - `app/src/main/java/ch/privat/budget/util/Lang.kt` (teilweise)
 - `app/src/main/java/ch/privat/budget/data/Daos.kt` (teilweise)
+
+## Pass 2B – Listen, Semantik, Anlegen und Löschen, Eingaben, Sicherung
+
+Alle Beträge und Namen in den Beispielen sind erfunden. Geprüft ist der Code, weder App noch Tests liefen dabei. «[Belegt]» heisst: Der Weg steht so im Code. Rechenformeln, Texte und Übergänge gehören zu anderen Passes.
+
+### Listen und Filter
+
+#### FC-120 – Eine andere Lohn-Kategorie verschiebt alle früheren Lohnmonate
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Semantik
+- **Wo:** alle Seiten mit Lohnmonat, «Fällig», `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `salaryCategoryId`, `rememberSalaryCategory`
+- **Zitat:** `?: income.firstOrNull { it.name == "Lohn" }?.id`
+- **Heute:** Die App kennt immer nur eine Lohn-Kategorie, und sie gilt rückwirkend. Welche es ist, bestimmt die letzte Wahl bei «Fällig: Lohn», sonst der Name. Wer den Lohn einmal unter «Bonus & 13. Monatslohn» bucht, die Kategorie «Lohn» ausblendet oder sie ohne gemerkte Wahl in «Gehalt» umbenennt, ändert damit die Lohn-Kategorie. Alle früheren Löhne zählen dann nicht mehr als Lohn. Beispiel: Lohntag 25., Lohn am 20. gebucht, Einkauf von 180 am 21.: Der Einkauf wechselt in den Vormonat, und ein von Hand erfasster Lohn gilt bei «Fällig» als nicht erfasst. Gibt es keine passende Kategorie mehr, nimmt die App still die erste Einnahmekategorie. Dafür zählt in der App das Alphabet, in der Mitteilung die gespeicherte Reihenfolge; beide können also verschiedene wählen.
+- **Soll:** Umbenennen, Ausblenden oder eine einmalige andere Wahl ändert Vergangenes nicht (Regel «Vergangenes kommt immer aus den Buchungen», `CLAUDE.md`; Umbenennen und Ausblenden sind laut `docs/entscheidungen.md` normale Aktionen).
+- **Bekannt:** nein
+
+#### FC-121 – Umbenannte Bonus-Kategorie wird nicht mehr erkannt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** «Fällig: 13. Monatslohn», Mein Plan, `app/src/main/java/ch/privat/budget/ui/DueList.kt`, `DueList.compute`; gleich in `BudgetViewModel.kt`, `plan`
+- **Zitat:** `val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat`
+- **Heute:** Bonus und 13. Monatslohn hängen am Wortanfang «Bonus». Heisst die Kategorie neu «13. Monatslohn und Bonus», schlägt «Fällig» für den 13. die Lohn-Kategorie vor. Ein vorerfasster 13. von 5'000 in der umbenannten Kategorie ersetzt den geplanten nicht mehr und zählt in der Jahresübersicht doppelt.
+- **Soll:** Umbenennen ändert nur den Namen (`docs/entscheidungen.md`: Kategorien umbenennen; Zuordnung bei Fixkosten ebenfalls «über die Nummer, nie über den Namen»).
+- **Bekannt:** nein
+
+#### FC-122 – Suche nach Kategorie lässt entlastende Rückerstattungen weg
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Listen
+- **Wo:** Buchungen, Suche und Filter, `app/src/main/java/ch/privat/budget/ui/screens/BookingFilter.kt`, `BookingFilter.matches`
+- **Zitat:** `(categoryIds.isEmpty() || e.categoryId in categoryIds) &&`
+- **Heute:** Kleider für 200 gekauft, 80 für die Rücksendung zurück, der Kategorie «Kleider» zugeordnet. Die Kategorie-Seite zeigt zwei Buchungen und 120. Der Filter «Kleider» zeigt eine Buchung und 200, auch bei «Alle» Arten. Der Filter schaut nur auf die eigene Kategorie der Einnahme, die Seiten hinter der Auswertung auch auf die entlastete.
+- **Soll:** Dieselbe Kategorie ergibt überall dieselben Buchungen und dieselbe Summe. Rückerstattungen mit Kategorie entlasten diese (`docs/entscheidungen.md`, `refundCategoryId`).
+- **Bekannt:** nein
+
+#### FC-123 – In der Suche passen Summe oben und Monatssummen nicht zusammen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** Buchungen, Suche und Filter, `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`, `sumText`, `monthSums`
+- **Zitat:** `val sum = if (f.type == TypeFilter.INCOME) list.sumOf { it.savingsIncome } else`
+- **Heute:** Art «Einnahmen», ein Monat mit Lohn 5'000 und Rücksendung 80: Oben steht 5'000, in der einzigen Monatszeile +5'080. Die Rücksendung steht in der Liste, zählt oben aber nicht. Bei «Alle» zählt ein Bitcoin-Kauf oben mit, in Monats- und Tagessumme nicht; bei «Bitcoin» fehlen die Monatssummen ganz.
+- **Soll:** Die Monatssummen ergeben zusammen die Summe oben, solange nichts Vorerfasstes dabei ist. Oben gilt schon die Regel «Rückerstattungen sind keine Einnahme» (`docs/entscheidungen.md`, 23.12.2026).
+- **Bekannt:** nein
+
+#### FC-124 – Suche mit geschwungenem Tausenderzeichen findet nichts
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** Buchungen, Suchfeld, `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`, `matchesQuery`
+- **Zitat:** `val digits = q.replace("'", "").replace(",", ".")`
+- **Heute:** «1'234» findet die Buchung über 1'234.50, «1’234» (aus einer E-Rechnung oder von der Tastatur) und «1 234» finden nichts. Im Betragsfeld liest `Money.parse` alle drei Schreibweisen richtig.
+- **Soll:** Dieselben Schreibweisen wie beim Erfassen.
+- **Bekannt:** nein
+
+#### FC-125 – Auswertung zählt nur Kategorien im Plus
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Listen
+- **Wo:** Auswertung, Kopf «Ausgaben» und Rangliste, `app/src/main/java/ch/privat/budget/ui/screens/AnalysisScreen.kt`, `byCategory`
+- **Zitat:** `SubFigure(tr("Ausgaben"), money(byCategory.sumOf { it.amount }))`
+- **Heute:** Essen 600, dazu 80 für eine Rücksendung aus dem Vormonat (Kategorie «Kleider»): Unter Lohnmonat stehen 520 Ausgaben, in der Auswertung 600. Kategorien mit Minus fallen weg, ebenso jede Rückerstattung ohne Kategorie. Der Wechsel auf «Zahlung an» filtert nochmals anders, die Zeilen dort können deshalb ein anderes Total ergeben als der Kopf. Antippen eines Balkens darunter («Letzte 12 Monate») zeigt für denselben Monat wieder 520.
+- **Soll:** «Ausgaben» eines Lohnmonats ist überall dieselbe Zahl. Was entlastet, aber keinen Balken haben kann, ist als eigene Zeile sichtbar.
+- **Bekannt:** nein
+
+#### FC-126 – Am selben Tag steht ein neuer Übertrag oder Bitcoin-Kauf zuunterst
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** «Letzte Bewegungen», Buchungen, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `state` (`ledger`), `buildEntries`
+- **Zitat:** `val ledger = (entries + transfers).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })`
+- **Heute:** Innerhalb eines Tages entscheidet die Nummer. Buchungen, Überträge und Bitcoin haben aber je eine eigene Zählung. Wer 300 Buchungen und 12 Überträge hat, sieht den eben erfassten Übertrag (Nummer 13) unter allen Buchungen des Tages. Am Lohntag mit 6 Buchungen fehlt er in «Letzte Bewegungen» (5 Zeilen) ganz und wirkt wie nicht gespeichert.
+- **Soll:** Das zuletzt Erfasste steht innerhalb des Tages oben. Der Zeitpunkt des Erfassens (`createdAt`) ist in allen drei Tabellen gespeichert und ungenutzt.
+- **Bekannt:** nein
+
+#### FC-127 – Vorerfasstes am selben Tag steht je nach Seite umgekehrt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** Buchungen «Vorerfasst» und «Ab …», Kategorie-Seite, `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`, `upcoming`; `MonthBookings.kt`, `later`
+- **Zitat:** `val upcoming = shown.filter { it.date > todayDay }.sortedBy { it.date }`
+- **Heute:** Zwei Zahlungen für den 5. März, zuerst A, dann B erfasst: Unter Buchungen steht B vor A, auf der Kategorie-Seite A vor B.
+- **Soll:** Dieselbe Reihenfolge auf beiden Seiten.
+- **Bekannt:** nein
+
+### Semantik
+
+#### FC-128 – Übertrag vom Sparkonto und Bitcoin-Verkauf sehen aus wie Einnahmen
+- **Nachweis:** [Wahrscheinlich] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** «Letzte Bewegungen», Buchungen, Suche, `app/src/main/java/ch/privat/budget/ui/components/BookingRow.kt`, `BookingRow`
+- **Zitat:** `val income = e.type == EntryType.INCOME || e.sale || e.incoming`
+- **Heute:** 1'000 vom Sparkonto zurückgeholt: Die Zeile zeigt grün «+1'000.00», genau wie der Lohn. Kopf und Tagessumme zählen sie nicht. Umgekehrt steht «Aufs Sparkonto» wie eine Ausgabe da. Ein Entscheid zur Farbe von Überträgen steht nirgends, darum nur «Wahrscheinlich».
+- **Soll:** Grün nur für Einnahmen. Überträge sind weder Einnahme noch Ausgabe (`docs/entscheidungen.md`), Rückerstattungen sind aus demselben Grund grau; `docs/ui-standards.md` verlangt feste Farben je Bedeutung.
+- **Bekannt:** nein
+
+#### FC-129 – Bitcoin-Startbestand steht wie ein bezahlter Kauf mit Minus
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** Bitcoin, «Vor SpendSense», `app/src/main/java/ch/privat/budget/ui/screens/BitcoinScreen.kt`, `BitcoinScreen`
+- **Zitat:** `MoveRow(tr("Startbestand"), o.sats, if (o.chfAmount > 0) "-" + money(o.chfAmount, withCurrency = false) else "",`
+- **Heute:** Startbestand mit Kaufbetrag 2'000 zeigt «-2'000.00», wie die Käufe darüber, die wirklich vom Lohnkonto abgingen. Vom Lohnkonto ging hier nichts weg.
+- **Soll:** Betrag ohne Vorzeichen. «Startbestand wird nicht vom Lohnkonto abgezogen» (`docs/entscheidungen.md`).
+- **Bekannt:** nein
+
+#### FC-130 – Anlass sammelt auch Buchungen mit einem längeren Wort
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** Anlass, `app/src/main/java/ch/privat/budget/util/Occasions.kt`, `Occasions.matches`
+- **Zitat:** `!item.btc && o.covers(item.date) && o.name.isNotBlank() && item.note.contains(o.name.trim(), ignoreCase = true)`
+- **Heute:** Anlass «Rom» vom 1. bis 14. Mai: Auch «Romantikhotel» und «Kromer AG» zählen dazu, denn gesucht wird die Buchstabenfolge. Im Fenster steht «jede Buchung mit diesem Wort».
+- **Soll:** Nur ganze Wörter, wie es das Fenster sagt.
+- **Bekannt:** nein (BL-032 betrifft nur den Hinweistext)
+
+### Anlegen, Bearbeiten, Löschen
+
+#### FC-131 – Buchung mit ausgeblendeter Kategorie wirkt wie ohne Kategorie
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** Buchung bearbeiten, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, `visibleCategories`
+- **Zitat:** `val ofKind = categories.filter { it.kind == kind }`
+- **Heute:** «Hobby» ausgeblendet, danach eine alte Hobby-Buchung über 45 geöffnet: Keine Kachel ist gewählt, auch unter «Alle» steht «Hobby» nicht. Beim Speichern bleibt die Kategorie erhalten, nach dem Antippen einer anderen lässt sich «Hobby» in der Maske nicht mehr wählen, nur noch alles verwerfen.
+- **Soll:** Die Kategorie der Buchung ist immer dabei und gewählt.
+- **Bekannt:** nein
+
+#### FC-132 – Favorit bucht weiter in eine ausgeblendete Kategorie
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** Erfassen, Favoriten, `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`, Favoriten-Zeile
+- **Zitat:** `categoryId = f.categoryId`
+- **Heute:** Favorit «Coiffeur 40» in der ausgeblendeten Kategorie «Pflege»: Antippen setzt «Pflege», ohne dass eine Kachel gewählt aussieht. Die neue Buchung landet in einer Kategorie, die man nicht mehr nutzen wollte. Hat der Favorit keine Bezeichnung, heisst er «Ausgabe», und dieses Wort wird als «Zahlung an» übernommen.
+- **Soll:** Eine ausgeblendete Kategorie wird für neue Buchungen nicht mehr gewählt; der Favorit lässt sie offen.
+- **Bekannt:** nein
+
+#### FC-133 – Zwei Kategorien mit gleichem Namen sind möglich
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Daten
+- **Wo:** Kategorien und Budgets, `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `saveCategory`
+- **Zitat:** `val n = name.trim()`
+- **Heute:** Geprüft wird nur, ob der Name leer ist. Wer «Ferien» ausgeblendet hat und neu anlegt, hat danach zwei «Ferien»: eine mit den alten Buchungen, eine mit dem neuen Budget. Auswertung, Filter und Jahresrückblick zeigen beide getrennt mit gleichem Namen, zusammenführen kann man sie nicht.
+- **Soll:** Gleicher Name in derselben Art wird erkannt, bei einer ausgeblendeten wird das Wiedereinblenden angeboten.
+- **Bekannt:** nein
+
+#### FC-134 – Ganz bezahltes Sparziel lässt sich «abschliessen» und danach nicht öffnen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** Sparziel bearbeiten, `app/src/main/java/ch/privat/budget/ui/screens/Goals.kt`, `GoalDialog`
+- **Zitat:** `FormAction(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"),`
+- **Heute:** Ziel «Velo» 1'500, ganz bezahlt: Es steht unter «eingelöst», im Fenster heisst die Aktion trotzdem «Ziel abschliessen». Danach steht dort «Ziel wieder öffnen», die Meldung sagt «wieder offen», das Ziel bleibt aber eingelöst, weil es ganz bezahlt ist.
+- **Soll:** Bei einem ganz bezahlten Ziel fehlt diese Aktion. Eingelöst ist, was abgeschlossen oder ganz bezahlt ist (`SavingsAccount.closed`).
+- **Bekannt:** nein (BL-077 betrifft nur die drei Wörter)
+
+#### FC-135 – Gelöschtes Sparziel zählt im Lohnmonat weiter als weggelegt
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Sparziel löschen ohne Sparkonto, «Frei bis zum Lohn», `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`, `deleteGoal`
+- **Zitat:** `db.goals().delete(id)`
+- **Heute:** Sparziel pro Monat 1'000, davon 500 ins Ziel «Velo» gelegt, dann das Ziel gelöscht: Die 500 sind nicht mehr reserviert, gelten aber weiter als weggelegt. «Frei bis zum Lohn» steigt um 500, obwohl nun wieder 1'000 fehlen. «Abheben» macht es richtig und zieht die 500 ab. Mit Sparkonto tritt es nicht auf.
+- **Soll:** Löschen wirkt auf den laufenden Lohnmonat wie Abheben.
+- **Bekannt:** nein
+
+### Eingaben
+
+#### FC-136 – Negatives «Schon zurückgelegt» wird still zu 0
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Daten
+- **Wo:** Neues Sparziel ohne Sparkonto, `app/src/main/java/ch/privat/budget/ui/screens/Goals.kt`, `GoalDialog`
+- **Zitat:** `val saved = if (savedText.isBlank()) 0L else Money.parse(savedText)`
+- **Heute:** «-500» gilt als gültig, «Speichern» ist aktiv, gespeichert wird 0. Kein Hinweis.
+- **Soll:** Fehler am Feld, wie beim Zielbetrag.
+- **Bekannt:** nein (BL-040 nennt dasselbe Muster für Lohn und Reserve, dieses Feld nicht)
+
+### Sicherung und Migration
+
+#### FC-137 – Nach dem Einlesen auf einem neuen Handy erbt ein neues Sparziel alte Zahlungen
+- **Nachweis:** [Wahrscheinlich] · **Prio vorläufig:** P2 · **Kategorie:** Daten
+- **Wo:** Datensicherung einlesen, `app/src/main/java/ch/privat/budget/data/Backup.kt`, `Backup.import`
+- **Zitat:** `goalId = if (it.isNull("goalId")) null else it.getLong("goalId"),`
+- **Heute:** Buchungen behalten die Nummer eines gelöschten Sparziels oder einer gelöschten Fixkost. Auf dem alten Handy ist das harmlos, denn die Datenbank vergibt eine Nummer nie zweimal. Auf einem neuen Handy beginnt die Zählung bei der höchsten eingelesenen Nummer. Beispiel: Ziele 1 und 2, das Ziel 3 «Laptop» ist nach einer Zahlung von 1'200 gelöscht. Nach dem Einlesen erhält das neue Ziel «Ferien» über 1'000 die Nummer 3 und steht sofort unter «eingelöst», bezahlt 1'200. Bei Fixkosten erben die neuen genauso alte Zahlungen und Reste in den Einstellungen (`goalDone.`, `amountKept.`). «Wahrscheinlich», weil das Verhalten der Zählung nicht auf einem Gerät geprüft ist.
+- **Soll:** Verweise auf nicht vorhandene Ziele und Fixkosten fallen beim Einlesen weg, wie es für Kategorien schon geschieht, oder die Zählung beginnt nach der höchsten je benutzten Nummer. Bezahltes aus einem gelöschten Ziel muss dabei «aus Sparziel bezahlt» bleiben.
+- **Bekannt:** nein
+
+#### FC-138 – Warnung «neuere App-Version» kann nie erscheinen
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Daten
+- **Wo:** Datensicherung einlesen, `app/src/main/java/ch/privat/budget/data/Backup.kt`, `Backup.FORMAT`
+- **Zitat:** `const val FORMAT = 1`
+- **Heute:** Die Zahl steht seit der ersten Version auf 1, obwohl seither viele Felder dazukamen. Liest eine ältere App eine neuere Sicherung, prüft sie zwar darauf, sieht aber keinen Unterschied und lässt Unbekanntes still weg, zum Beispiel Überträge: Bei 3'000 auf dem Sparkonto stimmen dann beide Kontostände nicht. Das kommt nur vor, wenn auf einem Gerät noch eine alte APK liegt.
+- **Soll:** Die Zahl steigt mit jeder Änderung, die eine ältere App falsch lesen würde.
+- **Bekannt:** nein
+
+### Die 15 Hauptlisten in Klartext
+
+| Nr. | Liste | Was steht darin | Reihenfolge, bei Gleichstand | Gruppen, Summe, Zähler | Leer | Urteil |
+|---|---|---|---|---|---|---|
+| 1 | Letzte Bewegungen | die 5 neusten Buchungen, Überträge und Bitcoin bis heute | Datum neu zuerst, dann Nummer | keine | Block fehlt | FC-126, FC-128 |
+| 2 | Fällig | offener Lohn, 13., Fixkosten, Bitcoin-Kauf, nach dem Lohn Sparziele; schon Gebuchtes fällt weg | Datum alt zuerst, Sparziele am Schluss | zuerst 3, «Alle N anzeigen»; «Alle buchen» nur Fixkosten mit Betrag | Block fehlt | FC-120, FC-121 |
+| 3 | Buchungen nach Tagen | Kalendermonat, alle Arten; Vorerfasstes oben separat | Tage neu zuerst, dann Nummer; Vorerfasstes alt zuerst | Tagessumme mit eigenem Anteil, ohne Bitcoin und Überträge | «Keine Buchungen im …» | FC-126, FC-127 |
+| 4 | Suche und Filter | alle Monate; Art, Zeitraum, Kategorien, Betrag und Text gelten zusammen | wie 3 | Zahl der Treffer, Summe, Monatssummen | «Nichts gefunden» | FC-122 bis FC-124 |
+| 5 | «Ab …» | alles nach dem laufenden Kalendermonat | Datum alt zuerst | nach Monat mit Summe, nur Monate mit Inhalt | Seite fehlt | FC-127 |
+| 6 | Fixkosten im Lohnmonat | jede Zahlung, die in den Lohnmonat fällt, samt vorerfassten | eigener Anteil gross zuerst, dann ganzer Betrag und Name | «Bezahlt X / Y»; mehrere Erledigte zugeklappt, geänderte bleiben sichtbar | «Planen» mit Mein Plan | kein Fund |
+| 7 | Budgets Monat und Jahr | Kategorien mit Budget über 0; ausgeblendete nur mit Ausgaben | Alphabet, ausgeblendete am Schluss | Gesamtzeile ab 2, Monat und Kalenderjahr getrennt | «Noch keine Budgets» mit Knopf | kein Fund |
+| 8 | Auswertung | Ausgaben mit Summe über 0, nach Kategorie oder «Zahlung an» | Betrag gross zuerst, sonst Reihenfolge der neusten Buchung | zuerst 10, «Alle N anzeigen»; Total im Kopf | «Keine Ausgaben» | FC-125 |
+| 9 | Kategorie | Ausgaben und entlastende Rückerstattungen des Lohnmonats; Späteres in eigenem Block | Datum neu zuerst, Späteres alt zuerst, je dann Nummer | Total im Kopf, 12 Monate mit Durchschnitt ganzer Monate | «Keine Buchungen» | FC-127 |
+| 10 | Jahresübersicht | Januar bis Dezember als Lohnmonate; gebucht, geplant, vorerfasst | Monate; Geplantes gross zuerst, Vorerfasstes nach Datum | je Monat Einnahmen, Ausgaben, Gespart; Vergangenes ohne Buchung als Strich | Strich | kein Fund |
+| 11 | Rückzahlungen | geteilte Ausgaben bis heute mit offenem Rest | Datum alt zuerst, dann Nummer | Anzahl und offene Summe, gewählte Summe im Knopf | «Keine offenen Rückzahlungen» | kein Fund |
+| 12 | Sparkonto | alle Überträge samt vorerfassten, aus Sicht des Sparkontos | Reihenfolge der Datenbank, Datum neu zuerst | Stand heute, Vorerfasstes separat | «Noch keine Überträge» | kein Fund |
+| 13 | Bitcoin | Käufe und Verkäufe, Startbestand am Schluss | Datum neu zuerst, dann Nummer | pro Kalenderjahr «Gekauft» ohne Verkäufe | nur Kopf und Startbestand | FC-129 |
+| 14 | Sparziele | offen: weder abgeschlossen noch ganz bezahlt; eingelöst zugeklappt | mit Sparkonto frühester Termin zuerst, sonst wie angelegt | «N eingelöst» | «Noch kein Sparziel» | FC-134, FC-137 |
+| 15 | Mein Plan | alle Fixkosten, laufende nach Rhythmus, dann «Beendet» | fehlender Termin zuerst, dann nächste Zahlung | Summe je Rhythmus ab 2, Total pro Monat umgerechnet | Beispiele als Text | kein Fund |
+
+### Sicherung: Tabellen und Spalten
+
+Jede Spalte aus `Entities.kt` ist mit Ausgabe und Einlesen in `Backup.kt` verglichen.
+
+| Tabelle | Spalten | Gesichert | Eingelesen | Später dazugekommen, darum freiwillig |
+|---|---|---|---|---|
+| `accounts` | 6 | alle | alle | Tabelle Pflicht, mindestens ein Konto |
+| `categories` | 11 | alle | alle | Budget samt `budgetYearly`, `budgetExpected`, `budgetEarlier`, `icon`, `isRefund` (sonst am Namen erkannt) |
+| `bookings` | 17 | alle | alle | Anteil, `refundCategoryId`, Sparziel, Fremdwährung, `fixedId`, `fixedMonth` |
+| `repayments` | 4 | alle | alle, ohne Buchung weggelassen | ganze Tabelle |
+| `btc_purchases` | 9 | alle | alle | `isOpening`, `isSale` |
+| `btc_month_prices` | 3 | alle | alle | ganze Tabelle |
+| `fixed_costs` | 13 | alle | alle | Termin, Ende, `standingOrder`, Anteil, `earlier` |
+| `settings` | 2 | alle | alle | ganze Tabelle |
+| `savings_goals` | 8 | alle | alle | ganze Tabelle, `closedAt` |
+| `transfers` | 8 | alle | alle | ganze Tabelle, `bookingId` |
+| `favorites` | 6 | alle | alle | ganze Tabelle |
+
+Das Einlesen liest zuerst alles und ersetzt die Daten dann in einem Schritt; bei einem Fehler bleibt der alte Stand. Eine Buchung, ein Kauf oder ein Übertrag ohne Konto bricht ab. Unbekannte Kategorien werden entfernt, unbekannte Ziele und Fixkosten nicht (FC-137). Die Migrationen von 1 bis 22 sind lückenlos eingetragen und ergänzen nur Tabellen und Spalten; ob sie auf dem Gerät durchlaufen, gehört nicht zu diesem Pass.
+
+### Geprüft: kein Fund
+
+- **Löschen und «Rückgängig»:** Buchung samt Rückzahlungen, Übertrag und Geld im Ziel; Übertrag, Bitcoin, Fixkost, Sparziel, Anlass, Favorit kommen mit derselben Nummer zurück. `BudgetViewModel.kt`. Fehlendes «Rückgängig» bei Startbestand und Ausblenden ist bekannt (BL-053), der ungenaue Stand nach «Zurücklegen» auch (BL-052).
+- **Übertrag zu einer Zahlung aus einem Sparziel:** Antippen öffnet die Zahlung, nicht den Übertrag, darum können beide nicht auseinanderlaufen. `BudgetApp.kt`, `openEntry`.
+- **Fixkost löschen oder beenden:** «Beenden» behält Vergangenes, «Löschen» nicht; das ist so entschieden (27.12.2026). `ProjectionScreen.kt`, `BudgetViewModel.kt`.
+- **Rückerstattungs-Schalter gilt rückwirkend:** Folge des Entscheids «Schalter der Einnahmekategorie». `Entities.kt`, `BudgetViewModel.kt`.
+- **Ausgaben im Kopf der Buchungen samt Sparziel-Teil:** Die Seite dahinter zeigt den Teil als eigene Zeile. `MonthBookings.kt`, `BookingsScreen.kt`.
+- **Beträge lesen:** leer, nur Leerzeichen, Komma, Punkt, `1'000`, `1’000`, `1 000`, «CHF 12» richtig; Emoji, drei Nachkommastellen und `1.234,50` ergeben einen Fehler am Feld statt einer falschen Zahl. Überlange Zahlen siehe Pass 2A. `Money.kt`, `Btc.kt`.
+- **Namen:** Leerzeichen am Rand fallen weg, leere Namen werden abgelehnt, bei Buchungen genügt eines der beiden Felder. Umbruch und Tabulator in Anlässen werden ersetzt. Sehr lange Namen sind erlaubt und werden in Listen gekürzt. `BookingName.kt`, `Occasions.kt`, `EditBookingScreen.kt`, `CategoriesScreen.kt`.
+- **Passwort der Sicherung:** Falsches Passwort fragt neu, eine beschädigte Datei ergibt eine Meldung, der Datenbestand bleibt. `BackupCrypto.kt`, `BackupPassword.kt`. Wiederherstellen ohne Passwort: BL-048.
+- **Automatische Sicherung:** zuerst schreiben, dann aufräumen, höchstens 8, halbe Dateien werden entfernt. `AutoBackupFolder.kt`.
+- **Beschädigte Werte in einer Sicherung** (ungültiger Monat oder Kauftag): bekannt als BL-006, nicht nochmals vergeben.
+- **Zusammenfassung nach dem Einlesen nennt nicht alles:** bekannt als BL-063.
+- **Doppeltes Speichern bei schnellem Tippen:** bekannt als BL-009.
+
+### Pre-Scan
+
+`AUTO-FUNC-PRESCAN` fehlt im Repository, darum eigene Suche über `app/src/main/java/ch/privat/budget`. Treffer sind Zeilen, ohne `util/Texts.kt`.
+
+| Muster | Treffer | Urteil |
+|---|---|---|
+| `sortedBy`, `sortedWith`, `sortedByDescending` | 43 in 30 Dateien | Reihenfolgen einzeln geprüft: FC-126, FC-127 |
+| `ORDER BY` | 22 in 1 Datei | feste Reihenfolge in allen Abfragen für Listen |
+| `.take(` | 18 in 13 Dateien | gekürzte Listen haben «Alle N anzeigen» oder sind so entschieden (5 Zeilen) |
+| `archived` | 25 in 8 Dateien | ausgeblendete Kategorien: FC-120, FC-131 bis FC-133 |
+| `name == "`, `startsWith("Bonus` | 5 in 2 Dateien | Erkennung am Namen: FC-120, FC-121 |
+| `Money.parse(` | 33 in 13 Dateien | Prüfung auf Vorzeichen fehlt in FC-136, sonst BL-040 |
+| `.replace("'"` | 6 in 4 Dateien | eigene Behandlung von Tausenderzeichen: FC-124 |
+| `amount > 0 }` | 8 in 7 Dateien | weggelassene Minusbeträge: FC-125 |
+| `.delete(` | 15 in 1 Datei | Folgen und «Rückgängig» geprüft: FC-135 |
+
+### Geprüfte Dateien
+
+- `app/src/main/java/ch/privat/budget/data/AppDatabase.kt`
+- `app/src/main/java/ch/privat/budget/data/AutoBackupFolder.kt`
+- `app/src/main/java/ch/privat/budget/data/Backup.kt`
+- `app/src/main/java/ch/privat/budget/data/BackupCrypto.kt`
+- `app/src/main/java/ch/privat/budget/data/Daos.kt`
+- `app/src/main/java/ch/privat/budget/data/Entities.kt`
+- `app/src/main/java/ch/privat/budget/notify/ReminderWorker.kt`
+- `app/src/main/java/ch/privat/budget/ui/BudgetViewModel.kt`
+- `app/src/main/java/ch/privat/budget/ui/DueList.kt`
+- `app/src/main/java/ch/privat/budget/ui/components/BookingRow.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/AnalysisScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BackupPassword.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BalanceDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BitcoinScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BookingFilter.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BookingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/BtcOpeningDialog.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/CategoriesScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/CurrencySheets.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/EditBookingScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/FixedDetailScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/Goals.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/MonthBookings.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/OccasionScreens.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/OverviewScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/PlanScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/RepaymentsScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SavingsAccountScreen.kt`
+- `app/src/main/java/ch/privat/budget/ui/screens/SettingsScreen.kt`
+- `app/src/main/java/ch/privat/budget/util/AmountSteps.kt`
+- `app/src/main/java/ch/privat/budget/util/BookingName.kt`
+- `app/src/main/java/ch/privat/budget/util/Btc.kt`
+- `app/src/main/java/ch/privat/budget/util/BudgetSteps.kt`
+- `app/src/main/java/ch/privat/budget/util/Dates.kt`
+- `app/src/main/java/ch/privat/budget/util/FixedMonth.kt`
+- `app/src/main/java/ch/privat/budget/util/Fx.kt`
+- `app/src/main/java/ch/privat/budget/util/Lang.kt`
+- `app/src/main/java/ch/privat/budget/util/Money.kt`
+- `app/src/main/java/ch/privat/budget/util/MonthReview.kt`
+- `app/src/main/java/ch/privat/budget/util/NoteSuggest.kt`
+- `app/src/main/java/ch/privat/budget/util/Occasions.kt`
+- `app/src/main/java/ch/privat/budget/util/PayPeriod.kt`
+- `app/src/main/java/ch/privat/budget/util/Recurring.kt`
+- `app/src/main/java/ch/privat/budget/util/Refund.kt`
+- `app/src/main/java/ch/privat/budget/util/SavingsAccount.kt`
+- `app/src/main/java/ch/privat/budget/util/Share.kt`
+- `app/src/main/java/ch/privat/budget/util/ShopRanking.kt`
+- `app/src/main/java/ch/privat/budget/util/YearPlan.kt`
+- `app/src/main/java/ch/privat/budget/util/YearReview.kt`
+- `app/src/main/java/ch/privat/budget/ui/BudgetApp.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/PayAccount.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/components/Form.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/components/SwipeBookingRow.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/Charts.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/Common.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/ProjectionScreen.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/SavingsScreen.kt` (teilweise)
+- `app/src/main/java/ch/privat/budget/ui/screens/YearScreen.kt` (teilweise)
