@@ -24,7 +24,30 @@ Weitere Konten ausser dem Sparkonto, Steuerübersicht, CSV-Export, Budgets pro M
 
 Dazu aus dem Audit der Unterseiten (23.12.2026): Leseseite für Buchungen, Lohnkonto-Seite, «Was kommt»-Seite, Liste aller Anlässe.
 
+Tägliche Erinnerung («Heute schon alles erfasst?»): am 17.12.2026 nicht gewählt, Mitteilungen kommen nur an wichtigen Tagen (nachgetragen aus dem dritten Audit). Eine Erinnerung nur bei Lücken ist etwas anderes und steht im Backlog unter «Vorerst nicht» (Nr. 12).
+
 Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic testet auf dem Handy und schaut Bilder an. Verweise darauf im Verlauf sind überholt.
+
+### Zurückgestellt
+
+Kein Nein, aber nicht von selbst wieder vorschlagen (nachgetragen am 30.12.2026 aus der Funktions-Prüfung vom 17.12.2026): Auslagen (B36), Notgroschen (B40), Buchung als Fixkost (B41), Säule 3a (B42), Steuern als Sparziel (B51), Sicherung nach dem Schreiben prüfen (E1), Mitteilung öffnet direkt den Posten (E2), Bitcoin-Bestand am 31.12. (E6), Bitcoin-Käufe im Verlauf (E7, frühestens ab März 2027), Kategorie mit dem Vorjahr vergleichen (E8, frühestens Ende 2027).
+
+### Von Claude geprüft und nicht empfohlen
+
+Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide von Yannic**. Nur mit einem neuen Grund wieder aufnehmen.
+
+| Idee | Grund |
+|---|---|
+| Unverbrauchtes Budget in den nächsten Monat übertragen | Für Unregelmässiges gibt es Jahresbudgets, «Frei bis zum Lohn» und Jahresübersicht würden schwerer verständlich |
+| Kontoauszug der Bank einlesen | Gross (jede Bank ein anderes Format, Doppelte erkennen) und gegen das bewusste Erfassen |
+| Mitteilungen der Bank- oder TWINT-App mitlesen | Die App müsste alle Mitteilungen auf dem Handy lesen dürfen |
+| Bankverbindung, mehrere Handys abgleichen, gemeinsame Nutzung | Braucht Server oder Zugangsdaten, gegen «Daten nur auf dem Handy» |
+| KI-Auswertung oder Chat | Buchungen müssten an einen Dienst im Internet gehen |
+| «Buchen» direkt in der Mitteilung | Würde trotz App-Sperre ohne Blick in die App buchen |
+| Heute ausgegebener Betrag auf der Übersicht | Macht sie wieder voller, «etwa CHF X pro Tag» genügt |
+| Eigener Ziffernblock statt Systemtastatur | Viel Aufwand, die Tastatur des Handys ist vertraut |
+| Feste Standardkategorie pro Laden verwalten | Eine Seite mehr, die App übernimmt die Kategorie der letzten Buchung |
+| Rechnungen in den Hintergrund verlegen | Bei knapp 180 Buchungen nicht spürbar; wieder prüfen, wenn das Speichern träge wirkt |
 
 ## Verlauf der Entscheide
 
@@ -142,6 +165,19 @@ Web-Vorschau im Browser (`preview/`): am 25.12.2026 beendet (Nr. 18), Yannic tes
   - **Rechnen im Betragsfeld entfernt** («+» und «−» unter dem Betrag, Audit 3, C3): Yannic benutzt es nicht.
   - **Konten mit Symbolen:** auf der Übersicht als Raster 2×2 (`AccountGrid`, halb so hoch wie die Liste; bei ungerader Zahl hat das letzte die ganze Breite), unter Vermögen als Liste (`AccountRow`) mit BTC-Menge. Bitpanda mit seinem Zeichen (`AppIcons.BitpandaLogo`), einfarbig wie Bitcoin, auf Yannics Wunsch.
   - Nicht umgesetzt: mehr Abstand beim «+»-Knopf, Konto-Chip beim Erfassen, dritte Zeile in «Letzte Bewegungen».
+- **Nachtrag aus den alten Audits (30.12.2026, beim Aufräumen übertragen, im Code geprüft):**
+  - **Kategorie ist Pflicht bei neuen Ausgaben** (erstes Audit, umgesetzt am 16.12.2026), bei Einnahmen freiwillig. Ältere Ausgaben ohne Kategorie bleiben gültig. Grund: sonst stimmen die Budgets nicht.
+  - **Höchstens eine Mitteilung pro Tag** (drittes Audit, 17.12.2026), mehrere Anlässe werden zusammengefasst.
+  - **Bitcoin-Käufe und Überträge lassen sich durch Wischen nur löschen**, nicht kopieren (Bitcoin: drittes Audit, 17.12.2026).
+- **Altes Audit abgebrochen (Yannic, 30.12.2026):** Das Audit in Passes mit zwei Berichten (Claude und Gemini) wird nicht zu Ende geführt, der Gemini-Teil kommt nicht mehr. Neu gelten drei Playbooks in `docs/vorlagen/`: `audit-playbook.md` (UX), `functional-audit-playbook.md` (Funktion) und `technical-audit-playbook.md` (Technik). Die offenen Funde stehen in `docs/backlog.md` mit alter Nummer und «aus altem Audit, unbestätigt».
+- **Im alten Audit geprüft, kein Fehler (Claude, 30.12.2026, keine Entscheide von Yannic):**
+  - Runde Symbol-Knöpfe und Knöpfe mit 40 dp, Chips mit 32 dp und Kästchen mit 24 dp messen sich klein, Android reserviert dafür selbst 48 dp Tippfläche.
+  - Die Beschriftung der Navigationsleiste wächst nur bis 115 %, sonst bricht sie um.
+  - Der Bitcoin-Kurs bleibt bei «Beträge verbergen» sichtbar: Er ist öffentlich und verrät kein eigenes Geld.
+  - Summen in ganzen Franken können um 1 von den Zeilen abweichen, das folgt aus der Regel «Schätzungen in ganzen Franken».
+  - Der eigene Anteil wird auf den Rappen abgerundet, der Rest zählt zur Rückzahlung. Nichts geht verloren.
+  - Eine neue Buchung fragt beim Verlassen nicht nach, wenn nur Datum oder Kategorie geändert wurde.
+  - Eine Meldung mit «Rückgängig» verschwindet beim Öffnen einer Unterseite, sonst läge sie über «Speichern».
 
 ## Fahrplan der ersten Etappen
 
