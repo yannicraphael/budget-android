@@ -180,6 +180,10 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - Der eigene Anteil wird auf den Rappen abgerundet, der Rest zählt zur Rückzahlung. Nichts geht verloren.
   - Eine neue Buchung fragt beim Verlassen nicht nach, wenn nur Datum oder Kategorie geändert wurde.
   - Eine Meldung mit «Rückgängig» verschwindet beim Öffnen einer Unterseite, sonst läge sie über «Speichern».
+- **Klärungen fürs Funktions-Audit (Yannic, 30.12.2026, noch nichts umgesetzt):**
+  - **Durchschnitte:** Der Durchschnitt der letzten 3 Löhne und der Bonus aus früheren Boni bleiben in «Mein Plan», als freiwillige Ausnahme von «Keine Durchschnitte in der Planung».
+  - **Bitcoin-Verkauf mit früherem Datum:** Es gilt der Bestand am gewählten Tag, nicht der heutige.
+  - **«Beträge verbergen»:** Gilt für fertige Texte mit Beträgen. Prozente, Balken und vorausgefüllte Felder bleiben sichtbar, ausser dem Feld für den Stand des Sparkontos: Es ist dann leer.
 
 ## Fahrplan der ersten Etappen
 

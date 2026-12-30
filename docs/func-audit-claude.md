@@ -1,10 +1,37 @@
+<!-- START STECKBRIEF FÜR GEMINI -->
+## Domänen-Steckbrief SpendSense (Stand 30.12.2026)
+
+Private Budget-App für Android, eine Person. Herkunft: E = `docs/entscheidungen.md`, C = `CLAUDE.md`, «Yannic» = Entscheid des Nutzers. «Unbestätigt» gilt nicht als Soll.
+
+1. **Objekte:** Buchung (Ausgabe, Einnahme), Übertrag, Bitcoin-Kauf und -Verkauf, Kategorie, Budget, Fixkost, Sparziel, Rückzahlung, Anlass, Favorit; Lohnkonto und höchstens ein Sparkonto. [Doku: E]
+2. **Hauptzahlen:** «Frei bis zum Lohn», «Gespart» (laufend «erwartet»), Sparquote, Kontostände, Gesamtvermögen, «Noch zu verteilen», Bitcoin-Gewinn ohne Gebühren. [Doku: E, C]
+3. **Frei bis zum Lohn:** Lohnkonto minus offene Fixkosten, Vorerfasstes und reserviertes Geld, plus erwartete Rückzahlungen geteilter Fixkosten. [Doku: E, C]
+4. **Frei, Zusatz:** Der noch nicht weggelegte Teil des Sparziels pro Monat geht ab, und die Zahl wird nie negativ; was fehlt, steht als «unter deinen Rücklagen». [Yannic, 18.12.2026]
+5. **Ziele und Limiten:** Budget pro Monat oder Kalenderjahr als Maximum mit «Rechne mit», Sparziel pro Monat in % oder CHF, Sparziele mit Termin, Vermögensziel. Die Planung rechnet ohne Durchschnitte; einzige, freiwillige Ausnahme sind der Durchschnitt der letzten 3 Löhne und der Bonus aus früheren Boni. [Doku: E, C; Ausnahme: Yannic, 30.12.2026]
+6. **Hauptlisten:** Buchungen nach Tag, «Letzte Bewegungen» (5, bis heute), «Fällig», Fixkosten im Lohnmonat, offene Rückzahlungen, Auswertung, Jahresübersicht. [Doku: E]
+7. **Perioden:** Lohnmonat vom gebuchten Lohn bis zum Tag vor dem nächsten. Ausnahmen mit Kalendermonat oder -jahr sind festgelegt. [Doku: C]
+8. **Status Fixkost:** offen → vorerfasst → bezahlt, daneben übersprungen und beendet; ein abweichender Betrag wird übernommen oder abgelehnt. [Doku: E]
+9. **Status Rückzahlung und Sparziel:** Rückzahlung offen → teilweise → erledigt (oder «Rest übernehme ich»). Sparziel offen → gefüllt → eingelöst. [Doku: E]
+10. **Rollen und Berechtigungen:** N/A, eine Person. App-Sperre freiwillig, sperrt beim Start und nach 2 Minuten im Hintergrund. [Doku: E] «Beträge verbergen» gilt für fertige Texte mit Beträgen, nicht für Prozente, Balken und vorausgefüllte Felder. Ausnahme: Das Feld für den Stand des Sparkontos ist dann leer. [Yannic, 30.12.2026]
+11. **Netzgrenzen:** Daten nur auf dem Handy. Internet nur für Kurse (Bitpanda, Ersatz CoinGecko und Kraken; Europäische Zentralbank), ohne Netz gilt der letzte Kurs. [Doku: C]
+12. **Invarianten Geld:** Kontostand = Startsaldo + alle Bewegungen bis heute. Gespart = Einnahmen − Ausgaben. Überträge und Bitcoin-Käufe ändern «Gespart» nicht. [Doku: E, C]
+13. **Invarianten Anteile:** Eigener Anteil liegt zwischen 0 und dem Betrag. Anteil + Rückzahlung = bezahlter Betrag. Teil aus dem Sparziel höchstens so gross wie der eigene Anteil und das Geld im Ziel. Prozente der Aufteilung ergeben 100. [Doku: E]
+14. **Invarianten Buchung:** Betrag immer grösser als 0, die Richtung kommt aus der Art. Eine Kategorie mit Buchungen wird ausgeblendet, nie gelöscht. [Doku: E zum Ausblenden; Betrag aus Code abgeleitet, unbestätigt]
+15. **Invariante Bitcoin:** Ein Verkauf ist höchstens so gross wie der Bestand am gewählten Tag. [Yannic, 30.12.2026] Der Bestand fällt nie unter 0. [Aus Code abgeleitet, unbestätigt]
+16. **Zeitgesteuert:** «Fällig» beim Öffnen, Verpasstes wird nachgeholt (Lohn bis 3 Monate, Bitcoin bis 4 Wochen). Höchstens eine Mitteilung pro Tag, ohne Beträge und Namen. Automatische Sicherung beim Öffnen. [Doku: E] Abstand der Sicherung: 7 Tage. [Aus Code abgeleitet, unbestätigt]
+17. **Kauf und Abo:** N/A. **Sync-Konflikte:** N/A. **Hardware:** nur Fingerabdruck oder Displaysperre und Vibration. [Doku: E]
+18. **Sicherung:** Datei ersetzt beim Einlesen alles, ältere Dateien bleiben lesbar. Sprache, Darstellung, Mitteilungen und Startwährung gehören nicht hinein. [Doku: C]
+19. **Region und Sprachen:** Schweiz; Deutsch (de-CH), Englisch (en-GB), Spanisch (es-MX, «tú»). Beträge immer im Schweizer Format. [Doku: C]
+20. **Währung:** Alle Summen in CHF, EUR, MXN und USD nur als Zusatz an der Buchung. [Doku: C]
+<!-- ENDE STECKBRIEF FÜR GEMINI -->
+
 # Funktions-Audit 2027-q1 (Claude)
 
 Nach `docs/vorlagen/functional-audit-playbook.md` (v4.1). Geprüfter Stand: `main`, Commit `ef013f5`. Der App-Code ist gleich wie in v1.0.518 (Commit `4b837a9`), seither kam nur Dokumentation dazu.
 
 | Pass | Stand |
 |---|---|
-| 0 | erledigt am 30.12.2026, Steckbrief **noch nicht bestätigt** |
+| 0 | erledigt am 30.12.2026, drei Fragen beantwortet, drei abgeleitete Regeln unbestätigt |
 | 1 bis 4 | offen, erst auf Abruf |
 
 Pass 0 vergibt keine Fund-IDs. Pass 1 beginnt mit `FC-001`.
@@ -49,36 +76,15 @@ Gelesen: `CLAUDE.md`, `docs/entscheidungen.md`, `docs/ui-standards.md`, `README.
 - «Rückgängig» bleibt bei etwa 4 Sekunden. Über Mitternacht verschobene Mitteilungen werden nicht nachgeholt. Feiertage zählt die App nicht.
 - Der Jahresrückblick bleibt beim Kalenderjahr. Abweichungen zur Jahresübersicht sind gewollt.
 
-### 0.3 Domänen-Steckbrief (Entwurf, wartet auf Yannics Bestätigung)
+### 0.3 Domänen-Steckbrief
 
-Herkunft: [E] = `docs/entscheidungen.md`, [C] = `CLAUDE.md`. [Aus Code abgeleitet] gilt erst als Soll, wenn Yannic es bestätigt.
+Steht zuoberst in dieser Datei. Yannic hat am 30.12.2026 die drei Fragen beantwortet, alle gemäss Vorschlag:
 
-1. **Objekte:** Buchung (Ausgabe, Einnahme), Übertrag, Bitcoin-Kauf und -Verkauf, Kategorie, Budget, Fixkost, Sparziel, Rückzahlung, Anlass, Favorit; Lohnkonto und höchstens ein Sparkonto. [Doku: E]
-2. **Hauptzahlen:** «Frei bis zum Lohn», «Gespart» (laufend «erwartet»), Sparquote, Kontostände, Gesamtvermögen, «Noch zu verteilen», Bitcoin-Gewinn ohne Gebühren. [Doku: E, C]
-3. **Frei bis zum Lohn:** Lohnkonto minus offene Fixkosten, Vorerfasstes und reserviertes Geld, plus erwartete Rückzahlungen geteilter Fixkosten. [Doku: E, C]
-4. **Frei, Zusatz:** Der noch nicht weggelegte Teil des Sparziels pro Monat geht ab, und die Zahl wird nie negativ; was fehlt, steht als «unter deinen Rücklagen». [Aus Code abgeleitet; laut Projektnotiz Yannics Entscheid vom 18.12.2026]
-5. **Ziele und Limiten:** Budget pro Monat oder Kalenderjahr als Maximum mit «Rechne mit», Sparziel pro Monat in % oder CHF, Sparziele mit Termin, Vermögensziel. [Doku: E, C]
-6. **Hauptlisten:** Buchungen nach Tag, «Letzte Bewegungen» (5, bis heute), «Fällig», Fixkosten im Lohnmonat, offene Rückzahlungen, Auswertung, Jahresübersicht. [Doku: E]
-7. **Perioden:** Lohnmonat vom gebuchten Lohn bis zum Tag vor dem nächsten. Ausnahmen mit Kalendermonat oder -jahr sind festgelegt. [Doku: C]
-8. **Status Fixkost:** offen → vorerfasst → bezahlt, daneben übersprungen und beendet; ein abweichender Betrag wird übernommen oder abgelehnt. [Doku: E]
-9. **Status Rückzahlung und Sparziel:** Rückzahlung offen → teilweise → erledigt (oder «Rest übernehme ich»). Sparziel offen → gefüllt → eingelöst. [Doku: E]
-10. **Rollen und Berechtigungen:** N/A, eine Person. App-Sperre freiwillig, sperrt beim Start und nach 2 Minuten im Hintergrund. [Doku: E]
-11. **Netzgrenzen:** Daten nur auf dem Handy. Internet nur für Kurse (Bitpanda, Ersatz CoinGecko und Kraken; Europäische Zentralbank), ohne Netz gilt der letzte Kurs. [Doku: C]
-12. **Invarianten Geld:** Kontostand = Startsaldo + alle Bewegungen bis heute. Gespart = Einnahmen − Ausgaben. Überträge und Bitcoin-Käufe ändern «Gespart» nicht. [Doku: E, C]
-13. **Invarianten Anteile:** Eigener Anteil liegt zwischen 0 und dem Betrag. Anteil + Rückzahlung = bezahlter Betrag. Teil aus dem Sparziel höchstens so gross wie der eigene Anteil und das Geld im Ziel. Prozente der Aufteilung ergeben 100. [Doku: E]
-14. **Invarianten Buchung:** Betrag immer grösser als 0, die Richtung kommt aus der Art. Eine Kategorie mit Buchungen wird ausgeblendet, nie gelöscht. [Doku: E zum Ausblenden; Betrag aus Code abgeleitet]
-15. **Invariante Bitcoin:** Bestand nie unter 0, ein Verkauf ist höchstens so gross wie der Bestand. [Aus Code abgeleitet]
-16. **Zeitgesteuert:** «Fällig» beim Öffnen, Verpasstes wird nachgeholt (Lohn bis 3 Monate, Bitcoin bis 4 Wochen). Höchstens eine Mitteilung pro Tag, ohne Beträge und Namen. Automatische Sicherung beim Öffnen. [Doku: E] Abstand der Sicherung: 7 Tage. [Aus Code abgeleitet]
-17. **Kauf und Abo:** N/A. **Sync-Konflikte:** N/A. **Hardware:** nur Fingerabdruck oder Displaysperre und Vibration. [Doku: E]
-18. **Sicherung:** Datei ersetzt beim Einlesen alles, ältere Dateien bleiben lesbar. Sprache, Darstellung, Mitteilungen und Startwährung gehören nicht hinein. [Doku: C]
-19. **Region und Sprachen:** Schweiz; Deutsch (de-CH), Englisch (en-GB), Spanisch (es-MX, «tú»). Beträge immer im Schweizer Format. [Doku: C]
-20. **Währung:** Alle Summen in CHF, EUR, MXN und USD nur als Zusatz an der Buchung. [Doku: C]
+1. **Durchschnitte in der Planung:** Lohn (letzte 3 Löhne) und Bonus (frühere Boni) bleiben als freiwillige Ausnahme.
+2. **Bitcoin-Verkauf mit früherem Datum:** Es gilt der Bestand am gewählten Tag. (berührt BL-034)
+3. **«Beträge verbergen»:** Prozente, Balken und vorausgefüllte Felder bleiben sichtbar, ausser dem Feld beim Sparkonto. (berührt BL-003, BL-097 bis BL-099)
 
-**Fragen an Yannic**
-
-1. **Durchschnitte in der Planung:** `CLAUDE.md` sagt «Keine Durchschnitte». «Mein Plan» bietet aber weiterhin den Durchschnitt der letzten 3 Lohnmonate an und schätzt den Bonus aus dem Durchschnitt der gebuchten Boni (Entscheide B22 und B24). Soll das eine Ausnahme bleiben? *Vorschlag: ja, als freiwillige Ausnahme für Lohn und Bonus festhalten.*
-2. **Bitcoin-Verkauf mit früherem Datum:** Zählt der Bestand am gewählten Tag oder der von heute? *Vorschlag: der Bestand am gewählten Tag.* (berührt BL-034)
-3. **«Beträge verbergen»:** Gilt es auch für Prozente, Balken und vorausgefüllte Eingabefelder? Im Backlog seit dem alten Audit offen. *Vorschlag: nur fertige Texte mit Beträgen, dazu das vorausgefüllte Feld beim Sparkonto leeren.* (berührt BL-097 bis BL-099)
+Noch nicht ausdrücklich bestätigt, darum kein Massstab: Betrag immer grösser als 0, Bitcoin-Bestand nie unter 0, automatische Sicherung alle 7 Tage.
 
 ### 0.4 Tests
 
