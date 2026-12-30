@@ -1,6 +1,6 @@
 # Backlog
 
-Gewählte und offene Punkte aus dem Bericht `docs/optimierung-2026-12-25.md`. Stand: 30. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
+Gewählte und offene Punkte aus dem Optimierungsbericht vom 25. Dezember 2026 (gelöscht, liegt im Git-Verlauf, Commit `04ec297`). Stand: 30. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
 
 ## Gewählt von Yannic
 
