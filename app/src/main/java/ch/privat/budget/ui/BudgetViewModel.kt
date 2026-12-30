@@ -1385,7 +1385,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Backup.InvalidBackup) {
                 BackupResult.Failed(e.message ?: tr("Ungültige Datei"))
             } catch (e: Exception) {
-                BackupResult.Failed(tr("Einlesen fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))
+                BackupResult.Failed(tr("Diese Datei ist keine vollständige SpendSense-Sicherung. Deine bisherigen Daten sind unverändert."))
             }
         }
     }
@@ -1484,15 +1484,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _backupResult.value = try {
                 val text = withContext(Dispatchers.IO) {
-                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                        ?: error(tr("Datei konnte nicht geöffnet werden"))
-                }
+                    runCatching { getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+                } ?: throw Backup.InvalidBackup(tr("Datei konnte nicht geöffnet werden"))
                 if (BackupCrypto.isEncrypted(text)) BackupResult.NeedsPassword(text)
                 else BackupResult.Imported(Backup.import(db, text))
             } catch (e: Backup.InvalidBackup) {
                 BackupResult.Failed(e.message ?: tr("Ungültige Datei"))
             } catch (e: Exception) {
-                BackupResult.Failed(tr("Einlesen fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))
+                BackupResult.Failed(tr("Diese Datei ist keine vollständige SpendSense-Sicherung. Deine bisherigen Daten sind unverändert."))
             }
         }
     }

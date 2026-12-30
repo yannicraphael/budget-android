@@ -53,7 +53,7 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                     FormField(
                         value = key,
                         onValueChange = { key = it; result = null },
-                        label = { Text(if (isSet) tr("Neuer Schlüssel") else tr("Schlüssel")) },
+                        label = { Text(if (isSet) tr("Neuer Schlüssel") else tr("Bitpanda-Schlüssel")) },
                         singleLine = true,
                         enabled = !checking,
                         isError = error != null,

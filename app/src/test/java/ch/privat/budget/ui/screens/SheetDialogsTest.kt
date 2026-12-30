@@ -39,6 +39,11 @@ class SheetDialogsTest {
     private val fixed = FixedCost(id = 1, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 1)
     private val goal = SavingsGoal(id = 1, name = "Ferien", target = 300_000, saved = 50_000)
 
+    /** Jahresbudget mit Fixkosten: der Hinweis sagt, dass sie darin enthalten sind (FM-27Q1-123) */
+    private val yearlyWithFixed = d("Kategorie bearbeiten") {
+        CategoryDialog(cat.copy(monthlyBudget = 300_000, budgetYearly = true), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {}, fixedPerMonth = 10_000)
+    }
+
     /** Titel, an dem man erkennt, dass das Fenster offen ist, und das Fenster selbst */
     private fun d(title: String, content: @Composable () -> Unit) = title to content
 
@@ -116,6 +121,8 @@ class SheetDialogsTest {
         d("Startsaldo Lohnkonto") { OpeningBalanceDialog(100_000, {}, {}) },
         d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}) },
         d("Sicherung mit Passwort") { SetBackupPasswordDialog({}, {}) },
+        d("Gilt für neue Sicherungen, auch die automatischen. Ältere brauchen weiterhin das alte Passwort.") { SetBackupPasswordDialog({}, {}, change = true) },
+        yearlyWithFixed,
         d("Passwort eingeben") { ImportPasswordDialog(false, {}, {}) },
         // Planen und Anlässe (Erweiterungen E3–E5)
         d("Vermögensziel") { WealthGoalSheet(10_000_000, {}, {}) },
@@ -171,6 +178,8 @@ class SheetDialogsTest {
                     }.getOrDefault("?")
                     failures += "$title: Fenster nicht sichtbar, sichtbar: $texts"
                 }
+                if (dialogs[i] === yearlyWithFixed && rule.onAllNodes(androidx.compose.ui.test.hasText("enthalten", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+                    failures += "$title: Fixkosten im Jahresbudget nicht erwähnt"
                 // «Beträge verbergen»: kein fertiger Text zeigt einen Betrag, eigene Eingaben in Feldern schon. Ausnahme: das Fenster zum eben getippten Fremdbetrag
                 if (hidden && !title.startsWith("MXN")) {
                     val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("alle") { true }, useUnmergedTree = true).fetchSemanticsNodes()
