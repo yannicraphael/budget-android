@@ -176,4 +176,37 @@ class DueListTest {
         // Eine ältere Zahlung bewegt den Termin nicht
         assertTrue(DueList.reopenFixed(listOf(rentCost), all, older).isEmpty())
     }
+
+    /** FM-27Q1-085: November nie gebucht, «Buchen» beim Dezember bucht den Dezember */
+    @Test fun buttonBooksThePaymentBesideIt() {
+        val today = LocalDate.of(2026, 12, 28)
+        val due = run(today, settings = emptyMap(), fixed = listOf(rent(false))).open
+        assertEquals(java.time.YearMonth.of(2026, 11), due.single().term)
+        val rows = ch.privat.budget.util.FixedMonth.items(listOf(rent(false)), java.time.YearMonth.of(2026, 12), emptyList(), today)
+        val item = DueList.forPayment(due, rows.single(), today)!!
+        assertEquals(java.time.YearMonth.of(2026, 12), item.term)
+        assertEquals(LocalDate.of(2026, 12, 22), item.date)
+        assertEquals(0, item.more)
+        // Noch nicht fällig: kein Knopf
+        assertEquals(null, DueList.forPayment(due, rows.single(), LocalDate.of(2026, 12, 21)))
+    }
+
+    /** Ist der Dezember schon gebucht, zählt nur noch der November als offen */
+    @Test fun laterPaymentAlreadyBookedDoesNotCount() {
+        val dec = LocalDate.of(2026, 12, 22)
+        assertEquals(dec, run(dec, settings = emptyMap(), fixed = listOf(rent(false))).open.single().last)
+        val paid = expense(dec, 150_000, note = "Miete").copy(fixedId = 7, fixedMonth = java.time.YearMonth.of(2026, 12))
+        val d = run(dec, settings = emptyMap(), fixed = listOf(rent(false)), entries = listOf(paid)).open.single()
+        assertEquals(java.time.YearMonth.of(2026, 11), d.term)
+        assertEquals(0, d.more)
+        assertEquals(null, d.last)
+    }
+
+    @Test fun olderBuyDayKeepsToday() {
+        val fri = LocalDate.of(2026, 12, 18)
+        val set = mapOf(SettingKeys.BTC_WEEKDAY to "5", SettingKeys.BTC_DONE to fri.minusWeeks(2).toEpochDay().toString())
+        val b = run(fri, settings = set).open.single()
+        assertEquals(fri.minusWeeks(1), b.date)
+        assertEquals(fri, b.last)
+    }
 }

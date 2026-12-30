@@ -133,7 +133,7 @@ class PriceService(
             prefs.edit().putBoolean("bpRejected", false).apply()
             r
         } catch (e: BitpandaApi.HttpError) {
-            if (e.code == 401) prefs.edit().putBoolean("bpRejected", true).apply()
+            if (e.code == 401 || e.code == 403) prefs.edit().putBoolean("bpRejected", true).apply()
             null
         } catch (e: Exception) { null }
     }

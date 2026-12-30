@@ -22,12 +22,12 @@ data class Reminder(val kinds: Map<ReminderKind, Int>) {
 
 /**
  * Rechnet aus den offenen Posten («Fällig», dieselbe Rechnung wie auf der Übersicht), was heute gemeldet wird.
- * Nur Posten mit Datum heute: Verpasstes zeigt die App beim Öffnen ohnehin. Nie Beträge oder Namen (Sperrbildschirm).
+ * Nur was heute fällig ist, auch wenn davor noch Älteres offen ist: Verpasstes zeigt die App beim Öffnen ohnehin. Nie Beträge oder Namen (Sperrbildschirm).
  */
 object Reminders {
     fun forToday(open: List<DueItem>, reviewDueToday: Boolean, prefs: ReminderPrefs, today: LocalDate): Reminder {
         if (!prefs.enabled) return Reminder(emptyMap())
-        val todays = open.filter { it.date == today }
+        val todays = open.filter { it.date == today || it.last == today }
         val counts = buildMap {
             val salary = todays.count { it.kind == DueKind.SALARY || it.kind == DueKind.SALARY13 }
             if (salary > 0) put(ReminderKind.SALARY, salary)

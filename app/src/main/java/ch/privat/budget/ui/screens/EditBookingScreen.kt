@@ -554,7 +554,7 @@ fun EditBookingScreen(
                             )
                             .heightIn(min = 48.dp).padding(horizontal = 14.dp),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) { Text(label + " " + Money.format(f.amount, withCurrency = false), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                    ) { Text(label + " " + ch.privat.budget.ui.money(f.amount, withCurrency = false), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 }
             }
         }
@@ -581,8 +581,8 @@ fun EditBookingScreen(
                         when {
                             triedSave && sats == null -> tr("Menge fehlt")
                             soldAlready -> tr("Davon ist schon verkauft. Lösche zuerst den Verkauf.")
-                            tooMuch -> tr("Du hast nur {0}. Stimmt die Menge?", Btc.format(available))
-                            sale -> tr("Wie in deiner App angezeigt. Du hast {0}.", Btc.format(available))
+                            tooMuch -> tr("Du hast nur {0}. Stimmt die Menge?", btcText(available))
+                            sale -> tr("Wie in deiner App angezeigt. Du hast {0}.", btcText(available))
                             else -> tr("Wie in der Kauf-App, nach Gebühren")
                         }
                     )
@@ -678,7 +678,7 @@ fun EditBookingScreen(
                 ) {
                     val rest = amount?.minus(splitAmount ?: 0)
                     SplitRow(visibleCategories.firstOrNull { it.id == categoryId }, tr("Kategorie wählen"), open = splitPick == 1, onClick = { splitPick = if (splitPick == 1) 0 else 1 }) {
-                        Text(rest?.let { Money.format(it, withCurrency = false) } ?: "–", style = MaterialTheme.typography.bodyLarge, softWrap = false)
+                        Text(rest?.let { ch.privat.budget.ui.money(it, withCurrency = false) } ?: "–", style = MaterialTheme.typography.bodyLarge, softWrap = false)
                     }
                     SplitRow(visibleCategories.firstOrNull { it.id == splitCategory }, tr("Zweite Kategorie"), open = splitPick == 2, onClick = { splitPick = if (splitPick == 2) 0 else 2 }) {
                         ch.privat.budget.ui.components.InlineAmountField(splitText, tr("Betrag der zweiten Kategorie")) { splitText = it }
@@ -692,7 +692,7 @@ fun EditBookingScreen(
                     }
                     if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     else if (amount != null) Text(
-                        tr("Zusammen {0}", Money.format(amount, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tr("Zusammen {0}", ch.privat.budget.ui.money(amount, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (splitPick == 1) CategoryPicker(visibleCategories.filter { it.id != splitCategory }, categoryId, error = categoryError) {
@@ -788,7 +788,7 @@ fun EditBookingScreen(
             }
             if (restOpen > 0) {
                 Column {
-                    Text(tr("Es fehlen {0}", Money.format(restOpen)), style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Es fehlen {0}", ch.privat.budget.ui.money(restOpen)), style = MaterialTheme.typography.titleSmall)
                     listOf(false to tr("Bleibt offen"), true to tr("Rest übernehme ich")).forEach { (v, label) ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(absorbRest == v, role = androidx.compose.ui.semantics.Role.RadioButton) { feedback.tick(); absorbRest = v },
@@ -877,11 +877,15 @@ private fun SplitRow(category: ch.privat.budget.data.Category?, empty: String, o
     }
 }
 
+/** Bitcoin-Bestand, verborgen wie die Beträge */
+@Composable
+private fun btcText(sats: Long): String = if (ch.privat.budget.ui.LocalHideAmounts.current) "•••• BTC" else Btc.format(sats)
+
 @Composable
 private fun ShareLine(label: String, amount: Long) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(Money.format(amount), style = MaterialTheme.typography.bodyMedium, softWrap = false)
+        Text(ch.privat.budget.ui.money(amount), style = MaterialTheme.typography.bodyMedium, softWrap = false)
     }
 }
 

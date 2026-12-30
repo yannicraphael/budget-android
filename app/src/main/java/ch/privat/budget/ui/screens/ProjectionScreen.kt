@@ -138,7 +138,7 @@ fun ProjectionScreen(
                         // B37: Bitcoin-Menge am Ende, unabhängig vom Kurs
                         SubStat(
                             "Bitcoin", ch.privat.budget.ui.moneyWhole(end.btc, withCurrency = false),
-                            note = end.sats?.takeIf { it > 0 }?.let { "≈ " + ch.privat.budget.util.Btc.formatShort(it) + " BTC" }, noteColor = Gold,
+                            note = end.sats?.takeIf { it > 0 }?.let { "≈ " + (if (ch.privat.budget.ui.LocalHideAmounts.current) "••••" else ch.privat.budget.util.Btc.formatShort(it)) + " BTC" }, noteColor = Gold,
                         ),
                     ),
                 )
@@ -303,7 +303,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
                 Spacer(Modifier.height(8.dp))
                 if (askFrom) ValidFrom(
                     changeFrom, planned ?: nextTransfer,
-                    before = { m -> Money.format((steps.at(plan.btcEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
+                    before = { m -> ch.privat.budget.ui.money((steps.at(plan.btcEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
                 ) { changeFrom = it }
                 else ch.privat.budget.ui.components.FormRow(tr("Ab"), Dates.month(firstMonth)) { pickMonth = true }
             }
@@ -350,7 +350,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
                 if (on) {
                     AmountField(text, { text = it }, if (plan.bonusAverage != null) tr("Eigener Betrag in CHF (freiwillig)") else tr("Betrag pro Jahr in CHF"))
                     plan.bonusAverage?.let {
-                        Text(tr("Leer: Schnitt deiner gebuchten Boni, {0} pro Jahr", Money.format(it)), style = MaterialTheme.typography.bodySmall,
+                        Text(tr("Leer: Schnitt deiner gebuchten Boni, {0} pro Jahr", ch.privat.budget.ui.money(it)), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
                     }
                     FormRow(tr("Monat"), monthName(month).replaceFirstChar { it.uppercase() }) { pickMonth = true }
@@ -414,7 +414,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
         AssumptionRow(
             tr("Einmalige Ausgabe"),
             plan.scenarioOneOffMonth?.takeIf { plan.scenarioOneOff != null }?.let { tr("Im {0}", Dates.month(it)) } ?: tr("z. B. ein Auto"),
-            plan.scenarioOneOff?.let { "-" + Money.formatWhole(it, withCurrency = false) } ?: tr("keine"),
+            plan.scenarioOneOff?.let { "-" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("keine"),
             { editOneOff = true },
         )
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
@@ -738,7 +738,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 AmountField(text, { text = it }, tr("Netto pro Monat in CHF"))
                 if (askFrom) ValidFrom(
                     from, planned ?: nextSalary,
-                    before = { m -> Money.format((ch.privat.budget.util.AmountSteps.at(plan.salaryEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
+                    before = { m -> ch.privat.budget.ui.money((ch.privat.budget.util.AmountSteps.at(plan.salaryEarlier, m.minusMonths(1)) ?: latestStep).amount, withCurrency = false) },
                 ) { from = it }
                 Line()
                 FormSwitch(tr("13. Monatslohn"), thirteenth) { thirteenth = it }
@@ -756,14 +756,14 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (askFrom13) ValidFrom(from13, preset13, before = { m ->
-                        ch.privat.budget.util.AmountSteps.thirteenth(plan.salary13Earlier, plan.salary13Latest, m.minusMonths(1))?.let { Money.format(it, withCurrency = false) } ?: tr("wie Monatslohn")
+                        ch.privat.budget.util.AmountSteps.thirteenth(plan.salary13Earlier, plan.salary13Latest, m.minusMonths(1))?.let { ch.privat.budget.ui.money(it, withCurrency = false) } ?: tr("wie Monatslohn")
                     }) { from13 = it }
                     FormRow(tr("Monat"), monthName(month13).replaceFirstChar { it.uppercase() }) { pickMonth13 = true }
                 }
                 Line()
                 FormSwitch(tr("Mit Durchschnitt rechnen"), useAvg) { useAvg = it }
                 Text(
-                    plan.salaryAverage?.let { tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt.", Money.format(it)) }
+                    plan.salaryAverage?.let { tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt.", ch.privat.budget.ui.money(it)) }
                         ?: tr("Ohne gebuchte Löhne gilt der Betrag oben."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -903,7 +903,7 @@ internal fun FixedCostScreen(
         },
     ) {
         if (askFrom && current != null) FormCard {
-            ValidFrom(from, planned ?: nextPayment, before = { m -> Money.format(current.at(m.minusMonths(1)).amount, withCurrency = false) }) { from = it }
+            ValidFrom(from, planned ?: nextPayment, before = { m -> ch.privat.budget.ui.money(current.at(m.minusMonths(1)).amount, withCurrency = false) }) { from = it }
         }
         FormField(
             value = shop, onValueChange = { shop = it }, label = { Text(tr("Zahlung an")) },

@@ -61,15 +61,18 @@ fun chartPalette(): List<Color> = if (ch.privat.budget.ui.theme.LocalDarkTheme.c
     listOf(Color(0xFF14213D), Gold, Color(0xFF4C6A92), Color(0xFFB08D57), Color(0xFF8FA9C9), Color(0xFF2B3A5C), Color(0xFFC9D0DC))
 }
 
-/** Eine Kategorie ([id], [icon]) oder ein Geschäft in der Auswertung; [sub] steht klein unter dem Balken, [shop] leer = ohne Bezeichnung */
-class RankItem(val id: Long?, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val amount: Long, val sub: String? = null, val shop: String? = null)
+/**
+ * Eine Kategorie ([id], [icon]) oder ein Geschäft in der Auswertung; [sub] steht klein unter dem Balken, [shop] leer = ohne Bezeichnung,
+ * [part] = Teil der Buchungen ([BookingsPart]) statt einer Kategorie. [amount] unter 0: es kam mehr zurück, als ausgegeben wurde.
+ */
+class RankItem(val id: Long?, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val amount: Long, val sub: String? = null, val shop: String? = null, val part: String? = null)
 
 private const val RANKING_VISIBLE = 10
 
-/** Ausgaben als Rangliste: der Balken vergleicht mit dem grössten Eintrag. Lange Listen zeigen zuerst die 10 grössten. */
+/** Ausgaben als Rangliste: der Balken vergleicht mit dem grössten Eintrag, Entlastendes steht ohne Balken am Schluss. Lange Listen zeigen zuerst die 10 grössten. */
 @Composable
 fun ExpenseRanking(items: List<RankItem>, onOpen: (RankItem) -> Unit) {
-    val sorted = items.filter { it.amount > 0 }.sortedByDescending { it.amount }
+    val sorted = items.filter { it.amount != 0L }.sortedByDescending { it.amount }
     var showAll by remember { mutableStateOf(false) }
     val biggest = sorted.firstOrNull()?.amount ?: 1L
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -86,7 +89,7 @@ fun ExpenseRanking(items: List<RankItem>, onOpen: (RankItem) -> Unit) {
                         Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(ch.privat.budget.ui.money(c.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                     }
-                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                    if (c.amount > 0) Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
                         Box(Modifier.fillMaxWidth((c.amount.toFloat() / biggest).coerceIn(0.02f, 1f)).height(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                     }
                     if (c.sub != null) Text(c.sub, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 4.dp))

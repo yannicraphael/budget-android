@@ -69,7 +69,7 @@ fun BtcOpeningDialog(
                         Text(
                             when {
                                 chfInvalid -> tr("Ungültiger Betrag")
-                                chf == null && fallback != null -> tr("Leer lassen: Es zählt der heutige Wert ({0})", Money.format(fallback))
+                                chf == null && fallback != null -> tr("Leer lassen: Es zählt der heutige Wert ({0})", ch.privat.budget.ui.money(fallback))
                                 chf == null -> tr("Ohne aktuellen Kurs bitte den bezahlten Betrag eintragen")
                                 else -> tr("Wird für Gewinn/Verlust verwendet")
                             }

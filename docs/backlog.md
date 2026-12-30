@@ -75,7 +75,8 @@ Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Reques
 | Paket | Inhalt | Stand |
 |---|---|---|
 | 1 | App-Sperre, «Frei bis zum Lohn», Sparkonto, Bitcoin-Sparplan, Bitcoin-Verkauf, Verlust von Eingaben und Ständen (FM-27Q1-001, 002, 003, 013, 014, 015, 018, 022, 026, 027, 030, 039, 040, 072, 073, 084, 098, 099, 100, 101, 105, 106, 165, 170) | umgesetzt |
-| 2 bis 4 | siehe Bericht, dazu die Entscheide zu FM-27Q1-142, 173, 186 (Paket 2) und 107 (Paket 3) | offen |
+| 2 | «Beträge verbergen», Listen und Summen, Wege und Rückmeldungen (FM-27Q1-004 bis 012, 017, 023, 033 bis 038, 042, 066, 067, 068, 085, 086, 089, 120, 121, 142, 143, 167, 173, 186) | umgesetzt |
+| 3 und 4 | siehe Bericht, dazu der Entscheid zu FM-27Q1-107 (Paket 3) | offen |
 | P3 | 106 kleinere Punkte | offen |
 
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)

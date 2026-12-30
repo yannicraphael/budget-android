@@ -10,6 +10,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.SideEffect
@@ -250,7 +253,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         snackbarHost = {
             androidx.compose.material3.SnackbarHost(
                 snackHost,
-                Modifier.padding(bottom = if (onForm) 88.dp else 0.dp),
+                // Bei offener Tastatur darüber: «Und nächste» setzt den Cursor gleich wieder in den Betrag
+                (if (onForm) Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)) else Modifier).padding(bottom = if (onForm) 88.dp else 0.dp),
             ) { data -> androidx.compose.material3.Snackbar(data, shape = androidx.compose.foundation.shape.RoundedCornerShape(ch.privat.budget.ui.theme.Radius.field)) }
         },
         floatingActionButton = {
@@ -338,7 +342,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenWealth = { goTab(Tab.Wealth) },
                     onOpenPlan = { navController.navigate("plan") },
                     onRefreshPrice = { vm.refreshPrice(force = true) },
-                    onOpenSettings = { navController.navigate("settings") },
+                    onOpenSettings = { part -> navController.navigate("settings" + (part?.let { "?s=$it" } ?: "")) },
                     onToggleHide = { feedback.toggle(!hideAmounts); vm.toggleHideAmounts() },
                     lastBackup = lastBackup,
                     lastManualBackup = lastManualBackup,
@@ -372,6 +376,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenBitcoin = { navController.navigate("bitcoin") },
                     onOpenCategory = ::openCategory,
                     onOpenYear = { navController.navigate("year?y=$it") },
+                    onOpenYearCategory = { y, id -> navController.navigate("month?y=$y&cat=$id") },
                 )
             }
             page(Tab.Bookings.route) { BookingsScreen(state, filterOpen = filterOpen, onFilterOpen = { filterOpen = it }, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, searchVisit = bookingsSearch, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
@@ -544,6 +549,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenCategory = ::openCategory,
                     onOpenPart = ::openPart,
                     onOpenYearCategory = { y, id -> navController.navigate("month?y=$y&" + (id?.let { "cat=$it" } ?: "t=${ch.privat.budget.ui.screens.BookingsPart.NO_CATEGORY}")) },
+                    onOpenYearPart = { y, part -> navController.navigate("month?y=$y&t=$part") },
                     onOpenShop = { m, y, shop ->
                         val time = if (m != null) "m=$m&p=1" else "y=$y"
                         navController.navigate("month?$time&" + if (shop.isEmpty()) "t=${ch.privat.budget.ui.screens.BookingsPart.NO_NAME}" else "shop=" + android.net.Uri.encode(shop))
@@ -636,7 +642,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPlan = { navController.navigate("plan") },
                 ) { navController.popBackStack() }
             }
-            page("settings") { SettingsScreen(vm, onOpenCategories = { navController.navigate("categories") }, onOpenPlan = { navController.navigate("plan") }) { navController.popBackStack() } }
+            page("settings?s={s}", arguments = listOf(navArgument("s") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry -> SettingsScreen(vm, startAt = entry.arguments?.getString("s"), onOpenCategories = { navController.navigate("categories") }, onOpenPlan = { navController.navigate("plan") }) { navController.popBackStack() } }
             page(
                 "edit?id={id}&btc={btc}&newBtc={newBtc}&transfer={transfer}&newTransfer={newTransfer}",
                 arguments = listOf(
@@ -667,15 +673,20 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     // Ergebnis einer Wiederherstellung aus der Ersteinrichtung (in den Einstellungen zeigt der Bildschirm es selbst)
     val backupResult by vm.backupResult.collectAsStateWithLifecycle()
     val br = backupResult
-    if (current?.route != "settings" && br is BudgetViewModel.BackupResult.NeedsPassword) {
+    val inSettings = current?.route?.startsWith("settings") == true
+    // Erst eine eingelesene Sicherung beendet die Einrichtung: nach einer falschen Datei oder ohne Passwort geht sie weiter (FM-27Q1-068)
+    androidx.compose.runtime.LaunchedEffect(br, setupActive) {
+        if (setupActive && br is BudgetViewModel.BackupResult.Imported) { vm.finishSetup(); setupActive = false }
+    }
+    if (!inSettings && br is BudgetViewModel.BackupResult.NeedsPassword) {
         ch.privat.budget.ui.screens.ImportPasswordDialog(br.wrong, onSubmit = { vm.importWithPassword(br.text, it) }, onCancel = vm::clearBackupResult)
-    } else if (current?.route != "settings") backupResult?.let { r ->
+    } else if (!inSettings) backupResult?.let { r ->
         ch.privat.budget.ui.components.AskSheet(
             title = if (r is BudgetViewModel.BackupResult.Failed) tr("Hat nicht geklappt") else tr("Wiederhergestellt"), onDismiss = vm::clearBackupResult,
             main = tr("Fertig"), onMain = vm::clearBackupResult,
             text = when (r) {
                 is BudgetViewModel.BackupResult.Imported -> tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", r.summary.bookings, r.summary.btc)
-                is BudgetViewModel.BackupResult.Failed -> tr("{0} Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.", r.message)
+                is BudgetViewModel.BackupResult.Failed -> r.message
                 is BudgetViewModel.BackupResult.Exported -> tr("Gesichert.")
                 is BudgetViewModel.BackupResult.NeedsPassword -> null
             },

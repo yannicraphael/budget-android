@@ -27,8 +27,8 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - Knöpfe stehen bündig auf einer Linie mit dem Betrag, nichts wirkt versetzt.
 - **Was als antippbar wahrgenommen werden könnte, ist antippbar und zeigt die passenden Inhalte.** Reine Summen, Daten und Erklärungen bleiben Text.
 - Texte knapp und sachlich: keine «Tippe …»-Anleitungen, Überschriften als Begriffe, Erklärungen hinter «So wird gerechnet». Infos auf eigenen Zeilen statt mit «·» aneinandergereiht (Ausnahme: zweite Zeile einer Buchung). Keine Umbrüche bei kurzen Beschriftungen (Breite von Yannics Galaxy S25 Ultra: 384 dp).
-- Schätzungen in ganzen Franken (`moneyWhole`), Gebuchtes, Kontostände und Budgets mit Rappen. «Beträge verbergen» gilt überall, auch in Meldungen (`ui.money()`, `shownAmount`).
-- Bei geteilten Kosten steht der eigene Anteil gross, der bezahlte Betrag klein darunter (`OwnAmount`). Rückerstattungen sind grau, nie grün.
+- Schätzungen in ganzen Franken (`moneyWhole`), Gebuchtes, Kontostände und Budgets mit Rappen. «Beträge verbergen» gilt für jeden fertigen Text, auch in Fenstern und Meldungen (`ui.money()`, `shownAmount`, nie `Money.format` in der Anzeige); Kurse, Prozente, Balken und eigene Eingaben in Feldern bleiben sichtbar.
+- Bei geteilten Kosten steht der eigene Anteil gross, der bezahlte Betrag klein darunter (`OwnAmount`). Rückerstattungen, Überträge vom Sparkonto und Bitcoin-Verkäufe sind grau: grün ist nur eine Einnahme.
 - Bewegung ruhig (`Motion`), Vibration über `rememberFeedback()`. Listen mit Zustand pro Zeile immer mit `key` bauen.
 - Kategorie-Symbole in `ui/CategoryIcons.kt`, nur pro Kategorie. Schlüssel nie umbenennen.
 

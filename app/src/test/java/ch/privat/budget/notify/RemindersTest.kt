@@ -26,6 +26,12 @@ class RemindersTest {
         assertTrue(r.isEmpty)
     }
 
+    /** FM-27Q1-086: ein älterer offener Posten verschluckt den heutigen nicht */
+    @Test fun todayWithOlderStillOpen() {
+        val r = Reminders.forToday(listOf(item(DueKind.BTC, today.minusWeeks(1)).copy(more = 1, last = today)), false, on, today)
+        assertEquals(mapOf(ReminderKind.BTC to 1), r.kinds)
+    }
+
     @Test fun nothingWhenOff() {
         assertTrue(Reminders.forToday(listOf(item(DueKind.SALARY)), true, ReminderPrefs(enabled = false), today).isEmpty)
     }

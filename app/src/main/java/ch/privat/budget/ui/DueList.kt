@@ -35,13 +35,18 @@ object DueList {
         val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
         // Kategorie für den Lohn: zuletzt gewählte, sonst "Lohn", sonst etwas mit "lohn", sonst die erste Einnahmen-Kategorie
         val lohnCat = salaryCategoryId(settings, categories)
+        // F9: Schon von Hand Erfasstes ist nicht mehr offen
+        val bookedFixed = ch.privat.budget.util.FixedMonth.booked(fixed, entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }, now)
+        /** Offene Termine nach dem ersten: Anzahl und der jüngste */
+        fun withLater(d: DueItem, later: List<LocalDate>): DueItem =
+            later.filterNot { alreadyRecorded(d.copy(date = it), entries) }.let { d.copy(more = it.size, last = it.lastOrNull()) }
         if (salary != null && salaryDay != null) {
             val done = settings[SettingKeys.SALARY_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
             val open = Recurring.openSalaryMonths(now, salaryDay, done)
             open.firstOrNull()?.let { m ->
                 val title = if (m == YearMonth.from(now)) tr("Lohn") else tr("Lohn {0}", m.format(monthTitleFmt))
                 // Betrag 0: Lohn schwankt (Zuschläge), darum nur "Erfassen" mit echtem Betrag
-                items += DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat, more = open.size - 1)
+                items += withLater(DueItem(DueKind.SALARY, title, 0, Recurring.salaryDate(m, salaryDay), BookingKind.INCOME, lohnCat), open.drop(1).map { Recurring.salaryDate(it, salaryDay) })
             }
             // 13. Monatslohn: in seinem Monat (Standard Dezember, wählbar), verpasst auch noch in den zwei Monaten danach
             val m13 = settings[SettingKeys.SALARY_13_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 12
@@ -58,12 +63,12 @@ object DueList {
             val d = f.nextDue?.let { LocalDate.ofEpochDay(it) }
             if (d != null && f.dueDay != null && !f.payDate(d).isAfter(now) && f.activeIn(YearMonth.from(d))) {
                 // Wie viele weitere Zahlungen sind seither schon fällig?
-                var more = 0
-                var n = Recurring.nextDue(d, f.dueDay, f.intervalMonths)
-                while (!f.payDate(n).isAfter(now) && more < 12 && f.activeIn(YearMonth.from(n))) { more++; n = Recurring.nextDue(n, f.dueDay, f.intervalMonths) }
+                val later = generateSequence(Recurring.nextDue(d, f.dueDay, f.intervalMonths)) { Recurring.nextDue(it, f.dueDay, f.intervalMonths) }
+                    .take(12).takeWhile { !f.payDate(it).isAfter(now) && f.activeIn(YearMonth.from(it)) }
+                    .filter { (f.id to YearMonth.from(it)) !in bookedFixed }.toList()
                 // Daueraufträge am Wochenende: Erinnerung und Buchungsdatum am Freitag davor
                 val c = f.at(YearMonth.from(d))
-                items += DueItem(DueKind.FIXED, f.name, c.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = more,
+                items += DueItem(DueKind.FIXED, f.name, c.amount, f.payDate(d), BookingKind.EXPENSE, f.categoryId, fixedCostId = f.id, more = later.size, last = later.lastOrNull()?.let { f.payDate(it) },
                     sharePct = c.sharePct.takeIf { c.shared && c.shareAmount == null }, shareAmount = c.shareAmount.takeIf { c.shared }, term = YearMonth.from(d))
             }
         }
@@ -72,11 +77,10 @@ object DueList {
             val done = settings[SettingKeys.BTC_DONE]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
             val open = Recurring.openWeekdays(now, DayOfWeek.of(weekday), done)
             open.firstOrNull()?.let { d ->
-                items += DueItem(DueKind.BTC, tr("Bitcoin-Kauf"), lastBtcAmount ?: 0, d, EntryType.BTC, null, more = open.size - 1)
+                items += withLater(DueItem(DueKind.BTC, tr("Bitcoin-Kauf"), lastBtcAmount ?: 0, d, EntryType.BTC, null), open.drop(1))
             }
         }
         // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
-        val bookedFixed = ch.privat.budget.util.FixedMonth.booked(fixed, entries.filter { it.type == EntryType.EXPENSE }.map { it.forFixed }, now)
         val dueMonth = fixed.associate { f -> f.id to f.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) } }
         val (matched, open) = items.partition { d ->
             if (d.kind == DueKind.FIXED) dueMonth[d.fixedCostId]?.let { (d.fixedCostId!! to it) in bookedFixed } == true else alreadyRecorded(d, entries)
@@ -99,6 +103,24 @@ object DueList {
             }
         }
         return Result(open.sortedBy { it.date } + goalItems, matched)
+    }
+
+    /**
+     * Der offene Posten zu einer Zeile der Fixkosten im Lohnmonat. [due] führt pro Fixkost nur den ältesten: ist die Zeile eine spätere,
+     * schon fällige Zahlung, gibt es dafür einen eigenen (FM-27Q1-085: «Buchen» beim Dezember buchte den November).
+     */
+    fun forPayment(due: List<DueItem>, row: ch.privat.budget.util.FixedMonth.Item, today: LocalDate): DueItem? {
+        if (row.status != ch.privat.budget.util.FixedMonth.Status.OPEN) return null
+        val oldest = due.firstOrNull { it.kind == DueKind.FIXED && it.fixedCostId == row.cost.id } ?: return null
+        val term = row.month ?: return oldest
+        if (oldest.term == null || oldest.term == term) return oldest
+        val date = row.date ?: return null
+        if (term < oldest.term || date.isAfter(today)) return null
+        val c = row.cost
+        return oldest.copy(
+            amount = row.amount, date = date, term = term, more = 0, last = null,
+            sharePct = c.sharePct.takeIf { c.shared && c.shareAmount == null }, shareAmount = c.shareAmount.takeIf { c.shared },
+        )
     }
 
     /**

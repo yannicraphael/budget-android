@@ -116,6 +116,8 @@ class AppFlowTest {
     }
 
     private fun SemanticsNodeInteraction.scrollAndClick() {
+        // Die Meldung nach dem Speichern liegt sonst über den Knöpfen unten
+        rule.waitUntil(30_000) { !exists("Gespeichert") }
         runCatching { performScrollTo() }
         performClick()
         rule.waitForIdle()
@@ -176,6 +178,9 @@ class AppFlowTest {
 
     // ---------- Layout-Prüfung (Yannic: keine unschönen Umbrüche) ----------
     private val layoutFindings = linkedSetOf<String>()
+    /** «Beträge verbergen» ist eingeschaltet: [scanLayout] sucht nach Beträgen, die trotzdem dastehen */
+    private var hidden = false
+    private val shownAmounts = linkedSetOf<String>()
 
     /**
      * Prüft alle Texte des Bildschirms: kurze Beschriftungen auf zwei Zeilen, Worttrennung mitten im Wort,
@@ -183,6 +188,13 @@ class AppFlowTest {
      */
     private fun scanLayout(screen: String) {
         rule.waitForIdle()
+        if (hidden) {
+            // Fertige Texte mit einem Betrag; Kurse sind keine eigenen Beträge
+            rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+                .flatMap { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text] }.map { it.text }
+                .filter { Regex("""\d\.\d{2}(?!\d)|\d\.\d{3,8} BTC|CHF -?\d""").containsMatchIn(it) && "Kurs" !in it }
+                .forEach { shownAmounts += "$screen | $it" }
+        }
         val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
         nodes.forEach { n ->
             val action = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action ?: return@forEach
@@ -226,7 +238,7 @@ class AppFlowTest {
         page("Nur Einnahmen") { tab("Lohnmonat"); click("Einnahmen"); waitFor(inLang("Einnahmen") + ", ", substring = true) }
         page("Kategorie") { tab("Lohnmonat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
         page("Fixkost") { tab("Lohnmonat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
-        page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); waitFor("100'000.00", substring = true) }
+        page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); if (!hidden) waitFor("100'000.00", substring = true) }
         page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Abheben") }
         page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
         if (!exists("Übersicht")) clickIcon("Zurück")
@@ -1055,6 +1067,7 @@ class AppFlowTest {
             category("Diverses")
             click("Und nächste")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
+            waitFor("Gespeichert")
             waitFor("Neue Buchung")
             clickIcon("Abbrechen")
             waitGone("Neue Buchung")
@@ -1121,7 +1134,42 @@ class AppFlowTest {
             waitGone("Buchung bearbeiten")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Tacos" && it.amount == 3_022L && it.foreignAmount == 70_000L } }
         }
+        step("Suche und Auswertung: Rückerstattung zählt überall gleich") {
+            val today = java.time.LocalDate.now()
+            val shoes = categoryId("Kleidung")
+            fun sum(f: (ch.privat.budget.ui.Entry) -> Long) = ch.privat.budget.util.Money.format(vm().state.value.let { s -> s.entries.filter { s.pay.of(it.date) == s.currentPeriod }.sumOf(f) })
+            // Mehr zurückbekommen, als in der Kategorie ausgegeben wurde (Kauf im Vormonat)
+            val refundCat = vm().state.value.allCategories.first { it.isRefund }
+            vm().saveBooking(null, "INCOME", 7_700, today, refundCat.id, "Schuhladen Test", refundCategoryId = shoes)
+            vm().saveBooking(null, "INCOME", 1_300, today, refundCat.id, "Pfand Test")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note == "Schuhladen Test" || it.note == "Pfand Test" } == 2 }
+            tab("Lohnmonat")
+            click("Auswertung")
+            waitFor(sum { it.savingsExpense })
+            waitFor("-77.00")
+            waitFor("Rückerstattungen")
+            click("Zahlung an")
+            waitFor(sum { it.savingsExpense })
+            clickIcon("Zurück")
+            vm().state.value.entries.filter { it.note == "Schuhladen Test" || it.note == "Pfand Test" }.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Schuhladen Test" || it.note == "Pfand Test" } }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+        }
         step("Layout aller Seiten prüfen") { scanAllScreens("") }
+        step("Beträge verbergen: auf keiner Seite steht ein Betrag") {
+            vm().toggleHideAmounts()
+            hidden = true
+            try {
+                scanAllScreens("Verborgen: ")
+                tab("Übersicht"); clickIcon("Buchung erfassen"); waitFor("Neue Buchung")
+                click("Bitcoin"); click("Verkauf"); waitFor("Du hast •••• BTC", substring = true); scanLayout("Verborgen: Verkauf")
+                clickIcon("Abbrechen"); waitGone("Neue Buchung")
+            } finally {
+                hidden = false
+                vm().toggleHideAmounts()
+            }
+            assertTrue("Beträge trotz Verbergen:\n" + shownAmounts.joinToString("\n"), shownAmounts.isEmpty())
+        }
         // Yannics Handy (Galaxy S25 Ultra, später mindestens ein Plus-Modell): 384 dp breit
         step("Layout auf dem S25 Ultra prüfen") {
             org.robolectric.RuntimeEnvironment.setQualifiers("w384dp-h832dp-xxhdpi")

@@ -703,7 +703,7 @@ private fun FixedMonthCard(
             @Composable
             fun row(it: ch.privat.budget.util.FixedMonth.Item) {
                 // Fällig und noch nicht gebucht: direkt hier buchen (mit «Rückgängig»), statt über die Übersicht
-                val dueItem = if (it.done) null else dueFixed.firstOrNull { d -> d.fixedCostId == it.cost.id }
+                val dueItem = if (it.done) null else ch.privat.budget.ui.DueList.forPayment(dueFixed, it, LocalDate.now())
                 val name = @Composable { m: Modifier -> Text(ch.privat.budget.util.BookingName.title(it.cost.name), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m) }
                 val status = @Composable { m: Modifier ->
                     Text(

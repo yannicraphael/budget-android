@@ -11,6 +11,8 @@ import ch.privat.budget.ui.components.SubPage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,8 +49,15 @@ import java.time.ZoneId
 /** «23. Dez., 14:05», das Jahr nur, wenn es nicht das laufende ist */
 private fun stamp(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { Dates.dayMonth(it.toLocalDate()) + ", " + it.format(Lang.date("HH:mm")) }
 
+/** Abschnitte, zu denen Hinweise auf der Übersicht direkt führen (FM-27Q1-017) */
+object SettingsPart {
+    const val PRICE = "price"
+    const val BACKUP = "backup"
+    const val AUTO_BACKUP = "auto"
+}
+
 @Composable
-fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpenPlan: () -> Unit = {}, onClose: () -> Unit) {
+fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategories: () -> Unit = {}, onOpenPlan: () -> Unit = {}, onClose: () -> Unit) {
     val lastManual by vm.lastManualBackup.collectAsStateWithLifecycle()
     val result by vm.backupResult.collectAsStateWithLifecycle()
     val settings by vm.settingsMap.collectAsStateWithLifecycle()
@@ -81,7 +90,15 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         if (uri != null) vm.setAutoFolder(uri)
     }
 
-    SubPage(tr("Einstellungen"), onClose) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    var startY by remember { mutableStateOf<Int?>(null) }
+    var arrived by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startAt == null) }
+    // Nur beim Öffnen: danach bleibt die Stelle, wo man war
+    androidx.compose.runtime.LaunchedEffect(startY) { startY?.let { if (!arrived) { scroll.scrollTo(it); arrived = true } } }
+    @Composable
+    fun Part(key: String, title: String) = SectionLabel(title, Modifier.onGloballyPositioned { if (!arrived && key == startAt) startY = it.positionInParent().y.toInt() })
+
+    SubPage(tr("Einstellungen"), onClose, scroll = scroll) {
         SectionLabel(tr("Sicherheit"))
         AppCard {
             val setLock: (Boolean) -> Unit = { want ->
@@ -155,7 +172,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             StartRow(tr("Startwährung beim Erfassen"), startCurrency) { pickCurrency = true }
         }
 
-        SectionLabel(tr("Bitcoin-Kurs"))
+        Part(SettingsPart.PRICE, tr("Bitcoin-Kurs"))
         AppCard {
             StartRow(
                 tr("Bitpanda-Schlüssel"),
@@ -210,7 +227,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
         androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
         ReminderCard()
 
-        SectionLabel(tr("Datensicherung"))
+        Part(SettingsPart.BACKUP, tr("Datensicherung"))
         Card(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             shape = CardShape,
@@ -257,7 +274,7 @@ fun SettingsScreen(vm: BudgetViewModel, onOpenCategories: () -> Unit = {}, onOpe
             }
         }
 
-        SectionLabel(tr("Automatisch sichern"))
+        Part(SettingsPart.AUTO_BACKUP, tr("Automatisch sichern"))
         AppCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (auto.folder == null) {

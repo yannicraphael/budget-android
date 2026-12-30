@@ -335,12 +335,12 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     isError = text.isNotBlank() && amount == null,
                     supportingText = {
-                        if (!isIn) Text(tr("Höchstens {0}", Money.format(g.saved)))
+                        if (!isIn) Text(tr("Höchstens {0}", ch.privat.budget.ui.money(g.saved)))
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 if (isIn) goalPerMonth(g, period)?.takeIf { it > 0 }?.let { per ->
-                    FormAction(tr("Monatsbetrag übernehmen ({0})", Money.format(per)), AppIcons.Check) { text = Money.format(per, withCurrency = false) }
+                    FormAction(tr("Monatsbetrag übernehmen ({0})", ch.privat.budget.ui.money(per)), AppIcons.Check) { text = Money.format(per, withCurrency = false) }
                 }
             }
         },

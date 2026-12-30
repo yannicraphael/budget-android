@@ -153,7 +153,6 @@ internal object Texts {
         t("Hat nicht geklappt", "That did not work", "No funcionó")
         t("Wiederhergestellt", "Restored", "Restaurado")
         t("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", "{0} transactions and {1} Bitcoin entries were imported.", "Se importaron {0} movimientos y {1} registros de Bitcoin.")
-        t("{0} Die Einrichtung findest du danach unter Zahnrad → Sicherung wiederherstellen.", "{0} You can find the setup later under the gear icon → Restore backup.", "{0} Después encuentras la configuración en el engrane → Restaurar respaldo.")
         t("Gesichert.", "Backed up.", "Respaldado.")
     }
 
@@ -210,6 +209,7 @@ internal object Texts {
         t("Favorit entfernt", "Favourite removed", "Favorito eliminado")
         t("1 Budget übernommen", "1 budget applied", "1 presupuesto aplicado")
         t("{0} Budgets übernommen", "{0} budgets applied", "{0} presupuestos aplicados")
+        t("Gespeichert", "Saved", "Guardado")
     }
 
     // ui/CategoryIcons.kt
@@ -755,6 +755,8 @@ internal object Texts {
         t("Ohne Kategorie", "No category", "Sin categoría")
         t("Keine Buchungen", "No transactions", "Sin movimientos")
         t("In diesem Zeitraum ist nichts gebucht.", "Nothing was recorded in this period.", "No hay nada registrado en este periodo.")
+        t("Davon aus Sparzielen {0}", "Of which from savings goals {0}", "De eso, de metas de ahorro {0}")
+        t("Rückerstattungen", "Refunds", "Reembolsos")
         t("Aus Sparzielen bezahlt {0}", "Paid from savings goals {0}", "Pagado con metas de ahorro {0}")
         t("Budget ändern", "Change budget", "Cambiar presupuesto")
         t("Budget", "Budget", "Presupuesto")

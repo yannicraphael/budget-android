@@ -34,7 +34,6 @@ import ch.privat.budget.ui.EntryType
 import ch.privat.budget.ui.LocalHideAmounts
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.money
-import ch.privat.budget.ui.theme.Positive
 import ch.privat.budget.util.Btc
 import ch.privat.budget.util.Dates
 import java.time.LocalDate
@@ -129,7 +128,7 @@ private fun MoveRow(title: String, sats: Long, amount: String, price: Long?, sal
             if (upcoming) Text(tr("Vorerfasst"), style = MaterialTheme.typography.bodySmall, color = muted)
         }
         Column(horizontalAlignment = Alignment.End) {
-            if (amount.isNotEmpty()) Text(amount, style = MaterialTheme.typography.bodyLarge, color = if (sale) Positive else MaterialTheme.colorScheme.onSurface, softWrap = false)
+            if (amount.isNotEmpty()) Text(amount, style = MaterialTheme.typography.bodyLarge, color = if (sale) muted else MaterialTheme.colorScheme.onSurface, softWrap = false)
             if (price != null) Text(tr("Kurs {0}", money(price, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false)
         }
         Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
