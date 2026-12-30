@@ -22,6 +22,17 @@ class SavingsAccountTest {
         assertEquals(200_000L, SavingsAccount.unassigned(listOf(ferien), 500_000))
     }
 
+    /** Vorerfasste Zahlung aus einem Ziel: bis zum Tag bleibt das Geld bei ihm, die anderen ändern sich nicht (FM-27Q1-108) */
+    @Test fun plannedPaymentLeavesOtherGoalsAlone() {
+        val a = velo; val b = ferien
+        val pay = ch.privat.budget.ui.Entry(1, ch.privat.budget.ui.EntryType.EXPENSE, 150_000, 20_010, "", "", goalId = a.id, goalAmount = 150_000)
+        fun saved(day: Long, balance: Long) = SavingsAccount.allocate(
+            SavingsAccount.open(listOf(a, b), ch.privat.budget.ui.goalSpent(listOf(pay), java.time.LocalDate.ofEpochDay(day))), balance,
+        ).associate { it.id to it.saved }
+        assertEquals(mapOf(a.id to 200_000L, b.id to 100_000L), saved(20_005, 300_000))
+        assertEquals(mapOf(a.id to 50_000L, b.id to 100_000L), saved(20_010, 150_000))
+    }
+
     @Test fun negativeBalanceGivesNothing() {
         assertEquals(0L, SavingsAccount.allocate(listOf(ferien), -5_000).single().saved)
     }

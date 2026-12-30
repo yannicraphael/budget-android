@@ -60,7 +60,7 @@ fun SavingsScreen(
     section: SavingsSection,
     state: UiState,
     plan: ch.privat.budget.ui.PlanState,
-    monthPrices: Map<YearMonth, Long>,
+    monthPrices: Map<YearMonth, ch.privat.budget.ui.MonthPrice>,
     onOpenProjection: () -> Unit,
     onOpenYear: () -> Unit = {},
     onOpenPlan: () -> Unit = {},
@@ -257,7 +257,9 @@ fun SavingsScreen(
             // Vom Stand vor dem Lohn bis zum nächsten Lohn: erklärt, warum auf dem Konto mehr liegt als gespart ist (Yannic 28.12.2026)
             if (expected != null && pay.active) {
                 SectionHeader(tr("Lohnkonto"))
-                AppCard { PayAccountDetails(payAccount, cash, month, pay.end(month), onOpenEntry) { onOpenPart(month, BookingsPart.GOAL) } }
+                // Was der Plan bis zum nächsten Lohn noch aufs Sparkonto legt, wie in der Jahresübersicht
+                val planned = remember(state, plan, goals, month) { balancesOf(state, plan, goals, month.year)[month]?.planned ?: 0 }
+                AppCard { PayAccountDetails(payAccount, cash, planned, month, pay.end(month), onOpenEntry) { onOpenPart(month, BookingsPart.GOAL) } }
             }
         }
 
@@ -401,7 +403,7 @@ fun SavingsScreen(
         if (setupSavings) SavingsSetupSheet(goals.sumOf { it.saved.coerceAtLeast(0) }, onDismiss = { setupSavings = false }, onSave = onSetupSavings)
         SectionLabel(tr("Verlauf"))
         val worth = remember(state.entries, state.btcOpening, state.account, state.savings, monthPrices) { netWorthByMonth(state, monthPrices) }
-        ChartCard { NetWorthLine(worth) }
+        ChartCard { NetWorthLine(worth, remember(state.entries, state.btcOpening, monthPrices) { earlierPriceDays(state, monthPrices) }) }
 
         GoalsSection(goals, onSaveGoal, onOpenGoal, period = state.currentPeriod, savingsMode = state.savings != null,
             spent = goalHistory.spent, closed = goalHistory.closed)
@@ -509,7 +511,7 @@ internal fun lastMonths(state: UiState, n: Int): List<MonthBar> {
 }
 
 /** Gesamtvermögen am Monatsende für alle Monate, für die ein Bitcoin-Kurs gespeichert ist */
-private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<Pair<YearMonth, Long>> {
+private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, ch.privat.budget.ui.MonthPrice>): List<Pair<YearMonth, Long>> {
     // Überträge zwischen Lohn- und Sparkonto ändern das Vermögen nicht: Startsaldi beider Konten + Buchungen
     val opening = (state.account?.openingBalance ?: 0) + (state.savings?.openingBalance ?: 0)
     val openingBtc = state.btcOpening
@@ -519,8 +521,18 @@ private fun netWorthByMonth(state: UiState, prices: Map<YearMonth, Long>): List<
         val upTo = state.entries.filter { it.date <= end }
         val balance = opening + upTo.sumOf { it.signed }
         val sats = upTo.filter { it.type == EntryType.BTC }.sumOf { it.signedSats } + (openingBtc?.sats ?: 0)
-        m to balance + ch.privat.budget.util.Btc.valueRappen(sats, prices.getValue(m))
+        m to balance + ch.privat.budget.util.Btc.valueRappen(sats, prices.getValue(m).rappenPerBtc)
     }
+}
+
+/** Vergangene Monate mit Bitcoin, deren letzter Kurs nicht vom Monatsende ist: der Tag, von dem er stammt (FM-27Q1-110) */
+private fun earlierPriceDays(state: UiState, prices: Map<YearMonth, ch.privat.budget.ui.MonthPrice>): Map<YearMonth, LocalDate> {
+    val now = YearMonth.now()
+    return prices.mapNotNull { (m, p) ->
+        val day = p.day?.takeIf { m < now && it.isBefore(m.atEndOfMonth()) } ?: return@mapNotNull null
+        val sats = state.entries.filter { it.type == EntryType.BTC && it.date <= m.atEndOfMonth().toEpochDay() }.sumOf { it.signedSats } + (state.btcOpening?.sats ?: 0)
+        if (sats > 0) m to day else null
+    }.toMap()
 }
 
 @Composable
@@ -614,37 +626,37 @@ private fun MarkLabel(elapsed: Float) {
     )
 }
 
-/** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, nur wenn beides positiv ist. */
+/** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, ab zwei Teilen. Ein Konto im Minus steht ohne Balken und Prozent da, sonst ergäbe die Liste nicht das Gesamtvermögen (FM-27Q1-109). */
 @Composable
 private fun WealthSplit(state: UiState, onOpenAccount: () -> Unit, onOpenSavings: () -> Unit, onOpenBitcoin: () -> Unit) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
-    // Lohnkonto, Sparkonto (falls eingerichtet) und Bitcoin; nur positive Teile, mindestens zwei
+    // Lohnkonto, Sparkonto (falls eingerichtet) und Bitcoin, mindestens zwei
     val parts = listOfNotNull(
         Triple(if (state.btcAppRest > 0) tr("Lohnkonto + Bitpanda") else own(state.account?.name ?: "Lohnkonto"), state.balance, brand.onHeader),
         state.savings?.let { Triple(tr("Sparkonto"), state.savingsBalance, brand.onHeaderMuted) },
         Triple("Bitcoin", state.btcValue ?: state.btcInvested, brand.accent),
-    ).filter { it.second > 0 }
+    ).filter { it.second != 0L }
     if (parts.size < 2) return
-    val total = parts.sumOf { it.second }
-    val pcts = ch.privat.budget.util.Shares.percents(parts.map { it.second })
+    val drawn = parts.filter { it.second > 0 }
+    val pcts = drawn.map { it.first }.zip(ch.privat.budget.util.Shares.percents(drawn.map { it.second })).toMap()
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp)) {
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-            parts.forEach { (_, a, c) -> Box(Modifier.weight(a.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(c)) }
+        if (drawn.isNotEmpty()) Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+            drawn.forEach { (_, a, c) -> Box(Modifier.weight(a.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(c)) }
         }
         Spacer(Modifier.height(10.dp))
-        parts.forEachIndexed { i, (label, a, c) -> SplitRow(c, label, a, pcts[i], if (label == "Bitcoin") onOpenBitcoin else if (label == tr("Sparkonto")) onOpenSavings else onOpenAccount) }
+        parts.forEach { (label, a, c) -> SplitRow(c, label, a, pcts[label], if (label == "Bitcoin") onOpenBitcoin else if (label == tr("Sparkonto")) onOpenSavings else onOpenAccount) }
     }
 }
 
 @Composable
-private fun SplitRow(color: Color, label: String, amount: Long, pct: Int, onClick: () -> Unit) {
+private fun SplitRow(color: Color, label: String, amount: Long, pct: Int?, onClick: () -> Unit) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = brand.onHeaderMuted, modifier = Modifier.weight(1f))
         Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium, color = brand.onHeader)
-        Text(ch.privat.budget.util.percent(pct), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = brand.onHeader,
+        Text(pct?.let { ch.privat.budget.util.percent(it) } ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = brand.onHeader,
             modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
@@ -829,7 +841,7 @@ private fun SavedDetails(
 /** Rechnung zum Stand des Lohnkontos am Ende des Lohnmonats */
 @Composable
 private fun PayAccountDetails(
-    a: ch.privat.budget.ui.PayAccount, left: Long, month: YearMonth, end: LocalDate, onOpen: (ch.privat.budget.ui.Entry) -> Unit, onGoals: () -> Unit,
+    a: ch.privat.budget.ui.PayAccount, left: Long, planned: Long, month: YearMonth, end: LocalDate, onOpen: (ch.privat.budget.ui.Entry) -> Unit, onGoals: () -> Unit,
 ) {
     fun sign(v: Long, plus: String = "+") = if (v < 0) "-" else plus
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -841,8 +853,9 @@ private fun PayAccountDetails(
         })
         if (a.fromGoals != 0L) CalcLine(tr("Aus Sparzielen"), kotlin.math.abs(a.fromGoals), sign(-a.fromGoals), onClick = onGoals)
         CalcLine(tr("Vom {0} übrig", Dates.month(month).substringBefore(" ")), kotlin.math.abs(left), sign(left), whole = true)
+        if (planned != 0L) CalcLine(if (planned > 0) tr("Aufs Sparkonto, geplant") else tr("Vom Sparkonto, geplant"), kotlin.math.abs(planned), sign(-planned), whole = true)
         RowDivider(Modifier.padding(vertical = 4.dp))
-        val total = a.end(left)
+        val total = a.end(left, planned)
         CalcLine(tr("Am {0}, erwartet", Dates.dayMonth(end)), kotlin.math.abs(total), sign(total, ""), bold = true, whole = true)
     }
 }

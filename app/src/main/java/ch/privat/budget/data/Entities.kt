@@ -353,6 +353,7 @@ object SettingKeys {
     const val SALARY_13_MONTH = "salary13Month" // Monat des 13. Monatslohns 1–12 (Standard 12 = Dezember; Yannic 19.12.2026: wählbar wie beim Bonus)
     const val SALARY_DAY = "salaryDay"   // Lohntag im Monat ("" = keine Erinnerung)
     const val SALARY_CAT = "salaryCategory" // zuletzt für den Lohn gewählte Kategorie (id)
+    const val SALARY_CAT_EARLIER = "salaryCategoryEarlier" // frühere Lohn-Kategorien (util/SalaryCategory)
     const val SALARY_DONE = "salaryDone" // letzter erledigter Lohnmonat "YYYY-MM"
     const val SALARY13_DONE = "salary13Done" // letztes Jahr mit erledigtem 13. Monatslohn "YYYY"
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)

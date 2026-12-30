@@ -28,18 +28,16 @@ import ch.privat.budget.util.Money
 @Composable
 fun BtcOpeningDialog(
     current: BtcPurchase?,
-    priceRappenPerBtc: Long?,
     onDismiss: () -> Unit,
     onSave: (sats: Long, chf: Long) -> Unit,
 ) {
     var satsText by remember { mutableStateOf(current?.let { Btc.format(it.sats, withUnit = false) } ?: "") }
-    var chfText by remember { mutableStateOf(current?.let { Money.format(it.chfAmount, withCurrency = false) } ?: "") }
+    var chfText by remember { mutableStateOf(current?.takeIf { it.chfAmount > 0 }?.let { Money.format(it.chfAmount, withCurrency = false) } ?: "") }
     val sats = Btc.parse(satsText)?.takeIf { it > 0 }
     val chf = if (chfText.isBlank()) null else Money.parse(chfText)?.takeIf { it >= 0 }
     val chfInvalid = chfText.isNotBlank() && chf == null
-    // Ohne bezahlten Betrag zählt der heutige Wert als "investiert"
-    val fallback = if (sats != null && priceRappenPerBtc != null) Btc.valueRappen(sats, priceRappenPerBtc) else null
-    val canSave = sats != null && !chfInvalid && (chf != null || fallback != null)
+    // Ohne bezahlten Betrag zählt er weder für den Kaufkurs noch für den Gewinn, wie in der Ersteinrichtung (FM-27Q1-102)
+    val canSave = sats != null && !chfInvalid
 
     InputSheet(
         onDismissRequest = onDismiss,
@@ -69,8 +67,7 @@ fun BtcOpeningDialog(
                         Text(
                             when {
                                 chfInvalid -> tr("Ungültiger Betrag")
-                                chf == null && fallback != null -> tr("Leer lassen: Es zählt der heutige Wert ({0})", ch.privat.budget.ui.money(fallback))
-                                chf == null -> tr("Ohne aktuellen Kurs bitte den bezahlten Betrag eintragen")
+                                chf == null -> tr("Leer: zählt nicht für Kaufkurs und Gewinn")
                                 else -> tr("Wird für Gewinn/Verlust verwendet")
                             }
                         )
@@ -82,7 +79,7 @@ fun BtcOpeningDialog(
         },
         confirmButton = {
             FormConfirm(enabled = canSave, onClick = {
-                if (sats != null) onSave(sats, chf ?: fallback ?: 0)
+                if (sats != null) onSave(sats, chf ?: 0)
                 onDismiss()
             }) { Text(tr("Speichern")) }
         },

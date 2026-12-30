@@ -87,7 +87,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                 vm.initOpeningBalance(v)
             }
             2 -> if (salary.isNotBlank() || salaryDay.isNotBlank()) {
-                val v = if (salary.isBlank()) 0L else Money.parse(salary) ?: return false.also { error = tr("Ungültiger Betrag") }
+                val v = if (salary.isBlank()) 0L else Money.parse(salary)?.takeIf { it >= 0 } ?: return false.also { error = tr("Ungültiger Betrag") }
                 val d = salaryDay.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
                 if (salaryDay.isNotBlank() && (d == null || d !in 1..31)) return false.also { error = tr("Tag von 1 bis 31") }
                 vm.setSalary(v, thirteenth, d)
@@ -95,7 +95,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
             3 -> {
                 if (btcAmount.isNotBlank()) {
                     val sats = Btc.parse(btcAmount) ?: return false.also { error = tr("Bitte die Menge so eingeben: 0.05") }
-                    val chf = if (btcInvested.isBlank()) 0L else Money.parse(btcInvested) ?: return false.also { error = tr("Ungültiger Betrag") }
+                    val chf = if (btcInvested.isBlank()) 0L else Money.parse(btcInvested)?.takeIf { it >= 0 } ?: return false.also { error = tr("Ungültiger Betrag") }
                     vm.saveBtcOpening(sats, chf)
                 }
                 btcDay?.let { vm.setBtcReminder(it) }

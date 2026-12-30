@@ -55,7 +55,7 @@ class SheetDialogsTest {
         d("Bonus") { BonusDialog(plan, {}, { _, _, _ -> }) },
         d("Bonus") { BonusDialog(plan.copy(bonusAverage = 400_000), {}, { _, _, _ -> }) },
         d("Aus «Ferien» abheben") { GoalMoveDialog(goal, false, java.time.YearMonth.of(2026, 12), onDismiss = {}, onSave = {}) },
-        d("Bitcoin-Startbestand") { BtcOpeningDialog(ch.privat.budget.data.BtcPurchase(accountId = 1, chfAmount = 0, sats = 1_000_000, date = 0, note = "", isOpening = true), 8_000_000_00, {}, { _, _ -> }) },
+        d("Bitcoin-Startbestand") { BtcOpeningDialog(ch.privat.budget.data.BtcPurchase(accountId = 1, chfAmount = 0, sats = 1_000_000, date = 0, note = "", isOpening = true), {}, { _, _ -> }) },
         d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}, btcAppRest = 5_000) },
         // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
         d("Fixkost") {
@@ -87,6 +87,9 @@ class SheetDialogsTest {
         d("Bitpanda-Schlüssel") { BitpandaKeyDialog(true, { ch.privat.budget.data.PriceService.KeyCheck.Failed("") }, {}, {}) },
         d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _, _, _ -> }, null) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
+        // Negativer 13. Lohn und negative übrige Ausgaben: Hinweis statt Speichern (FM-27Q1-114 bis 116)
+        d("Ungültiger Betrag") { SalaryDialog(plan.copy(salary13 = true, salary13Latest = -700_000), {}, { _, _, _, _, _, _, _ -> }, {}) },
+        d("Ungültiger Betrag") { VariableDialog(plan.copy(variableOverride = -5_000), {}, {}) },
         d("Neues Sparziel") { GoalDialog(null, {}, { _, _, _, _, _ -> }, {}) },
         d("Monatslohn") { SalaryDialog(plan.copy(salary13 = true), {}, { _, _, _, _, _, _, _ -> }, {}) },
         d("Gilt ab") {
@@ -108,7 +111,7 @@ class SheetDialogsTest {
             )
         },
         d("Sparziel pro Monat") { SavingsTargetDialog(null, {}, {}) },
-        d("Bitcoin-Startbestand") { BtcOpeningDialog(null, 8_000_000_00, {}, { _, _ -> }) },
+        d("Bitcoin-Startbestand") { BtcOpeningDialog(null, {}, { _, _ -> }) },
         d("Stand vor SpendSense") { StartValuesSheet(ch.privat.budget.ui.UiState(), {}, {}, {}) },
         d("Startsaldo Lohnkonto") { OpeningBalanceDialog(100_000, {}, {}) },
         d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}) },

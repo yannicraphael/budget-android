@@ -55,6 +55,7 @@ import ch.privat.budget.ui.components.FormConfirm
 import ch.privat.budget.ui.components.FormDismiss
 import ch.privat.budget.ui.components.FormField
 import ch.privat.budget.ui.components.FormPage
+import ch.privat.budget.ui.components.switchedShare
 import ch.privat.budget.ui.components.FormSegments
 import ch.privat.budget.ui.components.FormSwitch
 import ch.privat.budget.ui.components.HeaderAmountField
@@ -115,6 +116,7 @@ fun EditBookingScreen(
     fun refundNames(ids: LongArray): String = state.entries.filter { it.type == EntryType.EXPENSE && it.id in ids }
         .map { ch.privat.budget.util.BookingName.title(it.note).ifEmpty { own(it.title) } }.distinct().joinToString(", ")
     var hadNote by rememberSaveable { mutableStateOf(true) }
+    var hadCategory by rememberSaveable { mutableStateOf(false) }
     var loaded by rememberSaveable { mutableStateOf(isNew) }
     var showDate by remember { mutableStateOf(false) }
     var sale by rememberSaveable { mutableStateOf(false) }
@@ -130,6 +132,8 @@ fun EditBookingScreen(
     var shared by rememberSaveable { mutableStateOf(false) }
     var shareChf by rememberSaveable { mutableStateOf(false) }
     var shareText by rememberSaveable { mutableStateOf("50") }
+    // Zuletzt eingegebene Prozente, damit %/CHF hin und zurück nichts ändert (FM-27Q1-075)
+    var pctText by rememberSaveable { mutableStateOf("50") }
     // Anteil aus Mein Plan vorbelegt (Yannic 25.12.2026); sobald er selbst etwas ändert, bleibt seine Eingabe
     var shareAuto by rememberSaveable { mutableStateOf(false) }
     var shareTouched by rememberSaveable { mutableStateOf(!isNew) }
@@ -169,6 +173,11 @@ fun EditBookingScreen(
     var pickCurrency by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
     var fromDue by remember { mutableStateOf(if (isNew) vm.prefill else null) }
+    // Ausgangswerte nach dem Laden bzw. Vorbelegen, null = Felder noch nicht gefüllt
+    var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    // Im Betrag steht der Vorschlag des letzten Bitcoin-Kaufs, noch nichts Eigenes
+    var btcSuggested by rememberSaveable { mutableStateOf(false) }
+    fun suggestBtc() { state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false); btcSuggested = true } }
 
     LaunchedEffect(bookingId, btcId, transferId) {
         if (transferId != null && !loaded) {
@@ -186,6 +195,7 @@ fun EditBookingScreen(
                 dateEpoch = b.date
                 categoryId = b.categoryId
                 presetCategory = b.categoryId
+                hadCategory = b.categoryId != null
                 setNote(b.note, b.kind)
                 hadNote = b.note.isNotBlank()
                 val foreign = b.foreignAmount
@@ -261,13 +271,13 @@ fun EditBookingScreen(
             vm.prefill = null
             amountFocus.requestFocus()
         } else if (isNew) {
-            if (kind == EntryType.BTC) state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false) }
+            // Nur beim ersten Öffnen: nach einem Neuaufbau steht im Feld, was eingetippt ist (FM-27Q1-069)
+            if (kind == EntryType.BTC && base == null) suggestBtc()
             amountFocus.requestFocus()
         }
     }
 
-    // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten. Ausgangswerte = nach dem Laden bzw. Vorbelegen.
-    var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    // Angefangene Eingabe nicht still verwerfen (Audit 5), wie bei den Fixkosten.
     fun values() = arrayListOf(amountText, ch.privat.budget.util.BookingName.join(name, what), satsText, "$dateEpoch", "$categoryId", kind, "$sale", "$toSavings", "$shared $shareChf $shareText", refundFor.sorted().joinToString(), "$refundCategoryId $absorbRest", "$payGoal", "$currency $ownRate", "$split $splitText $splitCategory", "$fixedPick")
     LaunchedEffect(loaded) {
         // Ein Bild später: dann hat das Laden oben die Felder gefüllt
@@ -282,11 +292,17 @@ fun EditBookingScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     // «Heute nochmals» mit ungespeicherten Änderungen: erst nach dem Verwerfen kopieren (FM-27Q1-018)
     var copyAfter by remember { mutableStateOf(false) }
+    // «Überspringen» mit eigenen Eingaben: erst nach dem Verwerfen (FM-27Q1-020)
+    var skipAfter by remember { mutableStateOf(false) }
+    val skipDue: () -> Unit = { fromDue?.let { if (!saving) { saving = true; vm.handleDue(it, book = false, undoable = true); onClose() } } }
     androidx.activity.compose.BackHandler(enabled = dirty && !saving) { confirmDiscard = true }
     if (confirmDiscard) ch.privat.budget.ui.components.AskSheet(
-        title = tr("Eingaben verwerfen?"), onDismiss = { confirmDiscard = false; copyAfter = false },
-        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false; copyAfter = false },
-        other = tr("Verwerfen"), onOther = { confirmDiscard = false; if (copyAfter && bookingId != null) vm.duplicateBooking(bookingId); onClose() },
+        title = tr("Eingaben verwerfen?"), onDismiss = { confirmDiscard = false; copyAfter = false; skipAfter = false },
+        main = tr("Weiter bearbeiten"), onMain = { confirmDiscard = false; copyAfter = false; skipAfter = false },
+        other = tr("Verwerfen"), onOther = {
+            confirmDiscard = false
+            if (skipAfter) skipDue() else { if (copyAfter && bookingId != null) vm.duplicateBooking(bookingId); onClose() }
+        },
     )
 
     val typed = Money.parse(amountText)?.takeIf { it > 0 }
@@ -334,8 +350,9 @@ fun EditBookingScreen(
     val sharing = shared && kind == BookingKind.EXPENSE
     val ownShare = if (sharing && amount != null) ch.privat.budget.util.Share.own(amount, sharePct, shareRappen) else null
     val shareOk = !sharing || amount == null || ownShare != null
-    // Ziele, aus denen sich bezahlen lässt: Id, Name, verfügbar
-    val payable = goals.filter { it.saved > 0 || it.id == oldGoal }.map { Triple(it.id, it.name, it.saved + if (it.id == oldGoal) oldGoalAmount else 0) }.let { l ->
+    // Ziele, aus denen sich bezahlen lässt: Id, Name, verfügbar (ohne, was vorerfasste Zahlungen schon brauchen, FM-27Q1-108)
+    val pendingPaid = remember(state.entries, state.savings) { ch.privat.budget.ui.goalPending(state) }
+    val payable = goals.map { Triple(it.id, it.name, it.saved - (pendingPaid[it.id] ?: 0) + if (it.id == oldGoal) oldGoalAmount else 0) }.filter { it.third > 0 || it.first == oldGoal }.let { l ->
         val old = oldGoal
         if (old == null || l.any { it.first == old }) l
         else l + Triple(old, goalHistory.closed.firstOrNull { it.id == old }?.name ?: tr("Sparziel"), oldGoalAmount)
@@ -365,8 +382,8 @@ fun EditBookingScreen(
     val isTransfer = kind == EntryType.TRANSFER
     // Übertrag braucht Betrag, Datum und Richtung, sonst nichts (keine Kategorie, keine Favoriten)
     val plain = !isBtc && !isTransfer
-    // Neue Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht); beim Ändern alter Buchungen ohne Kategorie nicht
-    val categoryOk = !isNew || kind != BookingKind.EXPENSE || categoryId != null
+    // Ausgaben brauchen eine Kategorie (sonst stimmen Budgets nicht), nur alte Buchungen, die nie eine hatten, nicht (FM-27Q1-071)
+    val categoryOk = kind != BookingKind.EXPENSE || categoryId != null || (!isNew && !hadCategory)
     // Eine Angabe ist Pflicht, es genügt «Zahlung an» (oder «von») oder «Wofür» (Yannic 28.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
     val noteOk = !plain || note.isNotBlank() || (!isNew && !hadNote)
     // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten
@@ -454,7 +471,7 @@ fun EditBookingScreen(
                     fixedId = fixedMatch?.first?.id ?: fixedPick?.takeIf { it == 0L }, fixedMonth = fixedMatch?.second,
                 )
                 fromDue?.let {
-                    if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId)
+                    if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId, dateEpoch)
                     vm.handleDue(it, book = false)
                 }
                 if (next) {
@@ -462,7 +479,7 @@ fun EditBookingScreen(
                     amountText = ""; name = ""; what = ""; categoryId = null; ownRate = null
                     categoryAuto = false; categoryTouched = false
                     split = false; splitText = ""; splitCategory = null; splitPick = 0
-                    shared = false; shareChf = false; shareText = "50"; payGoal = null
+                    shared = false; shareChf = false; shareText = "50"; pctText = "50"; payGoal = null
                     shareAuto = false; shareTouched = false
                     fixedPick = null; fixedTerm = null; fixedTouched = false
                     // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
@@ -491,19 +508,28 @@ fun EditBookingScreen(
             }
             if (options.isNotEmpty()) FormSegments(options, kind, onHeader = true) { k ->
                 if (kind != k) {
+                    // Bitcoin rechnet in CHF: der Fremdbetrag wird umgerechnet, ohne Kurs geleert (FM-27Q1-021)
+                    if (k == EntryType.BTC && currency != ch.privat.budget.util.Fx.HOME) {
+                        if (foreign) amountText = amount?.let { Money.format(it, withCurrency = false) } ?: ""
+                        currency = ch.privat.budget.util.Fx.HOME; ownRate = null
+                    } else if (kind == EntryType.BTC && (btcSuggested || amountText.isBlank())) {
+                        // Der Vorschlag gilt nur für Bitcoin
+                        amountText = ""; currency = startCurrency
+                    }
+                    btcSuggested = false
                     setNote(note, k)
                     kind = k
                     categoryId = null; categoryAuto = false; categoryTouched = false
-                    if (k == EntryType.BTC && amountText.isBlank()) state.lastBtcAmount?.let { amountText = Money.format(it, withCurrency = false) }
+                    if (k == EntryType.BTC && amountText.isBlank()) suggestBtc()
                 }
             }
             // Übertrag: Richtung (Yannic 19.12.2026, Sparkonto)
             if (isTransfer) FormSegments(listOf(true to tr("Aufs Sparkonto"), false to tr("Vom Sparkonto")), toSavings, onHeader = true) { toSavings = it }
             HeaderAmountField(
                 text = amountText,
-                onTextChange = { amountText = it },
+                onTextChange = { amountText = it; btcSuggested = false },
                 label = if (isBtc && sale) tr("Erhalten in CHF, nach Gebühren") else if (isBtc) tr("Bezahlt in CHF, inkl. Gebühren") else tr("Betrag in {0}", currency),
-                error = if (!triedSave || amount != null) null else if (typed != null) tr("CHF-Betrag fehlt") else tr("Betrag fehlt"),
+                error = if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else tr("Betrag fehlt"),
                 hint = when {
                     isTransfer -> if (toSavings) tr("Vom Lohnkonto aufs Sparkonto") else tr("Vom Sparkonto aufs Lohnkonto")
                     isBtc && sale -> tr("Was aufs Lohnkonto kommt")
@@ -517,15 +543,14 @@ fun EditBookingScreen(
                 onCurrency = if (plain) ({ focusManager.clearFocus(); pickCurrency = true }) else null,
                 converted = if (foreign && amount != null) "= " + Money.format(amount) else null,
                 convertedNote = if (!foreign || typed == null) null else if (ownRate != null && (dayRate == null || ch.privat.budget.util.Fx.toChf(typed, dayRate.chf) != amount)) tr("Fester Betrag")
-                    else dayRate?.let { tr("Kurs vom {0}", Dates.dayMonth(it.date)) } ?: tr("Noch kein Kurs geladen"),
+                    else dayRate?.let { tr("Kurs vom {0}", Dates.dayMonth(it.date)) } ?: if (fxDays.isEmpty()) tr("Noch kein Kurs geladen") else tr("Kein Kurs für diesen Tag"),
                 onAdjust = if (foreign && typed != null) ({ adjust = true }) else null,
             )
         },
         footer = {
             // Fälliger Posten: diesmal nicht buchen (Yannic 25.12.2026, vorher im Menü der Übersicht)
-            val skip = fromDue
-            if (skip != null) FormDismiss(
-                onClick = { if (!saving) { saving = true; vm.handleDue(skip, book = false, undoable = true); onClose() } }, modifier = Modifier.weight(1f),
+            if (fromDue != null) FormDismiss(
+                onClick = { if (dirty && !saving) { skipAfter = true; confirmDiscard = true } else skipDue() }, modifier = Modifier.weight(1f),
             ) { Text(tr("Überspringen"), maxLines = 1, softWrap = false) }
             else if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text(tr("Und nächste"), maxLines = 1, softWrap = false) }
             FormConfirm(onClick = { save(false) }, modifier = Modifier.weight(1f)) { Text(tr("Speichern"), maxLines = 1, softWrap = false) }
@@ -725,7 +750,12 @@ fun EditBookingScreen(
             if (shared) {
                 ShareInput(
                     shareText, shareChf, error = !shareOk, onText = { shareText = it; shareTouched = true },
-                    onChf = { chf -> shareTouched = true; shareText = if (chf) ownShare?.let { Money.format(it, withCurrency = false) } ?: "" else "50"; shareChf = chf },
+                    onChf = { chf ->
+                        shareTouched = true
+                        if (chf && shareText.toIntOrNull() != null) pctText = shareText
+                        shareText = switchedShare(chf, shareText, pctText, amount)
+                        shareChf = chf
+                    },
                 )
                 if (amount != null && ownShare != null) Column {
                     ShareLine(tr("Mein Anteil"), ownShare)

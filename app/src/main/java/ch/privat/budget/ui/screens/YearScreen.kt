@@ -90,6 +90,24 @@ internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
     return YearPlan.rest(p, m, state.pay.start(m), state.pay.end(m), LocalDate.now(), bookings)
 }
 
+/** Voraussichtliche Kontostände bis Ende [year]: Jahresübersicht und Karte «Lohnkonto» im Lohnmonat nennen so dieselbe Zahl (FM-27Q1-107) */
+internal fun balancesOf(state: UiState, plan: PlanState, goals: List<ch.privat.budget.data.SavingsGoal>, year: Int): Map<YearMonth, YearPlan.Balance> {
+    val p = yearPlanOf(state, plan) ?: return emptyMap()
+    // Sparkonto (Yannic 23.12.2026): das Sparziel wandert jeden Monat vom Lohnkonto aufs Sparkonto
+    val savings = if (state.savings == null) null else YearPlan.Savings(
+        balance = state.savingsBalance,
+        transfers = state.transfers.filter { it.forBooking == null }.map { it.date to -it.signed },
+        payments = state.transfers.filter { it.forBooking != null }.map { it.date to -it.signed },
+        target = plan.savingsTarget,
+        goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
+    )
+    // Bitpanda-Rest aus früheren Monaten liegt nicht mehr auf dem Lohnkonto; der Rest dieses Monats steckt im Sparplan
+    val older = if (plan.btcMonthly == null) 0L else (state.btcAppRest - (currentRest(state, plan)?.btc ?: 0)).coerceAtLeast(0)
+    return YearPlan.balances(
+        LocalDate.now(), ch.privat.budget.ui.yearBookings(state.entries), p, state.pay, state.balance - older, (state.btcValue ?: state.btcInvested) + older, year, savings,
+    )
+}
+
 /** Jahresansicht: Januar bis Dezember, vergangen gebucht, kommend geplant. */
 @Composable
 fun YearScreen(
@@ -127,24 +145,7 @@ fun YearScreen(
     // Kontostand pro Monat (Yannics Wunsch): vergangen aus den Buchungen, heute echt, kommend aus denselben Zahlen wie die Tabelle
     // (laufender Monat nur noch mit dem, was offen ist). Eine Lohnerhöhung im Szenario ändert hier nichts.
     val opening = state.account?.openingBalance ?: 0L
-    // Sparkonto (Yannic 23.12.2026): das Sparziel wandert jeden Monat vom Lohnkonto aufs Sparkonto
-    val savings = remember(state.savings, state.savingsBalance, state.transfers, plan.savingsTarget, goals, state.currentPeriod) {
-        if (state.savings == null) null else YearPlan.Savings(
-            balance = state.savingsBalance,
-            transfers = state.transfers.filter { it.forBooking == null }.map { it.date to -it.signed },
-            payments = state.transfers.filter { it.forBooking != null }.map { it.date to -it.signed },
-            target = plan.savingsTarget,
-            goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
-        )
-    }
-    val balances = remember(year, bookings, p, pay, state.balance, state.btcAppRest, state.btcValue, state.btcInvested, savings) {
-        if (p == null) emptyMap()
-        else {
-            // Bitpanda-Rest aus früheren Monaten liegt nicht mehr auf dem Lohnkonto; der Rest dieses Monats steckt im Sparplan
-            val older = if (plan.btcMonthly == null) 0L else (state.btcAppRest - (currentRest(state, plan)?.btc ?: 0)).coerceAtLeast(0)
-            YearPlan.balances(today, bookings, p, pay, state.balance - older, (state.btcValue ?: state.btcInvested) + older, year, savings)
-        }
-    }
+    val balances = remember(state, plan, goals, year) { balancesOf(state, plan, goals, year) }
     val shortMonth = months.firstOrNull { (balances[it.month]?.cash ?: 0) < 0 }?.month
     val doubled = remember(state.entries, state.categories, plan.fixedCosts, pay) { ch.privat.budget.ui.doubledBudgets(state, plan.fixedCosts) }
     val dayFmt = ch.privat.budget.util.Lang.date("d. MMM")
