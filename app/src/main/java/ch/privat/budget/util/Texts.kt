@@ -563,7 +563,7 @@ internal object Texts {
         t("Jahresbudget in CHF (freiwillig)", "Yearly budget in CHF (optional)", "Presupuesto anual en CHF (opcional)")
         t("Monatsbudget in CHF (freiwillig)", "Monthly budget in CHF (optional)", "Presupuesto mensual en CHF (opcional)")
         t("Zusätzlich zu den Fixkosten von {0} / Mt.", "In addition to the fixed costs of {0} / mo.", "Además de los gastos fijos de {0} / mes")
-        t("Gilt vom 1. Januar bis 31. Dezember, Fixkosten von {0} / Mt. enthalten", "Applies from 1 January to 31 December, including fixed costs of {0} / mo.", "Vale del 1 de enero al 31 de diciembre, incluye los gastos fijos de {0} / mes")
+        t("Fixkosten von {0} / Mt. enthalten", "Includes fixed costs of {0} / mo.", "Incluye los gastos fijos de {0} / mes")
         t("Gilt vom 1. Januar bis 31. Dezember", "Applies from 1 January to 31 December", "Vale del 1 de enero al 31 de diciembre")
         t("Danach noch zu verteilen: {0}", "Then still to allocate: {0}", "Después falta por repartir: {0}")
         t("{0} mehr als verteilbar", "{0} more than available", "{0} más de lo disponible")
