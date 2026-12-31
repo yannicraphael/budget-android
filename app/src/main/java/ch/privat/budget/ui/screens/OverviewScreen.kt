@@ -428,12 +428,12 @@ private fun AccountGrid(tiles: List<AccountTile>) {
                     ) {
                         CategoryIconBox(t.icon, selected = false)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            // Hat der Zusatz keinen Platz neben dem Namen («Bitcoin, ohne Kurs»), rutscht er als Ganzes auf die nächste Zeile
+                            // In halber Breite steht ein Zusatz wie «ohne Kurs» auf der zweiten Zeile, eine Veränderung in Prozent neben dem Namen
                             Text(
                                 androidx.compose.ui.text.buildAnnotatedString {
                                     append(t.name)
                                     if (t.extra != null) {
-                                        append(if (t.extraColor == null) ", " else " ")
+                                        append(if (t.extraColor != null) " " else if (pair.size == 2) "\n" else ", ")
                                         pushStyle(androidx.compose.ui.text.SpanStyle(color = t.extraColor ?: muted))
                                         append(t.extra.replace(' ', '\u00A0'))
                                         pop()
