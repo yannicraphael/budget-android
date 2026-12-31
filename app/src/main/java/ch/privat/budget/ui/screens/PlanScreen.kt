@@ -81,7 +81,14 @@ fun PlanScreen(
             } else {
                 SubFigure(
                     tr("Bleibt pro Monat im Schnitt"), ch.privat.budget.ui.moneyWhole(plan.savedPerMonth),
-                    listOfNotNull(plan.savedNext?.let { (m, v) -> tr("Ab {0}: {1}", Dates.month(m), ch.privat.budget.ui.moneyWhole(v)) }, tr("Lohn{0}{1}, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.", if (plan.salary13) tr(" mit 13. Monatslohn") else "", if (plan.bonusOn && plan.effectiveBonus > 0) tr(" und Bonus") else "")),
+                    listOfNotNull(plan.savedNext?.let { (m, v) -> tr("Ab {0}: {1}", Dates.month(m), ch.privat.budget.ui.moneyWhole(v)) }, (plan.bonusOn && plan.effectiveBonus > 0).let { bonus ->
+                        when {
+                            plan.salary13 && bonus -> tr("Lohn mit 13. Monatslohn und Bonus, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.")
+                            plan.salary13 -> tr("Lohn mit 13. Monatslohn, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.")
+                            bonus -> tr("Lohn und Bonus, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.")
+                            else -> tr("Lohn, minus Fixkosten und übrige Ausgaben, aufs Jahr verteilt.")
+                        }
+                    }),
                 )
                 if (plan.btcPerMonth > 0) SubLine(tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth)), Gold, Modifier.padding(top = 8.dp))
             }
@@ -93,7 +100,7 @@ fun PlanScreen(
                 tr("Monatslohn netto"),
                 listOfNotNull(
                     plan.salaryDay?.let { tr("Lohntag {0}.", it) } ?: tr("Kein Lohntag"),
-                    if (plan.salary13) tr("13. Monatslohn im {0}{1}", monthName(plan.month13), plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: tr(", wie Monatslohn")) else tr("Ohne 13. Monatslohn"),
+                    if (plan.salary13) plan.salary13Amount?.let { tr("13. Monatslohn im {0}: {1}", monthName(plan.month13), ch.privat.budget.ui.moneyWhole(it)) } ?: tr("13. Monatslohn im {0}, wie Monatslohn", monthName(plan.month13)) else tr("Ohne 13. Monatslohn"),
                     plan.salary13ChangeAt?.let { m -> tr("13. Monatslohn ab {0}: {1}", Dates.month(m), plan.salary13Latest?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("wie Monatslohn")) },
                     plan.salaryChangeAt?.let { tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false)) },
                     if (plan.useSalaryAverage && plan.salaryAverage != null) tr("Durchschnitt der letzten Löhne") else null,
@@ -155,7 +162,8 @@ fun PlanScreen(
                             // Der Betrag pro Monat steht auf der Seite der Fixkost.
                             ch.privat.budget.util.BookingName.detail(f.name).ifEmpty { null },
                             next?.let { Dates.dayMonth(f.payDate(it)) },
-                            latest.changeAfter(now)?.let { tr("Ab {0}: {1}{2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), if (latest.shared) tr(" von {0}", ch.privat.budget.ui.money(latest.amount, withCurrency = false)) else "") },
+                            latest.changeAfter(now)?.let { if (latest.shared) tr("Ab {0}: {1} von {2}", Dates.month(it), ch.privat.budget.ui.money(latest.own(latest.amount), withCurrency = false), ch.privat.budget.ui.money(latest.amount, withCurrency = false))
+                                else tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.money(latest.amount, withCurrency = false)) },
                             f.end?.let { e -> if (f.activeIn(now)) tr("Läuft bis {0}", Dates.month(e)) else tr("Beendet") },
                         ).joinToString("\n"),
                         "-" + ch.privat.budget.ui.money(f.own(f.amount), withCurrency = false),

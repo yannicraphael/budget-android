@@ -84,9 +84,9 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
         text = {
             Column {
                 Text(
-                    (if (btcAppRest > 0) tr("SpendSense zeigt {0}. Davon liegen {1} schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also {2} sein. ", ch.privat.budget.ui.money(balance), ch.privat.budget.ui.money(btcAppRest), ch.privat.budget.ui.money(bank))
-                    else tr("SpendSense zeigt {0}. ", ch.privat.budget.ui.money(balance))) +
-                        tr("Stand laut Bank-App heute."),
+                    (if (btcAppRest > 0) tr("SpendSense zeigt {0}. Davon liegen {1} schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also {2} sein.", ch.privat.budget.ui.money(balance), ch.privat.budget.ui.money(btcAppRest), ch.privat.budget.ui.money(bank))
+                    else tr("SpendSense zeigt {0}.", ch.privat.budget.ui.money(balance))) +
+                        " " + tr("Stand laut Bank-App heute."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
                 )

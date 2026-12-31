@@ -314,7 +314,7 @@ private fun SuggestionSheet(
 /** Budget mit Einheit, z. B. «CHF 500.00 / Mt.» */
 @Composable
 private fun budgetLabel(c: Category): String =
-    c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("ohne Budget")
+    c.monthlyBudget?.let { if (c.budgetYearly) tr("{0} / Jahr", ch.privat.budget.ui.money(it)) else tr("{0} / Mt.", ch.privat.budget.ui.money(it)) } ?: tr("ohne Budget")
 
 @Composable
 private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Long, Long>, onClick: (Category) -> Unit) {
@@ -518,7 +518,7 @@ internal fun CategoryDialog(
                     ValidFrom(from, preset, before = { m ->
                         // Einheit nur, wenn sie wechselt: sonst bricht die Zeile um
                         val old = category.budgetAt(m.minusMonths(1))
-                        old.monthlyBudget?.let { ch.privat.budget.ui.money(it, withCurrency = false) + if (old.budgetYearly == yearly) "" else if (old.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("ohne Budget")
+                        old.monthlyBudget?.let { ch.privat.budget.ui.money(it, withCurrency = false).let { m -> if (old.budgetYearly == yearly) m else if (old.budgetYearly) tr("{0} / Jahr", m) else tr("{0} / Mt.", m) } } ?: tr("ohne Budget")
                     }) { allMonths = it == null; if (it != null) chosenFrom = it }
                 }
                 val current = ch.privat.budget.ui.CategoryIcons.forCategory(name, iconKey)

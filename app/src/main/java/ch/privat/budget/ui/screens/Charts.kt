@@ -138,7 +138,7 @@ fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth
             Legend(expenseColor, tr("Ausgaben {0}", ch.privat.budget.ui.money(sel.expenses, withCurrency = false))) { onOpen(sel.month, BookingsPart.EXPENSE) }
         }
         Text(
-            (if (sel.month == current) tr("Bisher gespart ") else tr("Gespart ")) + ch.privat.budget.ui.money(sel.saved),
+            if (sel.month == current) tr("Bisher gespart {0}", ch.privat.budget.ui.money(sel.saved)) else tr("Gespart {0}", ch.privat.budget.ui.money(sel.saved)),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (sel.saved >= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,

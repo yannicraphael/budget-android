@@ -55,7 +55,7 @@ import java.time.YearMonth
 
 /** Art-Filter in den Buchungen. */
 internal enum class TypeFilter(val label: String, val type: String?) {
-    ALL(trKey("Alle"), null), EXPENSE(trKey("Ausgaben"), BookingKind.EXPENSE), INCOME(trKey("Einnahmen"), BookingKind.INCOME), BTC("Bitcoin", EntryType.BTC),
+    ALL(trKey("Buchungen|Alle"), null), EXPENSE(trKey("Ausgaben"), BookingKind.EXPENSE), INCOME(trKey("Einnahmen"), BookingKind.INCOME), BTC("Bitcoin", EntryType.BTC),
 }
 
 /** Zeitraum-Vorschläge im Filter. «Gesamter Zeitraum» = kein Zeitraum gesetzt. */

@@ -119,7 +119,7 @@ fun ProjectionScreen(
             } else {
                 val end = plan.points.last()
                 SubFigure(
-                    tr("Vermögen {0}", Dates.month(end.month)) + if (plan.scenarioActive) tr(", mit deinen Annahmen") else "",
+                    if (plan.scenarioActive) tr("Vermögen {0}, mit deinen Annahmen", Dates.month(end.month)) else tr("Vermögen {0}", Dates.month(end.month)),
                     ch.privat.budget.ui.moneyWhole(end.total),
                     listOfNotNull(
                         plan.baselinePoints.lastOrNull()?.let { b ->
@@ -406,7 +406,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
         RowDivider()
         AssumptionRow(
             tr("Bitcoin-Kurs"),
-            (endMonth?.let { tr("Im {0}. ", Dates.month(it)) } ?: tr("In 5 Jahren. ")) + when {
+            (endMonth?.let { tr("Im {0}.", Dates.month(it)) } ?: tr("In 5 Jahren.")) + " " + when {
                 plan.btcPriceNow == null -> tr("Erst möglich, wenn ein Kurs geladen ist")
                 plan.scenarioBtcPrice == null -> tr("Eigenen Kurs eintragen")
                 else -> tr("Heute {0}", Money.formatWhole(plan.btcPriceNow))
@@ -780,7 +780,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Line()
-                FormRow(tr("Lohntag"), day?.let { "$it." } ?: tr("Wählen"), sub = tr("Am Wochenende: Freitag davor.")) { pickDay = true }
+                FormRow(tr("Lohntag"), day?.let { tr("{0}.", it) } ?: tr("Wählen"), sub = tr("Am Wochenende: Freitag davor.")) { pickDay = true }
             }
             if (pickMonth13) YearMonthSheet(month13, { month13 = it }) { pickMonth13 = false }
             if (pickDay) DayOfMonthSheet(tr("Lohntag"), day, tr("Kein Lohntag"), { day = it }) { pickDay = false }
@@ -948,7 +948,7 @@ internal fun FixedCostScreen(
                 val shifted = ch.privat.budget.util.Recurring.businessDayOnOrBefore(due)
                 Text(
                     if (!standingOrder) tr("Immer genau am Tag, auch am Wochenende.")
-                    else tr("Am Wochenende: Freitag davor.") + if (shifted != due) tr(" Diesmal {0}.", Dates.dayMonth(shifted)) else "",
+                    else if (shifted != due) tr("Am Wochenende: Freitag davor. Diesmal {0}.", Dates.dayMonth(shifted)) else tr("Am Wochenende: Freitag davor."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FormAction(tr("Ohne Termin"), AppIcons.Close) { nextDue = null }

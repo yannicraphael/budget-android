@@ -44,15 +44,19 @@ object Lang {
     private val placeholder = Regex("""\{(\d+)\}""")
     private val spanishMonth = Regex("^(Enero|Febrero|Marzo|Abril|Mayo|Junio|Julio|Agosto|Septiembre|Octubre|Noviembre|Diciembre)\\b")
 
+    /**
+     * Gleiches deutsches Wort, das in einer Sprache verschieden heisst (Spanisch «Todos» und «Todas»):
+     * vorne ein Zusatz mit «|», z. B. «Kategorien|Alle». Angezeigt wird nur der Teil danach (FM-27Q1-054 bis 058).
+     */
     internal fun translate(german: String, code: String): String? = when (code) {
         EN -> Texts.table[german]?.first
         ES -> Texts.table[german]?.second
-        else -> german
+        else -> german.substringAfter('|')
     }
 
     internal fun format(german: String, code: String, args: Array<out Any?>): String {
         // Fehlt eine Übersetzung, bleibt der deutsche Text stehen
-        val text = translate(german, code) ?: german
+        val text = translate(german, code) ?: german.substringAfter('|')
         if (args.isEmpty()) return text
         return placeholder.replace(text) { m ->
             val value = args.getOrNull(m.groupValues[1].toInt()).toString()

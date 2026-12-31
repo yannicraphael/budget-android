@@ -176,7 +176,7 @@ fun SavingsScreen(
                 // Antippen zeigt die Rechnung im Blatt, wie bei «Frei bis zum Lohn»
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { showCalc = !showCalc }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Gespart im {0}{1}", Dates.month(month).substringBefore(" "), if (expected != null) tr(", erwartet") else ""), style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
+                        Text(Dates.month(month).substringBefore(" ").let { m -> if (expected != null) tr("Gespart im {0}, erwartet", m) else tr("Gespart im {0}", m) }, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
                         androidx.compose.material3.Icon(
                             ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
                             tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showCalc) -90f else 90f),
@@ -204,7 +204,7 @@ fun SavingsScreen(
                         Text(
                             when {
                                 aside -> tr("Sparziel {0} weggelegt", ch.privat.budget.ui.moneyWhole(c.target, withCurrency = false))
-                                done -> tr("Ziel {0}", label) + if (current) tr(" voraussichtlich erreicht") else tr(" erreicht")
+                                done -> if (current) tr("Ziel {0} voraussichtlich erreicht", label) else tr("Ziel {0} erreicht", label)
                                 current && t.percent -> tr("Ziel {0} sind {1}", label, ch.privat.budget.ui.moneyWhole(c.target))
                                 current -> tr("Ziel {0}", label)
                                 else -> tr("Ziel {0} um {1} verfehlt", label, ch.privat.budget.ui.money(c.missing, withCurrency = false))
@@ -599,7 +599,7 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            (if (left >= 0) tr("Noch {0}{1}", ch.privat.budget.ui.money(left), if (yearly) tr(" übrig bis Ende Jahr") else tr(" übrig")) else tr("{0} überschritten", ch.privat.budget.ui.money(-left))) +
+            (if (left >= 0) if (yearly) tr("Noch {0} übrig bis Ende Jahr", ch.privat.budget.ui.money(left)) else tr("Noch {0} übrig", ch.privat.budget.ui.money(left)) else tr("{0} überschritten", ch.privat.budget.ui.money(-left))) +
                 (if (fromPlan) tr("\nFixkosten aus Mein Plan") else ""),
             style = MaterialTheme.typography.bodySmall,
             color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
@@ -720,7 +720,7 @@ private fun FixedMonthCard(
                 val status = @Composable { m: Modifier ->
                     Text(
                         when {
-                            asks(it) -> tr("{0}{1} statt {2}", if (it.done) tr("Bezahlt ") else tr("Vorerfasst "), ch.privat.budget.ui.money(it.amount, withCurrency = false), ch.privat.budget.ui.money(it.planned, withCurrency = false))
+                            asks(it) -> ch.privat.budget.ui.money(it.amount, withCurrency = false).let { a -> ch.privat.budget.ui.money(it.planned, withCurrency = false).let { p -> if (it.done) tr("Bezahlt {0} statt {1}", a, p) else tr("Vorerfasst {0} statt {1}", a, p) } }
                             it.done -> tr("Bezahlt am {0}", Dates.dayMonth(it.date!!))
                             it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> tr("Vorerfasst für {0}", Dates.dayMonth(it.date!!))
                             it.date == null -> tr("Termin fehlt")

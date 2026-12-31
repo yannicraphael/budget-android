@@ -281,7 +281,7 @@ fun CategoryMultiPicker(categories: List<Category>, selected: Set<Long>, title: 
 /** «Alle» / «Weniger» rechts über den Kacheln */
 @Composable
 private fun ShowAll(all: Boolean, onClick: () -> Unit) = Text(
-    if (all) tr("Weniger") else tr("Alle"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+    if (all) tr("Weniger") else tr("Kategorien|Alle"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
     modifier = Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
 )
 

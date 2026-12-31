@@ -1672,10 +1672,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val cats = db.categories().all().filter { it.kind == kind && !it.isRefund }
             val category = cats.firstOrNull { it.name == "Diverses" } ?: cats.firstOrNull { !it.archived }
             val today = LocalDate.now()
-            val note = if (savings) tr("Abgleich Sparkonto") else tr("Abgleich")
+            // Deutsch gespeichert, übersetzt erst in der Anzeige (FM-27Q1-216)
+            val note = if (savings) trKey("Abgleich Sparkonto") else trKey("Abgleich")
             val transfer = if (savings) insertTransfer(toSavings = diff > 0, amount = amount, date = today, note = note) ?: return@launch else null
             val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
-            _snack.value = Snack(shownAmount(amount) + if (diff > 0) tr(" als Einnahme gebucht") else tr(" als Ausgabe gebucht"), undo = {
+            _snack.value = Snack(if (diff > 0) tr("{0} als Einnahme gebucht", shownAmount(amount)) else tr("{0} als Ausgabe gebucht", shownAmount(amount)), undo = {
                 db.bookings().delete(id)
                 transfer?.let { db.transfers().delete(it) }
             })
@@ -1699,7 +1700,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 Account(name = "Sparkonto", type = AccountType.SAVINGS, openingBalance = balance, sortOrder = 1)
             )
             if (move > 0) db.transfers().insert(
-                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = tr("Rücklagen Sparziele"))
+                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = trKey("Rücklagen Sparziele"))
             )
             // Mit den Überträgen, die inzwischen dazukamen: sie gehören zum Konto (FM-27Q1-164)
             _snack.value = Snack(tr("Sparkonto eingerichtet"), undo = {
@@ -1863,7 +1864,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             // Geänderte Felder aus dem Fenster gelten mit (FM-27Q1-081)
             val new = if (edit == null) old else old.with(edit)
             db.goals().update(new.copy(closedAt = if (close) System.currentTimeMillis() else null))
-            _snack.value = Snack(tr("Sparziel «{0}» ", new.name) + if (close) tr("abgeschlossen") else tr("wieder offen"), undo = {
+            _snack.value = Snack(if (close) tr("Sparziel «{0}» abgeschlossen", new.name) else tr("Sparziel «{0}» wieder offen", new.name), undo = {
                 db.goals().get(id)?.let { db.goals().update(it.copy(name = old.name, target = old.target, targetMonth = old.targetMonth, saved = it.saved - new.saved + old.saved, closedAt = old.closedAt)) }
             })
         }
@@ -2144,7 +2145,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 if (delta == 0L) return@launch
                 val tid = insertTransfer(toSavings = delta > 0, amount = kotlin.math.abs(delta), date = LocalDate.now(), note = old.name) ?: return@launch
                 _snack.value = Snack(
-                    shownAmount(kotlin.math.abs(delta)) + if (delta > 0) tr(" aufs Sparkonto übertragen") else tr(" aufs Lohnkonto übertragen"),
+                    if (delta > 0) tr("{0} aufs Sparkonto übertragen", shownAmount(kotlin.math.abs(delta))) else tr("{0} aufs Lohnkonto übertragen", shownAmount(kotlin.math.abs(delta))),
                     undo = { db.transfers().delete(tid) },
                 )
                 return@launch

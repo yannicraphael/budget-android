@@ -92,6 +92,33 @@ class LangTest {
     }
 
     @Test
+    fun `gleiches Wort mit Zusatz`() {
+        // Deutsch steht nur der Teil nach «|», Spanisch je nach Zusammenhang (FM-27Q1-054 bis 058)
+        Lang.set(Lang.DE)
+        assertEquals("Alle", tr("Kategorien|Alle"))
+        assertEquals("Keine", tr("Fixkost|Keine"))
+        Lang.set(Lang.ES)
+        assertEquals("Todas", tr("Kategorien|Alle"))
+        assertEquals("Todos", tr("Buchungen|Alle"))
+        assertEquals("Ninguno", tr("Fixkost|Keine"))
+        assertEquals("falta 1 día", tr("bis {0}, noch 1 Tag{1}", "x", "").substringAfter(", "))
+    }
+
+    @Test
+    fun `Notizen der App wechseln die Sprache`() {
+        // Deutsch gespeichert oder früher übersetzt gespeichert: angezeigt in der eingestellten Sprache (FM-27Q1-216, 217)
+        Lang.set(Lang.EN)
+        val en = tr("Abgleich")
+        Lang.set(Lang.DE)
+        assertEquals("Abgleich", BookingName.title(en))
+        assertEquals("Rücklagen Sparziele", BookingName.shown("Rücklagen Sparziele"))
+        Lang.set(Lang.ES)
+        assertEquals(tr("Rücklagen Sparziele"), BookingName.shown("Rücklagen Sparziele"))
+        assertEquals("Migros", BookingName.title("Migros - Einkauf"))
+        Lang.set(Lang.DE)
+    }
+
+    @Test
     fun `spanische Monate mitten im Satz klein`() {
         Lang.set(Lang.ES)
         assertTrue(tr("Gespart im Jahr {0}", "Diciembre 2026").endsWith("diciembre 2026"))
