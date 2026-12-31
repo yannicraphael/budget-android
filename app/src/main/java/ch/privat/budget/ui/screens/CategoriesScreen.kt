@@ -453,7 +453,7 @@ internal fun CategoryDialog(
                         Text(tr("Rückerstattung"), style = MaterialTheme.typography.bodyLarge)
                         Text(tr("Mindert Ausgaben statt Einnahme"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.compose.material3.Switch(checked = refund, onCheckedChange = null)
+                    ch.privat.budget.ui.components.AppSwitch(checked = refund, onCheckedChange = null)
                 }
                 if (kind == BookingKind.EXPENSE) {
                     // Monats- oder Jahresbudget (Yannics Wunsch): Jahr für Unregelmässiges wie Ferien oder Kleider

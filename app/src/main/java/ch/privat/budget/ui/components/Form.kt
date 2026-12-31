@@ -39,11 +39,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -122,6 +126,31 @@ fun FormField(
     )
 }
 
+/**
+ * Cursor beim Öffnen gleich ins Feld (UM-27Q1-060). Nur sinnvoll bei leerem Feld: in einem gefüllten stünde er ganz vorne.
+ * [enabled] zählt so, wie es beim Öffnen war.
+ */
+@Composable
+fun rememberAutoFocus(enabled: Boolean): Modifier {
+    val focus = remember { FocusRequester() }
+    val on = remember { enabled }
+    LaunchedEffect(Unit) {
+        // Erst wenn das Fenster steht, kommt auch die Tastatur
+        if (on) { delay(250); runCatching { focus.requestFocus() } }
+    }
+    return Modifier.focusRequester(focus)
+}
+
+/** Schalter der App: ausgeschaltet mit kräftigem Grau, sonst war er kaum zu sehen (UM-27Q1-072) */
+@Composable
+fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?) = Switch(
+    checked = checked, onCheckedChange = onCheckedChange,
+    colors = SwitchDefaults.colors(
+        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ),
+)
+
 /** Karte auf dem grauen Blatt, wahlweise mit kleiner Überschrift und etwas rechts davon. */
 @Composable
 fun FormCard(title: String? = null, error: Boolean = false, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -152,7 +181,7 @@ fun FormSwitch(label: String, checked: Boolean, icon: ImageVector? = null, onCha
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 12.dp).size(20.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+        AppSwitch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -290,12 +319,18 @@ private fun ShowAll(all: Boolean, onClick: () -> Unit) = Text(
 fun HeaderSearchField(value: String, placeholder: String, onValueChange: (String) -> Unit) {
     val colors = Brand.colors
     val container = colors.onHeader.copy(alpha = 0.12f)
+    val focusManager = LocalFocusManager.current
     TextField(
         value = value, onValueChange = onValueChange, singleLine = true,
         placeholder = { Text(placeholder) },
+        trailingIcon = if (value.isEmpty()) null else ({
+            IconButton(onClick = { onValueChange("") }) { Icon(AppIcons.Close, contentDescription = tr("Suche leeren"), tint = colors.onHeaderMuted) }
+        }),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         leadingIcon = { Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(22.dp)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        // Frisch geöffnet steht der Cursor im Feld; beim Zurückkommen mit Suchtext bleibt die Tastatur zu
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp).then(rememberAutoFocus(value.isEmpty())),
         shape = RoundedCornerShape(Radius.card),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = container, unfocusedContainerColor = container,

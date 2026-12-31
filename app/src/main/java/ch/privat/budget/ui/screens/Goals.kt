@@ -77,7 +77,7 @@ fun GoalsSection(
     spent: Map<Long, Long> = emptyMap(),
     closed: List<SavingsGoal> = emptyList(),
 ) {
-    var showClosed by remember { mutableStateOf(false) }
+    var showClosed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
 
     SectionHeader(tr("Sparziele"), tr("Neues Ziel")) { creating = true }
@@ -288,6 +288,7 @@ internal fun GoalDialog(
                 FormField(
                     value = targetText, onValueChange = { targetText = it }, label = { Text(tr("Zielbetrag in CHF")) },
                     singleLine = true, isError = (tried || targetText.isNotBlank()) && target == null, modifier = Modifier.fillMaxWidth(),
+                    supportingText = if ((tried || targetText.isNotBlank()) && target == null) { { Text(if (targetText.isBlank()) tr("Betrag fehlt") else tr("Ungültiger Betrag")) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 // Mit Sparkonto kommt «zurückgelegt» vom Kontostand (Yannic 19.12.2026)
@@ -296,6 +297,7 @@ internal fun GoalDialog(
                     FormField(
                         value = savedText, onValueChange = { savedText = it }, label = { Text(tr("Schon zurückgelegt (freiwillig)")) },
                         singleLine = true, modifier = Modifier.fillMaxWidth(), isError = saved == null,
+                        supportingText = if (saved == null) { { Text(tr("Ungültiger Betrag")) } } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
@@ -343,10 +345,11 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
             Column {
                 FormField(
                     value = text, onValueChange = { text = it }, label = { Text(tr("Betrag in CHF")) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     isError = text.isNotBlank() && amount == null,
                     supportingText = {
-                        if (!isIn) Text(tr("Höchstens {0}", ch.privat.budget.ui.money(g.saved)))
+                        if (text.isNotBlank() && amount == null) Text(tr("Ungültiger Betrag"))
+                        else if (!isIn) Text(tr("Höchstens {0}", ch.privat.budget.ui.money(g.saved)))
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )

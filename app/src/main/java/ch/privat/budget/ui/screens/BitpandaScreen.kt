@@ -111,7 +111,7 @@ internal fun BitpandaBalanceSheet(current: Long, onDismiss: () -> Unit, onBook: 
             Column {
                 Text(tr("Laut SpendSense: {0}", money(current)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                AmountField(text, { text = it }, tr("Guthaben heute laut Bitpanda"))
+                AmountField(text, { text = it }, tr("Guthaben heute laut Bitpanda"), autoFocus = true)
                 if (diff != 0L) Text(
                     if (diff < 0) tr("{0} als Ausgabe von heute", money(-diff)) else tr("{0} als Einnahme von heute", money(diff)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
