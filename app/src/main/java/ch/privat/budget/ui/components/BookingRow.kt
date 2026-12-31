@@ -53,8 +53,12 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
     // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie: die Zeile wäre zu lang (Audit 5)
     val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()
     val repayment = e.linked > 0 && e.linked >= e.amount
+    // Neben «von …» ist wenig Platz: das Datum dann kurz, sonst wird die Kategorie abgeschnitten (UM-27Q1-097)
+    val shortDate = (e.type == EntryType.EXPENSE && -e.ownSigned != e.amount) && java.time.LocalDate.ofEpochDay(e.date).let { d ->
+        extra == ch.privat.budget.util.Dates.relative(d) && d.year == java.time.LocalDate.now().year && d.isBefore(java.time.LocalDate.now().minusDays(1))
+    }
     val sub = listOfNotNull(
-        extra,
+        if (shortDate) java.time.LocalDate.ofEpochDay(e.date).format(ch.privat.budget.util.Lang.date("d.M.")) else extra,
         if (upcoming) tr("Vorerfasst") else null,
         if (btc) (if (hide) "•••• BTC" else (if (e.sale) "-" else "") + Btc.format(e.sats)) else null,
         what.ifEmpty { null },
