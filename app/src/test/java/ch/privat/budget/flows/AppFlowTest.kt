@@ -1162,7 +1162,10 @@ class AppFlowTest {
             val id = categoryId("Hobby Test")
             fun cat() = vm().state.value.allCategories.first { it.id == id }
             vm().saveBooking(null, "EXPENSE", 4_510, java.time.LocalDate.now(), id, "Alte Buchung")
+            // Eins nach dem anderen: sonst verdrängt die Meldung des einen Schritts die des nächsten
+            waitFor("Gespeichert")
             vm().addFavorite("EXPENSE", id, 4_020, "Alter Favorit")
+            waitFor("Als Favorit gespeichert")
             // Ausblenden speichert den neuen Namen mit (FM-27Q1-080), «Rückgängig» stellt alles her (FM-27Q1-139)
             vm().saveCategory(id, "Hobby Neu", "EXPENSE", null, hidden = true)
             rule.waitUntil(10_000) { cat().archived && cat().name == "Hobby Neu" }
