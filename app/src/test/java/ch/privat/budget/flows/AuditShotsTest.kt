@@ -106,15 +106,15 @@ abstract class ShotsBase {
     companion object { init { PriceService.offline = true } }
 
     @get:Rule val rule = createEmptyComposeRule()
-    private var scenario: ActivityScenario<MainActivity>? = null
+    protected var scenario: ActivityScenario<MainActivity>? = null
 
-    private fun vm(): ch.privat.budget.ui.BudgetViewModel {
+    protected fun vm(): ch.privat.budget.ui.BudgetViewModel {
         var v: ch.privat.budget.ui.BudgetViewModel? = null
         scenario!!.onActivity { v = androidx.lifecycle.ViewModelProvider(it)[ch.privat.budget.ui.BudgetViewModel::class.java] }
         return v!!
     }
-    private fun density() = ApplicationProvider.getApplicationContext<BudgetApplication>().resources.displayMetrics.density
-    private fun shot(name: String) {
+    protected fun density() = ApplicationProvider.getApplicationContext<BudgetApplication>().resources.displayMetrics.density
+    protected open fun shot(name: String) {
         rule.waitForIdle()
         scenario!!.onActivity { Shots.save(name, it.window.decorView) }
         runCatching {
@@ -122,36 +122,36 @@ abstract class ShotsBase {
         }.onFailure { Shots.note("Messung $name: $it") }
     }
     /** Offenes Fenster (Eingabefenster, Rückfrage, Kalender) */
-    private fun dialog(name: String) {
+    protected fun dialog(name: String) {
         runCatching { rule.waitForIdle() }
         val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         if (d == null || !d.isShowing) { Shots.note("$name: kein Fenster"); return }
         scenario!!.onActivity { Shots.save(name, d.window!!.decorView) }
     }
-    private fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
-    private fun click(t: String, sub: Boolean = false) {
+    protected fun has(t: String) = rule.onAllNodes(hasText(t)).fetchSemanticsNodes().isNotEmpty()
+    protected fun click(t: String, sub: Boolean = false) {
         rule.waitUntil(8000) { rule.onAllNodes(hasText(t, substring = sub) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         val n = rule.onAllNodes(hasText(t, substring = sub) and hasClickAction()).onFirst()
         runCatching { n.performScrollTo() }
         runCatching { n.performClick() }.onFailure { n.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }; rule.waitForIdle()
     }
-    private fun icon(d: String) {
+    protected fun icon(d: String) {
         rule.waitUntil(8000) { rule.onAllNodes(hasContentDescription(d) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasContentDescription(d) and hasClickAction()).onFirst().performClick(); rule.waitForIdle()
     }
-    private fun back() { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
-    private fun toTabs() { repeat(5) { if (has("Verwerfen")) click("Verwerfen") else if (!has("Übersicht")) back() } }
-    private fun tab(n: String) { toTabs(); click(n) }
-    private fun part(name: String, block: () -> Unit) {
+    protected fun back() { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+    protected fun toTabs() { repeat(5) { if (has("Verwerfen")) click("Verwerfen") else if (!has("Übersicht")) back() } }
+    protected fun tab(n: String) { toTabs(); click(n) }
+    protected fun part(name: String, block: () -> Unit) {
         try { block() } catch (e: Throwable) { Shots.note("$name: " + (e.message ?: e.toString()).take(500)) }
     }
-    private fun config(q: String, dark: Boolean, font: Float = 1f) {
+    protected fun config(q: String, dark: Boolean, font: Float = 1f) {
         RuntimeEnvironment.setQualifiers(q); RuntimeEnvironment.setFontScale(font)
         vm().setThemeMode(if (dark) "dark" else "light")
         scenario!!.recreate(); rule.waitForIdle()
     }
 
-    private fun seed(ctx: BudgetApplication) {
+    protected fun seed(ctx: BudgetApplication) {
         rule.waitUntil(10_000) { vm().state.value.allCategories.isNotEmpty() && vm().state.value.loaded }
         val v = vm()
         fun cat(n: String, k: String = "EXPENSE") = v.state.value.allCategories.first { it.name == n && it.kind == k }
@@ -214,11 +214,11 @@ abstract class ShotsBase {
         Thread.sleep(1500); rule.waitForIdle()
     }
 
-    private fun mainTabs(p: String) {
+    protected fun mainTabs(p: String) {
         for (t in listOf("Übersicht", "Buchungen", "Lohnmonat", "Vermögen")) part(p + t) { tab(t); Thread.sleep(300); shot(p + t) }
     }
-    private fun type(i: Int, t: String) { rule.onAllNodes(hasSetTextAction())[i].performTextInput(t); rule.waitForIdle() }
-    private fun subPages(p: String) {
+    protected fun type(i: Int, t: String) { rule.onAllNodes(hasSetTextAction())[i].performTextInput(t); rule.waitForIdle() }
+    protected fun subPages(p: String) {
         part(p + "Rechnung-Frei") { tab("Übersicht"); click("Frei bis zum Lohn"); shot(p + "Rechnung-Frei"); click("Schliessen") }
         part(p + "Rechnung-Gespart") { tab("Lohnmonat"); click("Gespart im", true); shot(p + "Rechnung-Gespart"); click("Schliessen") }
         part(p + "Suche") { tab("Buchungen"); icon("Suchen und filtern"); type(0, "coop"); shot(p + "Suche"); icon("Suche schliessen") }
@@ -250,11 +250,11 @@ abstract class ShotsBase {
     }
 
 
-    private fun bottom() { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().maxByOrNull { it.size.height }?.let { n ->
+    protected fun bottom() { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().maxByOrNull { it.size.height }?.let { n ->
         rule.runOnUiThread { n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { null }?.action?.invoke(0f, 200000f) } }; rule.waitForIdle(); Thread.sleep(200); rule.waitForIdle() }
 
     /** Echte Bildhöhe: oberer und unterer Anschlag der wichtigsten Seiten */
-    private fun screens(p: String) {
+    protected fun screens(p: String) {
         for (t in listOf("Übersicht", "Buchungen", "Lohnmonat", "Vermögen")) part(p + t) { tab(t); shot(p + t + "-oben"); bottom(); shot(p + t + "-unten") }
         part(p + "Meldung") { tab("Übersicht"); vm().saveTransfer(null, true, 100, LocalDate.now(), "x"); vm().deleteTransfer(vm().state.value.ledger.first { it.type == ch.privat.budget.ui.EntryType.TRANSFER }.id); Thread.sleep(600); shot(p + "Meldung") }
         part(p + "Erfassen") { tab("Übersicht"); icon("Buchung erfassen"); shot(p + "Erfassen-oben"); bottom(); shot(p + "Erfassen-unten") }
@@ -266,7 +266,7 @@ abstract class ShotsBase {
     }
 
     @Test
-    fun bilder() {
+    open fun bilder() {
         Shots.name = prefix
         RuntimeEnvironment.setQualifiers(q); RuntimeEnvironment.setFontScale(font)
         val ctx = ApplicationProvider.getApplicationContext<BudgetApplication>()

@@ -175,11 +175,12 @@ abstract class SheetShotsBase {
                 repeat(110) { rule.mainClock.advanceTimeByFrame() }
                 val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
                 val density = act().resources.displayMetrics.density
-                rule.runOnIdle { ch.privat.budget.flows.Shots.save(name, if (d != null && d.isShowing) d.window!!.decorView else act().window.decorView) }
+                if (!prefix.startsWith("P")) rule.runOnIdle { ch.privat.budget.flows.Shots.save(name, if (d != null && d.isShowing) d.window!!.decorView else act().window.decorView) }
                 // Jedes zweite Bild zeigt sonst noch das vorherige Fenster
-                rule.runOnIdle { index = 2 * i + 1 }; repeat(20) { rule.mainClock.advanceTimeByFrame() }
+                if (!prefix.startsWith("P")) rule.runOnIdle { index = 2 * i + 1 }; repeat(20) { rule.mainClock.advanceTimeByFrame() }
                 rule.runOnIdle { act().window.decorView.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10, android.graphics.Bitmap.Config.ARGB_8888))) }
-                ch.privat.budget.flows.measureAll(name, rule.onAllNodes(ch.privat.budget.flows.anyNode, useUnmergedTree = true).fetchSemanticsNodes(), density)
+                val ns = rule.onAllNodes(ch.privat.budget.flows.anyNode, useUnmergedTree = true).fetchSemanticsNodes()
+                if (prefix.startsWith("P")) ch.privat.budget.flows.knoepfe(name, ns, density) else ch.privat.budget.flows.measureAll(name, ns, density)
             }.onFailure { ch.privat.budget.flows.Shots.note("$name: ${it::class.simpleName} ${it.message?.take(300)}") }
         }
     }
@@ -199,3 +200,25 @@ class AuditFH360F130Test : SheetShotsBase() { init { org.robolectric.RuntimeEnvi
 
 @RunWith(RobolectricTestRunner::class) @Config(sdk = [35], qualifiers = "w832dp-h384dp-land-xhdpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class AuditFQ832Test : SheetShotsBase() { init { org.robolectric.RuntimeEnvironment.setFontScale(1f) }; override val q = "w832dp-h384dp-land-xhdpi"; override val prefix = "FQ832"; override val dark = false; override val font = 1f }
+
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [35], qualifiers = "w384dp-h500dp-xhdpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+class AuditP2SheetTest : SheetShotsBase() { override val q = "w384dp-h500dp-xhdpi"; override val prefix = "P500" }
+
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [35], qualifiers = "w384dp-h800dp-xhdpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+class AuditP2KursTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    @Test fun kurs() {
+        ch.privat.budget.flows.Shots.name = "PKURS"
+        val pr = ch.privat.budget.data.PriceService.Price(85_000_00, 1_798_700_000_000L, "Bitpanda", 106_250_00)
+        val list = listOf(
+            "normal" to ch.privat.budget.ui.PriceState(pr), "offline" to ch.privat.budget.ui.PriceState(pr, failed = true),
+            "unbestaetigt" to ch.privat.budget.ui.PriceState(pr, unconfirmed = true), "unbestaetigt-CoinGecko" to ch.privat.budget.ui.PriceState(pr.copy(source = "CoinGecko"), unconfirmed = true),
+            "ohne" to ch.privat.budget.ui.PriceState(null, failed = true), "kurs-hoch" to ch.privat.budget.ui.PriceState(pr.copy(rappenPerBtc = 185_000_00, usdCents = 206_250_00)))
+        var i by mutableIntStateOf(0)
+        rule.setContent { BudgetTheme(false) { BitcoinCard(ch.privat.budget.ui.UiState(price = list[i].second), {}, {}, {}) } }
+        for (k in list.indices) { rule.runOnIdle { i = k }; rule.waitForIdle()
+            val n = "PKURS-" + list[k].first
+            rule.runOnIdle { ch.privat.budget.flows.Shots.save(n, rule.activity.window.decorView) }
+            ch.privat.budget.flows.measureAll(n, rule.onAllNodes(ch.privat.budget.flows.anyNode, useUnmergedTree = true).fetchSemanticsNodes(), rule.activity.resources.displayMetrics.density) }
+    }
+}
