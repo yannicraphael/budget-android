@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,7 +117,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                    Text(tr("App-Sperre"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("App-Sperre"), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         tr("Beim Öffnen und nach 2 Minuten im Hintergrund. Im App-Wechsler sind die Beträge verborgen, Bildschirmfotos gesperrt."),
                         style = MaterialTheme.typography.bodySmall,
@@ -141,12 +139,12 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         AppCard {
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Hell oder dunkel"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Hell oder dunkel"), style = MaterialTheme.typography.bodyLarge)
                 androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
                 ch.privat.budget.ui.components.FormSegments(listOf("light" to tr("Hell"), "dark" to tr("Dunkel"), "system" to tr("System")), themeMode) { vm.setThemeMode(it) }
                 // Sprache (Yannic 24.12.2026); die Namen stehen in ihrer eigenen Sprache
                 val context = androidx.compose.ui.platform.LocalContext.current
-                Text(tr("Sprache"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
+                Text(tr("Sprache"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
                 ch.privat.budget.ui.components.FormSegments(Lang.languages, Lang.code) { key ->
                     if (Lang.code != key) {
                         vm.setLanguage(key)
@@ -189,31 +187,21 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         SectionLabel(tr("Erinnerungen"))
         AppCard {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Bitcoin-Kauf"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Bitcoin-Kauf"), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     tr("Am gewählten Tag fragt die App, ob du gekauft hast."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val current = settings[ch.privat.budget.data.SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
-                // 7 runde Tage in einer Zeile; nochmals tippen schaltet aus
-                androidx.compose.foundation.layout.Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                // Dieselbe Form wie in der Einrichtung (UM-27Q1-049, 133); nochmals tippen schaltet aus
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So")).forEachIndexed { i, label ->
                         val d = i + 1
-                        val on = current == d
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.size(40.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
-                                .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
-                                .clickable { vm.setBtcReminder(if (on) null else d) },
-                            contentAlignment = androidx.compose.ui.Alignment.Center,
-                        ) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                        }
+                        ch.privat.budget.ui.components.AppChip(selected = current == d, onClick = { vm.setBtcReminder(if (current == d) null else d) }) { Text(label) }
                     }
                 }
                 Text(
@@ -230,11 +218,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         ReminderCard()
 
         Part(SettingsPart.BACKUP, tr("Datensicherung"))
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
+        AppCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     tr("Alle Daten als eine Datei, zum Wiederherstellen nach einem Handywechsel."),
@@ -247,11 +231,11 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                 )
                 Button(
                     onClick = { exportLauncher.launch("SpendSense-Sicherung-${LocalDate.now()}.json") },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text(tr("Daten sichern")) }
                 SecondaryButton(
                     onClick = { confirmImport = true },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text(tr("Sicherung wiederherstellen")) }
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 androidx.compose.foundation.layout.Row(
@@ -285,7 +269,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Ordner wählen")) }
+                    SecondaryButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Ordner wählen")) }
                 } else {
                     Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -309,11 +293,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         }
 
         SectionLabel(tr("Über die App"))
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
+        AppCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("SpendSense, Version {0}", BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -407,7 +387,7 @@ internal fun StartValuesSheet(state: ch.privat.budget.ui.UiState, onOpening: () 
                 )
             }
         },
-        confirmButton = { ch.privat.budget.ui.components.FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+        confirmButton = { ch.privat.budget.ui.components.FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
     )
 }
 
@@ -480,7 +460,8 @@ private fun ReminderCard() {
                                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
                         )
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 ) { Text(tr("Einstellungen öffnen")) }
             }
             if (prefs.enabled) {
@@ -497,24 +478,27 @@ private fun ReminderCard() {
                     }
                 }
                 // Uhrzeit: einfache Wahl in Stundenschritten
-                var hourMenu by remember { mutableStateOf(false) }
-                androidx.compose.foundation.layout.Box {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { hourMenu = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(tr("Uhrzeit"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text("%02d:00".format(prefs.hour), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    androidx.compose.material3.DropdownMenu(expanded = hourMenu, onDismissRequest = { hourMenu = false }) {
-                        listOf(7, 8, 12, 17, 18, 19, 20, 21).forEach { h ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("%02d:00".format(h)) },
-                                onClick = { hourMenu = false; ch.privat.budget.notify.ReminderSettings.setHour(context, h); reload() },
-                            )
-                        }
-                    }
+                var pickHour by remember { mutableStateOf(false) }
+                Row(
+                    Modifier.fillMaxWidth().clickable { pickHour = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(tr("Uhrzeit"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text("%02d:00".format(prefs.hour), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                 }
+                if (pickHour) ch.privat.budget.ui.components.InputSheet(
+                    onDismissRequest = { pickHour = false },
+                    title = { Text(tr("Uhrzeit")) },
+                    text = {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            listOf(7, 8, 12, 17, 18, 19, 20, 21).forEach { h ->
+                                ch.privat.budget.ui.components.AppChip(prefs.hour == h, { pickHour = false; ch.privat.budget.notify.ReminderSettings.setHour(context, h); reload() }) { Text("%02d:00".format(h)) }
+                            }
+                        }
+                    },
+                    confirmButton = { ch.privat.budget.ui.components.FormDismiss(onClick = { pickHour = false }) { Text(tr("Schliessen")) } },
+                )
             }
         }
     }

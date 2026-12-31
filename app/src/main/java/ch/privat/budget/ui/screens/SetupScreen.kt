@@ -127,7 +127,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(colors.header)) {
             Column(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, SheetTopShape).verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background, SheetTopShape).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (step) {
@@ -137,22 +137,21 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                     }
                     1 -> {
                         Body(tr("Stand heute laut E-Banking."))
-                        MoneyField(balance, tr("Aktueller Kontostand in CHF")) { balance = it }
+                        MoneyField(balance, tr("Aktueller Kontostand in CHF"), error) { balance = it; error = null }
                     }
                     2 -> {
                         Body(tr("Netto. Schwankt er, den ungefähren Durchschnitt."))
-                        MoneyField(salary, tr("Monatslohn netto in CHF")) { salary = it }
+                        MoneyField(salary, tr("Monatslohn netto in CHF"), error.takeIf { it != tr("Tag von 1 bis 31") }) { salary = it; error = null }
                         FormField(
-                            value = salaryDay, onValueChange = { salaryDay = it.filter(Char::isDigit).take(2) },
+                            value = salaryDay, onValueChange = { salaryDay = it.filter(Char::isDigit).take(2); error = null },
                             label = { Text(tr("Lohntag im Monat (freiwillig)")) },
-                            supportingText = { Text(tr("Am Wochenende: Freitag davor.")) },
+                            // Fehler direkt am Feld (UM-27Q1-063); wozu der Tag dient (UM-27Q1-079)
+                            isError = error == tr("Tag von 1 bis 31"),
+                            supportingText = { Text(error.takeIf { it == tr("Tag von 1 bis 31") } ?: tr("Nötig für «Frei bis zum Lohn». Am Wochenende: Freitag davor.")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("13. Monatslohn im Dezember"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                            ch.privat.budget.ui.components.AppSwitch(checked = thirteenth, onCheckedChange = { thirteenth = it })
-                        }
+                        ch.privat.budget.ui.components.FormSwitch(tr("13. Monatslohn im Dezember"), thirteenth) { thirteenth = it }
                     }
                     3 -> {
                         Body(tr("Bestand heute. Wird nicht vom Lohnkonto abgezogen."))
@@ -166,10 +165,9 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         Text(tr("An welchem Tag kaufst du jeweils?"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (listOf<Int?>(null) + (1..7)).forEach { d ->
-                                FilterChip(
-                                    selected = btcDay == d, onClick = { btcDay = d },
-                                    label = { Text(if (d == null) tr("Keine Erinnerung") else listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[d - 1]) }, colors = ch.privat.budget.ui.components.chipColors(),
-                                )
+                                ch.privat.budget.ui.components.AppChip(selected = btcDay == d, onClick = { btcDay = d }) {
+                                    Text(if (d == null) tr("Keine Erinnerung") else listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[d - 1])
+                                }
                             }
                         }
                     }
@@ -182,7 +180,8 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         Body(tr("Fixkosten trägst du später unter Vermögen in Mein Plan ein."))
                     }
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                // Ersteinrichtung mit Konto und Lohn zeigt den Fehler am Feld
+                if (step == 3) error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
         // Knöpfe unten
@@ -211,8 +210,9 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
 private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun MoneyField(value: String, label: String, onChange: (String) -> Unit) = FormField(
+private fun MoneyField(value: String, label: String, error: String? = null, onChange: (String) -> Unit) = FormField(
     value = value, onValueChange = onChange, label = { Text(label) },
+    isError = error != null, supportingText = error?.let { { Text(it) } },
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     singleLine = true, modifier = Modifier.fillMaxWidth(),
 )

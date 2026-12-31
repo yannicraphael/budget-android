@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -168,7 +167,7 @@ private fun GoalProgress(g: SavingsGoal, paid: Long, period: YearMonth, title: S
     LinearProgressIndicator(
         progress = { p.ratio },
         modifier = Modifier.fillMaxWidth().height(8.dp),
-        color = Gold,
+        color = ch.privat.budget.ui.theme.GoldInk,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
         strokeCap = StrokeCap.Round,
         gapSize = 0.dp,
@@ -218,9 +217,13 @@ fun GoalScreen(
     ) {
         if (!closed) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
-            Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
-            FilledTonalButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
-            FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), maxLines = 1, softWrap = false) }
+            // Ist das Ziel erreicht, ist «Bezahlen» der kräftige Knopf (UM-27Q1-080)
+            val full = goal.saved >= goal.target && goal.saved > 0
+            if (full) SecondaryButton(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
+            else Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
+            if (full) Button(onClick = { onPay(goal.id) }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
+            else SecondaryButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
+            SecondaryButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), maxLines = 1, softWrap = false) }
         }
         if (savingsMode && !closed) AppCard {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -282,6 +285,7 @@ internal fun GoalDialog(
                 FormField(
                     value = name, onValueChange = { name = it }, label = { Text(tr("Wofür, z. B. Ferien")) },
                     singleLine = true, isError = tried && name.isBlank(), modifier = Modifier.fillMaxWidth(),
+                    supportingText = if (tried && name.isBlank()) { { Text(tr("Name fehlt")) } } else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -316,8 +320,11 @@ internal fun GoalDialog(
         },
         confirmButton = {
             FormConfirm(
-                enabled = ok,
-                onClick = { onSave(current?.id, name, target ?: 0, saved ?: 0, month); onDismiss() },
+                // Aktiv auch mit Lücken: dann steht am Feld, was fehlt (UM-27Q1-070)
+                onClick = {
+                    if (ok) { onSave(current?.id, name, target ?: 0, saved ?: 0, month); onDismiss() }
+                    else { tried = true; feedback.reject() }
+                },
             ) { Text(tr("Speichern")) }
         },
         dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },
@@ -347,10 +354,10 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
                     value = text, onValueChange = { text = it }, label = { Text(tr("Betrag in CHF")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     isError = text.isNotBlank() && amount == null,
-                    supportingText = {
+                    supportingText = if (isIn && !(text.isNotBlank() && amount == null)) null else ({
                         if (text.isNotBlank() && amount == null) Text(tr("Ungültiger Betrag"))
                         else if (!isIn) Text(tr("Höchstens {0}", ch.privat.budget.ui.money(g.saved)))
-                    },
+                    }),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 if (isIn) goalPerMonth(g, period)?.takeIf { it > 0 }?.let { per ->

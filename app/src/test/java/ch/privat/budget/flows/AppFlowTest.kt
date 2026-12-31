@@ -59,6 +59,8 @@ class AppFlowTest {
         listOf("ui", "btc_price", "backup", "lock").forEach { ctx.getSharedPreferences(it, 0).edit().clear().commit() }
         ctx.filesDir.parentFile?.resolve("shared_prefs")?.listFiles()?.forEach { it.delete() }
         // Kurse vom Vortag für US-Dollar, für Pesos bewusst keiner (siehe Schritt Fremdwährung)
+        // Robolectric ist englisch eingestellt; die App soll hier deutsch starten (UM-27Q1-162)
+        ctx.getSharedPreferences("ui", 0).edit().putString("language", "de").commit()
         ctx.getSharedPreferences("fx", 0).edit().putString("days", java.time.LocalDate.now().minusDays(1).toString() + " CHF=0.9247 USD=1.069").commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
@@ -237,7 +239,7 @@ class AppFlowTest {
             waitFor("Rechnung zu «Gespart»"); click("Schliessen"); waitGone("Rechnung zu «Gespart»")
         }
         page("Nur Einnahmen") { tab("Lohnmonat"); click("Einnahmen"); waitFor(inLang("Einnahmen") + ", ", substring = true) }
-        page("Kategorie") { tab("Lohnmonat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget ändern"); waitFor("Letzte 12 Monate") }
+        page("Kategorie") { tab("Lohnmonat"); click("Lebensmittel"); waitFor("Buchungen im ", substring = true); waitFor("Budget"); waitFor("Letzte 12 Monate") }
         page("Fixkost") { tab("Lohnmonat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
         page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); if (!hidden) waitFor("100'000.00", substring = true) }
         page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Abheben") }
@@ -326,6 +328,7 @@ class AppFlowTest {
             // Ohne Lohntag zeigt die Übersicht das Vermögen gross und führt zu Mein Plan
             click("Lohntag in Mein Plan eintragen", substring = true)
             waitFor("Monatslohn netto")
+            click("Abbrechen")
             clickIcon("Zurück")
             click("gespart im", substring = true)
             waitFor("Gespart im $monthName")
@@ -474,16 +477,16 @@ class AppFlowTest {
             type("Bezeichnung oder Betrag", "Testnotiz")
             click("Filter"); waitFor("Zurücksetzen")
             type("Ab CHF", "1"); click(" anzeigen", substring = true)
-            waitFor("Filter · 1"); waitFor("1 Buchung", substring = true)
+            waitFor("Filter (1)"); waitFor("1 Buchung", substring = true)
             // Treffer öffnen und zurück ist kein Wechsel: die Suche bleibt offen
             rule.onAllNodes(hasText("Testnotiz", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().scrollAndClick()
             waitFor("Buchung bearbeiten"); clickIcon("Abbrechen")
-            waitFor("Filter · 1"); waitFor("1 Buchung", substring = true)
+            waitFor("Filter (1)"); waitFor("1 Buchung", substring = true)
             tab("Übersicht"); waitFor("Letzte Bewegungen")
             tab("Buchungen")
             waitGone("Bezeichnung oder Betrag", substring = true)
             clickIcon("Suchen und filtern"); waitFor("Suchen")
-            check(!exists("Filter · 1")) { "Filter noch aktiv" }
+            check(!exists("Filter (1)")) { "Filter noch aktiv" }
             check(!exists("Testnotiz") || !exists("1 Buchung")) { "Suchtext noch da" }
             clickIcon("Suche schliessen")
         }
@@ -989,6 +992,22 @@ class AppFlowTest {
             waitFor("Geburtstag · Lebensmittel", substring = true)
             parts.forEach { vm().deleteBooking(it.id) }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "coop - Geburtstag" } }
+            // Auch beim Bearbeiten: eine gespeicherte Ausgabe nachträglich aufteilen (UM-27Q1-085)
+            vm().saveBooking(null, "EXPENSE", 5_000, java.time.LocalDate.now(), categoryId("Lebensmittel"), "Nachher Test")
+            waitFor("Nachher Test")
+            // Ohne Fingertipp: unten liegt sonst der goldene Knopf über der Zeile
+            rule.onAllNodes(hasText("Nachher Test") and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            waitFor("Buchung bearbeiten")
+            click("Auf zweite Kategorie aufteilen")
+            category("Diverses")
+            type("Betrag der zweiten Kategorie", "20")
+            click("Speichern")
+            waitGone("Buchung bearbeiten")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note == "Nachher Test" } == 2 }
+            val later = vm().state.value.entries.filter { it.note == "Nachher Test" }
+            assertEquals(mapOf(categoryId("Lebensmittel") to 3_000L, categoryId("Diverses") to 2_000L), later.associate { it.categoryId to it.amount })
+            later.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Nachher Test" } }
         }
         step("Nur «Wofür» genügt, auch bei einer Fixkost") {
             val today = java.time.LocalDate.now()
@@ -1268,7 +1287,7 @@ class AppFlowTest {
             type("Betrag in CHF", "4")
             type("Zahlung an", "Beleg Test")
             category("Diverses")
-            click("Und nächste")
+            click("Speichern + neu")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
             waitFor("Gespeichert")
             waitFor("Neue Buchung")
@@ -1282,7 +1301,7 @@ class AppFlowTest {
             waitFor("Anteil an")
             // «Wofür» kommt aus der angekreuzten Ausgabe, von wem trägt er ein
             type("Zahlung von", "Anna")
-            click("Und nächste")
+            click("Speichern + neu")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Anna - Teilen Test" && it.linked == 3_000L } }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.openRefund > 0 } }
             waitGone("Anteil an")

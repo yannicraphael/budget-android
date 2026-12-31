@@ -31,6 +31,16 @@ private fun icon(name: String, paths: List<String>, scaled: List<String> = empty
     return b.build()
 }
 
+private const val STAR = "M11.525 2.295 a.53 .53 0 0 1 .95 0 l2.31 4.679 a2.12 2.12 0 0 0 1.595 1.16 l5.166 .756 a.53 .53 0 0 1 .294 .904 l-3.736 3.638 a2.12 2.12 0 0 0 -.611 1.878 l.882 5.14 a.53 .53 0 0 1 -.771 .56 l-4.618 -2.428 a2.12 2.12 0 0 0 -1.973 0 L6.396 21.01 a.53 .53 0 0 1 -.77 -.56 l.881 -5.139 a2.12 2.12 0 0 0 -.611 -1.879 L2.16 9.795 a.53 .53 0 0 1 .294 -.906 l5.165 -.755 a2.12 2.12 0 0 0 1.597 -1.16 z"
+
+/** Ausgefüllter Stern: diese Buchung ist schon ein Favorit (UM-27Q1-146) */
+val StarFilled: ImageVector = ImageVector.Builder("starFilled", 24.dp, 24.dp, 24f, 24f).apply {
+    addPath(
+        pathData = addPathNodes(STAR), fill = SolidColor(Color.Black), stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+    )
+}.build()
+
 object CategoryIcons {
     class Item(val key: String, val label: String, val vector: ImageVector)
 

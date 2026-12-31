@@ -42,7 +42,7 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit, chang
                 Text(
                     if (change) tr("Gilt für neue Sicherungen, auch die automatischen. Ältere brauchen weiterhin das alte Passwort.")
                     else tr("Alle Sicherungen werden verschlüsselt, auch die automatischen."),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     tr("Ohne Passwort ist die Sicherung unbrauchbar. Gut aufbewahren."),
@@ -72,7 +72,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
         title = { Text(tr("Passwort eingeben")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("Diese Sicherung ist mit einem Passwort geschützt."), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Diese Sicherung ist mit einem Passwort geschützt."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PasswordField(pw, { pw = it }, tr("Passwort"), if (wrong) tr("Passwort stimmt nicht") else null, autoFocus = true)
             }
         },
@@ -83,6 +83,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
 
 @Composable
 private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, error: String?, autoFocus: Boolean = false) {
+    var shown by remember { mutableStateOf(false) }
     FormField(
         value = value,
         onValueChange = onChange,
@@ -90,8 +91,18 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
         singleLine = true,
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = { RevealIcon(shown) { shown = !shown } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(autoFocus)),
+    )
+}
+
+/** Auge im Feld: zeigt das Getippte, damit ein Tippfehler auffällt (UM-27Q1-141) */
+@Composable
+internal fun RevealIcon(shown: Boolean, onToggle: () -> Unit) = androidx.compose.material3.IconButton(onClick = onToggle) {
+    androidx.compose.material3.Icon(
+        if (shown) ch.privat.budget.ui.AppIcons.EyeOff else ch.privat.budget.ui.AppIcons.Eye,
+        contentDescription = if (shown) tr("Verbergen") else tr("Anzeigen"),
     )
 }

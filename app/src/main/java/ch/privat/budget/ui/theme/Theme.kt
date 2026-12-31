@@ -37,6 +37,9 @@ private val LightColors = lightColorScheme(
     inverseOnSurface = Color.White,
     inversePrimary = Color.White,
     error = Negative,
+    // Eigenes helles Rot beim Wischen zum Löschen statt des Android-Rosa (UM-27Q1-121)
+    errorContainer = Color(0xFFF6DDD5),
+    onErrorContainer = Color(0xFF7A2E1C),
 )
 
 private val DarkColors = darkColorScheme(
@@ -67,6 +70,8 @@ private val DarkColors = darkColorScheme(
     inverseOnSurface = Color(0xFFE6E8EE),
     inversePrimary = Color.White,
     error = Color(0xFFE59A85),
+    errorContainer = Color(0xFF4A2A24),
+    onErrorContainer = Color(0xFFF4C7BB),
 )
 
 /** Läuft die App gerade im dunklen Modus? (Yannic wählt in den Einstellungen Hell, Dunkel oder System.) */

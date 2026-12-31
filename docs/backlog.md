@@ -11,7 +11,9 @@ Alle Funde: `docs/audit-master.md`. Yannic hat alles gemäss Empfehlung freigege
 | 3 | Erfassen, Eingabefenster, Rückmeldungen | umgesetzt |
 | 1 und 2 | Grosse Schrift | entfällt (Yannic 31.12.2026). Offen bleibt nur, was auch bei normaler Schrift auftritt |
 | 4 | Antippen und Farben, dazu UM-007, 013, 014, 047, 069 (normale Schrift) und 051, 052, 076, 077, 082, 103-108, 117, 118 | umgesetzt |
-| P3 | Bestätigter Feinschliff und die übrigen Entscheide | offen |
+| P3 | Bestätigter Feinschliff und Aufteilen beim Bearbeiten (UM-085) | umgesetzt. Offen: UM-062, 073, 074 (am Handy prüfen), UM-136 (Bindestrich, siehe unten) |
+
+UM-136: Der breite Bindestrich kommt von den gleich breiten Ziffern (`tnum`). Er bleibt, bis Yannic es anders will: die Ziffern sollen untereinander stehen.
 
 ## Gewählt von Yannic
 

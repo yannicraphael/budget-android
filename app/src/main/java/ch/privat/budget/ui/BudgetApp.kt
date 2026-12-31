@@ -362,6 +362,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                         ch.privat.budget.ui.screens.currentRest(state, plan)?.let { state.thisMonth.saved + it.income - it.fixed - it.variable }
                     },
                     fixedMissing = ch.privat.budget.ui.screens.fixedMissing(plan),
+                    onOpenSalary = { navController.navigate("plan?salary=true") },
                     review = review,
                     onDismissReview = vm::dismissReview,
                     yearReview = yearReview,
@@ -504,8 +505,9 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onSetOneOff = vm::setOneOff,
                 )
             }
-            page("plan") {
+            page("plan?salary={salary}", arguments = listOf(navArgument("salary") { type = NavType.BoolType; defaultValue = false })) { entry ->
                 ch.privat.budget.ui.screens.PlanScreen(
+                    startSalary = entry.arguments?.getBoolean("salary") ?: false,
                     state = state,
                     plan = plan,
                     onSetSalary = vm::setSalary,
@@ -548,7 +550,13 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 val current = stored ?: last[0]
                 if (id > 0 && current == null) {
                     // Nach einem Neustart ist der Plan noch nicht geladen: ein leeres Formular überschriebe die Fixkost (FM-27Q1-024)
-                    ch.privat.budget.ui.components.SubPage(tr("Fixkost"), { navController.popBackStack() }) {}
+                    // Geladen, aber nicht mehr da: sagen statt leer lassen (UM-27Q1-148)
+                    ch.privat.budget.ui.components.SubPage(tr("Fixkost"), { navController.popBackStack() }) {
+                        if (plan.ready) androidx.compose.material3.Text(
+                            tr("Fixkost gelöscht"), style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                            modifier = androidx.compose.ui.Modifier.padding(24.dp),
+                        )
+                    }
                     return@page
                 }
                 // Nach dem Löschen auch die Seite der Fixkost schliessen
@@ -685,6 +693,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     startWithBtc = args?.getBoolean("newBtc") ?: false,
                     transferId = args?.getLong("transfer")?.takeIf { it > 0 },
                     newTransfer = args?.getInt("newTransfer") ?: 0,
+                    viewedMonth = bookingsMonth?.let { java.time.YearMonth.parse(it) },
                     state = state,
                     vm = vm,
                     onClose = { navController.popBackStack() },

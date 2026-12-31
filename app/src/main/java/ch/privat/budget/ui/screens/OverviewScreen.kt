@@ -101,6 +101,7 @@ fun OverviewScreen(
     expectedSaved: Long? = null,
     /** Noch keine Fixkosten erfasst: statt «gespart, erwartet» führt die Zeile zu Mein Plan (UM-27Q1-076) */
     fixedMissing: Boolean = false,
+    onOpenSalary: () -> Unit = {},
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
     onOpenRepayments: () -> Unit = {},
@@ -162,8 +163,7 @@ fun OverviewScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Frei bis zum Lohn"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-                        Icon(AppIcons.Chevron, contentDescription = if (showFreeDetails) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
-                            tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showFreeDetails) -90f else 90f))
+                        FoldChevron(showFreeDetails, OnNavyMuted, 14.dp, if (showFreeDetails) tr("Rechnung schliessen") else tr("Rechnung zeigen"))
                     }
                     Spacer(Modifier.height(6.dp))
                     HeaderAmount(
@@ -201,7 +201,7 @@ fun OverviewScreen(
                 Text(tr("Gesamtvermögen"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
                 HeaderAmount(fmt(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
-                if (state.loaded) HeaderWarning(tr("Lohntag in Mein Plan eintragen"), onOpenPlan)
+                if (state.loaded) HeaderWarning(tr("Lohntag in Mein Plan eintragen"), onOpenSalary)
             }
             // Mit Plan die erwartete Zahl: kurz nach dem Lohn zählte sonst fast der ganze Lohn als gespart (Audit 5)
             val saved = expectedSaved ?: state.thisMonth.saved
@@ -219,7 +219,7 @@ fun OverviewScreen(
                     color = if (saved >= 0) Gold else OnNavyMuted,
                 )
                 Icon(AppIcons.Chevron, contentDescription = tr("Zum Lohnmonat"), tint = if (saved >= 0) Gold else OnNavyMuted,
-                    modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                    modifier = Modifier.padding(start = 4.dp).size(14.dp))
             }
         }
 
@@ -283,8 +283,7 @@ fun OverviewScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.weight(1f),
                                 )
-                                if (!showAllDue) Text("+${due.size - DUE_VISIBLE}", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                FoldChevron(showAllDue)
                             }
                         }
                     }
@@ -325,6 +324,16 @@ fun OverviewScreen(
 
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
+                if (recent.isEmpty() && state.loaded) {
+                    SectionLabel(tr("Letzte Bewegungen"))
+                    if (fixedMissing) AppCard(Modifier.padding(bottom = 8.dp), onClick = onOpenPlan) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr("Fixkosten eintragen"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                        }
+                    }
+                    AppCard { Text(tr("Noch keine Buchungen"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
+                }
                 if (recent.isNotEmpty()) {
                     SectionHeader(tr("Letzte Bewegungen"), tr("Buchungen|Alle"), onAction = onShowAll)
                     AppCard {
@@ -357,7 +366,7 @@ private fun HeaderWarning(text: String, onClick: () -> Unit) {
     ) {
         Icon(AppIcons.Warning, contentDescription = null, tint = warn, modifier = Modifier.padding(end = 6.dp).size(16.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = warn, maxLines = 1, softWrap = false)
-        Icon(AppIcons.Chevron, contentDescription = null, tint = warn, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+        Icon(AppIcons.Chevron, contentDescription = null, tint = warn, modifier = Modifier.padding(start = 4.dp).size(14.dp))
     }
 }
 
@@ -371,7 +380,7 @@ private fun HeaderLink(label: String, amount: String, description: String, onCli
         Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
         Spacer(Modifier.width(8.dp))
         Text(amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, softWrap = false)
-        Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+        Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp))
     }
 }
 
@@ -447,7 +456,6 @@ private fun AccountGrid(tiles: List<AccountTile>) {
                             )
                             Text(fmt(t.amount, withCurrency = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
                         }
-                        if (pair.size == 1) Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -637,10 +645,10 @@ private fun DueRowLayout(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             // Alle Knöpfe gleich breit, auch «Alle buchen»
-            androidx.compose.material3.FilledTonalButton(
+            SecondaryButton(
                 onClick = onPrimary,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 36.dp),
+                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 40.dp),
             ) { Text(primary, maxLines = 1, softWrap = false) }
         }
     }
@@ -723,7 +731,7 @@ private fun YearLine(label: String, value: String, onClick: (() -> Unit)?, color
         Spacer(Modifier.width(8.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = color)
         Icon(AppIcons.Chevron, contentDescription = null, tint = if (onClick != null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
-            modifier = Modifier.padding(start = 6.dp).size(14.dp))
+            modifier = Modifier.padding(start = 4.dp).size(14.dp))
     }
 }
 
@@ -764,7 +772,7 @@ private fun FreeDetails(
             Row(Modifier.fillMaxWidth().clickable { if (only != null) onOpenFixed(only) else onOpenPlan() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (missing.size == 1) tr("1 Fixkost ohne Termin fehlt") else tr("{0} Fixkosten ohne Termin fehlen", missing.size),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+                Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 4.dp).size(14.dp))
             }
         }
     }

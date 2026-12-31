@@ -3,7 +3,6 @@
 package ch.privat.budget.ui.screens
 
 import ch.privat.budget.ui.components.FormAction
-import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
@@ -78,6 +77,8 @@ fun EditBookingScreen(
     /** Übertrag: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto, 3 = an Bitpanda, 4 = von Bitpanda) */
     transferId: Long? = null,
     newTransfer: Int = 0,
+    /** Monat, der unter Buchungen offen war, null = der laufende */
+    viewedMonth: java.time.YearMonth? = null,
 ) {
     val categories = state.categories
     val isNew = bookingId == null && btcId == null && transferId == null
@@ -109,6 +110,9 @@ fun EditBookingScreen(
     // Kategorie der letzten Buchung beim selben Geschäft, bis er selbst eine wählt
     var categoryAuto by rememberSaveable { mutableStateOf(false) }
     var categoryTouched by rememberSaveable { mutableStateOf(false) }
+    // Versehentlich die Art gewechselt: die gewählte Kategorie je Art bleibt (UM-27Q1-086)
+    var expenseCategory by rememberSaveable { mutableStateOf<Long?>(null) }
+    var incomeCategory by rememberSaveable { mutableStateOf<Long?>(null) }
     // Einkauf auf eine zweite Kategorie aufteilen: ergibt zwei Buchungen
     var split by rememberSaveable { mutableStateOf(false) }
     var splitText by rememberSaveable { mutableStateOf("") }
@@ -396,8 +400,8 @@ fun EditBookingScreen(
     val categoryOk = kind != BookingKind.EXPENSE || categoryId != null || (!isNew && !hadCategory)
     // Eine Angabe ist Pflicht, es genügt «Zahlung an» (oder «von») oder «Wofür» (Yannic 28.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
     val noteOk = !plain || note.isNotBlank() || (!isNew && !hadNote)
-    // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten
-    val canSplit = isNew && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
+    // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten; auch beim Bearbeiten (UM-27Q1-085)
+    val canSplit = btcId == null && transferId == null && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
     val splitting = split && canSplit
     val splitAmount = if (splitting) Money.parse(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
     val splitOk = !splitting || (splitAmount != null && splitCategory != null)
@@ -521,6 +525,7 @@ fun EditBookingScreen(
                     shared = false; shareChf = false; shareText = "50"; pctText = "50"; payGoal = null
                     shareAuto = false; shareTouched = false
                     fixedPick = null; fixedTerm = null; fixedTouched = false
+                    expenseCategory = null; incomeCategory = null
                     // Sonst bliebe die Rückzahlung für den nächsten Beleg angekreuzt (Audit 6)
                     refundFor = longArrayOf(); absorbRest = false; refundCategoryId = null; receiving = false; presetCategory = null
                     triedSave = false; saving = false
@@ -535,9 +540,15 @@ fun EditBookingScreen(
         onClose = { if (dirty && !saving) confirmDiscard = true else onClose() },
         actions = {
             // Favorit merken: erst wenn Betrag und Bezeichnung stehen, sonst wäre er unbrauchbar
+            val favorite = favorites.firstOrNull { it.kind == kind && it.categoryId == categoryId && it.amount == amount && it.note == note.trim() }
             if (plain && !foreign && amount != null && note.isNotBlank()) androidx.compose.material3.IconButton(
-                onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) },
-            ) { Icon(ch.privat.budget.ui.CategoryIcons.of("star")!!.vector, contentDescription = tr("Als Favorit merken"), tint = ch.privat.budget.ui.theme.Brand.colors.onHeader) }
+                onClick = { feedback.confirm(); if (favorite != null) vm.deleteFavorite(favorite.id) else vm.addFavorite(kind, categoryId, amount, note) },
+            ) {
+                Icon(
+                    if (favorite != null) ch.privat.budget.ui.StarFilled else ch.privat.budget.ui.CategoryIcons.of("star")!!.vector,
+                    contentDescription = if (favorite != null) tr("Favorit entfernen") else tr("Als Favorit merken"), tint = ch.privat.budget.ui.theme.Brand.colors.onHeader,
+                )
+            }
         },
         header = {
             // Bei bestehenden Einträgen kann nicht zwischen Buchung und Bitcoin gewechselt werden
@@ -558,8 +569,10 @@ fun EditBookingScreen(
                     }
                     btcSuggested = false
                     setNote(note, k)
+                    if (kind == BookingKind.EXPENSE) expenseCategory = categoryId else if (kind == BookingKind.INCOME) incomeCategory = categoryId
                     kind = k
-                    categoryId = null; categoryAuto = false; categoryTouched = false
+                    categoryId = if (k == BookingKind.EXPENSE) expenseCategory else if (k == BookingKind.INCOME) incomeCategory else null
+                    categoryAuto = false; categoryTouched = categoryId != null
                     if (k == EntryType.BTC && amountText.isBlank()) suggestBtc()
                 }
             }
@@ -586,7 +599,7 @@ fun EditBookingScreen(
                 onDone = { if (plain && name.isBlank()) noteFocus.requestFocus() else focusManager.clearFocus() },
                 currency = if (foreign) currency else ch.privat.budget.util.Fx.HOME,
                 onCurrency = if (plain) ({ focusManager.clearFocus(); pickCurrency = true }) else null,
-                converted = if (foreign && amount != null) "= " + Money.format(amount) else null,
+                converted = if (foreign && amount != null) "= " + ch.privat.budget.ui.money(amount) else null,
                 convertedNote = if (!foreign || typed == null) null else if (ownRate != null && (dayRate == null || ch.privat.budget.util.Fx.toChf(typed, dayRate.chf) != amount)) tr("Fester Betrag")
                     else dayRate?.let { tr("Kurs vom {0}", Dates.dayMonth(it.date)) } ?: when {
                         fxLoad == BudgetViewModel.FxLoad.LOADING -> tr("Kurs wird geladen …")
@@ -604,8 +617,9 @@ fun EditBookingScreen(
             if (fromDue != null) FormDismiss(
                 onClick = { if (dirty && !saving) { skipAfter = true; confirmDiscard = true } else skipDue() }, modifier = Modifier.weight(1f),
             ) { Text(tr("Überspringen"), maxLines = 1, softWrap = false) }
-            else if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text(tr("Und nächste"), maxLines = 1, softWrap = false) }
-            FormConfirm(onClick = { save(false) }, modifier = Modifier.weight(1f)) { Text(tr("Speichern"), maxLines = 1, softWrap = false) }
+            else if (isNew && plain) FormDismiss(onClick = { save(true) }, modifier = Modifier.weight(1f)) { Text(tr("Speichern + neu"), maxLines = 1, softWrap = false) }
+            // «Speichern» ist der Hauptweg und darum breiter (UM-27Q1-083)
+            FormConfirm(onClick = { save(false) }, modifier = Modifier.weight(1.4f)) { Text(tr("Speichern"), maxLines = 1, softWrap = false) }
         },
     ) {
         // Favoriten (B30): ein Tipp füllt alles aus, lange drücken entfernt. Nur solange noch kein Betrag steht
@@ -670,7 +684,7 @@ fun EditBookingScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
             if (livePrice != null && amount != null) {
-                TextButton(onClick = { satsText = Btc.format(Btc.satsFor(amount, livePrice.rappenPerBtc), withUnit = false) }) {
+                TextButton(onClick = { satsText = Btc.format(Btc.satsFor(amount, livePrice.rappenPerBtc), withUnit = false) }, contentPadding = flushPadding) {
                     Text(tr("Mit aktuellem Kurs schätzen ({0})", Money.format(livePrice.rappenPerBtc)))
                 }
             }
@@ -737,8 +751,10 @@ fun EditBookingScreen(
             val categoryError = if (triedSave && !categoryOk) tr("Kategorie fehlt") else null
             val pick: (Long?) -> Unit = { categoryId = it; categoryAuto = false; categoryTouched = true }
             Column(Modifier.bringIntoViewRequester(categoryView), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Solange erst wenige Kategorien benutzt sind, sagt die Reihenfolge nichts: alle zeigen (UM-27Q1-075)
+            val fewUsed = remember(state.entries, kind) { recentCategories(state.entries, kind, LocalDate.now()).size < 4 }
             if (!splitting) CategoryPicker(
-                visibleCategories, categoryId, error = categoryError,
+                visibleCategories, categoryId, error = categoryError, first = if (fewUsed) visibleCategories.size else 6,
                 footer = if (!canSplit) null else ({
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { split = true; splitPick = if (categoryId == null) 1 else 2 },
@@ -753,7 +769,10 @@ fun EditBookingScreen(
                 FormCard(
                     tr("Kategorie"),
                     action = {
-                        androidx.compose.material3.TextButton(onClick = { split = false; splitText = ""; splitCategory = null; splitPick = 0 }) {
+                        androidx.compose.material3.TextButton(
+                            onClick = { split = false; splitText = ""; splitCategory = null; splitPick = 0 },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp),
+                        ) {
                             Text(tr("Nicht aufteilen"), maxLines = 1)
                         }
                     },
@@ -828,7 +847,7 @@ fun EditBookingScreen(
                 if (paying != null) {
                     if (payable.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         payable.forEach { (id, name, _) ->
-                            FilterChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) }, colors = chipColors())
+                            ch.privat.budget.ui.components.AppChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) })
                         }
                     }
                     Column {
@@ -898,7 +917,9 @@ fun EditBookingScreen(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { pickTarget = !pickTarget },
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                    Text(tr("Entlastet Kategorie"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(tr("Entlastet Kategorie"), style = MaterialTheme.typography.titleSmall)
+                    FoldChevron(pickTarget)
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     Text(target?.label ?: tr("Keine"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
                 if (pickTarget) CategoryPicker(categories.filter { it.kind == BookingKind.EXPENSE }, refundCategoryId, title = tr("Kategorie")) { refundCategoryId = it; pickTarget = false }
@@ -931,7 +952,11 @@ fun EditBookingScreen(
         onSave = { ownRate = it?.let { chf -> chf.toDouble() / typed } },
     ) { adjust = false }
 
-    if (showDate) ch.privat.budget.ui.components.DateSheet(tr("Datum"), LocalDate.ofEpochDay(dateEpoch), onDismiss = { showDate = false }) { dateEpoch = it.toEpochDay() }
+    if (showDate) ch.privat.budget.ui.components.DateSheet(
+        tr("Datum"), LocalDate.ofEpochDay(dateEpoch), onDismiss = { showDate = false },
+        // Nachtragen: wer einen früheren Monat angesehen hat, muss nicht zurückblättern. «Heute» bleibt vorgewählt
+        shown = viewedMonth.takeIf { isNew && dateEpoch == LocalDate.now().toEpochDay() },
+    ) { dateEpoch = it.toEpochDay() }
 
     removeFavorite?.let { f ->
         ch.privat.budget.ui.components.AskSheet(
