@@ -2,7 +2,7 @@
 
 Zuerst, was Yannic nicht will, danach der Verlauf aller Entscheide (bis 25. Dezember 2026 in `CLAUDE.md`). Die heute gültigen Regeln stehen kurz in `CLAUDE.md`. Steht hier etwas Älteres, das ein neuerer Eintrag ersetzt, gilt der neuere.
 
-Die im Verlauf genannten Berichte `docs/audit-2026-12*.md`, `docs/brief-audit-*.md`, `docs/erweiterungen-2026-12.md` und `docs/optimierung-2026-12-25.md` wurden am 30.12.2026 gelöscht. Ihr letzter Stand liegt im Git-Verlauf (Commit `04ec297`).
+Die im Verlauf genannten Berichte `docs/audit-2026-12*.md`, `docs/brief-audit-*.md`, `docs/erweiterungen-2026-12.md` und `docs/optimierung-2026-12-25.md` wurden am 30.12.2026 gelöscht. Ihr letzter Stand liegt im Git-Verlauf (Commit `04ec297`). Die Berichte des Funktions-Audits 2027-q1 (`docs/func-audit-*.md`, Nummern FC, FG und FM-27Q1) wurden am 31.12.2026 gelöscht, letzter Stand: Commit `4ace55c`.
 
 ## Nicht umsetzen
 
@@ -190,6 +190,15 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - Der eigene Anteil wird auf den Rappen abgerundet, der Rest zählt zur Rückzahlung. Nichts geht verloren.
   - Eine neue Buchung fragt beim Verlassen nicht nach, wenn nur Datum oder Kategorie geändert wurde.
   - Eine Meldung mit «Rückgängig» verschwindet beim Öffnen einer Unterseite, sonst läge sie über «Speichern».
+- **Im Funktions-Audit 2027-q1 geprüft, kein Fehler (Claude, 30.12.2026, keine Entscheide von Yannic; übertragen am 31.12.2026, Zeilennummern vom Stand v1.0.518):**
+  - FM-27Q1-046: Suche spricht von «Bezeichnung», ein Feld dieses Namens gibt es bei Ausgaben nicht. Entscheid vom 28.12.2026, `docs/entscheidungen.md:156`: «Suche, Anlässe, Überträge und Bitcoin behalten das Wort «Bezeichnung»».
+  - FM-27Q1-047: Anlass: Hilfetext verweist auf die «Bezeichnung». Gleicher Entscheid, `docs/entscheidungen.md:156`: Anlässe behalten das Wort «Bezeichnung».
+  - FM-27Q1-048: Anlass ohne Buchungen: gleicher alter Feldname. Gleicher Entscheid, `docs/entscheidungen.md:156`: Anlässe behalten das Wort «Bezeichnung».
+  - FM-27Q1-059: Sparkonto einrichten: zwei schnelle Tipps legen zwei Konten an. Das Fenster schliesst beim ersten Tipp im selben Aufruf (`ui/screens/SavingsAccountScreen.kt:143`: `onSave(…); onDismiss()`), der Knopf ist mit dem nächsten Bild weg. Einen zweiten Weg zum Einrichten gibt es dann nicht.
+  - FM-27Q1-060: Doppeltipp auf «Unterschied buchen» bucht den Abgleich zweimal. Gleicher Aufbau: `ui/screens/BalanceDialog.kt:112` bucht und schliesst im selben Aufruf, ein zweiter Tipp trifft kein Fenster mehr.
+  - FM-27Q1-061: Doppeltipp beim Einzahlen oder Abheben eines Sparziels zählt zweimal. `ui/screens/Goals.kt:348` speichert und schliesst im selben Aufruf (`onSave(…); onDismiss()`), ein zweiter Tipp trifft kein Fenster mehr.
+  - FM-27Q1-145: Zweitknopf «Und nächste» nennt das Speichern nicht. Der Begriff «Und nächste» ist so festgehalten (`docs/entscheidungen.md:122`), der Knopf steht neben «Speichern» (`ui/screens/EditBookingScreen.kt:524`).
+  - FM-27Q1-204: Gleiche Zahl heisst «Vermögen» und «Gesamtvermögen». Die Beschriftung «Vermögen ›» im Kopf der Übersicht ist ein Entscheid von Yannic (`docs/entscheidungen.md:58`).
 - **Klärungen fürs Funktions-Audit (Yannic, 30.12.2026, noch nichts umgesetzt):**
   - **Durchschnitte:** Der Durchschnitt der letzten 3 Löhne und der Bonus aus früheren Boni bleiben in «Mein Plan», als freiwillige Ausnahme von «Keine Durchschnitte in der Planung».
   - **Bitcoin-Verkauf mit früherem Datum:** Es gilt der Bestand am gewählten Tag, nicht der heutige.
