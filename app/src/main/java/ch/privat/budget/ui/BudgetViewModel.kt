@@ -4,6 +4,7 @@ import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
+import ch.privat.budget.util.trKey
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -1673,7 +1674,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val category = cats.firstOrNull { it.name == "Diverses" } ?: cats.firstOrNull { !it.archived }
             val today = LocalDate.now()
             // Deutsch gespeichert, übersetzt erst in der Anzeige (FM-27Q1-216)
-            val note = if (savings) ch.privat.budget.util.trKey("Abgleich Sparkonto") else ch.privat.budget.util.trKey("Abgleich")
+            val note = if (savings) trKey("Abgleich Sparkonto") else trKey("Abgleich")
             val transfer = if (savings) insertTransfer(toSavings = diff > 0, amount = amount, date = today, note = note) ?: return@launch else null
             val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
             _snack.value = Snack(if (diff > 0) tr("{0} als Einnahme gebucht", shownAmount(amount)) else tr("{0} als Ausgabe gebucht", shownAmount(amount)), undo = {
@@ -1700,7 +1701,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 Account(name = "Sparkonto", type = AccountType.SAVINGS, openingBalance = balance, sortOrder = 1)
             )
             if (move > 0) db.transfers().insert(
-                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = ch.privat.budget.util.trKey("Rücklagen Sparziele"))
+                ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = trKey("Rücklagen Sparziele"))
             )
             // Mit den Überträgen, die inzwischen dazukamen: sie gehören zum Konto (FM-27Q1-164)
             _snack.value = Snack(tr("Sparkonto eingerichtet"), undo = {
