@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.ui.draw.clip
 import ch.privat.budget.ui.components.FormAction
 import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.Lang
@@ -131,12 +132,19 @@ fun ProjectionScreen(
                         },
                     ),
                 )
-                SubLine(
-                    if (plan.savedPerMonth >= 0) tr("Du sparst {0} pro Monat", ch.privat.budget.ui.moneyWhole(plan.savedPerMonth))
-                    else tr("Du gibst {0} pro Monat mehr aus, als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth)),
-                    Gold, Modifier.padding(top = 4.dp),
-                )
-                plan.savedNext?.let { (m, v) -> SubLine(tr("Ab {0}: {1}", Dates.month(m), ch.privat.budget.ui.moneyWhole(v)), Gold) }
+                // Gold nur für Gespartes, ein Minus in der hellen Minusfarbe (UM-27Q1-027); ohne Fixkosten keine Zahl (UM-27Q1-076)
+                val minus = ch.privat.budget.ui.theme.Brand.colors.onHeaderNegative
+                if (fixedMissing(plan)) Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onOpenPlan).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SubLine(tr("Fixkosten fehlen noch"), Color.White)
+                    Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = Color.White, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                } else {
+                    SubLine(
+                        if (plan.savedPerMonth >= 0) tr("Du sparst {0} pro Monat", ch.privat.budget.ui.moneyWhole(plan.savedPerMonth))
+                        else tr("Du gibst {0} pro Monat mehr aus, als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth)),
+                        if (plan.savedPerMonth >= 0) Gold else minus, Modifier.padding(top = 4.dp),
+                    )
+                    plan.savedNext?.let { (m, v) -> SubLine(tr("Ab {0}: {1}", Dates.month(m), ch.privat.budget.ui.moneyWhole(v)), if (v >= 0) Gold else minus) }
+                }
                 SubStats(
                     listOf(
                         SubStat(if (state.savings != null) tr("Konten") else tr("Lohnkonto"), ch.privat.budget.ui.moneyWhole(end.cash, withCurrency = false)),
@@ -702,6 +710,7 @@ internal fun ValidFrom(from: java.time.YearMonth?, preset: java.time.YearMonth, 
     ch.privat.budget.ui.components.FormRow(
         if (from != null) tr("Gilt ab") else tr("Gilt"), from?.let { Dates.month(it) } ?: tr("Für alle Monate"),
         sub = from?.let { tr("Bis {0}: {1}", Dates.month(it.minusMonths(1)), before(it)) },
+        shortValue = true,
     ) { pick = true }
     if (pick) {
         val now = java.time.YearMonth.now()

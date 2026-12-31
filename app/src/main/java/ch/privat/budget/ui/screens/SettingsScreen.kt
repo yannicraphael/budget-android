@@ -118,7 +118,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                 Modifier.fillMaxWidth().clickable { setLock(!lockOn) }.padding(16.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
                     Text(tr("App-Sperre"), style = MaterialTheme.typography.titleMedium)
                     Text(
                         tr("Beim Öffnen und nach 2 Minuten im Hintergrund. Im App-Wechsler sind die Beträge verborgen, Bildschirmfotos gesperrt."),

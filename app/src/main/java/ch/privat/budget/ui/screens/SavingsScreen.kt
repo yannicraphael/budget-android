@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
@@ -150,7 +151,8 @@ fun SavingsScreen(
         if (pickMonth) MonthPickerSheet(firstMonth, lastMonth, month, onPick = { m -> onMonth(m.takeIf { it != state.currentPeriod }?.toString()) }) { pickMonth = false }
         // Laufender Monat mit Plan: Hauptzahl ist, was bis zum nächsten Lohn voraussichtlich gespart ist (Audit 5, Yannic 23.12.2026).
         // Nur «Lohn minus bisherige Ausgaben» war kurz nach dem Lohntag viel zu hoch.
-        val monthRest = if (month == state.currentPeriod) currentRest(state, plan) else null
+        val missing = month == state.currentPeriod && fixedMissing(plan)
+        val monthRest = if (month == state.currentPeriod && !missing) currentRest(state, plan) else null
         val expected = monthRest?.let { saved + it.income - it.fixed - it.variable }
         val expectedIncome = income + (monthRest?.income ?: 0)
         val setAside = remember(state, settings, month) { ch.privat.budget.ui.setAsideIn(state, settings, month) }
@@ -175,45 +177,51 @@ fun SavingsScreen(
                 },
             ) {
                 Spacer(Modifier.height(8.dp))
-                // Antippen zeigt die Rechnung im Blatt, wie bei «Frei bis zum Lohn»
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { showCalc = !showCalc }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Dates.month(month).substringBefore(" ").let { m -> if (expected != null) tr("Gespart im {0}, erwartet", m) else tr("Gespart im {0}", m) }, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
-                        androidx.compose.material3.Icon(
-                            ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
-                            tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showCalc) -90f else 90f),
-                        )
+                // Ohne Fixkosten wäre die erwartete Zahl fast der ganze Lohn: stattdessen der Weg zu Mein Plan (UM-27Q1-076)
+                if (missing) Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenPlan).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Fixkosten fehlen noch"), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                } else {
+                    // Antippen zeigt die Rechnung im Blatt, wie bei «Frei bis zum Lohn»
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { showCalc = !showCalc }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(Dates.month(month).substringBefore(" ").let { m -> if (expected != null) tr("Gespart im {0}, erwartet", m) else tr("Gespart im {0}", m) }, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
+                            androidx.compose.material3.Icon(
+                                ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
+                                tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showCalc) -90f else 90f),
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        HeaderAmount(if (expected != null) ch.privat.budget.ui.moneyWhole(expected) else ch.privat.budget.ui.money(saved), expected ?: saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    HeaderAmount(if (expected != null) ch.privat.budget.ui.moneyWhole(expected) else ch.privat.budget.ui.money(saved), expected ?: saved, style = MaterialTheme.typography.displaySmall, color = Color.White)
-                }
-                Spacer(Modifier.height(4.dp))
-                val shownRate = if (expected != null) (if (expectedIncome > 0) (expected * 100.0 / expectedIncome).roundToInt() else null) else rate
-                Text(
-                    if (shownRate != null) tr("Sparquote {0} % deiner Einnahmen", shownRate) else tr("Noch keine Einnahmen in diesem Monat"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.8f),
-                )
-                // Sparziel pro Monat (B46), im laufenden Monat gemessen an der erwarteten Zahl
-                plan.savingsTarget?.let { t ->
-                    val label = if (t.percent) ch.privat.budget.util.percent(t.value) else ch.privat.budget.ui.money(t.value, withCurrency = false)
-                    val current = month == state.currentPeriod
-                    ch.privat.budget.util.SavingsTarget.check(t, expectedIncome, expected ?: saved)?.let { c ->
-                        val aside = current && c.target > 0 && setAside.total >= c.target
-                        // Ohne Plan ist im laufenden Monat nicht bekannt, was noch abgeht: dann nicht «erreicht» melden
-                        val done = c.reached && (!current || expected != null)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            when {
-                                aside -> tr("{0} weggelegt, Sparziel {1}", ch.privat.budget.ui.moneyWhole(setAside.total, withCurrency = false), ch.privat.budget.ui.moneyWhole(c.target, withCurrency = false))
-                                done -> if (current) tr("Ziel {0} voraussichtlich erreicht", label) else tr("Ziel {0} erreicht", label)
-                                current && t.percent -> tr("Ziel {0} sind {1}", label, ch.privat.budget.ui.moneyWhole(c.target))
-                                current -> tr("Ziel {0}", label)
-                                else -> tr("Ziel {0} um {1} verfehlt", label, ch.privat.budget.ui.money(c.missing, withCurrency = false))
-                            },
-                            style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                            color = if (aside || done) Gold else Color.White.copy(alpha = 0.8f),
-                        )
+                    Spacer(Modifier.height(4.dp))
+                    val shownRate = if (expected != null) (if (expectedIncome > 0) (expected * 100.0 / expectedIncome).roundToInt() else null) else rate
+                    Text(
+                        if (shownRate != null) tr("Sparquote {0} % deiner Einnahmen", shownRate) else tr("Noch keine Einnahmen in diesem Monat"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.8f),
+                    )
+                    // Sparziel pro Monat (B46), im laufenden Monat gemessen an der erwarteten Zahl
+                    plan.savingsTarget?.let { t ->
+                        val label = if (t.percent) ch.privat.budget.util.percent(t.value) else ch.privat.budget.ui.money(t.value, withCurrency = false)
+                        val current = month == state.currentPeriod
+                        ch.privat.budget.util.SavingsTarget.check(t, expectedIncome, expected ?: saved)?.let { c ->
+                            val aside = current && c.target > 0 && setAside.total >= c.target
+                            // Ohne Plan ist im laufenden Monat nicht bekannt, was noch abgeht: dann nicht «erreicht» melden
+                            val done = c.reached && (!current || expected != null)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                when {
+                                    aside -> tr("{0} weggelegt, Sparziel {1}", ch.privat.budget.ui.moneyWhole(setAside.total, withCurrency = false), ch.privat.budget.ui.moneyWhole(c.target, withCurrency = false))
+                                    done -> if (current) tr("Ziel {0} voraussichtlich erreicht", label) else tr("Ziel {0} erreicht", label)
+                                    current && t.percent -> tr("Ziel {0} sind {1}", label, ch.privat.budget.ui.moneyWhole(c.target))
+                                    current -> tr("Ziel {0}", label)
+                                    else -> tr("Ziel {0} um {1} verfehlt", label, ch.privat.budget.ui.money(c.missing, withCurrency = false))
+                                },
+                                style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                                color = if (aside || done) Gold else Color.White.copy(alpha = 0.8f),
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -225,7 +233,7 @@ fun SavingsScreen(
                 val fromGoals = inMonth.sumOf { it.fromGoal }
                 if (fromGoals > 0) {
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.GOAL) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.GOAL) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Aus Sparzielen bezahlt {0}", ch.privat.budget.ui.money(fromGoals)), style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = Color.White.copy(alpha = 0.8f))
                         androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(start = 6.dp).size(14.dp))
                     }
@@ -234,7 +242,7 @@ fun SavingsScreen(
         }) {
 
         if (showCalc) {
-            SectionHeader(tr("Rechnung zu «Gespart»"), tr("Schliessen")) { showCalc = false }
+            SectionHeader(tr("Rechnung zu «Gespart»"), tr("Schliessen"), arrow = false) { showCalc = false }
             AppCard {
                 SavedDetails(
                     state, plan, income, expenses, monthRest, expected ?: saved,
@@ -385,7 +393,7 @@ fun SavingsScreen(
                 Spacer(Modifier.height(6.dp))
                 HeaderAmount(ch.privat.budget.ui.money(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 // Aufteilung des Vermögens (B47): wie stark hängt das Vermögen vom Bitcoin-Kurs ab?
-                WealthSplit(state, onOpenAccount, onOpenSavingsAccount, onOpenBitpanda, onOpenBitcoin)
+                WealthSplit(state)
             }
         }) {
         // Alle Konten in einer Karte (Audit 7, Nr. 19). Sparkonto (Yannic 19.12.2026): die Sparziele zeigen seinen Stand als «zurückgelegt»
@@ -463,10 +471,10 @@ private fun OverBudgetLine(count: Int, over: List<ch.privat.budget.data.Category
     Text(
         (if (over.size == 1) tr("1 Budget überschritten") else tr("{0} Budgets überschritten", over.size)) + (if (over.size <= 2) ": " + over.joinToString(", ") { it.label } else ""),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.heightIn(min = 48.dp).padding(horizontal = 16.dp).wrapContentHeight(),
     )
     if (open && over.size > 1) over.forEach { c ->
-        Row(Modifier.fillMaxWidth().clickable { onOpenCategory(c.id) }.padding(start = 32.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { onOpenCategory(c.id) }.heightIn(min = 48.dp).padding(start = 32.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(c.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
         }
@@ -541,7 +549,10 @@ private fun earlierPriceDays(state: UiState, prices: Map<YearMonth, ch.privat.bu
 @Composable
 private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = tr("Buchungen ansehen"), onClick = onClick).padding(vertical = 4.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+            androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 2.dp).size(12.dp))
+        }
         FitText(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
 }
@@ -564,6 +575,10 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
                 ch.privat.budget.ui.money(spent, withCurrency = false) + " / " + ch.privat.budget.ui.money(budget, withCurrency = false),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (onClick != null) androidx.compose.material3.Icon(
+                ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp).size(14.dp),
             )
         }
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
@@ -629,39 +644,32 @@ private fun MarkLabel(elapsed: Float) {
     )
 }
 
-/** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, ab zwei Teilen. Ein Konto im Minus steht ohne Balken und Prozent da, sonst ergäbe die Liste nicht das Gesamtvermögen (FM-27Q1-109). */
+/** Aufteilung Konto / Bitcoin (B47) im nachtblauen Kopf, ab zwei Teilen: nur Balken, Name und Prozent. Die Beträge stehen darunter unter «Konten» (UM-27Q1-082). Ein Konto im Minus fehlt hier (FM-27Q1-109). */
 @Composable
-private fun WealthSplit(state: UiState, onOpenAccount: () -> Unit, onOpenSavings: () -> Unit, onOpenBitpanda: () -> Unit, onOpenBitcoin: () -> Unit) {
+private fun WealthSplit(state: UiState) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
     // Lohnkonto, Sparkonto und Bitpanda (falls eingerichtet) und Bitcoin, mindestens zwei
-    val parts = listOfNotNull(
+    val drawn = listOfNotNull(
         Triple(own(state.account?.name ?: "Lohnkonto"), state.balance, brand.onHeader),
         state.savings?.let { Triple(tr("Sparkonto"), state.savingsBalance, brand.onHeaderMuted) },
         Triple("Bitpanda", state.bitpandaBalance, brand.accent.copy(alpha = 0.5f)),
         Triple("Bitcoin", state.btcValue ?: state.btcInvested, brand.accent),
-    ).filter { it.second != 0L }
-    if (parts.size < 2) return
-    val drawn = parts.filter { it.second > 0 }
-    val pcts = drawn.map { it.first }.zip(ch.privat.budget.util.Shares.percents(drawn.map { it.second })).toMap()
+    ).filter { it.second > 0 }
+    if (drawn.size < 2) return
+    val pcts = ch.privat.budget.util.Shares.percents(drawn.map { it.second })
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp)) {
-        if (drawn.isNotEmpty()) Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
             drawn.forEach { (_, a, c) -> Box(Modifier.weight(a.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(c)) }
         }
         Spacer(Modifier.height(10.dp))
-        parts.forEach { (label, a, c) -> SplitRow(c, label, a, pcts[label], if (label == "Bitcoin") onOpenBitcoin else if (label == "Bitpanda") onOpenBitpanda else if (label == tr("Sparkonto")) onOpenSavings else onOpenAccount) }
-    }
-}
-
-@Composable
-private fun SplitRow(color: Color, label: String, amount: Long, pct: Int?, onClick: () -> Unit) {
-    val brand = ch.privat.budget.ui.theme.Brand.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = brand.onHeaderMuted, modifier = Modifier.weight(1f))
-        Text(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium, color = brand.onHeader)
-        Text(pct?.let { ch.privat.budget.util.percent(it) } ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = brand.onHeader,
-            modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        drawn.forEachIndexed { i, (label, _, c) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(c, androidx.compose.foundation.shape.CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = brand.onHeaderMuted, modifier = Modifier.weight(1f))
+                Text(ch.privat.budget.util.percent(pcts[i]), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = brand.onHeader)
+            }
+        }
     }
 }
 

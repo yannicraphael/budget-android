@@ -104,7 +104,8 @@ fun PlanScreen(
                     plan.salary13ChangeAt?.let { m -> tr("13. Monatslohn ab {0}: {1}", Dates.month(m), plan.salary13Latest?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("wie Monatslohn")) },
                     plan.salaryChangeAt?.let { tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false)) },
                     if (plan.useSalaryAverage && plan.salaryAverage != null) tr("Durchschnitt der letzten Löhne") else null,
-                ).joinToString("\n"),
+                // Währung und Betrag nie getrennt (UM-27Q1-047)
+                ).joinToString("\n").replace("CHF ", "CHF\u00a0"),
                 plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("eintragen"),
                 { editSalary = true },
                 warning = if (plan.salaryDay == null && plan.ready) tr("Lohntag fehlt: nötig für «Frei bis zum Lohn»") else null,

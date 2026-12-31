@@ -64,12 +64,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 /** Abschnittstitel mit einer Aktion rechts: beide auf derselben Grundlinie, die Aktion endet am selben Rand, an dem links der Titel beginnt. */
 @Composable
-fun SectionHeader(text: String, action: String? = null, onAction: () -> Unit = {}) {
+fun SectionHeader(text: String, action: String? = null, /** Pfeil: die Aktion führt weiter; ohne bei «Schliessen» (UM-27Q1-024) */ arrow: Boolean = true, onAction: () -> Unit = {}) {
     if (action == null) return SectionLabel(text)
     Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
         SectionLabel(text, Modifier.weight(1f).alignByBaseline())
         androidx.compose.material3.TextButton(onClick = onAction, modifier = Modifier.alignByBaseline()) {
             Text(action, maxLines = 1, softWrap = false)
+            if (arrow) Icon(AppIcons.Chevron, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(14.dp))
         }
     }
 }
@@ -371,7 +372,7 @@ fun CalcLine(
     val weight = if (bold) androidx.compose.ui.text.font.FontWeight.SemiBold else null
     val action: (() -> Unit)? = if (items.isNotEmpty()) ({ open = !open }) else onClick
     Row(
-        Modifier.fillMaxWidth().then(if (action != null) Modifier.clickable(onClick = action) else Modifier).heightIn(min = 40.dp).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().then(if (action != null) Modifier.clickable(onClick = action) else Modifier).heightIn(min = 48.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = weight, modifier = Modifier.weight(1f))
@@ -382,7 +383,7 @@ fun CalcLine(
         Column {
             items.forEach { i ->
                 Row(
-                    Modifier.fillMaxWidth().then(if (i.onClick != null) Modifier.clickable(onClick = i.onClick) else Modifier).heightIn(min = 40.dp).padding(start = 28.dp, end = 16.dp),
+                    Modifier.fillMaxWidth().then(if (i.onClick != null) Modifier.clickable(onClick = i.onClick) else Modifier).heightIn(min = 48.dp).padding(start = 28.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(i.label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -395,9 +396,12 @@ fun CalcLine(
     }
 }
 
+/** Platz, den [CalcChevron] rechts braucht */
+internal val CalcChevronWidth = 20.dp
+
 /** Pfeil am Zeilenende; ohne Aktion bleibt sein Platz leer, damit die Beträge untereinander stehen */
 @Composable
-private fun CalcChevron(rotation: Float, shown: Boolean) {
+internal fun CalcChevron(rotation: Float, shown: Boolean) {
     Icon(
         AppIcons.Chevron, contentDescription = null,
         tint = if (shown) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
@@ -414,7 +418,7 @@ internal fun DetailRow(
     onClick: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick).heightIn(min = 40.dp) else Modifier).padding(vertical = 3.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick).heightIn(min = 48.dp) else Modifier).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = if (longValue) Modifier else Modifier.weight(1f))
