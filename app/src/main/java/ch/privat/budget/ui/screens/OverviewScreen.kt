@@ -327,7 +327,7 @@ fun OverviewScreen(
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
                 if (recent.isNotEmpty()) {
-                    SectionHeader(tr("Letzte Bewegungen"), tr("Buchungen|Alle"), onShowAll)
+                    SectionHeader(tr("Letzte Bewegungen"), tr("Buchungen|Alle"), onAction = onShowAll)
                     AppCard {
                         recent.forEachIndexed { i, e ->
                             if (i > 0) RowDivider()

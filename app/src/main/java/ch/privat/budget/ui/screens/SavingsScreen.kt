@@ -277,7 +277,7 @@ fun SavingsScreen(
         // Budgets: Monats- und Jahresbudgets je als eigener Block (Yannic: Jahresbudgets gingen im gemeinsamen Block unter)
         @Composable
         fun budgetHeader(title: String, edit: Boolean) {
-            SectionHeader(title, if (edit) tr("Bearbeiten") else null, onEditCategories)
+            SectionHeader(title, if (edit) tr("Bearbeiten") else null, onAction = onEditCategories)
         }
         @Composable
         fun budgetCard(content: @Composable () -> Unit) {
@@ -692,7 +692,7 @@ private fun FixedMonthCard(
     val total = items.sumOf { it.mine }
     val done = items.filter { it.done }.sumOf { it.mine }
     // Der Plan steuert fast alle Rechnungen: auch von hier erreichbar, nicht nur unter Vermögen (Audit 5)
-    SectionHeader(tr("Fixkosten im Lohnmonat"), tr("Mein Plan"), onOpenPlan)
+    SectionHeader(tr("Fixkosten im Lohnmonat"), tr("Mein Plan"), onAction = onOpenPlan)
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = CardShape,
