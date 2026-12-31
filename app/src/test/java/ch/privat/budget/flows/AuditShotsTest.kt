@@ -285,6 +285,9 @@ abstract class ShotsBase {
             mainTabs(p); subPages(p)
             part(p + "Bitpanda") { tab("Übersicht"); click("Bitpanda"); shot(p + "Bitpanda") }
             part(p + "BitcoinBearbeiten") { tab("Vermögen"); click("Bitcoin"); click("Kurs", true); shot(p + "BitcoinBearbeiten") }
+            part(p + "Nachher") { tab("Übersicht"); vm().saveBooking(null, "EXPENSE", 8_730, LocalDate.now(), vm().state.value.categories.first { it.name == "Lebensmittel" }.id, "Coop"); rule.waitUntil(10_000) { has("Coop") }
+                rule.onAllNodes(androidx.compose.ui.test.hasText("Coop") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().first().let { n -> rule.runOnUiThread { n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.action?.invoke() } }
+                rule.waitForIdle(); Thread.sleep(400); shot(p + "NachherAufteilen") }
             part(p + "Verborgen") { tab("Übersicht"); icon("Beträge verbergen"); shot(p + "verborgen-Übersicht"); tab("Vermögen"); shot(p + "verborgen-Vermögen") }
         } else screens(p)
         scenario?.close()
