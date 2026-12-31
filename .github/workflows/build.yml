@@ -53,7 +53,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest --tests "*AuditP4*Test" \
+          ./gradlew --no-daemon testDebugUnitTest --tests "*AuditP5*Test" \
             -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
 
       # Hinweise der Layout-Prüfung (Ablauf-Test) im Log zeigen
