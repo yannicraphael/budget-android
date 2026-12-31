@@ -220,7 +220,13 @@ internal fun BookingFilterPage(
     var minText by rememberSaveable { mutableStateOf(initial.minAmount?.let { Money.format(it, false).replace("'", "") } ?: "") }
     var maxText by rememberSaveable { mutableStateOf(initial.maxAmount?.let { Money.format(it, false).replace("'", "") } ?: "") }
     var pick by remember { mutableStateOf<String?>(null) } // "from" oder "to"
-    val draft = f.copy(minAmount = Money.parse(minText)?.takeIf { it >= 0 }, maxAmount = Money.parse(maxText)?.takeIf { it >= 0 })
+    val minAmount = Money.parse(minText)?.takeIf { it >= 0 }
+    val maxAmount = Money.parse(maxText)?.takeIf { it >= 0 }
+    // Unlesbares und vertauschte Grenzen zeigen einen Fehler am Feld, statt still übergangen zu werden (FM-27Q1-096, 097)
+    val minError = minText.isNotBlank() && minAmount == null
+    val maxError = maxText.isNotBlank() && maxAmount == null
+    val swapped = minAmount != null && maxAmount != null && minAmount > maxAmount
+    val draft = f.copy(minAmount = minAmount, maxAmount = maxAmount)
     val result = resultFor(draft)
     val feedback = rememberFeedback()
     // Zugeklappt stehen die meistgebrauchten Kategorien da, sonst nach dem Alphabet
@@ -265,8 +271,10 @@ internal fun BookingFilterPage(
             byUse.filter { f.type.type == null || it.kind == f.type.type }, f.categoryIds, tr("Kategorien"),
         ) { id -> f = f.copy(categoryIds = if (id in f.categoryIds) f.categoryIds - id else f.categoryIds + id) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FormField(minText, { minText = it }, label = { Text(tr("Ab CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            FormField(maxText, { maxText = it }, label = { Text(tr("Bis CHF")) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            FormField(minText, { minText = it }, label = { Text(tr("Ab CHF")) }, singleLine = true, isError = minError || swapped,
+                supportingText = if (minError) { { Text(tr("Ungültiger Betrag")) } } else if (swapped) { { Text(tr("Grösser als «Bis»")) } } else null, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            FormField(maxText, { maxText = it }, label = { Text(tr("Bis CHF")) }, singleLine = true, isError = maxError,
+                supportingText = if (maxError) { { Text(tr("Ungültiger Betrag")) } } else null, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
     }
     pick?.let { which ->

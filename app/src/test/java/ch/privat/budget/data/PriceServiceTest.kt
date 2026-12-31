@@ -62,4 +62,15 @@ class PriceServiceTest {
         val wrong = "api.bitpanda.com" to """{"BTC":{"CHF":"800","USD":"1000"}}"""
         assertEquals("CoinGecko", service(wrong, gecko, kraken).fetch()!!.source)
     }
+
+    @Test fun `unbestätigter Sprung ist nicht offline`() = runBlocking {
+        service(bitpanda).fetch()
+        val wrong = "api.bitpanda.com" to """{"BTC":{"CHF":"800","USD":"1000"}}"""
+        val s = service(wrong)
+        assertNull(s.fetch())
+        assertEquals(true, s.unconfirmed)
+        val off = service()
+        assertNull(off.fetch())
+        assertEquals(false, off.unconfirmed)
+    }
 }

@@ -515,7 +515,7 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
                     p == null -> tr("Kein Kurs (keine Verbindung)")
                     else -> (if (p.source.isNotEmpty()) p.source + ", " else "") +
                         Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
-                        if (price.failed) tr(" (offline)") else ""
+                        if (price.failed) tr(" (offline)") else if (price.unconfirmed) tr(" (neuer Kurs unbestätigt)") else ""
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = muted, maxLines = 1,

@@ -168,6 +168,7 @@ fun EditBookingScreen(
     // [ownRate] = von Hand angepasster CHF-Betrag als Kurs, damit er sich mit dem Betrag mitbewegt
     val startCurrency by vm.startCurrency.collectAsStateWithLifecycle()
     val fxDays by vm.fxDays.collectAsStateWithLifecycle()
+    val fxLoad by vm.fxLoad.collectAsStateWithLifecycle()
     var currency by rememberSaveable { mutableStateOf(if (isNew) startCurrency else ch.privat.budget.util.Fx.HOME) }
     var ownRate by rememberSaveable { mutableStateOf<Double?>(null) }
     var pickCurrency by remember { mutableStateOf(false) }
@@ -544,7 +545,14 @@ fun EditBookingScreen(
                 onCurrency = if (plain) ({ focusManager.clearFocus(); pickCurrency = true }) else null,
                 converted = if (foreign && amount != null) "= " + Money.format(amount) else null,
                 convertedNote = if (!foreign || typed == null) null else if (ownRate != null && (dayRate == null || ch.privat.budget.util.Fx.toChf(typed, dayRate.chf) != amount)) tr("Fester Betrag")
-                    else dayRate?.let { tr("Kurs vom {0}", Dates.dayMonth(it.date)) } ?: if (fxDays.isEmpty()) tr("Noch kein Kurs geladen") else tr("Kein Kurs für diesen Tag"),
+                    else dayRate?.let { tr("Kurs vom {0}", Dates.dayMonth(it.date)) } ?: when {
+                        fxLoad == BudgetViewModel.FxLoad.LOADING -> tr("Kurs wird geladen …")
+                        fxLoad == BudgetViewModel.FxLoad.FAILED -> tr("Keine Verbindung")
+                        fxDays.isEmpty() -> tr("Noch kein Kurs geladen")
+                        else -> tr("Kein Kurs für diesen Tag")
+                    },
+                // Ohne Verbindung: nochmals versuchen, sobald das Netz zurück ist
+                onRetry = if (foreign && dayRate == null && fxLoad == BudgetViewModel.FxLoad.FAILED) vm::refreshFx else null,
                 onAdjust = if (foreign && typed != null) ({ adjust = true }) else null,
             )
         },

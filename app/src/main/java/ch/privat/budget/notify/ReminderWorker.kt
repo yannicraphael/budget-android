@@ -70,7 +70,11 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val prev = cur.minusMonths(1)
         val dismissed = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("reviewDismissed", "")
         val hadMonth = entries.any { (it.type == BookingKind.INCOME || it.type == BookingKind.EXPENSE) && pay.of(it.date) == prev }
-        val review = hadMonth && pay.start(cur).plusDays(1) == today && dismissed != prev.toString()
+        // Im Januar zeigt die App zuerst den Jahresrückblick und hält den Monatsrückblick zurück: dann auch keine Mitteilung (FM-27Q1-203)
+        val lastYear = today.year - 1
+        val yearPending = today.monthValue == 1 && ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getInt("yearReviewDismissed", 0) != lastYear &&
+            entries.any { (it.type == BookingKind.INCOME || it.type == BookingKind.EXPENSE) && LocalDate.ofEpochDay(it.date).year == lastYear }
+        val review = hadMonth && !yearPending && pay.start(cur).plusDays(1) == today && dismissed != prev.toString()
         return Reminders.forToday(open, review, prefs, today)
     }
 

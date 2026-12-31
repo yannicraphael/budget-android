@@ -194,6 +194,13 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Umsetzung von Paket 7 (Auftrag Yannic, 31.12.2026: 19 Punkte; keine DB-Änderung):**
+  - **Abgewählt von Yannic:** FM-27Q1-141. Nicht wieder vorschlagen.
+  - **Sicherung:** Fehler nennen den Grund in Alltagssprache (Speicher voll, Ort oder Ordner nicht erreichbar, sonst nicht schreibbar), nie die Meldung von Android. «Jetzt sichern» läuft nur einmal gleichzeitig und bestätigt mit «Gesichert». Nach dem Einlesen stehen Buchungen, Bitcoin-Einträge, Fixkosten, Sparziele und Überträge je auf einer Zeile, mit Einzahl.
+  - **Mitteilungen:** Sind sie in der App an, in Android aber gesperrt, steht der Hinweis mit «Einstellungen öffnen» wie nach einer Ablehnung. Im Januar, solange der Jahresrückblick offen ist, kommt keine Mitteilung zum Monatsrückblick.
+  - **Suche und Filter:** Beträge finden sich auch mit ’ und Leerschlag als Tausenderzeichen. Ungültige Beträge und «Ab» grösser als «Bis» zeigen einen Fehler am Feld. Ohne Buchungen öffnet die Verknüpfung zur Suche nichts.
+  - **Kurse:** Antwortet eine Quelle mit einem unbestätigten grossen Sprung, steht «(neuer Kurs unbestätigt)» statt «(offline)». Fehlt bei einer Fremdwährung die Verbindung, steht «Keine Verbindung» mit «Nochmals laden» (nur auf Tipp). Beim Bitpanda-Schlüssel steht, womit in CHF umgerechnet wurde (Bitpanda, CoinGecko, Kraken oder gespeicherter Kurs mit Datum); Fehler von Bitpanda ohne Nummer.
+  - **Obergrenzen:** Beträge über 1 Milliarde Franken und über 21 Millionen Bitcoin gelten als ungültig.
 - **Umsetzung von Paket 6 (Auftrag Yannic, 31.12.2026: 18 Punkte; keine DB-Änderung):**
   - **Abgewählt von Yannic:** FM-27Q1-078 (Eingabefenster nach einem Neustart durch Android) und die Ersteinrichtung FM-27Q1-160, 161, 162. Nicht wieder vorschlagen.
   - **Eingabefenster:** Mit Änderungen fragen sie beim Hinunterwischen, bei Zurück und beim Tippen daneben nach (`InputSheet(edits = …)`). «Abbrechen» schliesst direkt, ohne Frage.

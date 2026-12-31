@@ -37,21 +37,30 @@ class PriceService(
     }
 
     /** Liefert den neuen Kurs oder null, wenn keine Verbindung möglich war. */
+    /** Letzter Abruf: eine Quelle antwortete, ihr Kurs war aber ein unbestätigter grosser Sprung */
+    @Volatile var unconfirmed = false
+        private set
+
     suspend fun fetch(): Price? = withContext(Dispatchers.IO) {
         if (offline) return@withContext null
         // Reihenfolge: Bitpanda (Yannics Wunsch), sonst CoinGecko, sonst Kraken.
         // Weitere Quellen werden nur gefragt, wenn die erste fehlt oder unplausibel ist (F17).
         val usd = HashMap<String, Long>()
+        var reached = false
         val sources = sequenceOf<Pair<String, () -> Pair<Double, Double?>?>>(
             // Mit und ohne Schlüssel ist es derselbe Kurs, darum nur eine Quelle für die Plausibilitätsprüfung
             "Bitpanda" to { fromPortfolio() ?: fromBitpanda() ?: fromBitpandaKey() }, "CoinGecko" to ::fromCoinGecko, "Kraken" to ::fromKraken,
         ).map { (name, f) ->
             f()?.let { (chf, u) ->
+                reached = true
                 if (u != null && u > 0) usd[name] = (u * 100).roundToLong()
                 PriceCheck.Quote(name, (chf * 100).roundToLong())
             }
         }
-        val chosen = PriceCheck.choose(cached()?.rappenPerBtc, sources) ?: return@withContext null
+        unconfirmed = false
+        val chosen = PriceCheck.choose(cached()?.rappenPerBtc, sources)
+        // Erreichbar, aber ein grosser Sprung ohne Bestätigung: das ist kein fehlendes Netz (FM-27Q1-091)
+        if (chosen == null) { unconfirmed = reached; return@withContext null }
         val source = chosen.source
         val price = Price(chosen.rappen, System.currentTimeMillis(), source, usd[source])
         prefs.edit().putLong("rappen", price.rappenPerBtc).putLong("at", price.fetchedAt).putString("source", source)
@@ -83,8 +92,8 @@ class PriceService(
     }
 
     sealed class KeyCheck {
-        /** Geprüft und gespeichert; [rappen] = Kurs mit dem Schlüssel, [old] = Kurs der bisherigen Schnittstelle zum Vergleich; [direct] = von Bitpanda selbst in CHF umgerechnet */
-        data class Ok(val rappen: Long, val old: Long?, val direct: Boolean) : KeyCheck()
+        /** Geprüft und gespeichert; [rappen] = Kurs mit dem Schlüssel, [old] = Kurs der bisherigen Schnittstelle zum Vergleich; [via] = womit in CHF umgerechnet wurde (FM-27Q1-200) */
+        data class Ok(val rappen: Long, val old: Long?, val via: String) : KeyCheck()
         data class Failed(val message: String) : KeyCheck()
     }
 
@@ -98,7 +107,8 @@ class PriceService(
             if (!info.canReadPrices) return@withContext KeyCheck.Failed(tr("Dem Schlüssel fehlt die Berechtigung «trading»."))
             val asset = bitpanda.bitcoinId(key)
             val direct = if (info.canReadBalance) bitpanda.portfolioRate(key, asset)?.first else null
-            val chf = direct ?: BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
+            val eur = if (direct == null) chfPerEur() else null
+            val chf = direct ?: BitpandaApi.toChf(bitpanda.quote(key, asset), eur?.rate)
                 ?: return@withContext KeyCheck.Failed(tr("Der Euro-Kurs ist gerade nicht erreichbar. Versuche es später nochmals."))
             val old = fromBitpanda()?.let { (it.first * 100).roundToLong() }
             // Inzwischen abgebrochen: nichts speichern (FM-27Q1-090)
@@ -107,11 +117,11 @@ class PriceService(
             prefs.edit().putString("bpIv", iv).putString("bpKey", data).putString("bpAsset", asset)
                 .putLong("bpExpires", info.expires?.toEpochDay() ?: 0).putBoolean("bpRejected", false)
                 .putBoolean("bpBalance", info.canReadBalance).apply()
-            KeyCheck.Ok((chf * 100).roundToLong(), old, direct != null)
+            KeyCheck.Ok((chf * 100).roundToLong(), old, if (direct != null) "Bitpanda" else eur!!.source)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: BitpandaApi.HttpError) {
-            KeyCheck.Failed(if (e.code == 401 || e.code == 403) tr("Bitpanda lehnt den Schlüssel ab") else tr("Bitpanda antwortet nicht richtig (Fehler {0})", e.code))
+            KeyCheck.Failed(if (e.code == 401 || e.code == 403) tr("Bitpanda lehnt den Schlüssel ab") else tr("Bitpanda antwortet gerade nicht richtig. Versuche es später nochmals."))
         } catch (e: java.io.IOException) {
             KeyCheck.Failed(tr("Keine Verbindung zu Bitpanda"))
         } catch (e: Exception) {
@@ -125,7 +135,7 @@ class PriceService(
 
     /** Reine Kursabfrage in EUR, selbst umgerechnet: ohne «balance» oder ohne Bitcoin bei Bitpanda */
     private fun fromBitpandaKey(): Pair<Double, Double?>? = withKey { key, asset ->
-        BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())?.let { chf ->
+        BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur()?.rate)?.let { chf ->
             chf to prefs.getFloat("usdPerChf", 0f).toDouble().takeIf { it > 0 }?.let { chf * it }
         }
     }
@@ -148,19 +158,25 @@ class PriceService(
      * Franken pro Euro aus dem Verhältnis zweier Bitcoin-Kurse derselben Quelle (CoinGecko, sonst Kraken).
      * Ohne Verbindung dorthin gilt der letzte Wert, höchstens 7 Tage alt.
      */
-    private fun chfPerEur(): Double? {
+    /** Euro-Kurs in CHF und woher er kommt: CoinGecko, Kraken oder der zuletzt gespeicherte (höchstens 7 Tage alt) */
+    private class EurRate(val rate: Double, val source: String)
+
+    private fun chfPerEur(): EurRate? {
+        var source = "CoinGecko"
         val fresh = runCatching {
             val b = JSONObject(get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=chf,eur,usd", null)).getJSONObject("bitcoin")
             val usd = b.optDouble("usd")
             if (usd > 0) prefs.edit().putFloat("usdPerChf", (usd / b.getDouble("chf")).toFloat()).apply()
             b.getDouble("chf") / b.getDouble("eur")
-        }.recoverCatching { krakenLast("XBTCHF") / krakenLast("XBTEUR") }.getOrNull()?.takeIf { it in 0.5..1.5 }
+        }.recoverCatching { source = "Kraken"; krakenLast("XBTCHF") / krakenLast("XBTEUR") }.getOrNull()?.takeIf { it in 0.5..1.5 }
         if (fresh != null) {
             prefs.edit().putFloat("chfPerEur", fresh.toFloat()).putLong("chfPerEurAt", System.currentTimeMillis()).apply()
-            return fresh
+            return EurRate(fresh, source)
         }
-        val recent = System.currentTimeMillis() - prefs.getLong("chfPerEurAt", 0) < 7 * 24 * 60 * 60_000L
-        return prefs.getFloat("chfPerEur", 0f).toDouble().takeIf { recent && it > 0 }
+        val at = prefs.getLong("chfPerEurAt", 0)
+        val recent = System.currentTimeMillis() - at < 7 * 24 * 60 * 60_000L
+        val day = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return prefs.getFloat("chfPerEur", 0f).toDouble().takeIf { recent && it > 0 }?.let { EurRate(it, tr("Kurs vom {0}", ch.privat.budget.util.Dates.dayMonth(day))) }
     }
 
     private fun fromCoinGecko(): Pair<Double, Double?>? = runCatching {

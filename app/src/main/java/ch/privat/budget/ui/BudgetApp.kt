@@ -692,12 +692,18 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         ch.privat.budget.ui.screens.ImportPasswordDialog(br.wrong, onSubmit = { vm.importWithPassword(br.text, it) }, onCancel = vm::clearBackupResult)
     } else if (!inSettings) backupResult?.let { r ->
         ch.privat.budget.ui.components.AskSheet(
-            title = if (r is BudgetViewModel.BackupResult.Failed) tr("Hat nicht geklappt") else tr("Wiederhergestellt"), onDismiss = vm::clearBackupResult,
+            title = when (r) {
+                // Wie in den Einstellungen (FM-27Q1-159)
+                is BudgetViewModel.BackupResult.Failed -> tr("Hat nicht geklappt")
+                is BudgetViewModel.BackupResult.Exported -> tr("Gesichert")
+                else -> tr("Wiederhergestellt")
+            },
+            onDismiss = vm::clearBackupResult,
             main = tr("Fertig"), onMain = vm::clearBackupResult,
             text = when (r) {
                 is BudgetViewModel.BackupResult.Imported -> ch.privat.budget.ui.screens.importedText(r.summary)
                 is BudgetViewModel.BackupResult.Failed -> r.message
-                is BudgetViewModel.BackupResult.Exported -> tr("Gesichert.")
+                is BudgetViewModel.BackupResult.Exported -> null
                 is BudgetViewModel.BackupResult.NeedsPassword -> null
             },
         )

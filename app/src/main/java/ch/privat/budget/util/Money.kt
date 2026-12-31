@@ -27,6 +27,9 @@ object Money {
     }
 
     /** Liest Eingaben wie "1234.5", "1'234.50" oder "12,30" in Rappen. Null bei ungültiger Eingabe. */
+    /** Grösster Betrag, den die App annimmt: 1 Milliarde Franken */
+    const val MAX_FRANCS = 1_000_000_000L
+
     fun parse(input: String): Long? {
         val cleaned = input.trim()
             .removePrefix("CHF").trim()
@@ -37,7 +40,8 @@ object Money {
         val negative = cleaned.startsWith("-")
         val body = cleaned.removePrefix("-")
         val parts = body.split('.')
-        val francs = parts[0].toLongOrNull() ?: return null
+        // Mehr als eine Milliarde ist ein Vertipper und liefe sonst über (FM-27Q1-112)
+        val francs = parts[0].toLongOrNull()?.takeIf { it <= MAX_FRANCS } ?: return null
         val cents = if (parts.size > 1) parts[1].padEnd(2, '0').toLong() else 0L
         val total = francs * 100 + cents
         return if (negative) -total else total

@@ -18,7 +18,7 @@ object Backup {
     const val FORMAT = 3
 
     /** [skipped] = unlesbare Einträge, die weggelassen sind (Betrag 0 oder darunter, unbekannte Art, unmögliches Datum) */
-    data class Summary(val bookings: Int, val btc: Int, val categories: Int, val skipped: Int = 0)
+    data class Summary(val bookings: Int, val btc: Int, val categories: Int, val skipped: Int = 0, val fixedCosts: Int = 0, val goals: Int = 0, val transfers: Int = 0)
 
     class InvalidBackup(message: String) : Exception(message)
 
@@ -241,7 +241,7 @@ object Backup {
             db.favorites().insertAll(favorites)
             db.transfers().insertAll(transfers)
         }
-        return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size, skipped = skipped)
+        return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size, skipped = skipped, fixedCosts = fixedCosts.size, goals = goals.size, transfers = transfers.size)
     }
 
     private fun JSONArray?.objects(): List<JSONObject> =
