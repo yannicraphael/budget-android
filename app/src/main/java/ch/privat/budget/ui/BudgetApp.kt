@@ -626,7 +626,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onDelete = ::deleteEntry,
                     onDuplicate = ::duplicateEntry,
                     onOpenFixed = ::openFixed,
-                    editSheet = { c, dismiss -> ch.privat.budget.ui.screens.CategoryEditSheet(vm, budgetPlan, c, c.kind, dismiss) },
+                    editSheet = { c, dismiss -> ch.privat.budget.ui.screens.CategoryEditSheet(vm, budgetPlan, c, c.kind, onDismiss = dismiss) },
                 )
             }
             page(
