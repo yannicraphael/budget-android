@@ -275,7 +275,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
     val future = m.kind == YearPlan.Kind.FUTURE
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val name = m.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, ch.privat.budget.util.Lang.locale).take(3)
-    // Kommende Monate etwas heller, der laufende mit goldenem Strich markiert
+    // Kommende Monate etwas heller, der laufende mit einem Strich am Rand markiert
     val color = if (future) muted else MaterialTheme.colorScheme.onSurface
     val showPlan = m.kind != YearPlan.Kind.PAST && planned
     // Laufender Monat: gebucht + was noch offen ist

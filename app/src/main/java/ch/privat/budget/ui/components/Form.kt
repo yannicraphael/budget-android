@@ -431,8 +431,7 @@ fun shareError(text: String, chf: Boolean, tooBig: String): String = when {
 }
 
 /**
- * Betrag gross im nachtblauen Kopf. Rechnen erlaubt («24.80+12.50»), darunter steht dann das Ergebnis, gespeichert wird nur dieses.
- * Die Zifferntastatur hat nicht überall «+» und «−»: darum zwei Knöpfe, solange das Feld aktiv ist.
+ * Betrag gross im nachtblauen Kopf.
  */
 @Composable
 fun HeaderAmountField(
@@ -463,7 +462,7 @@ fun HeaderAmountField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(currency, style = MaterialTheme.typography.labelLarge, color = colors.onHeaderMuted)
-            Icon(AppIcons.Chevron, contentDescription = null, tint = colors.onHeaderMuted, modifier = Modifier.padding(start = 6.dp).size(12.dp).rotate(90f))
+            Icon(AppIcons.Chevron, contentDescription = null, tint = colors.onHeaderMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp).rotate(90f))
         }
         BasicTextField(
             value = text, onValueChange = onTextChange, singleLine = true,
