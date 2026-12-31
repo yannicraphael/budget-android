@@ -994,7 +994,9 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "coop - Geburtstag" } }
             // Auch beim Bearbeiten: eine gespeicherte Ausgabe nachträglich aufteilen (UM-27Q1-085)
             vm().saveBooking(null, "EXPENSE", 5_000, java.time.LocalDate.now(), categoryId("Lebensmittel"), "Nachher Test")
-            click("Nachher Test")
+            waitFor("Nachher Test")
+            // Ohne Fingertipp: unten liegt sonst der goldene Knopf über der Zeile
+            rule.onAllNodes(hasText("Nachher Test") and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             waitFor("Buchung bearbeiten")
             click("Auf zweite Kategorie aufteilen")
             category("Diverses")
