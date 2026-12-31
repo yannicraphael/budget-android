@@ -273,14 +273,13 @@ internal fun SavingsTargetDialog(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(if (percent) tr("Sparquote in %") else tr("Betrag pro Monat in CHF")) },
-                    modifier = Modifier.then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     singleLine = true,
                     isError = text.isNotBlank() && value == null,
                     supportingText = { if (text.isNotBlank() && value == null) Text(if (percent) tr("Zahl von 1 bis 100") else tr("Ungültiger Betrag")) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = if (percent) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Decimal,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                 )
                 if (current != null) FormAction(tr("Kein Ziel"), AppIcons.Close) { onSave(null); onDismiss() }
             }
