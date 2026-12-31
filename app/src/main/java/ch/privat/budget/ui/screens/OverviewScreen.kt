@@ -196,7 +196,6 @@ fun OverviewScreen(
                         HeaderWarning(if (fixedWithoutDate.size == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", fixedWithoutDate.size)) { fixedWithoutDate.singleOrNull()?.let(onOpenFixed) ?: onOpenPlan() }
                     state.price.keyHint != null -> HeaderWarning(state.price.keyHint) { onOpenSettings(SettingsPart.PRICE) }
                 }
-                Spacer(Modifier.height(8.dp))
                 HeaderLink(tr("Vermögen"), fmt(state.netWorth), tr("Zu Vermögen"), onOpenWealth)
             } else {
                 Text(tr("Gesamtvermögen"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
@@ -353,7 +352,7 @@ fun OverviewScreen(
 private fun HeaderWarning(text: String, onClick: () -> Unit) {
     val warn = ch.privat.budget.ui.theme.Brand.colors.onHeaderNegative
     Row(
-        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 48.dp),
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(AppIcons.Warning, contentDescription = null, tint = warn, modifier = Modifier.padding(end = 6.dp).size(16.dp))
