@@ -217,7 +217,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                 }
                 Text(
                     if (current == null) tr("Keine Erinnerung")
-                    else tr("Jeden ") + listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))[(current - 1).coerceIn(0, 6)],
+                    else tr("Jeden {0}", listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))[(current - 1).coerceIn(0, 6)]),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),

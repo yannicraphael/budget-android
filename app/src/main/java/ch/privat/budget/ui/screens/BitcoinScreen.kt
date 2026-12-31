@@ -121,7 +121,7 @@ private fun MoveRow(title: String, sats: Long, amount: String, price: Long?, sal
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title + (if (sale) tr(", Verkauf") else ""), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(if (sale) tr("{0}, Verkauf", title) else title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             Text(if (LocalHideAmounts.current) "•••• BTC" else Btc.format(sats), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
             if (upcoming) Text(tr("Vorerfasst"), style = MaterialTheme.typography.bodySmall, color = muted)
         }

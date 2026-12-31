@@ -35,7 +35,8 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 ## Sprachen
 
 - Deutsch, Englisch (UK), Spanisch (**zwingend mexikanisch**, «tú»). **Jeder neue Text als `tr("…")` und gleich in allen Sprachen in `util/Texts.kt`**: ganze Sätze mit Platzhaltern, in Enums `trKey`. Nicht mehr benutzte Zeilen entfernen, `LangTest` prüft beides.
-- Eigene Texte (Bezeichnungen, Kategorien, Ziele) nie übersetzen. Standardnamen bleiben deutsch gespeichert und werden nur bei der Anzeige übersetzt (`own`, `Category.label`).
+- Heisst dasselbe deutsche Wort in einer Sprache verschieden, bekommt der Schlüssel einen Zusatz vor «|» (`tr("Kategorien|Alle")`); angezeigt wird nur der Teil danach.
+- Eigene Texte (Bezeichnungen, Kategorien, Ziele) nie übersetzen. Standardnamen bleiben deutsch gespeichert und werden nur bei der Anzeige übersetzt (`own`, `Category.label`), ebenso Notizen, die die App selbst schreibt (`BookingName.shown`).
 - Beträge im Schweizer Format, Daten über `Lang.date`.
 
 ## Rechenregeln

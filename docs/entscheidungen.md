@@ -194,6 +194,11 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Umsetzung von Paket 9 (Auftrag Yannic, 31.12.2026: alle 13 Punkte; keine DB-Änderung):**
+  - **Gleiches deutsches Wort, andere Übersetzung:** Schlüssel mit Zusatz vor «|», z. B. `tr("Kategorien|Alle")`. Angezeigt wird nur der Teil danach (Spanisch «Todas», «Todos», Fixkost «Ninguno»).
+  - **Notizen der App** («Abgleich», «Abgleich Sparkonto», «Rücklagen Sparziele») werden deutsch gespeichert und erst in der Anzeige übersetzt (`BookingName.shown`), auch früher übersetzt gespeicherte.
+  - **Wörter:** «Erfassen» heisst Englisch «Enter», Spanisch «Ingresar». Spanisch «Por repartir» für «Verteilbar», «Panorama del año» und «Repaso» für die Rückblicke. Lohntag je nach Sprache («Day 22»).
+  - **Ganze Sätze** statt Satzstücke bei Meldungen, Sparzielen, Budgets, Mein Plan und Projektion (FM-27Q1-154). Angehängtes in Klammern oder auf neuer Zeile bleibt ein eigener Text.
 - **Umsetzung von Paket 8 (Auftrag Yannic, 31.12.2026: 26 Punkte, nur Texte; keine DB-Änderung):**
   - **Abgewählt von Yannic:** FM-27Q1-149 («/ Mt.» bleibt als Kurzform). FM-27Q1-197 war schon mit Paket 3 erledigt.
   - **Fehlertexte:** Steht etwas Unlesbares im Feld, heisst es «Ungültiger Betrag», nur ein leeres Feld «Betrag fehlt». Beim Anteil: leer «Anteil fehlt», unlesbar «Ungültiger Betrag», zu gross ein eigener Satz, auch bei den Fixkosten (`shareError`).

@@ -171,7 +171,12 @@ fun OverviewScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (free.salaryPending) tr("bis zum Lohn vom {0}", Dates.dayMonth(free.payday))
-                        else tr("bis {0}, noch {1}{2}{3}", Dates.dayMonth(free.payday), free.days, if (free.days == 1L) tr(" Tag") else tr(" Tage"), if (free.perDay >= 100) tr("\netwa {0} pro Tag", ch.privat.budget.ui.moneyWhole(free.perDay)) else ""),
+                        else {
+                            // Ganze Sätze für einen und mehrere Tage (FM-27Q1-053)
+                            val perDay = if (free.perDay >= 100) tr("\netwa {0} pro Tag", ch.privat.budget.ui.moneyWhole(free.perDay)) else ""
+                            if (free.days == 1L) tr("bis {0}, noch 1 Tag{1}", Dates.dayMonth(free.payday), perDay)
+                            else tr("bis {0}, noch {1} Tage{2}", Dates.dayMonth(free.payday), free.days, perDay)
+                        },
                         style = MaterialTheme.typography.bodySmall, color = OnNavyMuted,
                     )
                 }
@@ -182,7 +187,7 @@ fun OverviewScreen(
                         HeaderWarning(tr("Lohn noch nicht gebucht")) { onEditDue(salaryDue) }
                     // Yannic 18.12.2026: nie ein Minusbetrag als frei, stattdessen die Lücke zu den Rücklagen
                     free.shortfall > 0 ->
-                        HeaderWarning(ch.privat.budget.ui.moneyWhole(free.shortfall) + if (free.reserved > 0) tr(" unter deinen Rücklagen") else tr(" fehlen bis zum Lohn")) { showFreeDetails = true }
+                        HeaderWarning(if (free.reserved > 0) tr("{0} unter deinen Rücklagen", ch.privat.budget.ui.moneyWhole(free.shortfall)) else tr("{0} fehlen bis zum Lohn", ch.privat.budget.ui.moneyWhole(free.shortfall))) { showFreeDetails = true }
                     fixedWithoutDate.isNotEmpty() ->
                         HeaderWarning(if (fixedWithoutDate.size == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", fixedWithoutDate.size)) { fixedWithoutDate.singleOrNull()?.let(onOpenFixed) ?: onOpenPlan() }
                     state.price.keyHint != null -> HeaderWarning(state.price.keyHint) { onOpenSettings(SettingsPart.PRICE) }
@@ -317,7 +322,7 @@ fun OverviewScreen(
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
                 if (recent.isNotEmpty()) {
-                    SectionHeader(tr("Letzte Bewegungen"), tr("Alle"), onShowAll)
+                    SectionHeader(tr("Letzte Bewegungen"), tr("Buchungen|Alle"), onShowAll)
                     AppCard {
                         recent.forEachIndexed { i, e ->
                             if (i > 0) RowDivider()

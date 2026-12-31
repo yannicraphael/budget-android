@@ -755,7 +755,7 @@ fun EditBookingScreen(
 
         if (kind == BookingKind.EXPENSE) FormCard {
             if (fixedChoice) {
-                ch.privat.budget.ui.components.FormRow(tr("Fixkost"), fixedMatch?.first?.let { ch.privat.budget.util.BookingName.inline(it.name) } ?: tr("Keine"), ch.privat.budget.ui.CategoryIcons.of("repeat")?.vector) { pickFixed = true }
+                ch.privat.budget.ui.components.FormRow(tr("Fixkost"), fixedMatch?.first?.let { ch.privat.budget.util.BookingName.inline(it.name) } ?: tr("Fixkost|Keine"), ch.privat.budget.ui.CategoryIcons.of("repeat")?.vector) { pickFixed = true }
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF
@@ -949,7 +949,7 @@ internal fun FixedPickSheet(fixed: List<ch.privat.budget.data.FixedCost>, select
                             .selectable(f?.id == selected, role = androidx.compose.ui.semantics.Role.RadioButton) { feedback.tick(); onPick(f?.id); onDismiss() },
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
-                        Text(f?.let { ch.privat.budget.util.BookingName.inline(it.name) } ?: tr("Keine"), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(f?.let { ch.privat.budget.util.BookingName.inline(it.name) } ?: tr("Fixkost|Keine"), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (f != null) Text(
                             ch.privat.budget.ui.money(f.at(month).amount, withCurrency = false), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false, modifier = Modifier.padding(horizontal = 12.dp),

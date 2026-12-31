@@ -45,7 +45,7 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         else -> CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
     }
     // An wen oder von wem als Titel, wofür in der Zeile darunter (Yannic 25.12.2026, Einnahmen 28.12.2026)
-    val (note, what) = if (e.type == EntryType.EXPENSE || e.type == EntryType.INCOME) ch.privat.budget.util.BookingName.run { title(e.note) to detail(e.note) } else e.note.trim() to ""
+    val (note, what) = if (e.type == EntryType.EXPENSE || e.type == EntryType.INCOME) ch.privat.budget.util.BookingName.run { title(e.note) to detail(e.note) } else ch.privat.budget.util.BookingName.shown(e.note.trim()) to ""
     val title = note.ifEmpty { own(e.title) }
     // Mit späterem Datum erfasst: zählt erst dann im Kontostand. Ohne Kategorie: die Zeile wäre zu lang (Audit 5)
     val upcoming = markUpcoming && e.date > java.time.LocalDate.now().toEpochDay()

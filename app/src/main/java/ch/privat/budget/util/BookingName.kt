@@ -24,14 +24,20 @@ object BookingName {
 
     fun shop(note: String): String = split(note).first
 
+    /** Notizen, die die App selbst schreibt: deutsch gespeichert, angezeigt in der eingestellten Sprache (FM-27Q1-216, 217) */
+    private val systemNotes = listOf("Abgleich", "Abgleich Sparkonto", "Rücklagen Sparziele")
+
+    /** Übersetzt eine Notiz der App, auch eine früher in Englisch oder Spanisch gespeicherte */
+    fun shown(text: String): String = systemNotes.firstOrNull { it == text || Lang.translate(it, Lang.EN) == text || Lang.translate(it, Lang.ES) == text }?.let { tr(it) } ?: text
+
     /** Titel in Listen: an wen, sonst wofür */
-    fun title(note: String): String = split(note).let { (s, w) -> s.ifEmpty { w } }
+    fun title(note: String): String = shown(split(note).let { (s, w) -> s.ifEmpty { w } })
 
     /** Wofür, sofern es nicht schon der Titel ist */
     fun detail(note: String): String = split(note).let { (s, w) -> if (s.isEmpty()) "" else w }
 
     /** Ganzer Text in einer Zeile */
-    fun inline(note: String): String = note.trim().removePrefix(ONLY_WHAT).trim()
+    fun inline(note: String): String = shown(note.trim().removePrefix(ONLY_WHAT).trim())
 
     /** Zum Vergleichen: gleicher Titel, Gross/klein egal */
     fun key(note: String): String = title(note).lowercase()
