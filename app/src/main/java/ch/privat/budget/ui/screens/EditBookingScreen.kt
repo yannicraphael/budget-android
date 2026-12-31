@@ -451,13 +451,15 @@ fun EditBookingScreen(
     val whatFocus = remember { FocusRequester() }
     // Fehlt beim Speichern etwas, springt die Seite zum obersten fehlenden Feld (UM-27Q1-028)
     var failed by remember { mutableStateOf(0) }
+    val pageScroll = androidx.compose.foundation.rememberScrollState()
     val satsFocus = remember { FocusRequester() }
     val categoryView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val shareView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     LaunchedEffect(failed) {
         if (failed == 0) return@LaunchedEffect
         when {
-            amount == null || overdrawn -> amountFocus.requestFocus()
+            // Der Cursor steht oft schon im Betrag, darum die Seite selbst nach oben schieben
+            amount == null || overdrawn -> { amountFocus.requestFocus(); pageScroll.animateScrollTo(0) }
             isTransfer -> {}
             isBtc -> satsFocus.requestFocus()
             !noteOk -> noteFocus.requestFocus()
@@ -529,6 +531,7 @@ fun EditBookingScreen(
     }
     FormPage(
         title = title,
+        scroll = pageScroll,
         onClose = { if (dirty && !saving) confirmDiscard = true else onClose() },
         actions = {
             // Favorit merken: erst wenn Betrag und Bezeichnung stehen, sonst wäre er unbrauchbar

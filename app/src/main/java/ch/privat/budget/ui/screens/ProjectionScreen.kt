@@ -356,7 +356,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
             Column {
                 FormSwitch(tr("Einrechnen"), on) { on = it }
                 if (on) {
-                    AmountField(text, { text = it }, if (plan.bonusAverage != null) tr("Eigener Betrag in CHF (freiwillig)") else tr("Betrag pro Jahr in CHF"))
+                    AmountField(text, { text = it }, if (plan.bonusAverage != null) tr("Eigener Betrag in CHF (freiwillig)") else tr("Betrag pro Jahr in CHF"), autoFocus = true)
                     plan.bonusAverage?.let {
                         Text(tr("Leer: Schnitt deiner gebuchten Boni, {0} pro Jahr", ch.privat.budget.ui.money(it)), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
@@ -902,16 +902,19 @@ internal fun FixedCostScreen(
     val shopFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val shareView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     var failed by remember { mutableStateOf(0) }
+    val pageScroll = androidx.compose.foundation.rememberScrollState()
     LaunchedEffect(Unit) { if (current == null && !askDate) amountFocus.requestFocus() }
     LaunchedEffect(failed) {
         if (failed == 0) return@LaunchedEffect
-        if (amount == null) amountFocus.requestFocus()
+        // Der Cursor steht oft schon im Betrag, darum die Seite selbst nach oben schieben
+        if (amount == null) { amountFocus.requestFocus(); pageScroll.animateScrollTo(0) }
         else if (name.isBlank()) shopFocus.requestFocus()
         else { focusManager.clearFocus(); shareView.bringIntoView() }
     }
     FormPage(
         title = if (current == null) tr("Neue Fixkost") else tr("Fixkost"),
         onClose = back,
+        scroll = pageScroll,
         header = {
             HeaderAmountField(
                 text = text, onTextChange = { text = it }, label = tr("Betrag pro Zahlung in CHF"),

@@ -61,7 +61,7 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                         supportingText = error?.let { { Text(it) } },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(!isSet)),
                     )
                     if (isSet) FormAction(tr("Schlüssel entfernen"), AppIcons.Trash, danger = true, enabled = !checking) { onRemove(); onDismiss() }
                 }

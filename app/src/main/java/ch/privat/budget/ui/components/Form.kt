@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -501,6 +502,8 @@ fun FormPage(
     actions: @Composable RowScope.() -> Unit = {},
     header: @Composable ColumnScope.() -> Unit,
     footer: @Composable RowScope.() -> Unit,
+    /** Zum Springen nach oben, wenn oben etwas fehlt */
+    scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Brand.colors
@@ -513,7 +516,7 @@ fun FormPage(
                 actions()
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             Column(
                 Modifier.fillMaxWidth().background(colors.header).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = header,
