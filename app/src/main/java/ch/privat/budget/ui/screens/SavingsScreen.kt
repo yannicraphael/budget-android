@@ -184,10 +184,7 @@ fun SavingsScreen(
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { showCalc = !showCalc }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(Dates.month(month).substringBefore(" ").let { m -> if (expected != null) tr("Gespart im {0}, erwartet", m) else tr("Gespart im {0}", m) }, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted)
-                            androidx.compose.material3.Icon(
-                                ch.privat.budget.ui.AppIcons.Chevron, contentDescription = if (showCalc) tr("Rechnung schliessen") else tr("Rechnung zeigen"),
-                                tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp).rotate(if (showCalc) -90f else 90f),
-                            )
+                            FoldChevron(showCalc, ch.privat.budget.ui.theme.OnNavyMuted, 14.dp, if (showCalc) tr("Rechnung schliessen") else tr("Rechnung zeigen"))
                         }
                         Spacer(Modifier.height(8.dp))
                         HeaderAmount(if (expected != null) ch.privat.budget.ui.moneyWhole(expected) else ch.privat.budget.ui.money(saved), expected ?: saved, style = MaterialTheme.typography.displayMedium, color = Color.White)
@@ -233,7 +230,7 @@ fun SavingsScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenPart(month, BookingsPart.GOAL) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Aus Sparzielen bezahlt {0}", ch.privat.budget.ui.money(fromGoals)), style = MaterialTheme.typography.bodyMedium, maxLines = 1, color = ch.privat.budget.ui.theme.OnNavyMuted)
-                        androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+                        androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                     }
                 }
             }
@@ -301,12 +298,13 @@ fun SavingsScreen(
             budgetCard {
                 // Budgetplan: mehr verteilt, als nach Fixkosten, Bitcoin und Sparziel da ist
                 if (budgetPlan != null && budgetPlan.rest < 0) {
-                    Text(
-                        tr("{0} mehr verteilt als verfügbar", ch.privat.budget.ui.moneyWhole(-budgetPlan.rest)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onEditCategories).padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
+                    Row(Modifier.fillMaxWidth().clickable(onClick = onEditCategories).heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr("{0} mehr verteilt als verfügbar", ch.privat.budget.ui.moneyWhole(-budgetPlan.rest)),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f),
+                        )
+                        androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                    }
                     RowDivider()
                 }
                 OverBudgetLine(monthBudgets.size, monthBudgets.filter { budgetSpent(it) > budgetOf(it) }) { onOpenCategory(it, month) }
@@ -315,7 +313,9 @@ fun SavingsScreen(
                     RowDivider()
                 }
                 monthBudgets.forEach { c ->
-                    BudgetRow(c.label, budgetSpent(c), budgetOf(c), elapsed = monthElapsed, markLabel = monthBudgets.size == 1) { onOpenCategory(c.id, month) }
+                    androidx.compose.runtime.key(c.id) {
+                        BudgetRow(c.label, budgetSpent(c), budgetOf(c), elapsed = monthElapsed, markLabel = monthBudgets.size == 1) { onOpenCategory(c.id, month) }
+                    }
                 }
             }
         }
@@ -397,7 +397,7 @@ fun SavingsScreen(
             AccountRow(accountIcon("wallet"), own(state.account?.name ?: "Lohnkonto"), state.balance, onClick = onOpenAccount)
             RowDivider()
             if (state.savings != null) AccountRow(accountIcon("piggy"), own(state.savings.name), state.savingsBalance, onClick = onOpenSavingsAccount)
-            else NewRow(tr("Sparkonto einrichten")) { setupSavings = true }
+            else NewRow(tr("Sparkonto einrichten"), accountIcon("piggy")) { setupSavings = true }
             if (state.bitpanda != null) {
                 RowDivider()
                 AccountRow(ch.privat.budget.ui.AppIcons.BitpandaLogo, "Bitpanda", state.bitpandaBalance, onClick = onOpenBitpanda)
@@ -462,11 +462,17 @@ private fun OverBudgetLine(count: Int, over: List<ch.privat.budget.data.Category
     if (count < 3 || over.isEmpty()) return
     // Eines: direkt zur Kategorie; mehrere: Antippen zeigt, welche
     var open by rememberSaveable { mutableStateOf(false) }
-    Text(
-        (if (over.size == 1) tr("1 Budget überschritten") else tr("{0} Budgets überschritten", over.size)) + (if (over.size <= 2) ": " + over.joinToString(", ") { it.label } else ""),
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.heightIn(min = 48.dp).padding(horizontal = 16.dp).wrapContentHeight(),
-    )
+    Row(
+        Modifier.fillMaxWidth().clickable { if (over.size == 1) onOpenCategory(over[0].id) else open = !open }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            (if (over.size == 1) tr("1 Budget überschritten") else tr("{0} Budgets überschritten", over.size)) + (if (over.size <= 2) ": " + over.joinToString(", ") { it.label } else ""),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f),
+        )
+        if (over.size == 1) androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+        else FoldChevron(open, MaterialTheme.colorScheme.error)
+    }
     if (open && over.size > 1) over.forEach { c ->
         Row(Modifier.fillMaxWidth().clickable { onOpenCategory(c.id) }.heightIn(min = 48.dp).padding(start = 32.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(c.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -541,7 +547,7 @@ private fun MiniStat(label: String, amount: Long, modifier: Modifier = Modifier,
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = tr("Buchungen ansehen"), onClick = onClick).padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = ch.privat.budget.ui.theme.OnNavyMuted, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(12.dp))
+            androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = ch.privat.budget.ui.theme.OnNavyMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp))
         }
         FitText(ch.privat.budget.ui.money(amount, withCurrency = false), style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
@@ -568,7 +574,7 @@ internal fun BudgetRow(name: String, spent: Long, budget: Long, bold: Boolean = 
             )
             if (onClick != null) androidx.compose.material3.Icon(
                 ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp).size(14.dp),
+                modifier = Modifier.padding(start = 4.dp).size(14.dp),
             )
         }
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
@@ -723,8 +729,8 @@ private fun FixedMonthCard(
                             it.status == ch.privat.budget.util.FixedMonth.Status.PLANNED -> tr("Vorerfasst für {0}", Dates.dayMonth(it.date!!))
                             it.date == null -> tr("Termin fehlt")
                             else -> tr("Fällig am {0}", Dates.dayMonth(it.date))
-                        } + ch.privat.budget.util.BookingName.detail(it.cost.name).let { w -> if (w.isEmpty()) "" else " · $w" },
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m,
+                        } + ch.privat.budget.util.BookingName.detail(it.cost.name).let { w -> if (w.isEmpty()) "" else "\n$w" },
+                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m,
                         color = if (!it.done && it.date == null) MaterialTheme.colorScheme.error else muted,
                     )
                 }
@@ -747,10 +753,10 @@ private fun FixedMonthCard(
                         Row { name(Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); amount() }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             status(Modifier.weight(1f))
-                            androidx.compose.material3.FilledTonalButton(
+                            SecondaryButton(
                                 onClick = { onBookDue(dueItem) },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 36.dp),
+                                modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 40.dp),
                             ) { Text(tr("Buchen"), maxLines = 1, softWrap = false) }
                         }
                     }
@@ -761,11 +767,11 @@ private fun FixedMonthCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
+                    SecondaryButton(
+                        onClick = { onAdopt(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp),
                     ) { Text(tr("Betrag übernehmen"), maxLines = 1, softWrap = false) }
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { onKeep(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp),
+                    SecondaryButton(
+                        onClick = { onKeep(it.cost.id, it.amount, it.month ?: month) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp),
                     ) { Text(tr("Nein"), maxLines = 1, softWrap = false) }
                 }
             }

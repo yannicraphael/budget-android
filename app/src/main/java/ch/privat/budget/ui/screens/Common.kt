@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import ch.privat.budget.ui.components.FormDismiss
 import androidx.compose.foundation.layout.Spacer
 import ch.privat.budget.util.tr
@@ -57,7 +58,8 @@ fun SectionHeader(text: String, action: String? = null, /** Pfeil: die Aktion f�
     if (action == null) return SectionLabel(text)
     Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
         SectionLabel(text, Modifier.weight(1f).alignByBaseline())
-        androidx.compose.material3.TextButton(onClick = onAction, modifier = Modifier.alignByBaseline()) {
+        // Ohne Mindestbreite enden auch kurze Wörter («Alle», «Neu») am selben Rand (UM-27Q1-094)
+        androidx.compose.material3.TextButton(onClick = onAction, modifier = Modifier.alignByBaseline().widthIn(min = 1.dp)) {
             Text(action, maxLines = 1, softWrap = false)
             if (arrow) Icon(AppIcons.Chevron, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(14.dp))
         }
@@ -316,26 +318,43 @@ fun HowItWorks(text: String, modifier: Modifier = Modifier, /** Rand des umgeben
             FoldChevron(open, MaterialTheme.colorScheme.primary)
         }
         androidx.compose.animation.AnimatedVisibility(open) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = inset, end = inset, bottom = 8.dp),
-            )
+            // Ein Absatz pro Zeile, ein kurzer Anfang vor «: » ist fett (UM-27Q1-157)
+            Column(Modifier.padding(start = inset, end = inset, bottom = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                text.split("\n").forEach { p ->
+                    val lead = p.indexOf(": ").takeIf { it in 1..40 }?.let { it + 1 } ?: 0
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold))
+                            append(p.take(lead))
+                            pop()
+                            append(p.drop(lead))
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
 
 /** Pfeil neben einem Text, der etwas auf- und zuklappt */
 @Composable
-internal fun FoldChevron(open: Boolean, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Icon(AppIcons.Chevron, contentDescription = null, tint = tint, modifier = Modifier.padding(start = 6.dp).size(16.dp).rotate(if (open) -90f else 90f))
+internal fun FoldChevron(
+    open: Boolean, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    /** Zwei Grössen in der App: 16 in Zeilen, 14 neben kleinem Text (UM-27Q1-130) */ size: androidx.compose.ui.unit.Dp = 16.dp, label: String? = null,
+) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 270f else 90f, label = "pfeil")
+    Icon(AppIcons.Chevron, contentDescription = label, tint = tint, modifier = Modifier.padding(start = if (size < 16.dp) 4.dp else 6.dp).size(size).rotate(turn))
 }
 
 /** Zweiter Knopf neben dem Hauptknopf: hellblaue Fläche wie überall in der App, nie ein Rahmen */
 @Composable
-internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = modifier, content = content)
+internal fun SecondaryButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.material3.ButtonDefaults.ContentPadding,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    androidx.compose.material3.FilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled, contentPadding = contentPadding, content = content)
 }
 
 /** Einzelner Posten hinter einer Zeile der Rechnung */
@@ -396,7 +415,7 @@ internal fun CalcChevron(rotation: Float, shown: Boolean) {
     Icon(
         AppIcons.Chevron, contentDescription = null,
         tint = if (shown) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
-        modifier = Modifier.padding(start = 6.dp).size(14.dp).rotate(rotation),
+        modifier = Modifier.padding(start = 4.dp).size(14.dp).rotate(rotation),
     )
 }
 

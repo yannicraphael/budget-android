@@ -196,7 +196,7 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>, priceDays: Map<YearMonth, 
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
         if (points.size < 2) {
             Text(
-                if (points.isEmpty()) tr("Kurve ab dem ersten Bitcoin-Kurs")
+                if (points.isEmpty()) tr("Kurve ab nächstem Monat")
                 else tr("Gesamtvermögen {0}: {1}. Kurve ab nächstem Monat.", Dates.month(points[0].first), ch.privat.budget.ui.money(points[0].second)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
@@ -272,6 +272,6 @@ private fun Legend(color: Color, text: String, onClick: () -> Unit) {
         Box(Modifier.size(10.dp).background(color, CircleShape))
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(12.dp))
+        Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(14.dp))
     }
 }

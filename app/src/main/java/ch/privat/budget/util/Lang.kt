@@ -26,6 +26,16 @@ object Lang {
 
     fun set(code: String?) { this.code = languages.firstOrNull { it.first == code }?.first ?: DE }
 
+    /** Allererster Start: Englisch oder Spanisch vom Handy übernehmen (UM-27Q1-162). Wer die App schon hat, behält seine Sprache. */
+    fun firstStart(context: Context) {
+        val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+        if (prefs.contains("language") || prefs.contains("setupDone")) return
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (info.firstInstallTime != info.lastUpdateTime) return
+        val phone = android.content.res.Resources.getSystem().configuration.locales[0].language
+        if (phone == EN || phone == ES) prefs.edit().putString("language", phone).apply()
+    }
+
     /** Gehört zum Handy wie Hell/Dunkel (prefs `ui`), nicht in die Datensicherung */
     fun load(context: Context) = set(context.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("language", DE))
 

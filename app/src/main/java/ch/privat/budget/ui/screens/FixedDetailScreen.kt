@@ -91,7 +91,7 @@ fun FixedDetailScreen(
                 state.allCategories.firstOrNull { it.id == f.categoryId }?.let { c -> DetailRow(tr("Kategorie"), c.label, longValue = true) { onOpenCategory(c.id) } }
             }
         }
-        if (due != null) Button(onClick = { onBook(due) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(48.dp)) {
+        if (due != null) Button(onClick = { onBook(due) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp)) {
             Text(tr("Zahlung vom {0} buchen", Dates.dayMonth(due.date)), maxLines = 1, softWrap = false)
         }
 

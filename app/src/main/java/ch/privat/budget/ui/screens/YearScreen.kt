@@ -261,7 +261,7 @@ fun YearScreen(
         }
         // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
         HowItWorks(
-            tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen. Laufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets. Kommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf). Mit Sparkonto geht jeden Monat dein Sparziel vom Lohnkonto dorthin; Bitcoin-Käufe zählen als Teil davon. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto. Bitcoin-Käufe zählen als gespart. Ein Monat lässt sich für Details und seine Buchungen aufklappen."),
+            tr("Jeder Monat läuft von Lohn zu Lohn. Ein Monat lässt sich für Details und seine Buchungen aufklappen.\nVergangene Monate: deine Buchungen.\nLaufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets.\nKommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf).\nSparkonto: Jeden Monat geht dein Sparziel vom Lohnkonto dorthin. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto.\nBitcoin: Käufe zählen als gespart, mit Sparkonto als Teil des Sparziels."),
         )
     }
 }
@@ -342,7 +342,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             // B39: direkt zu den Buchungen dieses Monats
             Row(Modifier.fillMaxWidth().clickable(onClick = onOpenMonth).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Buchungen ansehen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+                Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp).size(14.dp))
             }
         }
         if (m.kind != YearPlan.Kind.PAST && planned) {
@@ -380,7 +380,7 @@ private fun DetailLine(label: String, amount: Long, sign: String = "", whole: Bo
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
-        Text(sign + if (whole) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
+        Text((if (amount == 0L) "" else sign) + if (whole) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
         CalcChevron(0f, onClick != null)
     }
 }

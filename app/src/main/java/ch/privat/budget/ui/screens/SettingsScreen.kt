@@ -231,11 +231,11 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                 )
                 Button(
                     onClick = { exportLauncher.launch("SpendSense-Sicherung-${LocalDate.now()}.json") },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text(tr("Daten sichern")) }
                 SecondaryButton(
                     onClick = { confirmImport = true },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text(tr("Sicherung wiederherstellen")) }
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 androidx.compose.foundation.layout.Row(
@@ -269,7 +269,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Ordner wählen")) }
+                    SecondaryButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Ordner wählen")) }
                 } else {
                     Text(tr("Ordner: {0}", auto.folderName ?: tr("gewählt")), style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -460,7 +460,8 @@ private fun ReminderCard() {
                                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
                         )
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 ) { Text(tr("Einstellungen öffnen")) }
             }
             if (prefs.enabled) {
@@ -477,24 +478,27 @@ private fun ReminderCard() {
                     }
                 }
                 // Uhrzeit: einfache Wahl in Stundenschritten
-                var hourMenu by remember { mutableStateOf(false) }
-                androidx.compose.foundation.layout.Box {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { hourMenu = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(tr("Uhrzeit"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text("%02d:00".format(prefs.hour), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    androidx.compose.material3.DropdownMenu(expanded = hourMenu, onDismissRequest = { hourMenu = false }) {
-                        listOf(7, 8, 12, 17, 18, 19, 20, 21).forEach { h ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("%02d:00".format(h)) },
-                                onClick = { hourMenu = false; ch.privat.budget.notify.ReminderSettings.setHour(context, h); reload() },
-                            )
-                        }
-                    }
+                var pickHour by remember { mutableStateOf(false) }
+                Row(
+                    Modifier.fillMaxWidth().clickable { pickHour = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(tr("Uhrzeit"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text("%02d:00".format(prefs.hour), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                 }
+                if (pickHour) ch.privat.budget.ui.components.InputSheet(
+                    onDismissRequest = { pickHour = false },
+                    title = { Text(tr("Uhrzeit")) },
+                    text = {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            listOf(7, 8, 12, 17, 18, 19, 20, 21).forEach { h ->
+                                ch.privat.budget.ui.components.AppChip(prefs.hour == h, { pickHour = false; ch.privat.budget.notify.ReminderSettings.setHour(context, h); reload() }) { Text("%02d:00".format(h)) }
+                            }
+                        }
+                    },
+                    confirmButton = { ch.privat.budget.ui.components.FormDismiss(onClick = { pickHour = false }) { Text(tr("Schliessen")) } },
+                )
             }
         }
     }

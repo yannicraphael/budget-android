@@ -206,7 +206,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
                     } else PlanLine(tr("Budgets"), p.budgets, "-")
                 }
                 HowItWorks(
-                    tr("Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht. Fixkosten mit deinem Anteil, auf einen Monat umgerechnet (jährliche Zahlungen mit einem Zwölftel). Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. Bitcoin zählt als Teil des Sparziels. Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht."),
+                    tr("Einnahmen: Lohn aus Mein Plan; 13. Monatslohn und Bonus (wenn eingerechnet) mit einem Zwölftel pro Monat, damit auch Jahresbudgets wie Ferien eingeplant werden können. «Frei bis zum Lohn» zählt sie nicht.\nFixkosten: mit deinem Anteil, auf einen Monat umgerechnet (jährliche Zahlungen mit einem Zwölftel).\nBudgets: Jahresbudgets zählen mit einem Zwölftel, ohne die Fixkosten der Kategorie. Ein Monatsbudget in einer Kategorie mit Fixkosten gilt für alles, was über die Fixkosten hinausgeht.\nBitcoin: zählt als Teil des Sparziels."),
                     inset = 16.dp,
                 )
             }
@@ -214,7 +214,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
         RowDivider()
         Row(Modifier.fillMaxWidth().clickable(onClick = onSuggest).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Budgets vorschlagen"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
+            Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))
         }
     }
 }
@@ -346,7 +346,7 @@ private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Lo
                     }
                     Icon(
                         ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp).size(14.dp),
+                        modifier = Modifier.padding(start = 4.dp).size(14.dp),
                     )
                 }
             }
@@ -526,7 +526,7 @@ internal fun CategoryDialog(
                 ) {
                     CategoryIconBox(current.vector, selected = false)
                     Text(tr("Symbol"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                    Text(if (showIcons) tr("Fertig") else tr("Ändern"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    FoldChevron(showIcons)
                 }
                 // Nach Themen geordnet (Yannic, 24.12.2026)
                 if (showIcons) ch.privat.budget.ui.CategoryIcons.groups.forEach { (title, items) ->
@@ -537,7 +537,7 @@ internal fun CategoryDialog(
                     ) {
                         items.forEach { item ->
                             Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { iconKey = item.key }) {
-                                CategoryIconBox(item.vector, selected = item.key == current.key, label = tr(item.label))
+                                CategoryIconBox(item.vector, selected = item.key == current.key, label = tr(item.label), size = 48.dp)
                             }
                         }
                     }
@@ -562,9 +562,9 @@ internal fun CategoryDialog(
 
 /** Symbol im hellgrauen Feld (wie in der Buchungsliste), ausgewählt mit nachtblauem Rand. */
 @Composable
-fun CategoryIconBox(vector: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, label: String? = null) {
+fun CategoryIconBox(vector: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, label: String? = null, size: androidx.compose.ui.unit.Dp = 40.dp) {
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             .then(if (selected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

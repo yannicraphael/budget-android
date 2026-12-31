@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -220,11 +219,11 @@ fun GoalScreen(
             val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
             // Ist das Ziel erreicht, ist «Bezahlen» der kräftige Knopf (UM-27Q1-080)
             val full = goal.saved >= goal.target && goal.saved > 0
-            if (full) FilledTonalButton(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
+            if (full) SecondaryButton(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
             else Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), maxLines = 1, softWrap = false) }
             if (full) Button(onClick = { onPay(goal.id) }, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
-            else FilledTonalButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
-            FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), maxLines = 1, softWrap = false) }
+            else SecondaryButton(onClick = { onPay(goal.id) }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Bezahlen"), maxLines = 1, softWrap = false) }
+            SecondaryButton(onClick = { moving = false }, enabled = goal.saved > 0, contentPadding = pad, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), maxLines = 1, softWrap = false) }
         }
         if (savingsMode && !closed) AppCard {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

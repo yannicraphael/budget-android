@@ -175,7 +175,7 @@ internal fun ActiveFilterChips(state: UiState, filter: BookingFilter, today: Loc
     ) {
         FilterChip(
             selected = on, onClick = onOpen,
-            label = { Text(if (on) tr("Filter · {0}", filter.activeCount) else tr("Filter"), softWrap = false) },
+            label = { Text(if (on) tr("Filter ({0})", filter.activeCount) else tr("Filter"), softWrap = false) },
             leadingIcon = { Icon(AppIcons.Sliders, contentDescription = null, modifier = Modifier.size(18.dp)) },
             colors = FilterChipDefaults.filterChipColors(
                 labelColor = colors.onHeader, iconColor = colors.onHeader,

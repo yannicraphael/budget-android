@@ -162,9 +162,10 @@ fun OccasionScreen(
 
 /** Zeile, mit der man etwas anlegt («Neuer Anlass», «Sparkonto einrichten») */
 @Composable
-internal fun NewRow(label: String, onClick: () -> Unit) {
+internal fun NewRow(label: String, /** Steht die Zeile unter Konten, hat sie wie diese ein Symbol (UM-27Q1-139) */ icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        if (icon != null) CategoryIconBox(icon, selected = false)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = if (icon != null) 12.dp else 0.dp))
         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
     }
 }
