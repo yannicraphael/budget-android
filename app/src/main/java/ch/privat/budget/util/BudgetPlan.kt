@@ -2,6 +2,7 @@ package ch.privat.budget.util
 
 import ch.privat.budget.data.FixedCost
 import java.time.YearMonth
+import kotlin.math.roundToLong
 
 /**
  * Budgetplan (Yannic, 18.12.2026): Budgets sollen nicht frei gewählt werden, sondern aus dem Geld kommen,
@@ -110,6 +111,13 @@ object BudgetPlan {
     private const val STEP = 1_000L
 
     private fun roundUp(v: Long): Long = (v + STEP - 1) / STEP * STEP
+
+    /**
+     * Budget in der anderen Einheit, als Vorschlag beim Wechsel zwischen Monat und Jahr (FM-27Q1-144). Das Jahresbudget umfasst die
+     * Fixkosten der Kategorie ([fixed] pro Monat), das Monatsbudget kommt dazu. Pro Monat auf ganze Franken gerundet.
+     */
+    fun otherUnit(amount: Long, toYear: Boolean, fixed: Long = 0): Long =
+        if (toYear) (amount + fixed) * 12 else ((amount / 12.0 - fixed) / 100).roundToLong().coerceAtLeast(0) * 100
 
     internal fun median(values: List<Long>): Long {
         if (values.isEmpty()) return 0

@@ -194,6 +194,13 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Umsetzung von Paket 6 (Auftrag Yannic, 31.12.2026: 18 Punkte; keine DB-Änderung):**
+  - **Abgewählt von Yannic:** FM-27Q1-078 (Eingabefenster nach einem Neustart durch Android) und die Ersteinrichtung FM-27Q1-160, 161, 162. Nicht wieder vorschlagen.
+  - **Eingabefenster:** Mit Änderungen fragen sie beim Hinunterwischen, bei Zurück und beim Tippen daneben nach (`InputSheet(edits = …)`). «Abbrechen» schliesst direkt, ohne Frage.
+  - **Kategorien:** Ein Name kommt pro Art nur einmal vor. Für eine ausgeblendete bietet das Fenster «Wieder einblenden» an und zeigt danach ihre Angaben. Ausblenden speichert Änderungen mit und hat «Rückgängig».
+  - **Ausgeblendete Kategorie:** Bestehende und fällige Buchungen behalten sie, Favoriten lassen sie offen.
+  - **Budget, Wechsel zwischen Monat und Jahr** rechnet um, pro Monat auf ganze Franken. Das Jahresbudget umfasst die Fixkosten der Kategorie, darum kommen sie dabei dazu oder weg (`BudgetPlan.otherUnit`).
+  - **Sparkonto einrichten, «Rückgängig»** entfernt das Konto samt den Überträgen, die inzwischen dazukamen.
 - **Umsetzung von Paket 5 (Auftrag Yannic, 31.12.2026: alle 18 Punkte; keine DB-Änderung):**
   - **Früher gebuchter Lohn:** Der Monatsbetrag des Bitcoin-Sparplans gilt erst ab dem Lohntag als weggelegt, am selben Tag sinkt der Kontostand. «Frei bis zum Lohn» ist darum an beiden Tagen gleich.
   - **Tageswechsel:** Ist die App über Mitternacht offen, rechnet sie mit dem neuen Tag (`UiState.today`).

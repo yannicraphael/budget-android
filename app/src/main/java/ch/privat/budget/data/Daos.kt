@@ -22,6 +22,9 @@ interface AccountDao {
     @Insert
     suspend fun insertAll(items: List<Account>)
 
+    @Query("DELETE FROM accounts WHERE id = :id")
+    suspend fun delete(id: Long)
+
     @Query("DELETE FROM accounts")
     suspend fun deleteAll()
 

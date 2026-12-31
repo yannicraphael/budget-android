@@ -35,6 +35,7 @@ fun SetBackupPasswordDialog(onSet: (String) -> Unit, onCancel: () -> Unit, chang
     val mismatch = pw != pw2
     InputSheet(
         onDismissRequest = onCancel,
+        edits = listOf(pw, pw2),
         title = { Text(tr("Sicherung mit Passwort")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,6 +68,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
     var pw by remember { mutableStateOf("") }
     InputSheet(
         onDismissRequest = onCancel,
+        edits = pw,
         title = { Text(tr("Passwort eingeben")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

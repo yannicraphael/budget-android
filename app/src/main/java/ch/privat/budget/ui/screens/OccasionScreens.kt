@@ -70,6 +70,7 @@ internal fun OccasionSheet(
     val canSave = Occasions.clean(name).isNotEmpty() && budgetOk
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(name, from, to, budgetText),
         title = { Text(if (current == null) tr("Neuer Anlass") else tr("Anlass")) },
         text = {
             Column {

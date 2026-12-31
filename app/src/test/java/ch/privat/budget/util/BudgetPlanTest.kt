@@ -14,6 +14,18 @@ class BudgetPlanTest {
     private val ended = FixedCost(id = 3, name = "Kredit", amount = 50_000, intervalMonths = 1, categoryId = null, endMonth = "2026-11")
 
     @Test
+    fun wechselZwischenMonatUndJahrRechnetUm() {
+        assertEquals(600_000, BudgetPlan.otherUnit(50_000, toYear = true))
+        assertEquals(50_000, BudgetPlan.otherUnit(600_000, toYear = false))
+        // Pro Monat auf ganze Franken
+        assertEquals(8_300, BudgetPlan.otherUnit(100_000, toYear = false))
+        // Das Jahresbudget umfasst die Fixkosten der Kategorie, das Monatsbudget kommt dazu
+        assertEquals(720_000, BudgetPlan.otherUnit(50_000, toYear = true, fixed = 10_000))
+        assertEquals(50_000, BudgetPlan.otherUnit(720_000, toYear = false, fixed = 10_000))
+        assertEquals(0, BudgetPlan.otherUnit(100_000, toYear = false, fixed = 10_000))
+    }
+
+    @Test
     fun verteilbar_lohnMinusFixkostenBitcoinSparziel() {
         val p = BudgetPlan.compute(600_000, 0, 0, listOf(rent, tax, ended), m, 50_000, SavingsTarget.Target(true, 10), 100_000, 50_000)!!
         // Miete mit eigenem Anteil 65 %, Steuern ein Zwölftel, abgelaufener Kredit zählt nicht

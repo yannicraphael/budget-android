@@ -485,6 +485,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenPlan = { navController.navigate("plan") },
                     onBack = { navController.popBackStack() },
                     onSetScenario = vm::setScenario,
+                    onResetScenario = vm::resetScenario,
                     onSetGoal = vm::setWealthGoal,
                     onSetOneOff = vm::setOneOff,
                 )

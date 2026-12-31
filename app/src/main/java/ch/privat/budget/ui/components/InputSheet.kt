@@ -19,9 +19,16 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ch.privat.budget.util.tr
+import kotlinx.coroutines.launch
 
 /**
  * Eingaben als Fenster von unten statt als Dialog in der Mitte (Audit R9): Die Tastatur verdeckt die Felder nicht,
@@ -30,6 +37,9 @@ import androidx.compose.ui.unit.dp
  * Wichtig: Der Inhalt liegt schon in einer scrollbaren Spalte. Im Inhalt also kein eigenes `verticalScroll`,
  * keine `LazyColumn` und kein `weight`/`fillMaxHeight` (sonst Absturz beim Öffnen, Audit A1).
  * `SheetDialogsTest` öffnet jedes Eingabefenster einmal.
+ *
+ * [edits] = alle Eingaben des Fensters: sind sie anders als beim Öffnen, fragt das Fenster beim Hinunterwischen, bei Zurück
+ * und beim Tippen daneben nach, statt sie still zu verwerfen (FM-27Q1-163). «Abbrechen» schliesst weiterhin direkt.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,10 +50,16 @@ fun InputSheet(
     dismissButton: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
+    edits: Any? = null,
 ) {
+    val first = remember { edits }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var ask by remember { mutableStateOf(false) }
     ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // Das Fenster ist hier schon unten: mit Änderungen kommt es wieder hoch, darüber die Frage
+        onDismissRequest = { if (edits != null && edits != first) { ask = true; scope.launch { sheet.show() } } else onDismissRequest() },
+        sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surface,
         modifier = modifier,
     ) {
@@ -57,6 +73,11 @@ fun InputSheet(
             }
         }
     }
+    if (ask) AskSheet(
+        title = tr("Eingaben verwerfen?"), onDismiss = { ask = false },
+        main = tr("Weiter bearbeiten"), onMain = { ask = false },
+        other = tr("Verwerfen"), onOther = { ask = false; onDismissRequest() },
+    )
 }
 
 @Composable

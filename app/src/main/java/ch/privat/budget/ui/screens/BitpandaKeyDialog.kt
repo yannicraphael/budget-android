@@ -39,6 +39,7 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = if (ok != null) null else key,
         title = { Text(tr("Bitpanda-Schlüssel")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

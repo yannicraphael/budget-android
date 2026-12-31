@@ -172,7 +172,7 @@ fun EditBookingScreen(
     var ownRate by rememberSaveable { mutableStateOf<Double?>(null) }
     var pickCurrency by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
-    var fromDue by remember { mutableStateOf(if (isNew) vm.prefill else null) }
+    var fromDue by rememberSaveable(stateSaver = ch.privat.budget.ui.DueItem.Saver) { mutableStateOf(if (isNew) vm.prefill else null) }
     // Ausgangswerte nach dem Laden bzw. Vorbelegen, null = Felder noch nicht gefüllt
     var base by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     // Im Betrag steht der Vorschlag des letzten Bitcoin-Kaufs, noch nichts Eigenes
@@ -401,8 +401,9 @@ fun EditBookingScreen(
         Btc.missing(btcOthers + Btc.Move(dateEpoch, btcId, sats, 0, sale = false)) > Btc.missing(btcAll)
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
-    val visibleCategories = remember(categories, kind, state.entries, presetCategory) {
-        val ofKind = categories.filter { it.kind == kind }
+    val visibleCategories = remember(categories, state.allCategories, kind, state.entries, presetCategory) {
+        // Die Kategorie einer bestehenden oder fälligen Buchung ist immer dabei, auch ausgeblendet (FM-27Q1-189)
+        val ofKind = (categories + state.allCategories.filter { it.id == presetCategory && it.archived }).filter { it.kind == kind }
         val recentIds = recentCategories(state.entries, kind, LocalDate.now())
         val recent = recentIds.mapNotNull { id -> ofKind.firstOrNull { it.id == id } }
         (listOfNotNull(ofKind.firstOrNull { it.id == presetCategory }) + recent + ofKind).distinct()
@@ -459,7 +460,6 @@ fun EditBookingScreen(
             } else if (amount != null && categoryOk && shareOk && noteOk && splitOk) {
                 saving = true
                 feedback.confirm()
-                if (splitAmount != null) vm.saveBooking(null, kind, splitAmount, LocalDate.ofEpochDay(dateEpoch), splitCategory, note)
                 vm.saveBooking(bookingId, kind, amount - (splitAmount ?: 0), LocalDate.ofEpochDay(dateEpoch), categoryId, note,
                     sharePct = if (ownShare != null) sharePct else null, shareAmount = if (ownShare != null) shareRappen else null,
                     refundCategoryId = if (refunding && refundFor.isEmpty()) refundCategoryId else null,
@@ -469,6 +469,7 @@ fun EditBookingScreen(
                     currency = if (foreign) currency else null, foreignAmount = if (foreign) typed else null,
                     adoptShares = olderShared.associate { (e, share) -> e.id to share },
                     fixedId = fixedMatch?.first?.id ?: fixedPick?.takeIf { it == 0L }, fixedMonth = fixedMatch?.second,
+                    split = splitAmount?.let { it to splitCategory },
                 )
                 fromDue?.let {
                     if (it.kind == ch.privat.budget.ui.DueKind.SALARY) vm.rememberSalaryCategory(categoryId, dateEpoch)
@@ -571,8 +572,10 @@ fun EditBookingScreen(
                                     kind = f.kind
                                     currency = ch.privat.budget.util.Fx.HOME
                                     amountText = Money.format(f.amount, withCurrency = false)
-                                    categoryId = f.categoryId
-                                    setNote(f.note.ifBlank { label }, f.kind)
+                                    // Ausgeblendet: offen lassen, und ohne Kategorie kein Name wie «Ausgabe» (FM-27Q1-190)
+                                    val known = categories.firstOrNull { it.id == f.categoryId }
+                                    categoryId = known?.id
+                                    setNote(f.note.ifBlank { known?.label ?: "" }, f.kind)
                                     categoryAuto = false
                                 },
                                 onLongClick = { feedback.longPress(); removeFavorite = f },

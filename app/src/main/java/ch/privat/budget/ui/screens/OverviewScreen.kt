@@ -640,6 +640,7 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
     val amount = ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(d.title) },
         text = {
             Column {

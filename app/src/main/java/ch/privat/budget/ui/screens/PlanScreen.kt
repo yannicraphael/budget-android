@@ -244,10 +244,13 @@ internal fun SavingsTargetDialog(
     var text by remember {
         mutableStateOf(current?.let { if (it.percent) it.value.toString() else ch.privat.budget.util.Money.format(it.value, withCurrency = false) } ?: "")
     }
+    // Was in der anderen Einheit zuletzt dastand, für den Weg zurück (FM-27Q1-077)
+    var other by remember { mutableStateOf("") }
     val value: Long? = if (percent) text.trim().removeSuffix("%").trim().toLongOrNull()?.takeIf { it in 1..100 }
         else ch.privat.budget.util.Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(percent, text),
         title = { Text(tr("Sparziel pro Monat")) },
         text = {
             Column {
@@ -256,7 +259,7 @@ internal fun SavingsTargetDialog(
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                FormSegments(listOf(true to tr("In Prozent"), false to tr("In CHF")), percent) { if (it != percent) { percent = it; text = "" } }
+                FormSegments(listOf(true to tr("In Prozent"), false to tr("In CHF")), percent) { if (it != percent) { percent = it; val shown = text; text = other; other = shown } }
                 Spacer(Modifier.height(8.dp))
                 FormField(
                     value = text,
