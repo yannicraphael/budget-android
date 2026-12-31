@@ -4,13 +4,13 @@
 - **App-Stand:** Commit `c909d285042db3637670e1db6cb32fd0ce661f17` (`origin/main`, Pull Request 155)
 - **Datum:** 31. Dezember 2026
 - **Branch:** `audit/ux-2027-q1`
-- **Fund-IDs:** `UC-001` und folgende, zuletzt vergeben: `UC-115`. Der Master-Bericht nutzt `UM-27Q1-001` und folgende.
+- **Fund-IDs:** `UC-001` und folgende, zuletzt vergeben: `UC-142`. Der Master-Bericht nutzt `UM-27Q1-001` und folgende.
 
 | Pass | Inhalt | Stand |
 |---|---|---|
 | 0 | Aufräumen und Branch vorbereiten | erledigt, 31.12.2026 |
 | 1 | Layout, Design-System, 360/384 dp, grosse Schrift | erledigt, 31.12.2026 |
-| 2 | Barrierefreiheit, Tastatur, Zustände, System-Leisten | offen |
+| 2 | Barrierefreiheit, Tastatur, Zustände, System-Leisten | erledigt, 31.12.2026 |
 | 3 | Hierarchie, Ersterlebnis, Schriftbild, Alltag | offen |
 | 4 | Bericht mit Pflicht-Outputs 1 bis 3 | offen |
 
@@ -1215,3 +1215,336 @@ In den Reihen `S384`, `D360`, `S360F200`, `B600`, `B840` und `Q832` zeigen die B
 
 - **Ganz gelesen (46):** `ui/BudgetApp.kt`, `ui/Privacy.kt`, `MainActivity.kt`; `ui/theme/`: Color, Theme, ThemeFade, Tokens, Type; `ui/components/`: AskSheet, BookingRow, Feedback, Form, InputSheet, SubPage, SwipeBookingRow, TabHeader; `ui/screens/`: alle 28 Dateien (AnalysisScreen, BackupPassword, BalanceDialog, BitcoinScreen, BitpandaKeyDialog, BitpandaScreen, BookingFilter, BookingsScreen, BtcOpeningDialog, CategoriesScreen, Charts, Common, CurrencySheets, EditBookingScreen, FixedDetailScreen, Goals, LockScreen, MonthBookings, OccasionScreens, OverviewScreen, PlanScreen, ProjectionScreen, RepaymentsScreen, SavingsAccountScreen, SavingsScreen, SettingsScreen, SetupScreen, YearScreen); `res/values/themes.xml`, `res/values-v31/themes.xml`.
 - **Teilweise (3):** `ui/Icons.kt`, `ui/CategoryIcons.kt`, `util/Money.kt`.
+
+### Pass 2: Accessibility, Tastatur, Zustände, System-Chrome
+
+**App-Stand:** `c909d28`. Dateipfade ohne Vorspann liegen unter `app/src/main/java/ch/privat/budget/`. Bilder unter `audit-ux-2027-q1/pass-2/` im Projektordner, erfundene Beträge.
+
+**Ergebnis:** 27 Funde (UC-116 bis UC-142): P0 0, P1 2, P2 10, P3 15.
+
+#### 1. Tastatur und Formulare
+
+##### UC-116: Speichern scheitert, der Grund steht ausserhalb des Bildes
+
+- **Nachweis:** [Belegt]. Bilder `pass-2/PH-Buchung-Fehler-unten.jpg`, `PH-Buchung-nurBetrag-Tastatur.jpg`, `PH-Fixkost-Fehler-unten.jpg`
+- **Ort und Zitat:** `ui/screens/EditBookingScreen.kt:510`, `save`: `} else feedback.reject()`; `ui/screens/ProjectionScreen.kt:915`, `FixedCostScreen`: `} else feedback.reject()`. Ebenso: `ui/screens/EditBookingScreen.kt:469` und `:477` (Übertrag und Bitcoin)
+- **Heute:** «Speichern» vibriert bei einem Fehler nur. Die Seite springt nicht zum ersten Fehler und setzt den Cursor nicht dorthin. Gemessen bei 384 x 832 dp: Nach unten gescrollt liegt «Betrag fehlt» bei y = -69 dp (Buchung) und -89 dp (Fixkost), also unsichtbar. Bei der Fixkost ist auch «Eines der beiden Felder ausfüllen» unsichtbar (19 dp, hinter der Titelzeile): kein einziger Hinweis im Bild. Mit offener Tastatur (300 dp) und nur einem Betrag liegt «Kategorie fehlt» bei 668 dp, der sichtbare Teil endet bei rund 430 dp.
+- **Warum es stört:** Man drückt «Speichern», es vibriert, und auf der Seite ist nichts zu sehen. An der Kasse wirkt das wie ein Fehler der App.
+- **Vorschlag:** Bei einem Fehler zum obersten fehlenden Feld scrollen und den Cursor dorthin setzen, bei der Kategorie nur scrollen. Die Texte bleiben.
+- **Vorläufige Priorität:** P1
+
+##### UC-117: Eingabefenster: «Speichern» liegt bei offener Tastatur unter dem Rand
+
+- **Nachweis:** [Belegt]. Messung `AuditP2SheetTest`: echte Fenster bei 384 x 500 dp, das entspricht dem Platz über einer 300 dp hohen Tastatur
+- **Ort und Zitat:** `ui/components/InputSheet.kt:68`, `InputSheet`: `.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp),`. Ebenso: alle Fenster mit `InputSheet`; betroffen sind die langen: Kategorie bearbeiten, Monatslohn mit 13. Monatslohn, Sparziel bearbeiten
+- **Heute:** Die Knöpfe gehören zum scrollbaren Inhalt. Bei 500 dp Höhe ist «Speichern» in «Kategorie bearbeiten» (3 von 3 Zuständen mit Budget) und im «Monatslohn» mit 13. Monatslohn (2 von 3 Zuständen) nicht sichtbar, im dritten und in «Sparziel bearbeiten» angeschnitten. In den übrigen Fenstern mit Tastatur ist er ganz zu sehen.
+- **Warum es stört:** Nach dem Tippen muss man zuerst die Tastatur schliessen oder scrollen. Auf den Erfassungsseiten steht «Speichern» dagegen immer fest unten.
+- **Vorschlag:** Knöpfe aus dem scrollbaren Teil nehmen und unten im Fenster fest anzeigen, über der Tastatur. Eine Änderung in `InputSheet` genügt für alle Fenster.
+- **Vorläufige Priorität:** P2
+
+##### UC-118: Fenster und neue Fixkost öffnen ohne Cursor im ersten Feld
+
+- **Nachweis:** [Belegt]. Messung der Fokus-Angabe in 40 Fensterzuständen und zwei Seiten
+- **Ort und Zitat:** `ui/screens/ProjectionScreen.kt:904`, `FixedCostScreen`: `focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },`. Ebenso: alle Eingabefenster mit Feldern
+- **Heute:** In keinem der 40 geprüften Fensterzustände mit Textfeld ist beim Öffnen ein Feld aktiv, auch nicht in Fenstern mit nur einem Feld (Vermögensziel, Übrige Ausgaben, Sparkonto abgleichen, Passwort eingeben). «Neue Fixkost» öffnet ebenfalls ohne Cursor: Der `FocusRequester` wird angelegt, aber nie benutzt. «Neue Buchung» setzt den Cursor richtig in den Betrag.
+- **Warum es stört:** Jedes Mal ein zusätzlicher Tipp. `docs/ui-standards.md` verlangt «Fokus direkt im ersten Feld».
+- **Vorschlag:** Cursor setzen bei «Neue Fixkost» und in Fenstern mit genau einem leeren oder zu ändernden Feld. In Fenstern mit mehreren Feldern und Auswahlen beim Bearbeiten nicht, dort würde die Tastatur den Inhalt verdecken.
+- **Vorläufige Priorität:** P2
+
+##### UC-119: Suche: Cursor fehlt, kein Löschen, Suchtaste ohne Wirkung
+
+- **Nachweis:** [Belegt]. Bilder `pass-2/PZ-Suche-offen.jpg`, `PZ-Suche.jpg`. Cursor und fehlendes ✕ gemessen; Wirkung der Suchtaste nur aus dem Code: [Wahrscheinlich]
+- **Ort und Zitat:** `ui/components/Form.kt:297`, `HeaderSearchField`: `keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),`
+- **Heute:** Die Lupe öffnet die Suche, das Feld ist aber nicht aktiv (gemessen). Bei eingegebenem Text gibt es keinen Knopf zum Leeren. Die Tastatur zeigt eine Suchtaste, für die keine Aktion hinterlegt ist: Ohne Angabe schliesst Compose die Tastatur nur bei «Fertig», nicht bei «Suchen». Sie verdeckt weiter die Treffer.
+- **Warum es stört:** Wer die Lupe antippt, will schreiben. Danach stehen Tastatur und Treffer einander im Weg.
+- **Vorschlag:** Beim Öffnen Cursor ins Feld, ✕ rechts bei vorhandenem Text, Suchtaste schliesst die Tastatur. Nach der Rückkehr aus einer Buchung nicht wieder aufklappen.
+- **Vorläufige Priorität:** P2
+
+##### UC-120: Mehrere Felder im Fenster: Taste «Weiter» nicht festgelegt
+
+- **Nachweis:** [Wahrscheinlich]
+- **Ort und Zitat:** `ui/components/Form.kt:104`, `FormField`: `keyboardOptions: KeyboardOptions = KeyboardOptions.Default,`. Ebenso: Sparziel, Bitcoin-Startbestand, Monatslohn, Passwort festlegen, Ersteinrichtung, Anlass
+- **Heute:** Nur Betrag, «Zahlung an» und «Wofür» beim Erfassen legen die Taste der Tastatur fest. Alle anderen Felder überlassen sie dem Handy. Welche Taste die Samsung-Tastatur zeigt und ob sie ins nächste Feld führt, liess sich hier nicht prüfen.
+- **Warum es stört:** Bei zwei Feldern (Passwort zweimal) muss man das zweite wohl antippen.
+- **Vorschlag:** In Masken mit mehreren Feldern «Weiter» bis zum vorletzten, «Fertig» beim letzten Feld.
+- **Vorläufige Priorität:** P3
+
+##### UC-121: Passwort der Sicherung lässt sich beim Eintippen nicht anzeigen
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/BackupPassword.kt:93`, `PasswordField`: `visualTransformation = PasswordVisualTransformation(),`. Ebenso: `ui/screens/BitpandaKeyDialog.kt` (dort wird meist eingefügt)
+- **Heute:** Festlegen, Wiederholen und Eingeben zeigen nur Punkte, ohne Auge zum Anzeigen. Einfügen aus einem Passwort-Manager ist möglich.
+- **Warum es stört:** Direkt darüber steht «Ohne Passwort ist die Sicherung unbrauchbar». Ein Tippfehler beim Wiederherstellen ist nicht zu erkennen.
+- **Vorschlag:** Auge rechts im Feld, das die Zeichen zeigt. Das Symbol gibt es schon (`AppIcons.Eye`).
+- **Vorläufige Priorität:** P3
+
+##### UC-122: Ersteinrichtung: Fehler steht am Ende der Seite, unter der Tastatur
+
+- **Nachweis:** [Belegt]. Bilder `pass-2/PSETUP-Lohn-Fehler.jpg`, `PSETUP-Zurueck.jpg`
+- **Ort und Zitat:** `ui/screens/SetupScreen.kt:185`, `SetupScreen`: `error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }`
+- **Heute:** Lohntag 45, dann «Weiter»: «Tag von 1 bis 31» steht nicht beim Feld, sondern unter dem Schalter «13. Monatslohn», bei offener Tastatur bei y = 450 dp und damit unsichtbar. Das Feld wird nicht rot, es gibt keine Vibration. Bei zwei Feldern sagt «Ungültiger Betrag» nicht, welches gemeint ist.
+- **Warum es stört:** «Weiter» scheint nichts zu tun.
+- **Vorschlag:** Fehlertext und roter Rahmen direkt am betroffenen Feld, wie auf den anderen Masken.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Betrifft nur die erste Benutzung oder ein neues Handy. Nicht Teil der abgewählten Punkte FM-27Q1-160 bis 162.
+
+#### 2. Vorlesefunktion und WCAG 2.2
+
+##### UC-123: Vorlesen: Gewähltes ist nur an der Farbe erkennbar
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/Common.kt:272`, `PickCell`: `.clickable(enabled = enabled, onClick = onClick),`; `ui/screens/SettingsScreen.kt:211`, `SettingsScreen`: `.clickable { vm.setBtcReminder(if (on) null else d) },`. Ebenso: Symbolwahl in «Kategorie bearbeiten» (`ui/screens/CategoriesScreen.kt`)
+- **Heute:** Monat, Tag, Wochentag und Symbol melden der Vorlesefunktion keinen Zustand «ausgewählt». Die Bausteine `FormSegments` und die Kategoriekacheln tun es.
+- **Warum es stört:** Mit Vorlesefunktion ist die Auswahl nicht zu erkennen (WCAG 4.1.2).
+- **Vorschlag:** `selectable(selected, role = Role.RadioButton)` statt `clickable`.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+##### UC-124: Vorlesen: Zeilen mit Schalter oder Kästchen sind doppelt und teils ohne Namen
+
+- **Nachweis:** [Belegt]. Semantik-Messung: «OHNE-NAMEN» bei Einstellungen (Rolle Switch) und Offene Rückzahlungen (Rolle Checkbox)
+- **Ort und Zitat:** `ui/screens/SettingsScreen.kt:526`, `ReminderSwitch`: `androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)`; `ui/screens/RepaymentsScreen.kt:87`, `RefundRow`: `Checkbox(checked = checked, onCheckedChange = if (onOpen != null) onChange else null)`. Ebenso: App-Sperre und Passwortschutz in den Einstellungen, «Rücklagen übertragen» (`ui/screens/SavingsAccountScreen.kt`), Budgetvorschläge (`ui/screens/CategoriesScreen.kt`)
+- **Heute:** Zeile und Schalter sind zwei getrennte Ziele, der Schalter hat keinen Namen. Bei den Rückzahlungen heisst das Kästchen gar nicht, obwohl es die Auswahl trägt.
+- **Warum es stört:** Vorgelesen wird nur «Schalter, aus» (WCAG 4.1.2).
+- **Vorschlag:** `toggleable` auf der ganzen Zeile wie in `FormSwitch`; beim Kästchen die Bezeichnung der Zahlung als Beschreibung.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+##### UC-125: Vorlesen: Fehler nach «Speichern» werden nicht gemeldet
+
+- **Nachweis:** [Belegt]. Suche im Code: kein `liveRegion`, kein `error()` in `ui/`
+- **Ort und Zitat:** `ui/components/Form.kt:440`, `HeaderAmountField`: `error ?: hint.orEmpty(), style = MaterialTheme.typography.bodySmall, color = if (error != null)`. Ebenso: Fehlertexte in `SetupScreen`, `CategoryPicker` und bei der Sicherung
+- **Heute:** Fehler im Kopf und unter der Kategorie sind gewöhnlicher Text ohne Ansage. Die Felder selbst melden bei `isError` nur «Fehler». Meldungen unten (Snackbar) sagt Material selbst an.
+- **Warum es stört:** WCAG 4.1.3 verlangt eine Ansage ohne Fokuswechsel.
+- **Vorschlag:** Fehlertexte als Live-Region auszeichnen. Mit dem Sprung zum Feld aus UC-116 wäre der grösste Teil erledigt.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+##### UC-126: Vorlesen: keine Seite hat Überschriften
+
+- **Nachweis:** [Belegt]. Semantik-Messung: 0 Überschriften auf 34 gemessenen Seiten und Zuständen
+- **Ort und Zitat:** `ui/screens/Common.kt:54`, `SectionLabel`: `fun SectionLabel(text: String, modifier: Modifier = Modifier) {`
+- **Heute:** Seitentitel und Abschnittstitel sind für die Vorlesefunktion normaler Text.
+- **Warum es stört:** Man kann nicht von Abschnitt zu Abschnitt springen (WCAG 1.3.1).
+- **Vorschlag:** `heading()` in `SectionLabel`, `TabHeader` und `SubPage`: drei Stellen.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+##### UC-127: Vorlesen: Pfeile der Jahreswahl heissen «Vorheriger Monat»
+
+- **Nachweis:** [Belegt]. Semantik-Messung auf `Jahr` und `Auswertung-Jahr`
+- **Ort und Zitat:** `ui/screens/Common.kt:206`, `MonthSwitcher`: `Icon(AppIcons.Back, contentDescription = tr("Vorheriger Monat"), tint = if (canPrev) main else off)`. Ebenso: Jahresübersicht und Auswertung «Jahr»
+- **Heute:** Der gleiche Baustein wechselt dort Jahre, vorgelesen wird «Monat».
+- **Warum es stört:** Falsche Angabe (WCAG 2.4.6).
+- **Vorschlag:** Beschreibung als Parameter: «Vorheriges Jahr», «Nächstes Jahr».
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+##### UC-128: Vorlesen: Diagramme lassen sich nur durch Antippen der Zeichnung bedienen
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/Charts.kt:155`, `MonthBars`: `detectTapGestures { o -> selected = ((o.x - gutter) / ((size.width - gutter) / bars.size)).toInt()`. Ebenso: Vermögensverlauf (`ui/screens/Charts.kt`), Sparprojektion, 12 Monate einer Kategorie
+- **Heute:** Jede Zeichnung hat eine gute Beschreibung des gewählten Monats. Einen anderen Monat wählen geht nur mit dem Finger auf der Zeichnung. Bei Kategorie und Projektion stehen dieselben Werte zusätzlich in einer Liste, bei den 12 Monaten der Auswertung und beim Vermögensverlauf nicht.
+- **Warum es stört:** Mit Vorlesefunktion oder Tastatur sind frühere Monate nicht erreichbar (WCAG 2.1.1).
+- **Vorschlag:** Aktionen «Vorheriger Monat» und «Nächster Monat» an der Zeichnung.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+##### UC-129: Vorlesen: gleichnamige «Buchen»-Knöpfe und Punkte ohne Text
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/OverviewScreen.kt:640`, `DueRowLayout`: `) { Text(primary, maxLines = 1, softWrap = false) }`; `ui/screens/SetupScreen.kt:113`, `SetupScreen`: `Box(Modifier.size(if (i == step) 10.dp else 8.dp).background(`
+- **Heute:** Unter «Fällig» heissen alle Knöpfe «Buchen», ohne den Posten zu nennen. In der Ersteinrichtung gibt es zum Fortschritt nur Punkte, ohne «Schritt 2 von 5».
+- **Warum es stört:** Ohne Blick auf die Zeile ist unklar, was gebucht wird.
+- **Vorschlag:** Beschreibung «Miete buchen»; Punkte mit «Schritt {0} von {1}».
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Entscheid in `docs/entscheidungen.md`: «Ausbau der Vorlesefunktion» ist abgelehnt. Nur dokumentiert, darum höchstens P3.
+
+#### 3. Zustände
+
+##### UC-130: Zurück zur Übersicht: Aufgeklapptes ist zu, die Stelle ist weg
+
+- **Nachweis:** [Belegt]. Bilder `pass-2/PH-Rueckkehr-vorher.jpg`, `PH-Rueckkehr-nachher.jpg`. Übersicht gemessen, Ziele und Auswertung nur aus dem Code
+- **Ort und Zitat:** `ui/screens/OverviewScreen.kt:117`, `OverviewScreen`: `var showFreeDetails by remember { mutableStateOf(false) }`; `ui/screens/OverviewScreen.kt:118`, `OverviewScreen`: `var showAllDue by remember { mutableStateOf(false) }`; `ui/screens/Charts.kt:75`, `ExpenseRanking`: `var showAll by remember { mutableStateOf(false) }`. Ebenso: «Abgeschlossene Ziele» (`ui/screens/Goals.kt`), «Alle anzeigen» in der Auswertung (`ui/screens/Charts.kt`)
+- **Heute:** Rechnung «Frei bis zum Lohn» und «Alle 4 anzeigen» öffnen, nach unten scrollen, eine Unterseite öffnen, zurück: Beides ist zugeklappt. Die Scrollzahl bleibt gleich (1020 px), der Inhalt darüber ist aber kürzer: Statt «Fixkosten bis dahin» steht der Posten «Internet und Handy» im Bild.
+- **Warum es stört:** Die Zeilen der Rechnung führen selbst auf Unterseiten. Wer mehrere nacheinander prüft, muss jedes Mal neu aufklappen und suchen. Der Lohnmonat merkt sich den Zustand.
+- **Vorschlag:** `rememberSaveable` wie im Lohnmonat.
+- **Vorläufige Priorität:** P2
+
+##### UC-131: Aktualisieren unter Vermögen ohne Verbindung: kein Hinweis
+
+- **Nachweis:** [Belegt]. Suche im Code: `price.failed` wird nur auf der Seite Bitcoin angezeigt
+- **Ort und Zitat:** `ui/screens/SavingsScreen.kt:381`, `SavingsScreen`: `ScrollTabPage(refreshing = refreshing, onRefresh = onRefreshPrice, header = {`; `ui/screens/OverviewScreen.kt:524`, `BitcoinCard`: `if (price.failed) tr(" (offline)") else if (price.unconfirmed) tr(" (neuer Kurs unbestätigt)") else ""`
+- **Heute:** Vermögen lässt sich nach unten ziehen. Klappt der Abruf nicht, verschwindet der Kreis wie bei Erfolg. Ob der Wert von heute oder von letzter Woche ist, steht nur auf der Seite Bitcoin.
+- **Warum es stört:** Man hält einen alten Bitcoin-Wert und damit das Gesamtvermögen für aktuell.
+- **Vorschlag:** Wer selbst aktualisiert und keine Verbindung hat, bekommt eine kurze Meldung, z. B. «Kein neuer Kurs, Stand 30. Dez., 18:04». Beim automatischen Abruf bleibt es still.
+- **Vorläufige Priorität:** P2
+
+##### UC-132: Hinweis «neuer Kurs unbestätigt» ist abgeschnitten
+
+- **Nachweis:** [Belegt]. Bilder `pass-2/PKURS-unbestaetigt.jpg`, `PKURS-unbestaetigt-CoinGecko.jpg`, 384 dp
+- **Ort und Zitat:** `ui/screens/OverviewScreen.kt:527`, `BitcoinCard`: `color = muted, maxLines = 1,`
+- **Heute:** Zu lesen ist «Bitpanda, 31. Dez., 06:53 (neuer Kurs». Das entscheidende Wort «unbestätigt» fehlt, ohne Auslassungspunkte. «(offline)» passt.
+- **Warum es stört:** Der halbe Satz sagt das Gegenteil: Er klingt, als sei der Kurs neu.
+- **Vorschlag:** Hinweis auf eine eigene Zeile, z. B. «Neuer Kurs unbestätigt».
+- **Vorläufige Priorität:** P2
+
+##### UC-133: Graue Knöpfe sagen nicht, was fehlt
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/Goals.kt:273`, `GoalDialog`: `val ok = name.isNotBlank() && target != null && saved != null`; `ui/screens/Goals.kt:223`, `GoalScreen`: `FilledTonalButton(onClick = { moving = false }, enabled = goal.saved > 0,`. Ebenso: `ui/screens/OccasionScreens.kt` (Name), `ui/screens/CategoriesScreen.kt` (Name), `ui/screens/BtcOpeningDialog.kt` (Menge), «Bezahlen» und «Abheben» bei leerem Sparziel
+- **Heute:** Auf den Erfassungsseiten ist «Speichern» immer aktiv und zeigt danach, was fehlt. In Eingabefenstern ist der Knopf grau, solange etwas fehlt, ohne Angabe. Beim Sparziel gibt es die rote Markierung am Namen sogar, sie erscheint aber nur über «Ziel abschliessen», weil «Speichern» gesperrt ist.
+- **Warum es stört:** Zwei Verhalten für dasselbe. Bei Fenstern mit nur einem leeren Feld ist der Grund klar, bei Sparziel und Anlass mit mehreren Feldern nicht.
+- **Vorschlag:** In Fenstern mit mehreren Pflichtangaben wie auf den Seiten: Knopf aktiv, Fehlertext am Feld. Fenster mit einem Feld bleiben, wie sie sind. Bei leerem Sparziel «Bezahlen» und «Abheben» weglassen, bis Geld darin liegt.
+- **Vorläufige Priorität:** P2
+- **Vermerk:** Teilweise bekannt: BL-041 (Bitcoin-Startbestand).
+
+##### UC-134: Vier Felder werden rot, ohne zu sagen warum
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/Goals.kt:290`, `GoalDialog`: `isError = (tried || targetText.isNotBlank()) && target == null`; `ui/screens/BtcOpeningDialog.kt:58`, `BtcOpeningDialog`: `isError = satsText.isNotBlank() && sats == null,`; `ui/screens/OverviewScreen.kt:662`, `GoalAmountDialog`: `isError = text.isNotBlank() && amount == null, modifier = Modifier.fillMaxWidth(),`. Ebenso: Zielbetrag und «Schon zurückgelegt» (`ui/screens/Goals.kt`), Menge in BTC (`ui/screens/BtcOpeningDialog.kt`), Betrag im Fenster «zurücklegen» (`ui/screens/OverviewScreen.kt`)
+- **Heute:** Bei einer ungültigen Eingabe wird nur die Beschriftung rot. Alle Felder mit `AmountField` zeigen dazu «Ungültiger Betrag». Das Feld hat keinen roten Rand, weil `FormField` alle Linien ausblendet.
+- **Warum es stört:** Fehler nur über die Farbe (WCAG 1.4.1 und 3.3.1).
+- **Vorschlag:** `AmountField` verwenden, bei der Menge «Bitte die Menge so eingeben: 0.05» wie in der Einrichtung.
+- **Vorläufige Priorität:** P2
+
+##### UC-135: Ausgeschaltete Schalter sind fast unsichtbar
+
+- **Nachweis:** [Belegt]. Bild `pass-2/PH-Buchung-Fehler-unten.jpg` («Kosten teilen»), Kontrast per Skript aus den Farbwerten
+- **Ort und Zitat:** `ui/theme/Theme.kt:33`, `LightColors`: `outline = Color(0xFFD9DCE2),`; `ui/theme/Theme.kt:64`, `DarkColors`: `outline = Color(0xFF34405C),`. Ebenso: alle Schalter, hell und dunkel
+- **Heute:** Rand und Punkt eines ausgeschalteten Schalters nutzen `outline`: hell 1.37:1 zur Karte und 1.20:1 zur Spur, dunkel 1.52:1 und 1.24:1. Nötig sind 3:1.
+- **Warum es stört:** Der Schalter sieht gesperrt aus (WCAG 1.4.11).
+- **Vorschlag:** Eigene Schalterfarben mit `onSurfaceVariant` für Rand und Punkt im ausgeschalteten Zustand, an einer Stelle für alle Schalter.
+- **Vorläufige Priorität:** P2
+- **Vermerk:** Kontraste gehören auch zu Pass 1: In Pass 4 auf Überschneidung prüfen.
+
+##### UC-136: Favorit entfernen: nur durch langes Drücken, ohne Hinweis
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/EditBookingScreen.kt:611`, `EditBookingScreen`: `onLongClick = { feedback.longPress(); removeFavorite = f },`
+- **Heute:** Ein Favorit lässt sich nur mit langem Drücken entfernen. Weder in der App noch für die Vorlesefunktion steht das irgendwo.
+- **Warum es stört:** Wer einen falschen Favoriten speichert, findet den Weg nicht.
+- **Vorschlag:** Stern in der Buchung schaltet um: Ist der Inhalt schon Favorit, ist er gefüllt und entfernt ihn. Langes Drücken bleibt.
+- **Vorläufige Priorität:** P3
+
+##### UC-137: Ersteinrichtung: «13. Monatslohn» reagiert nur auf den Schalter
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/SetupScreen.kt:154`, `SetupScreen`: `Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })`
+- **Heute:** Der Text daneben ist nicht antippbar. Überall sonst schaltet die ganze Zeile.
+- **Warum es stört:** Uneinheitlich, kleineres Ziel.
+- **Vorschlag:** `FormSwitch` verwenden.
+- **Vorläufige Priorität:** P3
+
+##### UC-138: Fixkost nach Neustart: leere Seite statt Ladezustand
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/BudgetApp.kt:550`, `BudgetApp`: `ch.privat.budget.ui.components.SubPage(tr("Fixkost"), { navController.popBackStack() }) {}`
+- **Heute:** Baut Android die Seite neu auf, steht nur «Fixkost» über einem leeren Blatt, bis der Plan geladen ist. Normal ist das sehr kurz. Fehlt die Fixkost inzwischen, bleibt die Seite leer.
+- **Warum es stört:** Im zweiten Fall eine Sackgasse ohne Erklärung.
+- **Vorschlag:** Nach dem Laden «Fixkost gelöscht» zeigen wie in `FixedDetailScreen`.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Verwandt mit BL-045 (leere Seiten), dort ist diese Stelle nicht genannt.
+
+##### UC-139: Animationen aus: Sperre wartet trotzdem, Kurs-Pfeil steht still
+
+- **Nachweis:** [Wahrscheinlich]
+- **Ort und Zitat:** `ui/BudgetApp.kt:134`, `BudgetApp`: `kotlinx.coroutines.delay(ch.privat.budget.ui.screens.LOCK_PROMPT_DELAY_MS)`; `ui/screens/OverviewScreen.kt:539`, `BitcoinCard`: `} while (loading)`
+- **Heute:** Sind Animationen im Handy ausgeschaltet, laufen alle Übergänge der App sofort ab (Compose übernimmt die Einstellung). Die feste Wartezeit von 1.9 Sekunden vor der Fingerabdruck-Abfrage bleibt aber, und beim Laden des Kurses ist kein Zeichen mehr zu sehen, weil nur der drehende Pfeil es zeigt.
+- **Warum es stört:** 1.9 Sekunden vor einem fertigen Bild.
+- **Vorschlag:** Bei ausgeschalteten Animationen ohne Wartezeit abfragen, beim Laden «Kurs wird geladen …» zeigen.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Die 1.9 Sekunden selbst sind gewollt (Entscheid), es geht nur um den Fall ohne Animationen.
+
+#### 4. System-Leisten, Zurück, Beträge verbergen
+
+##### UC-140: Uhr und Akku verschwinden nach dem Scrollen auf drei der vier Hauptseiten
+
+- **Nachweis:** [Belegt]. Bilder `pass-2/PH-Status-Übersicht.jpg`, `PH-Status-Buchungen.jpg`, `PH-Status-Lohnmonat.jpg`, `PH-Status-Vermögen.jpg`, mit 32 dp Statusleiste; Kontrast am Bild gemessen
+- **Ort und Zitat:** `ui/BudgetApp.kt:218`, `BudgetApp`: `c.isAppearanceLightStatusBars = false`; `ui/components/TabHeader.kt:158`, `ScrollTabColumn`: `Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {`; `ui/screens/OverviewScreen.kt:123`, `OverviewScreen`: `Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {`. Ebenso: Übersicht, Lohnmonat und Vermögen im hellen Modus
+- **Heute:** Die App stellt die Symbole der Statusleiste fest auf Weiss. Auf Übersicht, Lohnmonat und Vermögen scrollt der dunkle Kopf weg, danach liegen Weiss auf Hellgrau oder Weiss: 1.00:1 bis 1.08:1. Zusätzlich läuft der Inhalt unter die Uhr. Buchungen hat dafür einen nachtblauen Streifen: 16.0:1. Im dunklen Modus ist alles lesbar (über 15:1).
+- **Warum es stört:** Uhrzeit, Empfang und Akku sind unlesbar, sobald man auf der meistgenutzten Seite scrollt. Der Code nennt das Problem bei `ScrollTabList` selbst und löst es nur dort.
+- **Vorschlag:** Denselben Streifen wie in `ScrollTabList` auch in `ScrollTabColumn` und auf der Übersicht einsetzen, am besten als ein Baustein.
+- **Vorläufige Priorität:** P1
+
+##### UC-141: Offenes Eingabefenster: Uhr dunkel auf abgedunkeltem Nachtblau
+
+- **Nachweis:** [Belegt]. Einstellung der Statusleiste am offenen Fenster gemessen (dunkle Symbole = ja); Kontrast aus Farbwerten gerechnet
+- **Ort und Zitat:** `ui/components/InputSheet.kt:59`, `InputSheet`: `ModalBottomSheet(`. Ebenso: alle Fenster aus `InputSheet`, nur heller Modus
+- **Heute:** Das Fenster von Material stellt im hellen Modus dunkle Symbole ein. Hinter der Statusleiste liegt meist der abgedunkelte nachtblaue Kopf (#0E1629): 1.17:1. Beim Öffnen wechselt die Uhr von Weiss zu Schwarz und verschwindet. Die Einstellung folgt der Darstellung der App, auch wenn das Handy anders eingestellt ist (gemessen). Im dunklen Modus sind die Symbole hell und lesbar.
+- **Warum es stört:** Kurzes Flackern bei jedem Fenster, danach keine Uhrzeit.
+- **Vorschlag:** Dem Fenster (z. B. über `ModalBottomSheetProperties`) helle Symbole für die Statusleiste vorgeben, die Navigationsleiste bleibt wie heute.
+- **Vorläufige Priorität:** P2
+
+##### UC-142: Beträge verborgen: Umrechnung einer Fremdwährung bleibt lesbar
+
+- **Nachweis:** [Belegt]
+- **Ort und Zitat:** `ui/screens/EditBookingScreen.kt:568`, `EditBookingScreen`: `converted = if (foreign && amount != null) "= " + Money.format(amount) else null,`
+- **Heute:** Bei Euro, Peso und Dollar steht «= CHF 15.10» auch bei verborgenen Beträgen. Es ist ein fertiger Text, kein Eingabefeld.
+- **Warum es stört:** Widerspricht der Regel in `CLAUDE.md`. Der Schaden ist klein, weil der eingegebene Betrag direkt darüber ebenfalls sichtbar ist.
+- **Vorschlag:** `ui.money()` verwenden, oder die Ausnahme in der Regel festhalten: Umrechnung der eigenen Eingabe bleibt sichtbar.
+- **Vorläufige Priorität:** P3
+- **Vermerk:** Passt zu BL-029 (kleinere Beträge bleiben lesbar), diese Stelle steht dort nicht in der Beschreibung.
+
+#### Messergebnisse
+
+Vier Läufe über GitHub Actions auf dem Wegwerf-Branch `tmp/screenshots` (nie zusammenführen), App-Code unverändert (für diese Läufe auch `InputSheet` wieder im Original), erfundene Beträge. Bilder: `pass-2/` im Projektordner `audit-ux-2027-q1`.
+
+| Messung | Ergebnis |
+|---|---|
+| Statusleiste nach Scrollen, hell (weiss gegen Bild) | Übersicht 1.08:1, Lohnmonat 1.00 bis 1.08:1, Vermögen 1.00 bis 1.13:1, Buchungen 16.0:1 |
+| Statusleiste bei offenem Fenster, hell | dunkle Symbole, gegen #0E1629 gerechnet 1.17:1 |
+| Navigationsleiste | hell: dunkle Symbole, dunkel: helle Symbole; folgt der Darstellung der App, auch wenn das System anders steht (vier Kombinationen) |
+| Schalter aus, Rand | hell 1.37:1 (Karte), 1.20:1 (Spur); dunkel 1.52:1, 1.24:1 |
+| Platzhalter «0.00» im Kopf (grosse Schrift, Soll 3:1) | hell 3.80:1, dunkel 3.53:1 |
+| Tastatur 300 dp, «Speichern» beim Erfassen | bleibt sichtbar (Text bei y = 460 bis 480 dp von 832) |
+| Hauptknopf in Fenstern, 384 x 500 dp | 5 Zustände unsichtbar, 2 angeschnitten (ohne Kalender, die keine Tastatur brauchen) |
+| Cursor beim Öffnen | Neue Buchung ja; Neue Fixkost, Suche und 40 Fensterzustände nein |
+| Scrollstelle nach Unterseite und zurück | Buchungen, Suche, Lohnmonat, Vermögen, Auswertung und Bereichswechsel unverändert; Übersicht siehe UC-130 |
+| Zurück bei Fenster und Maske | schliesst das Fenster, nicht die Seite; mit Änderung kommt die Rückfrage (Eingabefenster, Fixkost, Buchung) |
+| Beträge verborgen | alle erreichten Seiten nach Beträgen durchsucht: sichtbar nur Kurs und eigene Eingaben |
+| Vorlesefunktion | 34 Seiten und Zustände: 0 Überschriften, 2 bedienbare Elemente ohne Namen |
+
+#### Geprüft: kein Fund
+
+- **Erfassen mit Tastatur:** «Speichern» und «Und nächste» stehen fest über der Tastatur, Betrag hat den Cursor und die Zifferntastatur, «Fertig» führt zu «Zahlung an», dann zu «Wofür».
+- **Tastaturtypen:** Beträge mit Dezimaltastatur, Tage und Prozente mit Ziffern, Passwörter ohne Vorschläge, Namen mit grossem Anfang.
+- **Ladezeichen und Kurs offline:** Seite Bitcoin zeigt «Kurs wird geladen …», «Kein Kurs (keine Verbindung)» und «(offline)». Fremdwährung zeigt Laden, fehlende Verbindung und «Nochmals laden» (BL-046 ist im Code umgesetzt). Der Bitpanda-Schlüssel zeigt «Wird geprüft …».
+- **Leere Zustände:** Buchungen, Suche, Budgets, Sparziele, Anlass und Zeitraum haben einen Text. Leere zweite Zeilen bleiben bekannt als BL-045.
+- **Zurück:** Suche, Filter, Fenster und Masken fangen die Geste ab. Der Sperrbildschirm verlässt die App, statt dahinter etwas zu schliessen.
+- **Beträge verbergen:** Seiten, Köpfe, Diagrammachsen, Vorlesetexte der Diagramme und Meldungen zeigen «••••». Meldung zum Budget nennt dann nur Prozente. Mitteilungen enthalten keine Beträge, auf dem Sperrbildschirm steht nur «Erinnerung».
+- **Bewegung:** Übergänge 220 bis 300 ms, kein Blinken, keine Dauerbewegung ausser dem Kurs-Pfeil beim Laden.
+
+#### Explizit entkräftet
+
+- **Wischen als einziger Weg (WCAG 2.5.7):** Löschen und Kopieren gibt es auch in der Buchung und als Aktion der Vorlesefunktion, der Monatswechsel hat Pfeile.
+- **Zurück mit Änderungen verwirft still:** In einem ersten Lauf erschien die Rückfrage nicht. Nachmessung mit Wartezeit: Sie kommt in allen drei Fällen, der erste Lauf hatte zu früh gemessen.
+- **Navigationsleiste oder Fenster richtet sich nach dem System statt nach der App:** nein, gemessen in vier Kombinationen.
+- **Filter-Chips mit Beträgen bei «Beträge verbergen»:** eigene Eingabe, laut Regel sichtbar. Ebenso vorausgefüllte Felder.
+- **«+» kommt nach dem Scrollen nicht wieder:** Es verschwindet beim Hinunterscrollen und kommt beim Hinaufscrollen, so gewollt.
+- **Sperre (WCAG 3.3.8):** Fingerabdruck oder Gerätesperre, nichts zu merken. Passwortfelder erlauben Einfügen.
+- **Erneute Eingabe (WCAG 3.3.7):** Nur das Passwort wird zweimal verlangt, das ist als Ausnahme erlaubt.
+- **Zurück-Geste in der Ersteinrichtung verlässt die App:** gemessen und richtig, aber als FM-27Q1-161 abgewählt. Kein Fund.
+- **Graue Monatspfeile ohne Erklärung:** Anfang und Ende der Daten, selbsterklärend.
+
+#### Blinde Flecken
+
+- `audit-config.json` fehlt.
+- Kein echtes Gerät: Die Tastatur ist als 300 dp hoher Bereich nachgestellt. Samsung-Tastatur, ihre Tasten «Weiter» und «Suchen», TalkBack und das Aussehen der prädiktiven Zurück-Geste sind nicht geprüft.
+- WCAG 2.4.11 (Fokus nicht verdeckt) mit externer Tastatur ist nicht gemessen.
+- Das Bild eines offenen Fensters samt Abdunklung lässt sich im Test nicht aufnehmen: Bei UC-141 sind Symbolfarbe gemessen und Kontrast gerechnet.
+- «Alle anzeigen» in der Auswertung und «Abgeschlossene Ziele» (UC-130) nur aus dem Code, die Testdaten hatten weniger als 11 Einträge und kein abgeschlossenes Ziel.
+- Bei verborgenen Beträgen nicht erreicht: aufgeklappter Monat der Jahresübersicht, gesetzter Filter, kommende Buchungen, Rückzahlung erfassen, Fenster. Dort nur Code gelesen.
+- Animationen aus und Kursabruf ohne Verbindung nur aus dem Code.
+- Beim Prüfen der eigenen Notizen für «bekannt: …» sind aus dem Abschnitt «Pass 1» unbeabsichtigt eine einzelne Vorschlagszeile, Abschnittstitel und die letzte Zeile der Dateiliste angezeigt worden. Kein Fund stützt sich darauf.
+
+#### Offene Fragen an Yannic
+
+1. Soll in Fenstern mit nur einem Feld die Tastatur gleich aufgehen (UC-118)? Empfehlung: ja, ausser beim blossen Nachsehen.
+2. Die Umrechnung «= CHF …» bei Fremdwährung (UC-142): verbergen oder als Teil der eigenen Eingabe sichtbar lassen? Empfehlung: verbergen, dann gilt eine Regel.
+
+#### Gelesene App-Dateien: 45
+
+- **Vollständig (45):** `MainActivity.kt`, `ui/BudgetApp.kt`, `ui/Privacy.kt`, `ui/Icons.kt`, `ui/components/Form.kt`, `ui/components/AskSheet.kt`, `ui/components/Feedback.kt`, `ui/components/InputSheet.kt`, `ui/components/TabHeader.kt`, `ui/components/SubPage.kt`, `ui/components/BookingRow.kt`, `ui/components/SwipeBookingRow.kt`, `ui/theme/Color.kt`, `ui/theme/Theme.kt`, `ui/theme/ThemeFade.kt`, `ui/theme/Tokens.kt`, `ui/theme/Type.kt`, `ui/screens/AnalysisScreen.kt`, `ui/screens/BackupPassword.kt`, `ui/screens/BalanceDialog.kt`, `ui/screens/BitcoinScreen.kt`, `ui/screens/BitpandaKeyDialog.kt`, `ui/screens/BitpandaScreen.kt`, `ui/screens/BookingFilter.kt`, `ui/screens/BookingsScreen.kt`, `ui/screens/BtcOpeningDialog.kt`, `ui/screens/CategoriesScreen.kt`, `ui/screens/Charts.kt`, `ui/screens/Common.kt`, `ui/screens/CurrencySheets.kt`, `ui/screens/EditBookingScreen.kt`, `ui/screens/FixedDetailScreen.kt`, `ui/screens/Goals.kt`, `ui/screens/LockScreen.kt`, `ui/screens/MonthBookings.kt`, `ui/screens/OccasionScreens.kt`, `ui/screens/OverviewScreen.kt`, `ui/screens/PlanScreen.kt`, `ui/screens/ProjectionScreen.kt`, `ui/screens/RepaymentsScreen.kt`, `ui/screens/SavingsAccountScreen.kt`, `ui/screens/SavingsScreen.kt`, `ui/screens/SettingsScreen.kt`, `ui/screens/SetupScreen.kt`, `ui/screens/YearScreen.kt`.
+- **Teilweise (3):** `ui/BudgetViewModel.kt` (Meldungen, `shownAmount`, `PriceState`), `notify/ReminderWorker.kt`, `data/PriceService.kt`.
+- **Weitere:** `AndroidManifest.xml`, `res/values*/themes.xml`, `res/values/colors.xml`, `res/xml/shortcuts.xml`.
