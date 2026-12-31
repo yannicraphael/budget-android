@@ -183,6 +183,7 @@ fun YearScreen(
         tr("Jahresübersicht"), onBack,
         header = {
             MonthSwitcher(
+                years = true,
                 label = "$year", sub = null,
                 canPrev = year > minOf(firstYear, today.year), canNext = year < today.year + 4,
                 onPrev = { year-- }, onNext = { year++ },

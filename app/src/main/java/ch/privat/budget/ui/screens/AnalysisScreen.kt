@@ -102,6 +102,7 @@ fun AnalysisScreen(
             // Der Kopf hat rechts nur 12 dp Rand (für die Pfeile): 24 dp wie links
             Box(Modifier.padding(end = 12.dp)) { FormSegments(listOf(false to tr("Monat"), true to tr("Jahr")), byYear, onHeader = true) { byYear = it } }
             if (byYear) MonthSwitcher(
+                years = true,
                 label = year.toString(),
                 sub = Lang.date("d. MMM").let { f -> LocalDate.of(year, 1, 1).format(f) + " – " + LocalDate.of(year, 12, 31).format(f) },
                 canPrev = year > firstYear, canNext = year < thisYear,

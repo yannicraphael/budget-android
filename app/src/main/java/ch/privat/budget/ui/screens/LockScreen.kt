@@ -132,13 +132,11 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) {
             // Knopf nur, wenn die Abfrage abgebrochen wurde oder fehlschlug (sonst kommt sie von selbst)
             if (message != null) {
                 Spacer(Modifier.height(32.dp))
-                Text(
-                    tr("Entsperren"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Navy,
-                    modifier = Modifier.background(Gold, RoundedCornerShape(50)).clickable(onClick = onUnlock)
-                        .padding(horizontal = 28.dp, vertical = 12.dp),
-                )
+                androidx.compose.material3.Button(
+                    onClick = onUnlock,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.White, contentColor = Navy),
+                    modifier = Modifier.height(52.dp),
+                ) { Text(tr("Entsperren"), style = MaterialTheme.typography.labelLarge) }
             }
         }
         Spacer(Modifier.weight(1.4f))

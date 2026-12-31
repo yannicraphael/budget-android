@@ -4,7 +4,6 @@ package ch.privat.budget.ui.screens
 
 import androidx.compose.ui.draw.clip
 import ch.privat.budget.ui.components.FormAction
-import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.SubStats
@@ -671,7 +670,15 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             LegendItem({ Box(Modifier.size(10.dp).background(navy, CircleShape)) }, tr("Gesamtvermögen"), muted)
             LegendItem({ Box(Modifier.size(10.dp).background(Gold, CircleShape)) }, tr("davon Bitcoin"), muted)
             if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, tr("wie heute"), muted)
-            if (goal != null && goal in minV..maxV) LegendItem({ Box(Modifier.size(width = 14.dp, height = 1.dp).background(navy.copy(alpha = 0.45f))) }, tr("Ziel"), muted)
+            if (goal != null && goal in minV..maxV) // Gepunktet wie im Diagramm (UM-27Q1-057)
+                LegendItem({
+                    androidx.compose.foundation.Canvas(Modifier.size(width = 14.dp, height = 2.dp)) {
+                        drawLine(
+                            navy.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), 1.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())),
+                        )
+                    }
+                }, tr("Ziel"), muted)
         }
     }
 }
@@ -964,7 +971,7 @@ internal fun FixedCostScreen(
         FormCard(tr("Rhythmus")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 intervals.forEach { (m, label) ->
-                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(tr(label).replaceFirstChar { it.uppercase() }, softWrap = false) }, colors = chipColors())
+                    ch.privat.budget.ui.components.AppChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(tr(label).replaceFirstChar { it.uppercase() }, softWrap = false) })
                 }
             }
         }

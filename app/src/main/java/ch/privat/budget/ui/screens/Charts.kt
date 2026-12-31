@@ -53,12 +53,12 @@ import ch.privat.budget.util.Money
 import java.time.YearMonth
 import kotlin.math.max
 
-/** Ruhige Farbpalette für Kategorien, im dunklen Modus aufgehellt */
+/** Die zwei Diagrammfarben (Einnahmen und Linie, Ausgaben), im dunklen Modus aufgehellt */
 @Composable
 fun chartPalette(): List<Color> = if (ch.privat.budget.ui.theme.LocalDarkTheme.current) {
-    listOf(Color(0xFFB9C6E4), Gold, Color(0xFF7FA6C9), Color(0xFFE3CF8E), Color(0xFF8E9BB5), Color(0xFF6E8CB0), Color(0xFF5A6478))
+    listOf(Color(0xFFB9C6E4), Color(0xFF7FA6C9))
 } else {
-    listOf(Color(0xFF14213D), Gold, Color(0xFF4C6A92), Color(0xFFB08D57), Color(0xFF8FA9C9), Color(0xFF2B3A5C), Color(0xFFC9D0DC))
+    listOf(Color(0xFF14213D), Color(0xFF4C6A92))
 }
 
 /**
@@ -120,7 +120,7 @@ data class MonthBar(val month: YearMonth, val income: Long, val expenses: Long) 
 fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth? = null, onOpen: (YearMonth, String) -> Unit = { _, _ -> }) {
     if (bars.isEmpty()) return
     val incomeColor = chartPalette()[0]
-    val expenseColor = chartPalette()[2]
+    val expenseColor = chartPalette()[1]
     val grid = MaterialTheme.colorScheme.outlineVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
@@ -172,7 +172,8 @@ fun MonthBars(bars: List<MonthBar>, start: YearMonth? = null, current: YearMonth
             val every = if (names.maxOf { it.size.width } + 2.dp.toPx() <= slot) 1 else 2
             bars.forEachIndexed { i, b ->
                 val x = gutter + i * slot + slot / 2
-                val alpha = if (i == selected) 1f else 0.45f
+                // Auch nicht gewählte Säulen mit 3:1 (UM-27Q1-056)
+                val alpha = if (i == selected) 1f else 0.62f
                 drawRect(incomeColor.copy(alpha = alpha), Offset(x - barW - 1f, y(b.income)), Size(barW, bottom - y(b.income)))
                 drawRect(expenseColor.copy(alpha = alpha), Offset(x + 1f, y(b.expenses)), Size(barW, bottom - y(b.expenses)))
                 val show = if (every == 1) true else i == selected || ((i - selected) % 2 == 0)

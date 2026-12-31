@@ -51,7 +51,8 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
                     isError = text.isNotBlank() && parsed == null,
                     modifier = Modifier.then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { if (text.isNotBlank() && parsed == null) Text(tr("Ungültiger Betrag")) },
+                    // Platz nur, wenn etwas darin steht (UM-27Q1-098)
+                    supportingText = if (text.isNotBlank() && parsed == null) { { Text(tr("Ungültiger Betrag")) } } else null,
                 )
             }
         },
@@ -96,13 +97,13 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     isError = text.isNotBlank() && parsed == null,
                     modifier = Modifier.then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = {
+                    supportingText = if (diff == null && !(text.isNotBlank() && parsed == null)) null else ({
                         when {
                             text.isNotBlank() && parsed == null -> Text(tr("Ungültiger Betrag"))
                             diff != null && diff != 0L -> Text(tr("Unterschied: {0}{1}", if (diff > 0) "+" else "-", ch.privat.budget.ui.money(kotlin.math.abs(diff), withCurrency = false)))
                             diff == 0L -> Text(tr("Stimmt schon überein"))
                         }
-                    },
+                    }),
                 )
                 if (diff != null && diff != 0L) DifferenceChoice(diff, book) { book = it }
             }

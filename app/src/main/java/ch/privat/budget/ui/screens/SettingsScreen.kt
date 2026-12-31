@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,7 +117,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                    Text(tr("App-Sperre"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("App-Sperre"), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         tr("Beim Öffnen und nach 2 Minuten im Hintergrund. Im App-Wechsler sind die Beträge verborgen, Bildschirmfotos gesperrt."),
                         style = MaterialTheme.typography.bodySmall,
@@ -141,12 +139,12 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         AppCard {
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Hell oder dunkel"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Hell oder dunkel"), style = MaterialTheme.typography.bodyLarge)
                 androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
                 ch.privat.budget.ui.components.FormSegments(listOf("light" to tr("Hell"), "dark" to tr("Dunkel"), "system" to tr("System")), themeMode) { vm.setThemeMode(it) }
                 // Sprache (Yannic 24.12.2026); die Namen stehen in ihrer eigenen Sprache
                 val context = androidx.compose.ui.platform.LocalContext.current
-                Text(tr("Sprache"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
+                Text(tr("Sprache"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
                 ch.privat.budget.ui.components.FormSegments(Lang.languages, Lang.code) { key ->
                     if (Lang.code != key) {
                         vm.setLanguage(key)
@@ -189,31 +187,21 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         SectionLabel(tr("Erinnerungen"))
         AppCard {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Bitcoin-Kauf"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Bitcoin-Kauf"), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     tr("Am gewählten Tag fragt die App, ob du gekauft hast."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val current = settings[ch.privat.budget.data.SettingKeys.BTC_WEEKDAY]?.toIntOrNull()
-                // 7 runde Tage in einer Zeile; nochmals tippen schaltet aus
-                androidx.compose.foundation.layout.Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                // Dieselbe Form wie in der Einrichtung (UM-27Q1-049, 133); nochmals tippen schaltet aus
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So")).forEachIndexed { i, label ->
                         val d = i + 1
-                        val on = current == d
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.size(40.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
-                                .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
-                                .clickable { vm.setBtcReminder(if (on) null else d) },
-                            contentAlignment = androidx.compose.ui.Alignment.Center,
-                        ) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                        }
+                        ch.privat.budget.ui.components.AppChip(selected = current == d, onClick = { vm.setBtcReminder(if (current == d) null else d) }) { Text(label) }
                     }
                 }
                 Text(
@@ -230,11 +218,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         ReminderCard()
 
         Part(SettingsPart.BACKUP, tr("Datensicherung"))
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
+        AppCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     tr("Alle Daten als eine Datei, zum Wiederherstellen nach einem Handywechsel."),
@@ -309,11 +293,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         }
 
         SectionLabel(tr("Über die App"))
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            shape = CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
+        AppCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("SpendSense, Version {0}", BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -407,7 +387,7 @@ internal fun StartValuesSheet(state: ch.privat.budget.ui.UiState, onOpening: () 
                 )
             }
         },
-        confirmButton = { ch.privat.budget.ui.components.FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+        confirmButton = { ch.privat.budget.ui.components.FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
     )
 }
 

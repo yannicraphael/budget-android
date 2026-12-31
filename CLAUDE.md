@@ -21,7 +21,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - 4 Bereiche: Übersicht, Buchungen, Lohnmonat (früher «Monat»), Vermögen, alle mit nachtblauem Kopf und hellem Blatt (`TabHeader`, `ScrollTabPage`). «+» auf allen vier.
 - **Unterseiten nur mit `SubPage` oder `SubListPage`**, im `NavHost` mit `page(…)`, nie mit `composable(…)` (sonst leuchtet der Wechsel auf). Vorzeitiges `return` gehört vor `SubPage`.
 - **Masken nur mit `FormPage`, `FormField`, `FormSegments`** (`ui/components/Form.kt`), nie mit `OutlinedTextField`. Kurze Eingaben als `InputSheet` (Inhalt scrollt schon, darin kein eigenes `verticalScroll`/`LazyColumn`, sonst Absturz). Alle Eingaben als `edits` übergeben: mit Änderungen fragt das Fenster nach, bevor es zugeht.
-- **Rückfragen und Kalender nur mit `AskSheet`, `DateSheet`, `DateRangeSheet`**, nie mit `AlertDialog` oder `DatePickerDialog`. Auswahl als Zeile `FormRow`, Aktionen am Ende einer Maske `FormAction`, Konten `AccountRow`, Farben von Chips `chipColors()`.
+- **Rückfragen und Kalender nur mit `AskSheet`, `DateSheet`, `DateRangeSheet`**, nie mit `AlertDialog` oder `DatePickerDialog`. Auswahl als Zeile `FormRow`, Aktionen am Ende einer Maske `FormAction`, Konten `AccountRow`, Auswahl-Chips `AppChip`.
 - **Grosse Schrift ist kein Thema** (Yannic, 31.12.2026, endgültig): Die Schrift wird nie grösser gestellt. Keine Funde, Umbauten oder Prüffragen dazu, auch nicht in Audits.
 - Daten über `Dates.dayMonth`: das Jahr steht nur, wenn es nicht das laufende ist.
 - Titel mit Aktion daneben `SectionHeader`, Warnkarten `WarnCard`, Zweitknöpfe `SecondaryButton`, Pfeile `AppIcons.Chevron` (nie «›» im Text), Auf- und Zuklappen `FoldChevron`, Buchungen `BookingRow`/`SwipeBookingRow`. Karten innen 16 dp.

@@ -3,7 +3,6 @@
 package ch.privat.budget.ui.screens
 
 import ch.privat.budget.ui.components.FormAction
-import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
@@ -828,7 +827,7 @@ fun EditBookingScreen(
                 if (paying != null) {
                     if (payable.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         payable.forEach { (id, name, _) ->
-                            FilterChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) }, colors = chipColors())
+                            ch.privat.budget.ui.components.AppChip(selected = id == paying.first, onClick = { feedback.tick(); payGoal = id }, label = { Text(name, maxLines = 1) })
                         }
                     }
                     Column {

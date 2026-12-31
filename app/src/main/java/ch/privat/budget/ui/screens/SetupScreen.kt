@@ -166,10 +166,9 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         Text(tr("An welchem Tag kaufst du jeweils?"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (listOf<Int?>(null) + (1..7)).forEach { d ->
-                                FilterChip(
-                                    selected = btcDay == d, onClick = { btcDay = d },
-                                    label = { Text(if (d == null) tr("Keine Erinnerung") else listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[d - 1]) }, colors = ch.privat.budget.ui.components.chipColors(),
-                                )
+                                ch.privat.budget.ui.components.AppChip(selected = btcDay == d, onClick = { btcDay = d }) {
+                                    Text(if (d == null) tr("Keine Erinnerung") else listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[d - 1])
+                                }
                             }
                         }
                     }

@@ -38,6 +38,8 @@ fun BtcOpeningDialog(
     val chfInvalid = chfText.isNotBlank() && chf == null
     // Ohne bezahlten Betrag zählt er weder für den Kaufkurs noch für den Gewinn, wie in der Ersteinrichtung (FM-27Q1-102)
     val canSave = sats != null && !chfInvalid
+    var tried by remember { mutableStateOf(false) }
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
 
     InputSheet(
         onDismissRequest = onDismiss,
@@ -55,7 +57,8 @@ fun BtcOpeningDialog(
                     onValueChange = { satsText = it },
                     label = { Text(tr("Menge in BTC")) },
                     singleLine = true,
-                    isError = satsText.isNotBlank() && sats == null,
+                    isError = (tried || satsText.isNotBlank()) && sats == null,
+                    supportingText = if (tried && satsText.isBlank()) { { Text(tr("Menge fehlt")) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 FormField(
@@ -81,7 +84,8 @@ fun BtcOpeningDialog(
             }
         },
         confirmButton = {
-            FormConfirm(enabled = canSave, onClick = {
+            FormConfirm(onClick = {
+                if (!canSave) { tried = true; feedback.reject(); return@FormConfirm }
                 if (sats != null) onSave(sats, chf ?: 0)
                 onDismiss()
             }) { Text(tr("Speichern")) }

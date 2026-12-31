@@ -1,5 +1,6 @@
 package ch.privat.budget.ui.screens
 
+import ch.privat.budget.ui.components.FormDismiss
 import androidx.compose.foundation.layout.Spacer
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.FormConfirm
@@ -36,18 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 val CardShape = RoundedCornerShape(ch.privat.budget.ui.theme.Radius.card)
-
-@Composable
-fun ScreenTitle(title: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
-    Row(
-        modifier = modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        action()
-    }
-}
 
 /** Abschnitts-Überschrift in normaler Schreibweise, ruhig und klein. */
 @Composable
@@ -197,6 +186,8 @@ fun MonthSwitcher(
     onHeader: Boolean = false,
     /** Antippen des Monatsnamens öffnet die Monatsauswahl (Audit 5), null = keine */
     onPick: (() -> Unit)? = null,
+    /** Die Pfeile wechseln Jahre statt Monate (UM-27Q1-144) */
+    years: Boolean = false,
 ) {
     val brand = ch.privat.budget.ui.theme.Brand.colors
     val main = if (onHeader) brand.onHeader else MaterialTheme.colorScheme.onSurface
@@ -204,7 +195,7 @@ fun MonthSwitcher(
     val off = if (onHeader) brand.headerLine else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onPrev, enabled = canPrev) {
-            Icon(AppIcons.Back, contentDescription = tr("Vorheriger Monat"), tint = if (canPrev) main else off)
+            Icon(AppIcons.Back, contentDescription = if (years) tr("Vorheriges Jahr") else tr("Vorheriger Monat"), tint = if (canPrev) main else off)
         }
         Column(
             Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
@@ -217,7 +208,7 @@ fun MonthSwitcher(
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
         }
         IconButton(onClick = onNext, enabled = canNext) {
-            Icon(AppIcons.Chevron, contentDescription = tr("Nächster Monat"), tint = if (canNext) main else off)
+            Icon(AppIcons.Chevron, contentDescription = if (years) tr("Nächstes Jahr") else tr("Nächster Monat"), tint = if (canNext) main else off)
         }
     }
 }
@@ -257,7 +248,7 @@ fun MonthPickerSheet(
                 }
             }
         },
-        confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+        confirmButton = { FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
     )
 }
 
@@ -290,7 +281,7 @@ internal fun YearMonthSheet(selected: Int, onPick: (Int) -> Unit, onDismiss: () 
             (1..12).chunked(4).forEach { row -> Row(Modifier.fillMaxWidth()) { row.forEach { m -> PickCell(shortMonth(m), m == selected) { onPick(m); onDismiss() } } } }
         }
     },
-    confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+    confirmButton = { FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
 )
 
 /** Tag im Monat (Lohntag), [none] = Text für «keiner» */
@@ -309,7 +300,7 @@ internal fun DayOfMonthSheet(title: String, selected: Int?, none: String, onPick
             }
         }
     },
-    confirmButton = { FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },
+    confirmButton = { FormDismiss(onClick = onDismiss) { Text(tr("Schliessen")) } },
 )
 
 /** Rechenerklärung, die erst nach Antippen von «So wird gerechnet» aufklappt (Audit 2, G8). */

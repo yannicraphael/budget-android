@@ -36,8 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -226,7 +224,7 @@ private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = 
     val style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
     val color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick) else Modifier)
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(RoundedCornerShape(ch.privat.budget.ui.theme.Radius.chip)).clickable(onClick = onClick) else Modifier)
             .then(if (onClick != null) Modifier.heightIn(min = 48.dp) else Modifier).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -320,11 +318,7 @@ private fun budgetLabel(c: Category): String =
 
 @Composable
 private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Long, Long>, onClick: (Category) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = CardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    AppCard {
         Column {
             items.forEachIndexed { i, c ->
                 if (i > 0) RowDivider()

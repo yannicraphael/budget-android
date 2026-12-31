@@ -1,6 +1,5 @@
 package ch.privat.budget.ui.screens
 
-import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.label
 import ch.privat.budget.util.tr
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -234,7 +233,6 @@ internal fun BookingFilterPage(
         val uses = state.entries.groupingBy { it.categoryId }.eachCount()
         state.allCategories.sortedByDescending { uses[it.id] ?: 0 }
     }
-    val chipColors = ch.privat.budget.ui.components.chipColors()
     FormPage(
         title = tr("Filter"), onClose = onDismiss,
         header = {
@@ -257,10 +255,9 @@ internal fun BookingFilterPage(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PeriodPreset.entries.forEach { p ->
                     val (a, b) = p.range(today)
-                    FilterChip(
+                    ch.privat.budget.ui.components.AppChip(
                         selected = f.preset(today) == p, onClick = { feedback.tick(); f = f.copy(from = a, to = b) },
-                        label = { Text(tr(p.label), softWrap = false) }, colors = chipColors,
-                    )
+                    ) { Text(tr(p.label), softWrap = false) }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

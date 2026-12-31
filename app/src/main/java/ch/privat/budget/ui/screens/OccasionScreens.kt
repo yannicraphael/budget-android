@@ -68,6 +68,9 @@ internal fun OccasionSheet(
     val budget = Money.parse(budgetText)?.takeIf { it > 0 }
     val budgetOk = budgetText.isBlank() || budget != null
     val canSave = Occasions.clean(name).isNotEmpty() && budgetOk
+    var tried by remember { mutableStateOf(false) }
+    val nameMissing = tried && Occasions.clean(name).isEmpty()
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
     InputSheet(
         onDismissRequest = onDismiss,
         edits = listOf(name, from, to, budgetText),
@@ -77,7 +80,8 @@ internal fun OccasionSheet(
                 FormField(
                     value = name, onValueChange = { name = it.replace("\n", "").replace("\t", "") },
                     label = { Text(tr("Name, z. B. Sardinien")) },
-                    supportingText = { Text(tr("Gehört zu jeder Buchung mit diesem Wort in der Bezeichnung")) },
+                    isError = nameMissing,
+                    supportingText = { Text(if (nameMissing) tr("Name fehlt") else tr("Gehört zu jeder Buchung mit diesem Wort in der Bezeichnung")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
@@ -89,7 +93,8 @@ internal fun OccasionSheet(
             }
         },
         confirmButton = {
-            FormConfirm(enabled = canSave, onClick = {
+            FormConfirm(onClick = {
+                if (!canSave) { tried = true; feedback.reject(); return@FormConfirm }
                 onSave(Occasions.Occasion(current?.id ?: 0, Occasions.clean(name), from, to, budget))
                 onDismiss()
             }) { Text(tr("Speichern")) }

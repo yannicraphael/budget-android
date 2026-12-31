@@ -198,7 +198,7 @@ fun BookingsScreen(
                     Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
                 }
                 Spacer(Modifier.height(4.dp))
-                HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displayMedium, color = Color.White)
             }
             val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { openPart(p) }.heightIn(min = 48.dp) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
