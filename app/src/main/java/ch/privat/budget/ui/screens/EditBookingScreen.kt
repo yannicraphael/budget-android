@@ -400,8 +400,10 @@ fun EditBookingScreen(
     val categoryOk = kind != BookingKind.EXPENSE || categoryId != null || (!isNew && !hadCategory)
     // Eine Angabe ist Pflicht, es genügt «Zahlung an» (oder «von») oder «Wofür» (Yannic 28.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
     val noteOk = !plain || note.isNotBlank() || (!isNew && !hadNote)
-    // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten; auch beim Bearbeiten (UM-27Q1-085)
-    val canSplit = btcId == null && transferId == null && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
+    // Auch beim Bearbeiten (UM-27Q1-085) und zusammen mit Kosten teilen (Yannic 31.12.2026): beide Teile bekommen den Anteil.
+    // Nicht mit Sparziel, Fremdwährung, fälligem Posten oder wenn schon etwas zurückbezahlt ist
+    val repaidAlready = bookingId != null && state.entries.any { it.type == EntryType.EXPENSE && it.id == bookingId && it.repaid > 0 }
+    val canSplit = btcId == null && transferId == null && kind == BookingKind.EXPENSE && !foreign && paying == null && fromDue == null && !repaidAlready
     val splitting = split && canSplit
     val splitAmount = if (splitting) Money.parse(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
     val splitOk = !splitting || (splitAmount != null && splitCategory != null)

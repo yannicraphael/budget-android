@@ -1008,6 +1008,39 @@ class AppFlowTest {
             assertEquals(mapOf(categoryId("Lebensmittel") to 3_000L, categoryId("Diverses") to 2_000L), later.associate { it.categoryId to it.amount })
             later.forEach { vm().deleteBooking(it.id) }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Nachher Test" } }
+            // Kosten teilen lässt die zweite Kategorie stehen, beide Teile bekommen den Anteil
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "80")
+            type("Zahlung an", "Doppelt Test")
+            category("Lebensmittel")
+            click("Auf zweite Kategorie aufteilen")
+            category("Diverses")
+            type("Betrag der zweiten Kategorie", "20")
+            click("Kosten teilen")
+            waitFor("Nicht aufteilen")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note == "Doppelt Test" } == 2 }
+            val both = vm().state.value.entries.filter { it.note == "Doppelt Test" }
+            assertEquals(mapOf(6_000L to 3_000L, 2_000L to 1_000L), both.associate { it.amount to it.openRefund })
+            both.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Doppelt Test" } }
+        }
+        step("Nach einem Seitenwechsel wieder oben") {
+            fun scrolled() = rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes()
+                .mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() }.maxOrNull() ?: 0f
+            for (name in listOf("Übersicht", "Lohnmonat", "Vermögen")) {
+                tab(name)
+                rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 2_000f) }
+                rule.waitForIdle()
+                assertTrue("$name liess sich nicht scrollen", scrolled() > 0f)
+                tab("Buchungen")
+                tab(name)
+                rule.waitForIdle()
+                assertEquals("$name beginnt nicht oben", 0f, scrolled(), 0f)
+            }
         }
         step("Nur «Wofür» genügt, auch bei einer Fixkost") {
             val today = java.time.LocalDate.now()

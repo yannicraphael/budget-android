@@ -124,7 +124,7 @@ fun OverviewScreen(
     val monthName = Dates.month(state.currentPeriod).substringBefore(" ")
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.runtime.key(ch.privat.budget.ui.components.LocalTabVisit.current) { rememberScrollState() })) {
         // Kopfbereich in Nachtblau
         Column(
             Modifier.fillMaxWidth().background(ch.privat.budget.ui.theme.Brand.colors.header).statusBarsPadding()

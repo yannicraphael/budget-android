@@ -62,7 +62,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 
 - Ausgaben und Fixkosten haben zwei Felder, «Zahlung an» (meist das Geschäft, z. B. Migros) und «Wofür»; **eines der beiden genügt**. Einnahmen haben «Zahlung von» und «Wofür», ebenso eines genügt; Überträge und Bitcoin «Bezeichnung (freiwillig)». Gespeichert ist ein Text «Zahlung an - Wofür» in `note` und bei Fixkosten in `name`, ohne «Zahlung an» beginnt er mit «- ». Anzeigen und vergleichen darum nur über `util/BookingName.kt`.
 - `bookings.amount` ist immer CHF, Fremdwährung (EUR, MXN, USD) steht dazu in `currency`/`foreignAmount`. Bewusst unauffällig.
-- Aufteilen auf zwei Kategorien ergibt zwei Buchungen, nie eine zweite Kategorie an derselben.
+- Aufteilen auf zwei Kategorien ergibt zwei Buchungen, nie eine zweite Kategorie an derselben. Aufteilen und Kosten teilen gehen zusammen, beide Buchungen bekommen den Anteil.
 
 ## Daten und Privatsphäre
 
