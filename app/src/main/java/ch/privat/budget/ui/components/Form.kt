@@ -394,6 +394,8 @@ fun HeaderAmountField(
     converted: String? = null,
     convertedNote: String? = null,
     onAdjust: (() -> Unit)? = null,
+    /** Kurs liess sich nicht laden: nochmals versuchen */
+    onRetry: (() -> Unit)? = null,
 ) {
     val colors = Brand.colors
     val style = MaterialTheme.typography.displayMedium.copy(color = colors.onHeader, fontWeight = FontWeight.SemiBold)
@@ -430,6 +432,10 @@ fun HeaderAmountField(
         if (converted != null) Text(converted, style = MaterialTheme.typography.titleMedium, color = colors.onHeader, maxLines = 1, softWrap = false)
         if (onAdjust != null) Row(verticalAlignment = Alignment.CenterVertically) {
             if (convertedNote != null) Text(convertedNote, style = MaterialTheme.typography.bodySmall, color = colors.onHeaderMuted, maxLines = 1, softWrap = false)
+            if (onRetry != null) TextButton(
+                onClick = onRetry, colors = ButtonDefaults.textButtonColors(contentColor = colors.onHeader),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+            ) { Text(tr("Nochmals laden"), style = MaterialTheme.typography.labelLarge, softWrap = false) }
             TextButton(
                 onClick = onAdjust, colors = ButtonDefaults.textButtonColors(contentColor = colors.onHeader),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),

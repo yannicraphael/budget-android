@@ -208,6 +208,8 @@ data class PriceState(
     val price: PriceService.Price? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
+    /** Die Quelle antwortete, ein grosser Sprung blieb aber unbestätigt: der letzte Kurs gilt weiter */
+    val unconfirmed: Boolean = false,
     /** Bitpanda-Schlüssel fehlerhaft oder bald abgelaufen */
     val keyHint: String? = null,
 )
@@ -1365,8 +1367,19 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kurse holen, höchstens alle paar Stunden und nur, wenn eine Fremdwährung im Spiel ist */
     fun refreshFx() {
-        viewModelScope.launch { fx.refresh()?.let { _fxDays.value = it } }
+        if (_fxLoad.value == FxLoad.LOADING) return
+        _fxLoad.value = FxLoad.LOADING
+        viewModelScope.launch {
+            val days = fx.refresh()
+            days?.let { _fxDays.value = it }
+            _fxLoad.value = if (days == null && !fx.fresh()) FxLoad.FAILED else FxLoad.DONE
+        }
     }
+
+    /** Laden der Wechselkurse: läuft, fertig oder ohne Verbindung (FM-27Q1-092) */
+    enum class FxLoad { DONE, LOADING, FAILED }
+    private val _fxLoad = MutableStateFlow(FxLoad.DONE)
+    val fxLoad: StateFlow<FxLoad> = _fxLoad.asStateFlow()
 
     /** Betrag für Meldungen: bei «Beträge verbergen» nur Punkte */
     private fun shownAmount(rappen: Long) = amountText(_hideAmounts.value, rappen)
@@ -1473,7 +1486,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: PasswordKeyLost) {
                 BackupResult.Failed(e.message ?: "")
             } catch (e: Exception) {
-                BackupResult.Failed(tr("Speichern fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")))
+                BackupResult.Failed(backupError(e, auto = false))
             }
         }
     }
@@ -1520,11 +1533,33 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Beim Öffnen aufrufen. Sichert, wenn ein Ordner gewählt ist und die letzte Sicherung 7 Tage oder älter ist. */
+    private val _autoRunning = MutableStateFlow(false)
+    val autoBackupRunning: StateFlow<Boolean> = _autoRunning.asStateFlow()
+
+    /**
+     * Grund, warum eine Sicherung nicht geschrieben wurde, in Alltagssprache statt der Meldung von Android (FM-27Q1-093, 205).
+     * [auto]: automatische Sicherung in den gewählten Ordner, sonst die Datei, die beim Sichern von Hand gewählt wurde.
+     */
+    private fun backupError(e: Exception, auto: Boolean): String {
+        val causes = generateSequence<Throwable>(e) { it.cause }.toList()
+        val text = causes.joinToString(" ") { it.message.orEmpty() }
+        return when {
+            "ENOSPC" in text || "No space" in text -> tr("Der Speicher ist voll. Gib Platz frei und sichere dann nochmals.")
+            causes.any { it is SecurityException || it is java.io.FileNotFoundException } ->
+                if (auto) tr("Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu.") else tr("Dieser Ort lässt sich nicht beschreiben. Wähle einen anderen.")
+            auto -> tr("Die Sicherung liess sich nicht schreiben. Versuche es später nochmals oder wähle einen anderen Ordner.")
+            else -> tr("Die Sicherung liess sich nicht schreiben. Versuche es nochmals oder wähle einen anderen Ort.")
+        }
+    }
+
     fun autoBackupIfDue(force: Boolean = false) {
         val tree = _auto.value.folder ?: return
         val last = maxOf(_lastBackup.value ?: 0L, _auto.value.lastAuto ?: 0L)
         val now = System.currentTimeMillis()
         if (!force && now - last < 7L * 24 * 60 * 60 * 1000) return
+        // Zweimal «Jetzt sichern» startet keinen zweiten Lauf (FM-27Q1-032)
+        if (_autoRunning.value) return
+        _autoRunning.value = true
         viewModelScope.launch {
             val error = try {
                 val json = protect(Backup.export(db, BuildConfig.VERSION_NAME))
@@ -1533,12 +1568,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: PasswordKeyLost) {
                 e.message
             } catch (e: Exception) {
-                tr("Der Ordner ist nicht mehr erreichbar. Bitte wähle ihn neu.")
+                backupError(e, auto = true)
+            } finally {
+                _autoRunning.value = false
             }
             val ed = backupPrefs.edit()
             if (error == null) {
                 ed.putLong("lastAuto", now).putLong("lastExport", now).remove("autoError")
                 _lastBackup.value = now
+                if (force) _snack.value = Snack(tr("Gesichert"))
             } else {
                 ed.putString("autoError", error)
             }
@@ -1578,7 +1616,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     ch.privat.budget.data.BtcMonthPrice(YearMonth.now().toString(), fresh.rappenPerBtc, fresh.fetchedAt)
                 )
             }
-            priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null, keyHint = prices.keyStatus().hint()) }
+            priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null && !prices.unconfirmed, unconfirmed = fresh == null && prices.unconfirmed, keyHint = prices.keyStatus().hint()) }
             _bitpandaKey.value = prices.keyStatus()
         }
     }

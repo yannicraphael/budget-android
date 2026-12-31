@@ -30,4 +30,10 @@ class MoneyTest {
         assertNull(Money.parse("abc"))
         assertNull(Money.parse("1.234"))
     }
+
+    @Test fun obergrenze() {
+        assertEquals(100_000_000_000L, Money.parse("1000000000"))
+        assertNull(Money.parse("1000000001"))
+        assertNull(Money.parse("99999999999999999"))
+    }
 }

@@ -19,6 +19,8 @@ class BtcTest {
         assertNull(Btc.parse("0.000000001"))
         assertNull(Btc.parse("abc"))
         assertNull(Btc.parse(""))
+        assertEquals(2_100_000_000_000_000L, Btc.parse("21000000"))
+        assertNull(Btc.parse("21000001"))
     }
 
     @Test fun value() {

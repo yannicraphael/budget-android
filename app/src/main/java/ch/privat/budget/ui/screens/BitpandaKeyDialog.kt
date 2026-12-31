@@ -47,7 +47,7 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                     Text(tr("Schlüssel geprüft und gespeichert"), style = MaterialTheme.typography.bodyMedium)
                     KeyRow(tr("Kurs mit Schlüssel"), Money.format(ok.rappen))
                     ok.old?.let { KeyRow(tr("Kurs bisher"), Money.format(it)) }
-                    KeyRow(tr("Umrechnung in CHF"), if (ok.direct) "Bitpanda" else "CoinGecko")
+                    KeyRow(tr("Umrechnung in CHF"), ok.via)
                 } else {
                     Text(tr("Bei Bitpanda unter Kontoeinstellungen, «API Keys». Nur «trading» und «balance» wählen, ohne «write»."), style = MaterialTheme.typography.bodyMedium, color = muted)
                     val error = (result as? KeyCheck.Failed)?.message

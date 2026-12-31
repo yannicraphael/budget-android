@@ -47,6 +47,13 @@ class BookingSearchTest {
         assertFalse(matchesQuery(e, "46"))
     }
 
+    @Test fun tausenderzeichen() {
+        val big = Entry(4, EntryType.EXPENSE, 123_450, 0, "Wohnen", "Miete")
+        assertTrue(matchesQuery(big, "1'234"))
+        assertTrue(matchesQuery(big, "1’234.5"))
+        assertTrue(matchesQuery(big, "1 234,50"))
+    }
+
     @Test fun geteilteZahlungMitBeidenBetraegen() {
         val flight = Entry(2, EntryType.EXPENSE, 50_000, 0, "Ferien & Reisen", "Flug", own = 25_000)
         assertTrue(matchesQuery(flight, "500"))

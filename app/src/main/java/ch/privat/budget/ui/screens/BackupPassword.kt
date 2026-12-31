@@ -76,7 +76,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
                 PasswordField(pw, { pw = it }, tr("Passwort"), if (wrong) tr("Passwort stimmt nicht") else null)
             }
         },
-        confirmButton = { FormConfirm(onClick = { if (pw.isNotEmpty()) onSubmit(pw) }) { Text(tr("Wiederherstellen")) } },
+        confirmButton = { FormConfirm(enabled = pw.isNotEmpty(), onClick = { onSubmit(pw) }) { Text(tr("Wiederherstellen")) } },
         dismissButton = { FormDismiss(onClick = onCancel) { Text(tr("Abbrechen")) } },
     )
 }

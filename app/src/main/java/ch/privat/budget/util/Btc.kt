@@ -24,7 +24,8 @@ object Btc {
         val t = input.trim().removeSuffix("BTC").trim().replace(',', '.').replace("'", "")
         if (!Regex("^\\d*(\\.\\d{0,8})?$").matches(t) || t.isEmpty() || t == ".") return null
         val parts = t.split('.')
-        val whole = parts[0].ifEmpty { "0" }.toLongOrNull() ?: return null
+        // Mehr als 21 Millionen Bitcoin gibt es nicht, darüber liefe die Rechnung über (FM-27Q1-113)
+        val whole = parts[0].ifEmpty { "0" }.toLongOrNull()?.takeIf { it <= 21_000_000 } ?: return null
         val frac = if (parts.size > 1) parts[1].padEnd(8, '0').toLong() else 0L
         return whole * SATS_PER_BTC + frac
     }

@@ -17,8 +17,11 @@ class FxService(context: Context) {
     fun cached(): List<Fx.Day> = Fx.decode(prefs.getString("days", null))
 
     /** Neue Kurse oder null, wenn die letzten noch frisch sind oder die Verbindung fehlt */
+    /** Die letzten Kurse sind noch frisch genug, ein neuer Abruf ist nicht nötig */
+    fun fresh(): Boolean = System.currentTimeMillis() - prefs.getLong("at", 0) in 0 until MAX_AGE_MS
+
     suspend fun refresh(): List<Fx.Day>? = withContext(Dispatchers.IO) {
-        if (PriceService.offline || System.currentTimeMillis() - prefs.getLong("at", 0) in 0 until MAX_AGE_MS) return@withContext null
+        if (PriceService.offline || fresh()) return@withContext null
         val days = runCatching { Fx.parse(load()) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return@withContext null
         prefs.edit().putString("days", Fx.encode(days)).putLong("at", System.currentTimeMillis()).apply()
         days

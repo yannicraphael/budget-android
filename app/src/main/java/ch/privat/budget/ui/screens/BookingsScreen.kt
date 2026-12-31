@@ -66,8 +66,8 @@ internal fun matchesQuery(e: Entry, query: String): Boolean {
     val q = query.trim().lowercase()
     if (q.isEmpty()) return true
     if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q)) return true
-    // Betrag: "45" findet 45.00, "45.5" findet 45.50; Apostroph und Komma werden ignoriert
-    val digits = q.replace("'", "").replace(",", ".")
+    // Betrag: "45" findet 45.00, "45.5" findet 45.50; Tausenderzeichen wie beim Erfassen (', ’, Leerschlag) zählen nicht (FM-27Q1-183)
+    val digits = q.replace("'", "").replace("’", "").replace(" ", "").replace(",", ".")
     // Bei geteilten Zahlungen findet der eigene Anteil sie genauso wie der bezahlte Betrag
     return digits.any { it.isDigit() } && e.searchAmounts.any { Money.format(it, withCurrency = false).replace("'", "").startsWith(digits) }
 }
@@ -111,7 +111,10 @@ fun BookingsScreen(
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     // Aus der App-Verknüpfung «Suchen»
-    androidx.compose.runtime.LaunchedEffect(startSearch) { if (startSearch) { searchOpen = true; onSearchStarted() } }
+    androidx.compose.runtime.LaunchedEffect(startSearch, state.loaded) {
+        // Ohne Buchungen fehlt auch die Lupe: dann keine unsichtbare Suche (FM-27Q1-158)
+        if (startSearch && state.loaded) { if (state.entries.isNotEmpty()) searchOpen = true; onSearchStarted() }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(stateSaver = BookingFilter.Saver) { mutableStateOf(BookingFilter()) }
     val today = LocalDate.now()

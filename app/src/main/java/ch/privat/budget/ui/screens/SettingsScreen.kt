@@ -86,6 +86,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         if (uri != null) vm.importFrom(uri)
     }
     val auto by vm.autoBackup.collectAsStateWithLifecycle()
+    val autoRunning by vm.autoBackupRunning.collectAsStateWithLifecycle()
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.setAutoFolder(uri)
     }
@@ -293,7 +294,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                     )
                     auto.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     Column {
-                        FormAction(tr("Jetzt sichern"), AppIcons.Download) { vm.autoBackupIfDue(force = true) }
+                        FormAction(tr("Jetzt sichern"), AppIcons.Download, enabled = !autoRunning) { vm.autoBackupIfDue(force = true) }
                         FormAction(tr("Anderer Ordner"), AppIcons.Refresh) { folderLauncher.launch(null) }
                         FormAction(tr("Ausschalten"), AppIcons.Close) { vm.setAutoFolder(null) }
                     }
@@ -431,6 +432,12 @@ private fun ReminderCard() {
     var prefs by remember { mutableStateOf(ch.privat.budget.notify.ReminderSettings.load(context)) }
     var denied by remember { mutableStateOf(false) }
     fun reload() { prefs = ch.privat.budget.notify.ReminderSettings.load(context) }
+    // Eingeschaltet, aber in Android gesperrt: gleicher Hinweis wie nach einer Ablehnung (FM-27Q1-166). Beim Zurückkommen neu prüfen
+    var systemOff by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        systemOff = !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    val blocked = prefs.enabled && systemOff
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -451,7 +458,7 @@ private fun ReminderCard() {
                 feedback.toggle(on)
                 if (on) turnOn() else { ch.privat.budget.notify.ReminderSettings.setEnabled(context, false); reload() }
             }
-            if (denied && !prefs.enabled) {
+            if ((denied && !prefs.enabled) || blocked) {
                 Text(
                     tr("In den Android-Einstellungen erlauben"),
                     style = MaterialTheme.typography.bodySmall,
@@ -522,5 +529,11 @@ private fun ReminderSwitch(label: String, checked: Boolean, bold: Boolean = fals
 
 /** Meldung nach dem Einlesen; Weggelassenes nie verschweigen */
 internal fun importedText(s: ch.privat.budget.data.Backup.Summary): String =
-    tr("{0} Buchungen und {1} Bitcoin-Einträge wurden eingelesen.", s.bookings, s.btc) +
-        if (s.skipped > 0) "\n" + tr("Ungültige Einträge weggelassen: {0}", s.skipped) else ""
+    // Jede Art auf einer eigenen Zeile, mit Einzahl (FM-27Q1-146, 211)
+    (listOf(if (s.bookings == 1) tr("1 Buchung") else tr("{0} Buchungen", s.bookings)) + listOfNotNull(
+        s.btc.takeIf { it > 0 }?.let { if (it == 1) tr("1 Bitcoin-Eintrag") else tr("{0} Bitcoin-Einträge", it) },
+        s.fixedCosts.takeIf { it > 0 }?.let { if (it == 1) tr("1 Fixkost") else tr("{0} Fixkosten", it) },
+        s.goals.takeIf { it > 0 }?.let { if (it == 1) tr("1 Sparziel") else tr("{0} Sparziele", it) },
+        s.transfers.takeIf { it > 0 }?.let { if (it == 1) tr("1 Übertrag") else tr("{0} Überträge", it) },
+        s.skipped.takeIf { it > 0 }?.let { tr("Ungültige Einträge weggelassen: {0}", it) },
+    )).joinToString("\n")
