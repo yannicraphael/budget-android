@@ -166,16 +166,19 @@ abstract class SheetShotsBase {
         
         rule.mainClock.autoAdvance = false
         var index by mutableIntStateOf(0)
-        rule.setContent { BudgetTheme(dark) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) { androidx.compose.runtime.key(index) { dialogs[index].second() } } } }
+        rule.setContent { BudgetTheme(dark) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) { androidx.compose.runtime.key(index) { dialogs[index / 2].second() } } } }
         val act = { var a: android.app.Activity? = null; rule.runOnIdle { a = rule.activity }; a!! }
         dialogs.forEachIndexed { i, (title, _) ->
             val name = "$prefix-F%02d-%s".format(i, title.take(28).replace(Regex("[^A-Za-zÄÖÜäöü0-9]+"), "_"))
             runCatching {
-                rule.runOnIdle { index = i }
+                rule.runOnIdle { index = 2 * i }
                 repeat(110) { rule.mainClock.advanceTimeByFrame() }
                 val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
                 val density = act().resources.displayMetrics.density
                 rule.runOnIdle { ch.privat.budget.flows.Shots.save(name, if (d != null && d.isShowing) d.window!!.decorView else act().window.decorView) }
+                // Jedes zweite Bild zeigt sonst noch das vorherige Fenster
+                rule.runOnIdle { index = 2 * i + 1 }; repeat(20) { rule.mainClock.advanceTimeByFrame() }
+                rule.runOnIdle { act().window.decorView.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10, android.graphics.Bitmap.Config.ARGB_8888))) }
                 ch.privat.budget.flows.measureAll(name, rule.onAllNodes(ch.privat.budget.flows.anyNode, useUnmergedTree = true).fetchSemanticsNodes(), density)
             }.onFailure { ch.privat.budget.flows.Shots.note("$name: ${it::class.simpleName} ${it.message?.take(300)}") }
         }
