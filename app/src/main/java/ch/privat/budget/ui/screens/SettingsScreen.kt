@@ -65,6 +65,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
     val passwordOn by vm.backupPasswordOn.collectAsStateWithLifecycle()
     var setPassword by remember { mutableStateOf(false) }
     var confirmPasswordOff by remember { mutableStateOf(false) }
+    var confirmAutoOff by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = context as androidx.fragment.app.FragmentActivity
     var lockOn by remember { mutableStateOf(ch.privat.budget.ui.AppLock.isEnabled(context)) }
@@ -125,7 +126,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                androidx.compose.material3.Switch(
+                ch.privat.budget.ui.components.AppSwitch(
                     checked = lockOn,
                     onCheckedChange = setLock,
                 )
@@ -266,7 +267,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    androidx.compose.material3.Switch(
+                    ch.privat.budget.ui.components.AppSwitch(
                         checked = passwordOn,
                         onCheckedChange = { if (it) setPassword = true else confirmPasswordOff = true },
                     )
@@ -296,7 +297,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
                     Column {
                         FormAction(tr("Jetzt sichern"), AppIcons.Download, enabled = !autoRunning) { vm.autoBackupIfDue(force = true) }
                         FormAction(tr("Anderer Ordner"), AppIcons.Refresh) { folderLauncher.launch(null) }
-                        FormAction(tr("Ausschalten"), AppIcons.Close) { vm.setAutoFolder(null) }
+                        FormAction(tr("Ausschalten"), AppIcons.Close) { confirmAutoOff = true }
                     }
                 }
                 Text(
@@ -357,6 +358,13 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         text = tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort."),
         onDismiss = { confirmPasswordOff = false }, other = tr("Abbrechen"),
         main = tr("Ausschalten"), onMain = { vm.setBackupPassword(null); confirmPasswordOff = false },
+    )
+
+    if (confirmAutoOff) ch.privat.budget.ui.components.AskSheet(
+        title = tr("Automatische Sicherung ausschalten?"),
+        text = tr("Die App legt dann keine neuen Sicherungen mehr an. Die vorhandenen Dateien bleiben im Ordner."),
+        onDismiss = { confirmAutoOff = false }, other = tr("Abbrechen"),
+        main = tr("Ausschalten"), onMain = { vm.setAutoFolder(null); confirmAutoOff = false },
     )
 
     val r0 = result
@@ -523,7 +531,7 @@ private fun ReminderSwitch(label: String, checked: Boolean, bold: Boolean = fals
             style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
+        ch.privat.budget.ui.components.AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 

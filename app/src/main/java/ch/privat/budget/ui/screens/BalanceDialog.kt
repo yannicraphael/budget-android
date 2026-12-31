@@ -49,6 +49,7 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
                     label = { Text(tr("Betrag in CHF")) },
                     singleLine = true,
                     isError = text.isNotBlank() && parsed == null,
+                    modifier = Modifier.then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     supportingText = { if (text.isNotBlank() && parsed == null) Text(tr("Ungültiger Betrag")) },
                 )
@@ -93,6 +94,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
                     label = { Text(tr("Kontostand heute in CHF")) },
                     singleLine = true,
                     isError = text.isNotBlank() && parsed == null,
+                    modifier = Modifier.then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     supportingText = {
                         when {

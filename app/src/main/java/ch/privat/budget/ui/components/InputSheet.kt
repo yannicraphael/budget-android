@@ -63,10 +63,7 @@ fun InputSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         modifier = modifier,
     ) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp),
-        ) {
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
             // Felder im weissen Fenster sind grau, auf den grauen Seiten weiss
             CompositionLocalProvider(LocalFieldColor provides MaterialTheme.colorScheme.surfaceVariant) {
                 SheetBody(title, text, dismissButton, confirmButton)
@@ -88,10 +85,13 @@ private fun SheetBody(
     confirmButton: @Composable () -> Unit,
 ) {
     Column {
-        if (title != null) ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
-        if (text != null) {
-            Spacer(Modifier.height(12.dp))
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
+        // Nur Titel und Inhalt scrollen, die Knöpfe bleiben auch bei offener Tastatur sichtbar (UM-27Q1-059)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            if (title != null) ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
+            if (text != null) {
+                Spacer(Modifier.height(12.dp))
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
+            }
         }
         Spacer(Modifier.height(16.dp))
         // Beide Knöpfe füllen die Zeile (wie unten auf den Erfassungsseiten), der bestätigende etwas breiter
