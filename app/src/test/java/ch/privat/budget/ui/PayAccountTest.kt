@@ -107,4 +107,25 @@ class PayAccountTest {
         assertEquals(-70_000L, a.btc)
         assertEquals(bank(st, rest = 30_000), a.end(left(st, a)))
     }
+
+    /** FM-27Q1-169: Lohn einen Tag früher gebucht: Der Monatsbetrag geht erst am Lohntag weg, bis dahin ist er nicht weggelegt */
+    @Test fun weggelegtBeiFrueheremLohn() {
+        val order = BtcStanding.Order(30_000, LocalDate.of(2026, 11, 20), 22)
+        val early = salary.copy(date = d(21))
+        val st = state(early, order = order).copy(pay = PayPeriods(listOf(LocalDate.of(2026, 12, 21)), 22))
+        // Rest vom November liegt noch in der Kauf-App und zählt nicht zum Dezember
+        assertEquals(0L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 21)).btc)
+        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 22)).btc)
+        // Kontostand und Weggelegtes zusammen ergeben an beiden Tagen dasselbe
+        fun free(day: LocalDate) = 500_000L - order.restOn(day, emptyList()) - (100_000 - setAsideIn(st, emptyMap(), dec, day).btc)
+        assertEquals(free(LocalDate.of(2026, 12, 21)), free(LocalDate.of(2026, 12, 22)))
+    }
+
+    /** FM-27Q1-184: am selben Tag steht das zuletzt Erfasste oben, auch wenn seine Nummer kleiner ist */
+    @Test fun neuestesZuoberst() {
+        val old = Entry(300, EntryType.EXPENSE, 1_000, d(22), "Lebensmittel", "", createdAt = 1_000)
+        val transfer = Entry(13, EntryType.TRANSFER, 5_000, d(22), "Aufs Sparkonto", "", createdAt = 2_000)
+        val later = Entry(2, EntryType.BTC, 5_000, d(23), "Bitcoin-Kauf", "", createdAt = 500)
+        assertEquals(listOf(later, transfer, old), listOf(old, transfer, later).sortedWith(newestFirst))
+    }
 }

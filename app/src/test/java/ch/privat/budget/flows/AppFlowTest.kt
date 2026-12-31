@@ -606,10 +606,13 @@ class AppFlowTest {
             // Monat wählbar (Yannic 19.12.2026)
             vm().setSalary(600_000, true, 22, 700_000, 11)
             waitFor("13. Lohn im November: CHF 7'000", substring = true)
-            vm().setSalary(600_000, false, 22)
             clickIcon("Zurück")
             click("Sparprojektion")
             waitFor("Pro Jahr")
+            // «Gerechnet wird mit» nennt ihn auch (FM-27Q1-202)
+            waitFor("+7'000")
+            vm().setSalary(600_000, false, 22)
+            waitGone("+7'000")
         }
         step("Gelöschtes Sparziel ohne Sparkonto macht nicht freier") {
             // Weggelegtes zählt fürs Monats-Sparziel, nach dem Löschen nicht mehr (FM-27Q1-193)

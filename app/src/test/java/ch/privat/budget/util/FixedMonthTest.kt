@@ -221,4 +221,30 @@ class FixedMonthTest {
         assertEquals(YearMonth.of(2027, 3), FixedMonth.monthNear(yearly, LocalDate.of(2026, 12, 28)))
         assertEquals(null, FixedMonth.monthNear(strom.copy(nextDue = null), today))
     }
+
+    /** FM-27Q1-171: ohne Lohntag gilt der Kalendermonat. Der 1. Mai 2027 ist ein Samstag, der Dauerauftrag geht am 30. April ab */
+    @Test
+    fun dauerauftragAmErstenVorDemWochenende() {
+        val rent = FixedCost(id = 1, name = "Miete", amount = 150_000, intervalMonths = 1, categoryId = 1, dueDay = 1, nextDue = LocalDate.of(2027, 5, 1).toEpochDay(), standingOrder = true)
+        fun items(m: Int, b: List<FixedMonth.Booking> = emptyList()) = FixedMonth.items(listOf(rent), YearMonth.of(2027, m), b, LocalDate.of(2027, 4, 15))
+        val april = items(4).single()
+        assertEquals(LocalDate.of(2027, 4, 30), april.date)
+        assertEquals(FixedMonth.Status.OPEN, april.status)
+        assertEquals(YearMonth.of(2027, 5), april.month)
+        assertTrue(items(5).isEmpty())
+        assertEquals(LocalDate.of(2027, 6, 1), items(6).single().date)
+        // Bezahlt steht sie ebenfalls im April
+        assertEquals(FixedMonth.Status.PLANNED, items(4, listOf(FixedMonth.Booking(1, LocalDate.of(2027, 4, 30), 150_000, 1, ""))).single().status)
+    }
+
+    /** FM-27Q1-181: 0 % heisst bei einer Fixkost dasselbe wie bei einer Buchung */
+    @Test
+    fun anteilNull() {
+        val f = FixedCost(name = "Handy", amount = 8_000, intervalMonths = 1, categoryId = 1, sharePct = 0)
+        assertEquals(0L, f.own(8_000))
+        assertTrue(f.shared)
+        assertEquals(0L, f.copy(sharePct = 100, shareAmount = 0).own(8_000))
+        assertEquals(8_000L, f.copy(sharePct = 100).own(8_000))
+        assertEquals(Share.own(8_000, 35, null), f.copy(sharePct = 35).own(8_000))
+    }
 }

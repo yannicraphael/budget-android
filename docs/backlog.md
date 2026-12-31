@@ -78,7 +78,8 @@ Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Reques
 | 2 | «Beträge verbergen», Listen und Summen, Wege und Rückmeldungen (FM-27Q1-004 bis 012, 017, 023, 033 bis 038, 042, 066, 067, 068, 085, 086, 089, 120, 121, 142, 143, 167, 173, 186) | umgesetzt |
 | 3 | Eingaben behalten, Sicherung, Lohntag am Monatsanfang, Lohn-Kategorie, ungültige Beträge, übrige Rechnungen (FM-27Q1-020, 021, 024, 029, 031, 041, 062, 063, 064, 069, 071, 075, 076, 079, 081, 082, 094, 102, 107 bis 111, 114 bis 119, 122, 193, 195) | umgesetzt |
 | 4 | Texte (FM-27Q1-043, 044, 045, 051, 052, 123, 124, 132, 134) | umgesetzt |
-| P3 | 106 kleinere Punkte | offen |
+| 5 | Zahlen, Zuordnung und Reihenfolge (FM-27Q1-087, 103, 104, 169, 171, 172, 174, 175, 176, 181, 182, 184, 185, 187, 188, 198, 199, 202) | umgesetzt |
+| 6 bis 10 | 88 kleinere Punkte, Auswahl von Yannic im Claude Doc «SpendSense: 106 kleinere Punkte zum Entscheiden»: abgehakt heisst, dass er den Punkt nicht will | offen |
 
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
 

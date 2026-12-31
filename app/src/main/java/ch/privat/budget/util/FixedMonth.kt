@@ -181,7 +181,8 @@ object FixedMonth {
      */
     fun items(fixed: List<FixedCost>, m: YearMonth, from: LocalDate, to: LocalDate, expenses: List<Booking>, today: LocalDate): List<Item> {
         val inRange = expenses.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }.toMutableList()
-        val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(to) }.toList()
+        // Auch der Monat danach: ein Dauerauftrag am 1. geht am Wochenende schon am Freitag davor ab (FM-27Q1-171)
+        val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(to).plusMonths(1) }.toList()
         val due = fixed.flatMap { f ->
             val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
             if (next == null) {
@@ -197,8 +198,8 @@ object FixedMonth {
         }
         // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
         // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
-        val beforeNext = due.map { (f, _, date) ->
-            date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
+        val beforeNext = due.map { (f, _, date, month) ->
+            date != null && f.nextDue != null && month < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
         }
         // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±25 %),
         // z. B. neue Krankenkassenprämie. Sonst bliebe die Fixkost offen und die Buchung zählte doppelt.

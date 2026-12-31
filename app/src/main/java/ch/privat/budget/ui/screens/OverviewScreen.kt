@@ -397,8 +397,8 @@ private fun btcChange(state: UiState): Pair<String?, Color?> {
     val value = state.price.price?.let { Btc.valueRappen(state.btcCostSats, it.rappenPerBtc) } ?: return tr("ohne Kurs") to null
     if (state.btcInvested <= 0) return null to null
     val diff = value - state.btcInvested
-    val pct = kotlin.math.abs(diff * 1000 / state.btcInvested)
-    return (if (diff >= 0) "+" else "-") + ch.privat.budget.util.percent("${pct / 10}.${pct % 10}") to if (diff >= 0) Positive else MaterialTheme.colorScheme.error
+    val tenths = Btc.changeTenths(diff, state.btcInvested)
+    return Btc.percentText(tenths) to if (tenths == 0L) null else if (tenths > 0) Positive else MaterialTheme.colorScheme.error
 }
 
 private class AccountTile(
@@ -679,7 +679,7 @@ private fun YearReviewCard(
             val parts = listOfNotNull(
                 r.rate?.let { tr("Sparquote {0} %", it) },
                 r.prevSaved?.let { p -> "${r.year - 1}: " + fmt(p) + (r.prevRate?.let { " (${ch.privat.budget.util.percent(it)})" } ?: "") },
-                if (r.months < 12) tr("erfasst ab {0}", Dates.month(java.time.YearMonth.of(r.year, 13 - r.months)).substringBefore(" ")) else null,
+                if (r.firstMonth > 1) tr("erfasst ab {0}", Dates.month(java.time.YearMonth.of(r.year, r.firstMonth)).substringBefore(" ")) else null,
             )
             if (parts.isNotEmpty()) Text(parts.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = muted)
             Spacer(Modifier.height(10.dp))
@@ -740,7 +740,7 @@ private fun FreeDetails(
         else CalcLine(tr("Frei"), f.free, "", bold = true)
         if (f.salaryPending) {
             Text(tr("Lohn vom {0} noch nicht gebucht", Dates.dayMonth(f.payday)), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
-        } else if (f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L) {
+        } else if (f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L && f.refund == 0L) {
             Text(tr("Bis zum Lohn nichts geplant."), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         }
         if (missing.isNotEmpty()) {

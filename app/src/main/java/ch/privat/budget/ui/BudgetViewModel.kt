@@ -92,6 +92,8 @@ data class Entry(
     /** Ausgabe: fest zugeordnete Fixkost (0 = keine, null = von selbst erkannt) und Monat des bezahlten Termins */
     val fixedId: Long? = null,
     val fixedMonth: YearMonth? = null,
+    /** Zeitpunkt des Erfassens, für die Reihenfolge am selben Tag */
+    val createdAt: Long = 0,
 ) {
     /** Kosten für mich: eigener Anteil nach den Rückzahlungen */
     private val cost: Long get() = ch.privat.budget.util.Share.cost(amount, own, repaid)
@@ -134,6 +136,9 @@ data class Entry(
             share = if (own != null) cost else null, fixedId = fixedId, fixedMonth = fixedMonth)
 }
 
+/** Neueste zuerst, am selben Tag das zuletzt Erfasste: Buchungen, Überträge und Bitcoin haben je eigene Nummern (FM-27Q1-184) */
+internal val newestFirst: Comparator<Entry> = compareByDescending<Entry> { it.date }.thenByDescending { it.createdAt }.thenByDescending { it.id }
+
 /** Ein Lohnmonat im Vergleich zum Vormonat (Rückblick und Auswertung), null ohne Buchungen */
 internal fun monthReview(st: UiState, month: YearMonth): ch.privat.budget.util.MonthReview.Result? {
     val names = st.allCategories.associate { it.id to it.name }
@@ -160,11 +165,12 @@ internal fun setAsideIn(st: UiState, settings: Map<String, String>, period: Year
     val order = st.btcOrder?.takeIf { period <= st.currentPeriod }
     // Ohne Dauerauftrag zählen vorerfasste Käufe wie vorerfasste Überträge schon jetzt (FM-27Q1-098)
     val bought = st.entries.filter { it.isBtcBuy && st.pay.of(it.date) == period && (order == null || it.date <= until.toEpochDay()) }.sumOf { it.amount }
-    // Per Dauerauftrag zählt, was vom Lohnkonto abging: der Monatsbetrag und Käufe über das Guthaben hinaus (FM-27Q1-099, wie [PayAccount.btc])
+    // Per Dauerauftrag zählt, was vom Lohnkonto abging: der Monatsbetrag und Käufe über das Guthaben hinaus (FM-27Q1-099, wie [PayAccount.btc]).
+    // Kam der Lohn vor dem Lohntag, geht der Monatsbetrag erst am Lohntag weg, wie beim Kontostand (FM-27Q1-169)
     val btc = if (order == null) bought else {
         val buys = st.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }
         val end = minOf(until, st.pay.end(period))
-        bought + order.restAfter(period, end.plusDays(1), buys) - order.restAfter(period.minusMonths(1), st.pay.start(period), buys)
+        bought + order.restAfter(period, end.plusDays(1), buys, paidBy = until) - order.restAfter(period.minusMonths(1), st.pay.start(period), buys)
     }
     // Überträge aufs Sparkonto (minus Rückzüge), auch vorerfasste; Zahlungen aus einem Sparziel nicht
     val savings = st.transfers.filter { it.forBooking == null && st.pay.of(it.date) == period }.sumOf { -it.signed }
@@ -208,6 +214,8 @@ data class PriceState(
 
 data class UiState(
     val loaded: Boolean = false,
+    /** Tag, mit dem gerechnet ist: wechselt er, zeigt die offene App alles neu (FM-27Q1-087) */
+    val today: LocalDate = LocalDate.now(),
     val account: Account? = null,
     /** Kontostand per heute (ohne vorerfasste Buchungen mit späterem Datum) */
     val balance: Long = 0,
@@ -278,8 +286,8 @@ internal fun fixedCostOf(
 ) = FixedCost(
     id = old?.id ?: 0, name = name.trim(), amount = amount, intervalMonths = intervalMonths, categoryId = categoryId,
     dueDay = nextDue?.let { Recurring.dueDay(it, old?.dueDay) }, nextDue = nextDue?.toEpochDay(), endMonth = endMonth?.toString(),
-    standingOrder = standingOrder, sharePct = sharePct.coerceIn(1, 100),
-    shareAmount = shareAmount?.takeIf { it in 1 until amount }, earlier = earlier,
+    standingOrder = standingOrder, sharePct = sharePct.coerceIn(0, 100),
+    shareAmount = shareAmount?.takeIf { it in 0 until amount }, earlier = earlier,
 )
 
 internal val monthTitleFmt get() = Lang.date("LLLL")
@@ -586,11 +594,11 @@ internal fun buildEntries(
             refundCategoryId = if (!expense && b.categoryRefund) b.refundCategoryId else null,
             goalId = if (expense) b.goalId else null, goalAmount = if (expense) b.goalAmount ?: 0 else 0,
             currency = b.currency, foreignAmount = b.foreignAmount,
-            fixedId = b.fixedId, fixedMonth = b.fixedMonth?.let { runCatching { YearMonth.parse(it) }.getOrNull() },
+            fixedId = b.fixedId, fixedMonth = b.fixedMonth?.let { runCatching { YearMonth.parse(it) }.getOrNull() }, createdAt = b.createdAt,
         )
     }
-    val btc = ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) tr("Bitcoin-Verkauf") else tr("Bitcoin-Kauf"), it.note, it.sats, sale = it.isSale) }
-    return (bookings + btc).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+    val btc = ownBtc.map { Entry(it.id, EntryType.BTC, it.chfAmount, it.date, if (it.isSale) tr("Bitcoin-Verkauf") else tr("Bitcoin-Kauf"), it.note, it.sats, sale = it.isSale, createdAt = it.createdAt) }
+    return (bookings + btc).sortedWith(newestFirst)
 }
 
 /**
@@ -623,14 +631,27 @@ internal fun salaryCategoryId(settings: Map<String, String>, categories: List<Ca
     val income = categories.filter { it.kind == BookingKind.INCOME && !it.archived }
     return (settings[SettingKeys.SALARY_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } })
         ?: income.firstOrNull { it.name == "Lohn" }?.id
-        ?: income.firstOrNull { listOf("lohn", "salary", "sueldo", "nómina").any { w -> it.name.contains(w, ignoreCase = true) } && !it.name.startsWith("Bonus") }?.id
+        ?: income.firstOrNull { listOf("lohn", "salary", "sueldo", "nómina").any { w -> it.name.contains(w, ignoreCase = true) } && !it.name.startsWith("Bonus") && it.id != settings[SettingKeys.BONUS_CAT]?.toLongOrNull() }?.id
         ?: income.firstOrNull()?.id
+}
+
+/**
+ * Kategorie für Bonus und 13. Monatslohn: die gemerkte, sonst «Bonus …», sonst eine mit einem dieser Wörter im Namen (auch schon umbenannte,
+ * FM-27Q1-182). Nie die Lohn-Kategorie; null = keine.
+ */
+internal fun bonusCategoryId(settings: Map<String, String>, categories: List<Category>): Long? {
+    val salary = salaryCategoryId(settings, categories)
+    val income = categories.filter { it.kind == BookingKind.INCOME && it.id != salary }.sortedBy { it.archived }
+    return settings[SettingKeys.BONUS_CAT]?.toLongOrNull()?.takeIf { id -> income.any { it.id == id } }
+        ?: income.firstOrNull { it.name.startsWith("Bonus") }?.id
+        ?: income.firstOrNull { c -> listOf("bonus", "13. monatslohn", "13. lohn", "13th salary", "aguinaldo").any { c.name.contains(it, ignoreCase = true) } }?.id
 }
 
 /** Vierter bis siebter Teil des App-Zustands (Kurs, Einstellungen, Überträge, Rückzahlungen) */
 private data class StateExtras(
     val price: PriceState, val settings: Map<String, String>,
     val transfers: List<ch.privat.budget.data.Transfer>, val repayments: List<ch.privat.budget.data.Repayment>,
+    val today: LocalDate,
 )
 
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
@@ -638,6 +659,22 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val db = application.database
     private val prices = application.prices
     private val priceState = MutableStateFlow(PriceState(price = prices.cached(), keyHint = prices.keyStatus().hint()))
+
+    private val today = MutableStateFlow(LocalDate.now())
+    /** Beim Öffnen der App und um Mitternacht, damit Kontostand und Fälligkeiten zum heutigen Tag passen. */
+    fun refreshToday() { today.value = LocalDate.now() }
+
+    init {
+        viewModelScope.launch {
+            while (true) {
+                val now = java.time.LocalDateTime.now()
+                val midnight = java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis()
+                // Höchstens eine Stunde, falls jemand Uhr oder Zeitzone umstellt
+                kotlinx.coroutines.delay((midnight + 500).coerceAtMost(3_600_000))
+                refreshToday()
+            }
+        }
+    }
 
     /** Monatskurse für die Vermögenskurve */
     val monthPrices: StateFlow<Map<YearMonth, MonthPrice>> = db.btcMonthPrices().observeAll()
@@ -656,16 +693,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         db.bookings().observeAll(),
         db.categories().observeAllIncludingHidden(),
         db.btc().observeAll(),
-        combine(priceState, db.settings().observeAll(), db.transfers().observeAll(), db.repayments().observeAll()) { p, s, t, r -> StateExtras(p, s.associate { it.key to it.value }, t, r) },
+        combine(priceState, db.settings().observeAll(), db.transfers().observeAll(), db.repayments().observeAll(), today) { p, s, t, r, d -> StateExtras(p, s.associate { it.key to it.value }, t, r, d) },
     ) { accounts, bookings, rawCategories, btc, extras ->
-        val (price, settingsMap, rawTransfers, repayments) = extras
+        val (price, settingsMap, rawTransfers, repayments, today) = extras
         val categories = sortedCategories(rawCategories)
         val account = accounts.firstOrNull { it.type != AccountType.SAVINGS } ?: accounts.firstOrNull()
         val savings = accounts.firstOrNull { it.type == AccountType.SAVINGS && it.id != account?.id }
         val own = bookings.filter { it.accountId == account?.id }
         val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
-        val entries = buildEntries(own, ownBtc, repayments)
-        val todayEpoch = LocalDate.now().toEpochDay()
+        val entries = buildEntries(own, ownBtc, repayments, today)
+        val todayEpoch = today.toEpochDay()
         // Vorerfasste Käufe zählen wie alles andere erst an ihrem Datum, sonst wäre das Vermögen bis dahin zu hoch
         val pos = Btc.position(btc.filter { it.date <= todayEpoch || it.isOpening }.map { it.move() })
         // Lohnmonat: vom gebuchten Lohn bis zum Tag vor dem nächsten Lohn
@@ -673,27 +710,28 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             salaryDates(settingsMap, categories, entries),
             settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 },
         )
-        val month = pay.of(LocalDate.now())
+        val month = pay.of(today)
         // Bitcoin per Dauerauftrag: Rest in der Kauf-App
         val btcMonthly = settingsMap[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 }
         val btcFrom = settingsMap[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) }
         val btcDay = settingsMap[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 } ?: btcFrom?.dayOfMonth ?: 22
         val btcOrder = if (btcMonthly == null || btcFrom == null) null else ch.privat.budget.util.BtcStanding.Order(
             btcMonthly, btcFrom, btcDay, ch.privat.budget.util.AmountSteps.parse(settingsMap[SettingKeys.BTC_MONTHLY_EARLIER]),
-        ).takeIf { it.active(LocalDate.now()) }
+        ).takeIf { it.active(today) }
         // Der Erlös eines Verkaufs kommt aufs Lohnkonto, nicht in die Kauf-App (FM-27Q1-100)
-        val btcRest = btcOrder?.restOn(LocalDate.now(), entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }) ?: 0L
+        val btcRest = btcOrder?.restOn(today, entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }) ?: 0L
         val inMonth = entries.filter { pay.of(it.date) == month }
         // Überträge Lohnkonto <-> Sparkonto, aus Sicht des Lohnkontos
         val transfers = if (account == null || savings == null) emptyList() else
             rawTransfers.filter { (it.fromAccountId == account.id && it.toAccountId == savings.id) || (it.fromAccountId == savings.id && it.toAccountId == account.id) }
                 .map { t ->
                     val toSavings = t.toAccountId == savings.id
-                    Entry(t.id, EntryType.TRANSFER, t.amount, t.date, if (toSavings) tr("Aufs Sparkonto") else tr("Vom Sparkonto"), t.note, incoming = !toSavings, forBooking = t.bookingId)
+                    Entry(t.id, EntryType.TRANSFER, t.amount, t.date, if (toSavings) tr("Aufs Sparkonto") else tr("Vom Sparkonto"), t.note, incoming = !toSavings, forBooking = t.bookingId, createdAt = t.createdAt)
                 }
-        val ledger = (entries + transfers).sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+        val ledger = (entries + transfers).sortedWith(newestFirst)
         UiState(
             loaded = true,
+            today = today,
             account = account,
             // Kontostand per heute: in die Zukunft erfasste Buchungen (z. B. Steuerzahlung per Monatsende) zählen erst an ihrem Datum
             balance = (account?.openingBalance ?: 0) + ledger.filter { it.date <= todayEpoch }.sumOf { it.signed },
@@ -786,20 +824,19 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // Abgelaufene befristete Fixkosten zählen nicht mehr
         val activeFixed = fixed.filter { it.activeIn(now) }
         val fixedPerMonth = activeFixed.sumOf { it.at(now).ownPerMonth }
-        // Durchschnittslohn (B22): letzte bis 3 Monate, in denen ein Lohn gebucht ist
+        // Durchschnittslohn (B22): letzte bis 3 Monate, in denen ein Lohn gebucht ist; Vorerfasstes zählt erst an seinem Datum (FM-27Q1-175)
         val lohnCat = salaryCategoryId(map, st.allCategories)
         val salaryDays = salaryDates(map, st.allCategories, st.entries).map { it.toEpochDay() }.toSet()
         val payday = map[SettingKeys.SALARY_DAY]?.toIntOrNull()
         val salaryCats = ch.privat.budget.util.SalaryCategory.parse(map[SettingKeys.SALARY_CAT_EARLIER])
-        val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && it.date in salaryDays && it.categoryId == ch.privat.budget.util.SalaryCategory.at(salaryCats, lohnCat, it.date) }
+        val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && it.date <= today.toEpochDay() && it.date in salaryDays && it.categoryId == ch.privat.budget.util.SalaryCategory.at(salaryCats, lohnCat, it.date) }
             .groupBy { e -> LocalDate.ofEpochDay(e.date).let { d -> if (payday != null) Recurring.salaryMonth(d, payday) else YearMonth.from(d) } }
             .mapValues { (_, l) -> l.sumOf { it.savingsIncome } }
             .let { averageSalary(it, salaryLatest, salary13, month13, salary13Latest, salary13Earlier) }
         // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne den Monat des 13. Monatslohns (der kann dort gebucht sein)
-        val bonusCat = st.allCategories.firstOrNull { it.kind == BookingKind.INCOME && it.name.startsWith("Bonus") }?.id
-            ?.takeIf { it != lohnCat }
+        val bonusCat = bonusCategoryId(map, st.allCategories)
         val bonusAverage = if (bonusCat == null) null else st.entries
-            .filter { it.type == EntryType.INCOME && it.categoryId == bonusCat }
+            .filter { it.type == EntryType.INCOME && it.date <= today.toEpochDay() && it.categoryId == bonusCat }
             .map { LocalDate.ofEpochDay(it.date) to it.amount }
             .filter { (d, _) -> !salary13 || d.monthValue != month13 }
             .groupBy({ it.first.year }, { it.second })
@@ -962,10 +999,6 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- Daueraufträge: fällige Buchungen ----------
-
-    private val today = MutableStateFlow(LocalDate.now())
-    /** Beim Öffnen der App aufrufen, damit Fälligkeiten auch über Mitternacht stimmen. */
-    fun refreshToday() { today.value = LocalDate.now() }
 
     val settingsMap: StateFlow<Map<String, String>> = db.settings().observeAll()
         .map { l -> l.associate { it.key to it.value } }
@@ -1193,7 +1226,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             // Reihenfolge wie in [state], sonst wäre ohne Namen eine andere die erste
             suspend fun current() = salaryCategoryId(settings, sortedCategories(db.categories().all()))
             val before = current()
+            val bonus = bonusCategoryId(settings, sortedCategories(db.categories().all()))
             change()
+            // Umbenannt bleibt sie die Bonus-Kategorie
+            if (bonus != null && bonus == id && settings[SettingKeys.BONUS_CAT] != bonus.toString()) db.settings().put(Setting(SettingKeys.BONUS_CAT, bonus.toString()))
             val after = current()
             if (before != null && before != after) {
                 if (before == id && db.categories().get(before)?.archived == false) db.settings().put(Setting(SettingKeys.SALARY_CAT, before.toString()))
@@ -1845,9 +1881,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // Ganz aus einem Sparziel oder von jemand anderem bezahlt: das Budget bleibt, wie es war
         if (amount == 0L) return false
         // Jahresbudget: alles im Kalenderjahr der Buchung
+        // Vorerfasstes erst an seinem Datum, wie beim Balken (FM-27Q1-172)
+        val until = maxOf(LocalDate.now(), date).toEpochDay()
         val spent = st.entries.filter {
             it.inExpenseCategory && it.expenseCategoryId == cat.id && it.id != replacingId &&
-                (if (cat.budgetYearly) LocalDate.ofEpochDay(it.date).year == date.year else st.pay.of(it.date) == m)
+                (if (cat.budgetYearly) it.date <= until && LocalDate.ofEpochDay(it.date).year == date.year else st.pay.of(it.date) == m)
         }.sumOf { it.savingsExpense } + amount
         // Bezahlte Fixkosten in der Kategorie zählen nicht zum Budget (Budgetplan): nur bei Monatsbudgets
         val fixedPaid = if (cat.budgetYearly) 0L else fixedPaidInPeriod(

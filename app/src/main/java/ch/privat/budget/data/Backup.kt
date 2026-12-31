@@ -13,9 +13,9 @@ import org.json.JSONObject
 object Backup {
     /**
      * Steigt mit jeder Änderung, die eine ältere App falsch lesen würde (neue Tabelle oder Spalte, neue Bedeutung): sie weist die Datei
-     * dann ab, statt still etwas wegzulassen (FM-27Q1-195). Ältere Formate liest die App immer. 2 = Stand der DB-Version 22.
+     * dann ab, statt still etwas wegzulassen (FM-27Q1-195). Ältere Formate liest die App immer. 2 = Stand der DB-Version 22, 3 = Anteil 0 % bei Fixkosten.
      */
-    const val FORMAT = 2
+    const val FORMAT = 3
 
     /** [skipped] = unlesbare Einträge, die weggelassen sind (Betrag 0 oder darunter, unbekannte Art, unmögliches Datum) */
     data class Summary(val bookings: Int, val btc: Int, val categories: Int, val skipped: Int = 0)
@@ -180,7 +180,7 @@ object Backup {
                 endMonth = if (!it.has("endMonth") || it.isNull("endMonth")) null else validMonth(it.getString("endMonth")),
                 standingOrder = it.optBoolean("standingOrder", false),
                 sharePct = it.optInt("sharePct", 100),
-                shareAmount = if (it.isNull("shareAmount")) null else it.optLong("shareAmount").takeIf { v -> v > 0 },
+                shareAmount = if (it.isNull("shareAmount")) null else it.optLong("shareAmount").takeIf { v -> v >= 0 },
                 // Ab DB-Version 17 (ältere Sicherungen haben das Feld nicht)
                 earlier = if (it.isNull("earlier")) null else it.getString("earlier"),
             )

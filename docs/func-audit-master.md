@@ -4,7 +4,7 @@ Zusammengeführt am 30.12.2026 aus `docs/func-audit-claude.md` und `docs/func-au
 
 **Stand:** 217 von 217 Funden geprüft. `[VERIFIZIERT]` 196, `[ENTKRÄFTET]` 8, `[OFFEN – Entscheid]` 7, `[OFFEN – Gerätetest]` 6.
 
-**Umsetzung:** Die Challenge-Fragen und alle Punkte «OFFEN – Entscheid» sind am 30.12.2026 «gemäss Vorschlag» beantwortet (`docs/entscheidungen.md`). Paket 1 ist umgesetzt, dazu FM-27Q1-084, 165 und 170, ebenso Paket 2 mit FM-27Q1-142, 173 und 186, und Paket 3 mit FM-27Q1-107. Paket 4 ist auch umgesetzt; FM-27Q1-051 war schon mit Paket 2 weggefallen (die Ersteinrichtung endet erst nach dem Einlesen). Die Punkte mit P3 sind offen.
+**Umsetzung:** Die Challenge-Fragen und alle Punkte «OFFEN – Entscheid» sind am 30.12.2026 «gemäss Vorschlag» beantwortet (`docs/entscheidungen.md`). Paket 1 ist umgesetzt, dazu FM-27Q1-084, 165 und 170, ebenso Paket 2 mit FM-27Q1-142, 173 und 186, und Paket 3 mit FM-27Q1-107. Paket 4 ist auch umgesetzt; FM-27Q1-051 war schon mit Paket 2 weggefallen (die Ersteinrichtung endet erst nach dem Einlesen). Von den Punkten mit P3 ist Paket 5 umgesetzt (FM-27Q1-087, 103, 104, 169, 171, 172, 174, 175, 176, 181, 182, 184, 185, 187, 188, 198, 199, 202), die übrigen sind offen.
 
 **Lesehilfe:** Bei verschiedener Priorität galt zuerst die höhere, in Pass 5B ist sie an die wirkliche Auswirkung angepasst. Pfade ohne Ordner beginnen bei `app/src/main/java/ch/privat/budget/`. Bekannte alte Nummern stehen in den beiden Einzelberichten.
 

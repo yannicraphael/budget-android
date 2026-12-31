@@ -230,4 +230,16 @@ class DueListTest {
         assertEquals(fri.minusWeeks(1), b.date)
         assertEquals(fri, b.last)
     }
+
+    /** FM-27Q1-182: Umbenennen ändert nur den Namen, der 13. bleibt in seiner Kategorie */
+    @Test fun renamedBonusCategory() {
+        fun with(name: String, vararg set: Pair<String, String>) = bonusCategoryId(salary + set, listOf(cats[0], cats[1], Category(3, name, "INCOME")))
+        assertEquals(3L, with("Bonus & 13. Monatslohn"))
+        assertEquals(3L, with("13. Monatslohn und Bonus"))
+        assertEquals(null, with("Extra"))
+        assertEquals(3L, with("Extra", SettingKeys.BONUS_CAT to "3"))
+        // Gibt es die gemerkte nicht mehr, gilt wieder der Name; die Lohn-Kategorie ist es nie
+        assertEquals(3L, with("Bonus", SettingKeys.BONUS_CAT to "9"))
+        assertEquals(null, bonusCategoryId(salary, listOf(Category(1, "Lohn und Bonus", "INCOME"))))
+    }
 }

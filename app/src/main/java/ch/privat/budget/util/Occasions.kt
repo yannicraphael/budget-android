@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /**
  * Anlässe (E5, Yannics Wahl Variante a): Ferien, Umzug, Fest. Ein Anlass hat Namen, Zeitraum und optional ein Budget.
- * Dazu gehören alle Buchungen im Zeitraum, deren Notiz den Namen enthält (Gross/klein egal), über alle Kategorien.
+ * Dazu gehören alle Buchungen im Zeitraum, deren Notiz den Namen als ganzes Wort enthält (Gross/klein egal), über alle Kategorien.
  * Rückzahlungen mit dem Namen in der Notiz (Einnahmen) mindern den Betrag. Bitcoin zählt nie.
  * Kein eigenes Feld an der Buchung: gespeichert wird nur die Liste in `settings` (Schlüssel `occasions`),
  * damit ist sie ohne Datenbank-Umbau auch in der Sicherung.
@@ -18,7 +18,12 @@ object Occasions {
     data class Item(val date: LocalDate, val signed: Long, val note: String, val btc: Boolean = false)
 
     fun matches(o: Occasion, item: Item): Boolean =
-        !item.btc && o.covers(item.date) && o.name.isNotBlank() && item.note.contains(o.name.trim(), ignoreCase = true)
+        !item.btc && o.covers(item.date) && o.name.isNotBlank() && hasWord(item.note, o.name.trim())
+
+    /** [word] steht als ganzes Wort in [text]: «Rom» passt zu «Hotel Rom, 2 Nächte», nicht zu «Romantikhotel» (FM-27Q1-188) */
+    internal fun hasWord(text: String, word: String): Boolean =
+        generateSequence(text.indexOf(word, ignoreCase = true)) { text.indexOf(word, it + 1, ignoreCase = true) }.takeWhile { it >= 0 }
+            .any { i -> text.getOrNull(i - 1)?.isLetterOrDigit() != true && text.getOrNull(i + word.length)?.isLetterOrDigit() != true }
 
     /** Ausgegeben für den Anlass (Ausgaben minus Rückzahlungen), nie unter 0 */
     fun spent(o: Occasion, items: List<Item>): Long = (-items.filter { matches(o, it) }.sumOf { it.signed }).coerceAtLeast(0)

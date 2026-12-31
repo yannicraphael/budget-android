@@ -38,9 +38,10 @@ object BtcStanding {
         /**
          * Rest in der Kauf-App nach den Überweisungen bis und mit Lohnmonat [through] und den Käufen vor [before].
          * Gezählt wird nach Lohnmonaten: Lohn und Überweisung liegen nicht immer am selben Tag.
+         * [paidBy]: nur Überweisungen, die bis und mit diesem Tag erfolgt sind.
          */
-        fun restAfter(through: YearMonth, before: LocalDate, buys: List<Pair<LocalDate, Long>>): Long =
-            left(transfers().takeWhile { it.first <= through }.toList(), before, buys)
+        fun restAfter(through: YearMonth, before: LocalDate, buys: List<Pair<LocalDate, Long>>, paidBy: LocalDate = LocalDate.MAX): Long =
+            left(transfers().takeWhile { it.first <= through && !it.second.isAfter(paidBy) }.toList(), before, buys)
 
         /**
          * Der Reihe nach: Überweisung dazu, Kauf weg, nie unter 0. Was über das Guthaben hinaus gekauft ist, kam vom Lohnkonto

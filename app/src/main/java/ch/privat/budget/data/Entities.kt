@@ -135,6 +135,7 @@ data class BookingWithCategory(
     val foreignAmount: Long? = null,
     val fixedId: Long? = null,
     val fixedMonth: String? = null,
+    val createdAt: Long = 0,
 ) {
     val signed: Long get() = if (kind == BookingKind.INCOME) amount else -amount
 }
@@ -310,14 +311,14 @@ data class FixedCost(
     fun step(until: java.time.YearMonth) = ch.privat.budget.util.AmountSteps.Step(until, amount, sharePct, shareAmount)
     /** Schon eingetragene Änderung nach dem Monat [now]: ab wann der neueste Betrag gilt */
     fun changeAfter(now: java.time.YearMonth): java.time.YearMonth? = steps.lastOrNull()?.until?.takeIf { it > now }
-    private val shareChf: Boolean get() = shareAmount != null && shareAmount > 0 && shareAmount < amount
+    private val shareChf: Boolean get() = shareAmount != null && shareAmount in 0 until amount
     /** Eigener Anteil an einem Betrag (CHF-Anteil wird im Verhältnis zum Betrag pro Zahlung umgerechnet) */
     fun own(a: Long): Long = when {
         shareChf -> a * shareAmount!! / amount
-        shareAmount == null && sharePct in 1..99 -> a * sharePct / 100
+        shareAmount == null -> ch.privat.budget.util.Share.own(a, sharePct, null) ?: a
         else -> a
     }
-    val shared: Boolean get() = shareChf || (shareAmount == null && sharePct in 1..99)
+    val shared: Boolean get() = shareChf || (shareAmount == null && sharePct in 0..99)
     /** Mein Anteil für eine Buchung über [a] Rappen: Prozent oder CHF, null = nicht geteilt */
     fun shareFor(a: Long): Pair<Int?, Long?>? = if (!shared) null else if (shareChf) null to own(a) else sharePct to null
 
@@ -354,6 +355,7 @@ object SettingKeys {
     const val SALARY_DAY = "salaryDay"   // Lohntag im Monat ("" = keine Erinnerung)
     const val SALARY_CAT = "salaryCategory" // zuletzt für den Lohn gewählte Kategorie (id)
     const val SALARY_CAT_EARLIER = "salaryCategoryEarlier" // frühere Lohn-Kategorien (util/SalaryCategory)
+    const val BONUS_CAT = "bonusCategory" // Kategorie für Bonus und 13. Monatslohn (id), gemerkt beim Umbenennen
     const val SALARY_DONE = "salaryDone" // letzter erledigter Lohnmonat "YYYY-MM"
     const val SALARY13_DONE = "salary13Done" // letztes Jahr mit erledigtem 13. Monatslohn "YYYY"
     const val BTC_WEEKDAY = "btcWeekday" // 1 = Montag … 7 = Sonntag ("" = keine Erinnerung)

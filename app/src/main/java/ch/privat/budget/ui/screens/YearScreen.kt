@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ch.privat.budget.ui.LocalHideAmounts
 import ch.privat.budget.ui.PlanState
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.money
@@ -55,12 +54,7 @@ import java.time.format.TextStyle
 
 /** Betrag in ganzen Franken für die enge Jahrestabelle, z. B. 5'200 */
 @Composable
-private fun fr(rappen: Long): String {
-    if (LocalHideAmounts.current) return "••••"
-    val f = Math.round(rappen / 100.0)
-    val g = kotlin.math.abs(f).toString().reversed().chunked(3).joinToString("'").reversed()
-    return (if (f < 0) "-" else "") + g
-}
+private fun fr(rappen: Long): String = ch.privat.budget.ui.moneyWhole(rappen, withCurrency = false)
 
 /** Plan für Jahresübersicht und Sparziel-Prognose; null ohne Lohn */
 internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {

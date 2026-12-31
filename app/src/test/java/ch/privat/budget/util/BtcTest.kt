@@ -32,4 +32,14 @@ class BtcTest {
         org.junit.Assert.assertEquals(8_000_000L, Btc.averagePrice(20_000, 250_000))
         org.junit.Assert.assertEquals(null, Btc.averagePrice(0, 250_000))
     }
+
+    /** FM-27Q1-103, 104: gerundet statt abgeschnitten, 0.0 ohne Vorzeichen */
+    @Test fun changeIsRounded() {
+        fun text(value: Long, invested: Long) = Btc.percentText(Btc.changeTenths(value - invested, invested))
+        assertEquals("+3.0 %", text(1_029_900, 1_000_000))
+        assertEquals("0.0 %", text(999_600, 1_000_000))
+        assertEquals("-3.0 %", text(970_100, 1_000_000))
+        assertEquals("+3.0 %", text(164_790, 160_000))
+        assertEquals("-12.5 %", text(87_500, 100_000))
+    }
 }

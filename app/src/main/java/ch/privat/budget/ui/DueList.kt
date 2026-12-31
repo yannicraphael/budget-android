@@ -55,7 +55,7 @@ object DueList {
             val date13 = Recurring.salaryDate(dec, salaryDay)
             val inWindow = java.time.temporal.ChronoUnit.MONTHS.between(dec, YearMonth.from(now)) <= 2
             if (settings[SettingKeys.SALARY_13] == "1" && inWindow && !date13.isAfter(now) && (done13 ?: dec.year) < dec.year) {
-                val bonusCat = income.firstOrNull { it.name.startsWith("Bonus") }?.id ?: lohnCat
+                val bonusCat = bonusCategoryId(settings, categories)?.takeIf { id -> income.any { it.id == id } } ?: lohnCat
                 items += DueItem(DueKind.SALARY13, tr("13. Monatslohn"), 0, date13, BookingKind.INCOME, bonusCat, sameCategoryAsSalary = bonusCat == lohnCat, term = dec)
             }
         }
@@ -140,7 +140,7 @@ object DueList {
             }
             settings[SettingKeys.SALARY13_DONE]?.toIntOrNull()?.takeIf { settings[SettingKeys.SALARY_13] == "1" }?.let { y ->
                 val m13 = settings[SettingKeys.SALARY_13_MONTH]?.toIntOrNull()?.takeIf { it in 1..12 } ?: 12
-                val cat = categories.firstOrNull { it.kind == BookingKind.INCOME && !it.archived && it.name.startsWith("Bonus") }?.id ?: lohnCat
+                val cat = bonusCategoryId(settings, categories)?.takeIf { id -> categories.any { it.id == id && !it.archived } } ?: lohnCat
                 val d = DueItem(DueKind.SALARY13, "", 0, Recurring.salaryDate(YearMonth.of(y, m13), day), BookingKind.INCOME, cat, sameCategoryAsSalary = cat == lohnCat)
                 if (freed(d)) out[SettingKeys.SALARY13_DONE] = (y - 1).toString()
             }

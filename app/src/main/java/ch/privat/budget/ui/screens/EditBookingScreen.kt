@@ -646,7 +646,7 @@ fun EditBookingScreen(
             // Anlass (E5): läuft am gewählten Tag ein Anlass, schlägt die App seinen Namen vor
             val occasions by vm.occasions.collectAsStateWithLifecycle()
             val active = ch.privat.budget.util.Occasions.activeOn(occasions, LocalDate.ofEpochDay(dateEpoch))
-                .filter { !note.contains(it.name, ignoreCase = true) }
+                .filter { !ch.privat.budget.util.Occasions.hasWord(note, it.name) }
             if (suggestions.isNotEmpty() || active.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 suggestions.forEach { sg ->
                     androidx.compose.material3.SuggestionChip(
