@@ -10,7 +10,7 @@ Alle Funde: `docs/audit-master.md`. Yannic hat alles gemäss Empfehlung freigege
 |---|---|---|
 | 3 | Erfassen, Eingabefenster, Rückmeldungen | umgesetzt |
 | 1 und 2 | Grosse Schrift | entfällt (Yannic 31.12.2026). Offen bleibt nur, was auch bei normaler Schrift auftritt |
-| 4 | Antippen und Farben | offen |
+| 4 | Antippen und Farben, dazu UM-007, 013, 014, 047, 069 (normale Schrift) und 051, 052, 076, 077, 082, 103-108, 117, 118 | umgesetzt |
 | P3 | Bestätigter Feinschliff und die übrigen Entscheide | offen |
 
 ## Gewählt von Yannic

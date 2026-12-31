@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import ch.privat.budget.util.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -266,7 +267,7 @@ fun NetWorthLine(points: List<Pair<YearMonth, Long>>, priceDays: Map<YearMonth, 
 
 @Composable
 private fun Legend(color: Color, text: String, onClick: () -> Unit) {
-    Row(Modifier.clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clickable(onClick = onClick).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(color, CircleShape))
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)

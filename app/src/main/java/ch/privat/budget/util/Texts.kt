@@ -823,6 +823,7 @@ internal object Texts {
         t("1 Fixkost ohne Termin", "1 fixed cost without a date", "1 gasto fijo sin fecha")
         t("{0} Fixkosten ohne Termin", "{0} fixed costs without a date", "{0} gastos fijos sin fecha")
         t("Zu Vermögen", "Go to Wealth", "Ir a Patrimonio")
+        t("Fixkosten fehlen noch", "Fixed costs still missing", "Faltan tus gastos fijos")
         t("Gesamtvermögen", "Net worth", "Patrimonio total")
         t("Lohntag in Mein Plan eintragen", "Enter payday in My plan", "Agrega el día de pago en Mi plan")
         t("{0} gespart im {1} erwartet", "{0} saved in {1}, expected", "{0} de ahorro en {1}, previsto")

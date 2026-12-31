@@ -227,7 +227,7 @@ private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = 
     val color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 3.dp),
+            .then(if (onClick != null) Modifier.heightIn(min = 48.dp) else Modifier).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -238,6 +238,8 @@ private fun PlanLine(label: String, amount: Long, sign: String, bold: Boolean = 
         Spacer(Modifier.width(8.dp))
         Text(sign + ch.privat.budget.ui.moneyWhole(amount, withCurrency = false), style = style, color = color,
             fontWeight = if (bold) FontWeight.SemiBold else null, softWrap = false)
+        // Pfeil, wo die Zeile weiterführt (UM-27Q1-017); Klappzeilen haben ihren beim Text
+        CalcChevron(0f, onClick != null && open == null)
     }
 }
 

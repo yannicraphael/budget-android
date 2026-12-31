@@ -741,7 +741,7 @@ fun EditBookingScreen(
                 visibleCategories, categoryId, error = categoryError,
                 footer = if (!canSplit) null else ({
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { split = true; splitPick = if (categoryId == null) 1 else 2 },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { split = true; splitPick = if (categoryId == null) 1 else 2 },
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         Icon(AppIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp).size(16.dp))
@@ -753,10 +753,9 @@ fun EditBookingScreen(
                 FormCard(
                     tr("Kategorie"),
                     action = {
-                        Text(
-                            tr("Nicht aufteilen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { split = false; splitText = ""; splitCategory = null; splitPick = 0 }.padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
+                        androidx.compose.material3.TextButton(onClick = { split = false; splitText = ""; splitCategory = null; splitPick = 0 }) {
+                            Text(tr("Nicht aufteilen"), maxLines = 1)
+                        }
                     },
                 ) {
                     val rest = amount?.minus(splitAmount ?: 0)
@@ -957,12 +956,14 @@ private fun SplitRow(category: ch.privat.budget.data.Category?, empty: String, o
             ch.privat.budget.ui.CategoryIcons.forCategory(category.name, category.icon).vector, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 12.dp).size(20.dp),
         )
-        Text(
-            category?.label ?: empty, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            color = if (category == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f, fill = false),
-        )
-        FoldChevron(open)
-        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        // Der Name bekommt die ganze freie Breite (UM-27Q1-014)
+        Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(
+                category?.label ?: empty, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                color = if (category == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f, fill = false),
+            )
+            FoldChevron(open)
+        }
         amount()
         androidx.compose.foundation.layout.Spacer(Modifier.padding(end = 6.dp))
     }
