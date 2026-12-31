@@ -1279,7 +1279,7 @@ internal object Texts {
 
     // ui/screens/YearScreen.kt
     private fun MutableMap<String, Pair<String, String>>.t40() {
-        t("Voraussichtlich am {0}", "Expected on {0}", "Previsto al {0}")
+        t("Erwartet am {0}", "Expected on {0}", "Previsto al {0}")
         t("Vermögen mit Bitcoin", "Wealth with Bitcoin", "Patrimonio con Bitcoin")
         t("Stand am {0}", "Balance on {0}", "Saldo al {0}")
         t("Gespart im Jahr {0}", "Saved in {0}", "Ahorrado en {0}")

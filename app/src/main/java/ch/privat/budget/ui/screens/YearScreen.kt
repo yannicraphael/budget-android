@@ -144,7 +144,7 @@ fun YearScreen(
     val doubled = remember(state.entries, state.categories, plan.fixedCosts, pay) { ch.privat.budget.ui.doubledBudgets(state, plan.fixedCosts) }
     fun balanceLines(m: YearPlan.Month): List<Pair<String, List<Pair<String, Long>>>> {
         val ahead = balances[m.month]?.let {
-            tr("Voraussichtlich am {0}", Dates.dayMonth(pay.end(m.month))) to listOfNotNull(tr("Lohnkonto") to it.cash, (tr("Sparkonto") to it.savings).takeIf { state.savings != null }, tr("Vermögen mit Bitcoin") to it.total)
+            tr("Erwartet am {0}", Dates.dayMonth(pay.end(m.month))) to listOfNotNull(tr("Lohnkonto") to it.cash, (tr("Sparkonto") to it.savings).takeIf { state.savings != null }, tr("Vermögen mit Bitcoin") to it.total)
         }
         return when (m.kind) {
             YearPlan.Kind.PAST -> {
@@ -321,7 +321,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (title.startsWith(tr("Voraussichtlich am {0}", ""))) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    Text(if (title.startsWith(tr("Erwartet am {0}", ""))) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         color = if (amount < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
                 }
             }
