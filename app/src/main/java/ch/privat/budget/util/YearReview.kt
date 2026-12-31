@@ -17,8 +17,8 @@ object YearReview {
         val prevExpenses: Long?,
         /** Grösste Ausgaben-Kategorien (bis 3) */
         val top: List<Top>,
-        /** Anzahl Monate mit Buchungen (das erste Jahr ist oft unvollständig) */
-        val months: Int,
+        /** Monat der ersten Buchung (das erste Jahr beginnt oft mittendrin); 1, wenn es schon frühere Jahre gibt */
+        val firstMonth: Int,
     ) {
         val saved: Long get() = income - expenses
         val rate: Int? get() = if (income > 0) (saved * 100.0 / income).roundToInt() else null
@@ -44,7 +44,7 @@ object YearReview {
             prevExpenses = if (prev.isEmpty()) null else prev.filter { it.kind == "EXPENSE" }.sumOf { it.amount },
             top = now.filter { it.kind == "EXPENSE" }.groupBy { it.category to it.categoryId }
                 .map { (c, l) -> Top(c.first, l.sumOf { it.amount }, c.second) }.filter { it.amount > 0 }.sortedByDescending { it.amount }.take(3),
-            months = now.map { LocalDate.ofEpochDay(it.date).monthValue }.distinct().size,
+            firstMonth = if (items.any { LocalDate.ofEpochDay(it.date).year < year }) 1 else now.minOf { LocalDate.ofEpochDay(it.date).monthValue },
         )
     }
 }

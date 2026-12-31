@@ -181,7 +181,8 @@ object FixedMonth {
      */
     fun items(fixed: List<FixedCost>, m: YearMonth, from: LocalDate, to: LocalDate, expenses: List<Booking>, today: LocalDate): List<Item> {
         val inRange = expenses.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }.toMutableList()
-        val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(to) }.toList()
+        // Auch der Monat danach: ein Dauerauftrag am 1. geht am Wochenende schon am Freitag davor ab (FM-27Q1-171)
+        val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(to).plusMonths(1) }.toList()
         val due = fixed.flatMap { f ->
             val next = f.nextDue?.let { LocalDate.ofEpochDay(it) }
             if (next == null) {
@@ -197,8 +198,8 @@ object FixedMonth {
         }
         // Termin vor der nächsten Zahlung: nur zeigen, wenn wirklich bezahlt (z. B. Miete schon gebucht, Termin weitergerückt).
         // Sonst beginnt die Fixkost erst später (Yannic: Steuern ab Januar standen im November als fällig).
-        val beforeNext = due.map { (f, _, date) ->
-            date != null && f.nextDue != null && YearMonth.from(date) < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
+        val beforeNext = due.map { (f, _, date, month) ->
+            date != null && f.nextDue != null && month < YearMonth.from(LocalDate.ofEpochDay(f.nextDue))
         }
         // Erst passende Beträge (±10 %), dann F29: Buchung in der Kategorie der Fixkost mit anderem Betrag (±25 %),
         // z. B. neue Krankenkassenprämie. Sonst bliebe die Fixkost offen und die Buchung zählte doppelt.
@@ -221,9 +222,17 @@ object FixedMonth {
                     planned = if (again) b.amount else cost.amount, bookingId = b.id, own = b.own, month = month, share = b.share, categoryId = b.categoryId)
             }
         }
-        for (level in Match.entries) due.forEachIndexed { i, (f, amount, _) ->
-            if (matches[i] == null && !(level == Match.LOOSE && beforeNext[i]))
-                matches[i] = inRange.firstOrNull { b -> fits(f, amount, b, level) }?.also { inRange.remove(it) }
+        // Zwei Termine derselben Fixkost im Zeitraum (1. April und, vor dem Wochenende, der vom 1. Mai): zuerst der noch offene, jeder mit der
+        // Buchung, die ihm am nächsten liegt
+        val twice = due.groupBy { it.cost.id }.filterValues { it.size > 1 }.keys
+        val order = due.indices.sortedBy { due[it].cost.id in twice && beforeNext[it] }
+        for (level in Match.entries) order.forEach { i ->
+            val (f, amount, date) = due[i]
+            if (matches[i] == null && !(level == Match.LOOSE && beforeNext[i])) {
+                val fitting = inRange.filter { b -> fits(f, amount, b, level) }
+                matches[i] = (if (date != null && f.id in twice) fitting.minByOrNull { kotlin.math.abs(it.date.toEpochDay() - date.toEpochDay()) } else fitting.firstOrNull())
+                    ?.also { inRange.remove(it) }
+            }
         }
         return due.mapIndexedNotNull { i, (f, amount, date, month) ->
             val match = matches[i]

@@ -212,6 +212,7 @@ fun ProjectionScreen(
         SectionLabel(tr("Gerechnet wird mit"))
         AppCard(onClick = onOpenPlan) {
             PlanSummaryRow(tr("Monatslohn netto"), plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("fehlt"))
+            if (plan.amount13 > 0) PlanSummaryRow(tr("13. Monatslohn"), "+" + ch.privat.budget.ui.moneyWhole(plan.amount13, withCurrency = false))
             if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow(tr("Bonus pro Jahr"), "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
             PlanSummaryRow(tr("Fixkosten pro Monat"), "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
             PlanSummaryRow(tr("Übrige Ausgaben"), "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
@@ -846,7 +847,7 @@ internal fun FixedCostScreen(
     var shareText by rememberSaveable {
         mutableStateOf(
             current?.shareAmount?.let { Money.format(it, withCurrency = false) }
-                ?: current?.sharePct?.takeIf { it in 1..99 }?.toString() ?: ""
+                ?: current?.sharePct?.takeIf { it in 0..99 }?.toString() ?: ""
         )
     }
     var sharing by rememberSaveable { mutableStateOf(shareText.isNotBlank()) }
@@ -857,7 +858,7 @@ internal fun FixedCostScreen(
     val share = shareText.trim().toIntOrNull()
     val shareRappen = Money.parse(shareText)
     val shareOk = shareText.isBlank() ||
-        (if (shareChf) shareRappen != null && shareRappen > 0 && (amount == null || shareRappen <= amount) else share != null && share in 1..100)
+        (if (shareChf) shareRappen != null && shareRappen >= 0 && (amount == null || shareRappen <= amount) else share != null && share in 0..100)
     val newPct = if (shareChf || shareText.isBlank()) 100 else (share ?: 100)
     val newShare = if (shareChf && shareText.isNotBlank()) shareRappen else null
     // Neuer Betrag oder Anteil: gilt ab der nächsten Zahlung, frühere Monate behalten den alten

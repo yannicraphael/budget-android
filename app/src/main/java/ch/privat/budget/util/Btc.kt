@@ -40,6 +40,17 @@ object Btc {
             java.math.BigInteger.valueOf(rappen).multiply(java.math.BigInteger.valueOf(SATS_PER_BTC))
                 .divide(java.math.BigInteger.valueOf(priceRappenPerBtc)).toLong()
 
+    /** Veränderung [diff] gegenüber [invested] in Zehntelprozent, kaufmännisch gerundet (FM-27Q1-103, 104) */
+    fun changeTenths(diff: Long, invested: Long): Long =
+        if (invested <= 0) 0 else java.math.BigDecimal.valueOf(diff).multiply(java.math.BigDecimal.valueOf(1000))
+            .divide(java.math.BigDecimal.valueOf(invested), 0, java.math.RoundingMode.HALF_UP).toLong()
+
+    /** «+3.0 %», «-1.2 %» oder «0.0 %» ohne Vorzeichen */
+    fun percentText(tenths: Long): String {
+        val a = kotlin.math.abs(tenths)
+        return (if (tenths > 0) "+" else if (tenths < 0) "-" else "") + percent("${a / 10}.${a % 10}")
+    }
+
     /** Durchschnittlicher Kaufkurs in Rappen pro BTC (bezahlt inkl. allfälliger Gebühren / erhaltene Menge). null ohne Daten. */
     fun averagePrice(investedRappen: Long, sats: Long): Long? =
         if (sats <= 0 || investedRappen <= 0) null else

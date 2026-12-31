@@ -57,4 +57,13 @@ class OccasionsTest {
         assertTrue(Occasions.activeOn(listOf(trip), LocalDate.of(2027, 7, 19)).isNotEmpty())
         assertFalse(Occasions.activeOn(listOf(trip), LocalDate.of(2027, 7, 4)).isNotEmpty())
     }
+
+    /** FM-27Q1-188: nur ganze Wörter */
+    @Test fun matchesWholeWordsOnly() {
+        val rome = trip.copy(name = "Rom")
+        fun hit(note: String) = Occasions.matches(rome, item(10, -1_000, note))
+        listOf("Rom", "Hotel Rom, 2 Nächte", "rom-Zug", "Romantik in Rom").forEach { assertTrue(it, hit(it)) }
+        listOf("Romantikhotel", "Kromer AG", "Rom2", "Marktstrom").forEach { assertFalse(it, hit(it)) }
+        assertTrue(Occasions.matches(trip.copy(name = "Fest im Garten"), item(10, -1_000, "Coop - Fest im Garten")))
+    }
 }

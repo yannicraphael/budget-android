@@ -39,7 +39,7 @@ internal fun fixedPayments(state: UiState, plan: PlanState, fixedId: Long): List
     val last = expenses.maxOf { state.pay.of(it.date) }
     val ids = generateSequence(first) { it.plusMonths(1) }.takeWhile { it <= last }
         .flatMap { m -> fixedItemsOf(state, plan, m) }.filter { it.cost.id == fixedId }.mapNotNull { it.bookingId }.toSet()
-    return expenses.filter { it.id in ids }.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+    return expenses.filter { it.id in ids }.sortedWith(ch.privat.budget.ui.newestFirst)
 }
 
 /** Fixkost-Seite (Yannic 23.12.2026): Betrag, nächste Zahlung und alle bisherigen Zahlungen; «Bearbeiten» öffnet das Formular */

@@ -194,6 +194,14 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Umsetzung von Paket 5 (Auftrag Yannic, 31.12.2026: alle 18 Punkte; keine DB-Änderung):**
+  - **Früher gebuchter Lohn:** Der Monatsbetrag des Bitcoin-Sparplans gilt erst ab dem Lohntag als weggelegt, am selben Tag sinkt der Kontostand. «Frei bis zum Lohn» ist darum an beiden Tagen gleich.
+  - **Tageswechsel:** Ist die App über Mitternacht offen, rechnet sie mit dem neuen Tag (`UiState.today`).
+  - **Bonus-Kategorie:** Beim Umbenennen merkt sich die App die Nummer (`bonusCategory`). Schon früher umbenannte erkennt sie an «Bonus» oder «13. Monatslohn» im Namen.
+  - **Vorerfasstes** zählt weder im Durchschnittslohn und Durchschnittsbonus noch in der Meldung zum Jahresbudget, bis sein Datum da ist.
+  - **Reihenfolge am selben Tag:** Das zuletzt Erfasste steht oben, auf allen Seiten (`newestFirst`, nach `createdAt`).
+  - **Anlässe** sammeln nur ganze Wörter: «Ferien» nimmt «Ferienwohnung» nicht mehr dazu.
+  - **Eigener Anteil 0 %** gilt auch bei Fixkosten. Darum hat die Sicherung Format 3, eine ältere App läse sonst den ganzen Betrag.
 - **Umsetzung von Paket 4 (Claude, 31.12.2026, nur Texte):** Wortlaut wie im Bericht vorgeschlagen, in allen drei Sprachen. Beim Einlesen einer Sicherung steht nie mehr eine technische Meldung: entweder lässt sich die Datei nicht öffnen, oder sie ist keine vollständige Sicherung und die Daten bleiben unverändert.
 - **Umsetzung von Paket 3 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln, keine DB-Änderung):**
   - **Lohn am Monatsanfang:** Fällt der Lohntag 1 oder 2 aufs Wochenende, kommt der Lohn schon Ende des Vormonats. Er zählt trotzdem zu seinem Monat (`Recurring.salaryMonth`), auch beim Abhaken unter «Fällig».

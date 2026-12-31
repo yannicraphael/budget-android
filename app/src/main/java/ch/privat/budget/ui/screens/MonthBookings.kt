@@ -218,7 +218,7 @@ fun CategoryScreen(
     }
     val ofCategory = state.entries.filter { it.inExpenseCategory && it.expenseCategoryId == categoryId }
     val inMonth = ofCategory.filter { pay.of(it.date) == month }
-    val later = if (month == now) ofCategory.filter { pay.of(it.date) > now }.sortedWith(compareBy<Entry> { it.date }.thenBy { it.id }) else emptyList()
+    val later = if (month == now) ofCategory.filter { pay.of(it.date) > now }.sortedBy { it.date } else emptyList()
     val spent = inMonth.sumOf { it.savingsExpense }
     val fixedPaid = fixedByMonth[month] ?: 0
     val budget = cat?.monthlyBudget?.takeIf { it > 0 }
@@ -261,7 +261,7 @@ fun CategoryScreen(
         SectionLabel(tr("Buchungen im {0}", Dates.month(month).substringBefore(" ")))
         AppCard {
             if (inMonth.isEmpty()) Text(tr("Keine Buchungen"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
-            inMonth.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id }).forEachIndexed { i, e ->
+            inMonth.sortedWith(ch.privat.budget.ui.newestFirst).forEachIndexed { i, e ->
                 if (i > 0) RowDivider()
                 ch.privat.budget.ui.components.SwipeBookingRow(
                     e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, showCategory = false, onDelete = onDelete, onDuplicate = onDuplicate,

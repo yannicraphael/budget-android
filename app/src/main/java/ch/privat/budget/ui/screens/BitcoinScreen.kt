@@ -2,7 +2,6 @@ package ch.privat.budget.ui.screens
 
 import ch.privat.budget.util.tr
 import kotlin.math.abs
-import ch.privat.budget.util.percent
 import ch.privat.budget.ui.theme.Brand
 import ch.privat.budget.ui.components.SubStats
 import ch.privat.budget.ui.components.SubStat
@@ -49,7 +48,7 @@ fun BitcoinScreen(
     onBack: () -> Unit,
 ) {
     var editOpening by remember { mutableStateOf(false) }
-    val moves = state.entries.filter { it.type == EntryType.BTC }.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+    val moves = state.entries.filter { it.type == EntryType.BTC }.sortedWith(ch.privat.budget.ui.newestFirst)
     SubPage(
         "Bitcoin", onBack, top = SheetTop.card,
         actions = { IconButton(onClick = onAdd) { Icon(AppIcons.Plus, contentDescription = tr("Bitcoin-Kauf erfassen")) } },
@@ -79,7 +78,7 @@ fun BitcoinScreen(
         state.btcOpening?.let { o ->
             SectionLabel(tr("Vor SpendSense"))
             AppCard {
-                MoveRow(tr("Startbestand"), o.sats, if (o.chfAmount > 0) "-" + money(o.chfAmount, withCurrency = false) else "", if (o.chfAmount > 0) Btc.averagePrice(o.chfAmount, o.sats) else null) { editOpening = true }
+                MoveRow(tr("Startbestand"), o.sats, if (o.chfAmount > 0) money(o.chfAmount, withCurrency = false) else "", if (o.chfAmount > 0) Btc.averagePrice(o.chfAmount, o.sats) else null) { editOpening = true }
             }
         }
     }
@@ -107,10 +106,9 @@ private fun BitcoinHeader(state: UiState) {
                 val up = g >= 0
                 val sign = if (up) "+" else "-"
                 val color = if (up) colors.onHeaderIncome else colors.onHeaderNegative
-                val pct = abs(g) * 1000 / invested
                 SubStat(
                     if (up) tr("Gewinn seit Start") else tr("Verlust seit Start"), sign + money(abs(g), withCurrency = false), color,
-                    sign + percent("${pct / 10}.${pct % 10}"), color,
+                    Btc.percentText(Btc.changeTenths(g, invested)), color,
                 )
             },
         ),
