@@ -353,7 +353,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
 
     if (setPassword) SetBackupPasswordDialog(change = passwordOn, onSet = { vm.setBackupPassword(it); setPassword = false }, onCancel = { setPassword = false })
     if (confirmPasswordOff) ch.privat.budget.ui.components.AskSheet(
-        title = tr("Passwort-Schutz ausschalten?"),
+        title = tr("Passwortschutz ausschalten?"),
         text = tr("Neue Sicherungen sind unverschlüsselt. Ältere brauchen weiterhin das alte Passwort."),
         onDismiss = { confirmPasswordOff = false }, other = tr("Abbrechen"),
         main = tr("Ausschalten"), onMain = { vm.setBackupPassword(null); confirmPasswordOff = false },

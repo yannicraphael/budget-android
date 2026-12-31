@@ -90,7 +90,7 @@ object BookingsPart {
         BTC -> "Bitcoin"
         GOAL -> tr("Aus Sparzielen")
         NO_CATEGORY -> tr("Ohne Kategorie")
-        NO_NAME -> tr("Ohne Bezeichnung")
+        NO_NAME -> tr("Ohne Zahlung an")
         REFUND_NO_CATEGORY -> tr("Rückerstattungen")
         else -> null
     }
@@ -341,7 +341,8 @@ fun CategoryScreen(
                 Row(Modifier.fillMaxWidth().clickable { choose(m) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(Dates.month(m), style = MaterialTheme.typography.bodyLarge, fontWeight = if (m == month) FontWeight.SemiBold else null, modifier = Modifier.weight(1f))
                     Text(
-                        money(v), style = MaterialTheme.typography.bodyLarge,
+                        // Ohne «CHF» wie in den anderen Listen (FM-27Q1-156)
+                        money(v, withCurrency = false), style = MaterialTheme.typography.bodyLarge,
                         color = if (monthOverBudget(latest?.budgetAt(m), v, fixedByMonth[m] ?: 0)) MaterialTheme.colorScheme.error else if (v == 0L) muted else MaterialTheme.colorScheme.onSurface,
                     )
                     Icon(AppIcons.Chevron, contentDescription = null, tint = muted, modifier = Modifier.padding(start = 6.dp).size(16.dp))

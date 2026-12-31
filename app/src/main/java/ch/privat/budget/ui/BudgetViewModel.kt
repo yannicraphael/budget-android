@@ -388,6 +388,8 @@ data class PlanState(
     val savedNext: Pair<YearMonth, Long>? = null,
     /** Durchschnitt der letzten bis 3 Monate mit Lohnbuchungen (null = noch keine) */
     val salaryAverage: Long? = null,
+    /** Anzahl Lohnmonate im Durchschnitt (1 bis 3) */
+    val salaryAverageMonths: Int = 0,
     val useSalaryAverage: Boolean = false,
     /** Szenario (B11): Annahmen in Prozent pro Jahr, 0 = wie heute */
     val scenarioRaise: Double = 0.0,
@@ -850,10 +852,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val salaryDays = salaryDates(map, st.allCategories, st.entries).map { it.toEpochDay() }.toSet()
         val payday = map[SettingKeys.SALARY_DAY]?.toIntOrNull()
         val salaryCats = ch.privat.budget.util.SalaryCategory.parse(map[SettingKeys.SALARY_CAT_EARLIER])
-        val salaryAverage = st.entries.filter { it.type == EntryType.INCOME && it.date <= today.toEpochDay() && it.date in salaryDays && it.categoryId == ch.privat.budget.util.SalaryCategory.at(salaryCats, lohnCat, it.date) }
+        val salaryByMonth = st.entries.filter { it.type == EntryType.INCOME && it.date <= today.toEpochDay() && it.date in salaryDays && it.categoryId == ch.privat.budget.util.SalaryCategory.at(salaryCats, lohnCat, it.date) }
             .groupBy { e -> LocalDate.ofEpochDay(e.date).let { d -> if (payday != null) Recurring.salaryMonth(d, payday) else YearMonth.from(d) } }
             .mapValues { (_, l) -> l.sumOf { it.savingsIncome } }
-            .let { averageSalary(it, salaryLatest, salary13, month13, salary13Latest, salary13Earlier) }
+        // Wie viele Lohnmonate im Schnitt stecken, für den Text (FM-27Q1-201)
+        val salaryAverageMonths = minOf(3, salaryByMonth.size)
+        val salaryAverage = averageSalary(salaryByMonth, salaryLatest, salary13, month13, salary13Latest, salary13Earlier)
         // Bonus (B24): Einnahmen in der Bonus-Kategorie, ohne den Monat des 13. Monatslohns (der kann dort gebucht sein)
         val bonusCat = bonusCategoryId(map, st.allCategories)
         val bonusAverage = if (bonusCat == null) null else st.entries
@@ -870,7 +874,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, variableEarlier = if (override != null) emptyList() else budgetsEarlier.map { ch.privat.budget.util.AmountSteps.Step(it.until, it.variable) }, expectedUsed = categoriesNow.any { it.budgetExpected != null },
             btcPerMonth = ch.privat.budget.util.AmountSteps.at(btcEarlier, now)?.amount ?: btcPerMonth,
             btcMonthly = btcMonthly, btcMonthlyFrom = btcMonthlyFrom, btcFirst = btcFirst, btcEarlier = btcEarlier,
-            salaryAverage = salaryAverage, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
+            salaryAverage = salaryAverage, salaryAverageMonths = salaryAverageMonths, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
             scenarioBtcPrice = map[SettingKeys.SC_BTC_PRICE]?.toLongOrNull()?.takeIf { it > 0 && st.price.price != null },
             btcPriceNow = st.price.price?.rappenPerBtc,
@@ -1443,7 +1447,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    class PasswordKeyLost : Exception(tr("Bitte lege das Sicherungs-Passwort unter Einstellungen neu fest."))
+    class PasswordKeyLost : Exception(tr("Bitte lege das Passwort der Sicherung unter Einstellungen neu fest."))
 
     /** Verschlüsselt die Sicherung, wenn ein Passwort eingerichtet ist. Nie stillschweigend ohne Schutz speichern. */
     private fun protect(json: String): String {

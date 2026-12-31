@@ -156,7 +156,9 @@ fun BookingsScreen(
     fun sumText(f: BookingFilter, list: List<Entry>): String {
         val sum = list.sumOf { f.sumOf(it) }
         val value = if (f.type == TypeFilter.EXPENSE || f.type == TypeFilter.BTC) -sum else sum
-        return (if (f.type == TypeFilter.ALL && value > 0) "+" else "") + ch.privat.budget.ui.amountText(hide, value)
+        // Vorzeichen nach «CHF» wie bei «CHF -100» (FM-27Q1-155)
+        val text = ch.privat.budget.ui.amountText(hide, value)
+        return if (f.type == TypeFilter.ALL && value > 0) text.replaceFirst("CHF ", "CHF +") else text
     }
     val resultLabel = when (filter.type) {
         TypeFilter.EXPENSE -> tr("Ausgaben")

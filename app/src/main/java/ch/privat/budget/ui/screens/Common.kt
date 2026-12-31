@@ -349,7 +349,6 @@ internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier,
 /** Einzelner Posten hinter einer Zeile der Rechnung */
 data class CalcItem(val label: String, val amount: Long, val date: java.time.LocalDate? = null, val onClick: (() -> Unit)? = null)
 
-private val calcDate get() = ch.privat.budget.util.Lang.date("d. MMM")
 
 /**
  * Zeile einer aufgeschlüsselten Rechnung (Audit Unterseiten, Yannic 23.12.2026): mit [items] klappt sie die einzelnen Posten auf,
@@ -387,7 +386,7 @@ fun CalcLine(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(i.label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (i.date != null) Text(i.date.format(calcDate), style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+                    if (i.date != null) Text(ch.privat.budget.util.Dates.dayMonth(i.date), style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                     Text(text(i.amount), style = MaterialTheme.typography.bodySmall, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp))
                     CalcChevron(0f, i.onClick != null)
                 }

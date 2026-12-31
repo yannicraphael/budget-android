@@ -179,7 +179,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         SecondaryButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text(if (auto.folder == null) tr("Ordner wählen") else tr("Anderen Ordner wählen"))
                         }
-                        Body(tr("Fixkosten später unter Vermögen → Mein Plan."))
+                        Body(tr("Fixkosten trägst du später unter Vermögen in Mein Plan ein."))
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

@@ -94,6 +94,6 @@ class LangTest {
     @Test
     fun `spanische Monate mitten im Satz klein`() {
         Lang.set(Lang.ES)
-        assertTrue(tr("Gespart in {0}", "Diciembre 2026").endsWith("diciembre 2026"))
+        assertTrue(tr("Gespart im Jahr {0}", "Diciembre 2026").endsWith("diciembre 2026"))
     }
 }

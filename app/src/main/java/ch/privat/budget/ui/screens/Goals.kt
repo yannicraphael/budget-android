@@ -141,7 +141,7 @@ private class GoalState(private val g: SavingsGoal, paid: Long, private val peri
         val per = goalPerMonth(g, period)
         val m = g.month
         return when {
-            closed -> tr("Eingelöst")
+            closed -> tr("Abgeschlossen")
             reached -> tr("Ziel erreicht")
             m != null && m < period -> tr("Termin {0} ist vorbei, noch {1} offen", Dates.month(m), money(g.target - g.saved))
             m != null && per != null -> tr("Bis {0}: {1} pro Monat", Dates.month(m), money(per))

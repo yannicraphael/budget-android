@@ -199,7 +199,7 @@ private fun BudgetPlanCard(p: BudgetPlan.Plan?, onOpenFixed: (Long) -> Unit, onO
                         }
                     }
                     if (p.btc > 0) PlanLine(tr("Bitcoin-Sparplan"), p.btc, "-")
-                    if (p.saving > 0) PlanLine(if (p.btc > 0) tr("Rest vom Sparziel") else tr("Monats-Sparziel"), p.saving, "-")
+                    if (p.saving > 0) PlanLine(if (p.btc > 0) tr("Rest vom Sparziel") else tr("Sparziel pro Monat"), p.saving, "-")
                     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     PlanLine(tr("Verteilbar"), p.distributable, "", bold = true)
                     if (p.budgetsYearly > 0) {
@@ -280,13 +280,13 @@ private fun SuggestionSheet(
                                     Text(names[sg.categoryId] ?: "", style = MaterialTheme.typography.bodyLarge, maxLines = 1,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Text(
-                                        sg.current?.let { tr("bisher {0}", ch.privat.budget.ui.moneyWhole(it, withCurrency = false)) } ?: tr("bisher kein Budget"),
+                                        sg.current?.let { tr("bisher {0}", ch.privat.budget.ui.moneyWhole(it, withCurrency = false)) } ?: tr("bisher ohne Budget"),
                                         style = MaterialTheme.typography.bodySmall, color = muted, softWrap = false,
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    if (sg.proposed > 0) ch.privat.budget.ui.moneyWhole(sg.proposed, withCurrency = false) else tr("kein Budget"),
+                                    if (sg.proposed > 0) ch.privat.budget.ui.moneyWhole(sg.proposed, withCurrency = false) else tr("ohne Budget"),
                                     style = MaterialTheme.typography.bodyLarge, softWrap = false,
                                 )
                             }
@@ -314,7 +314,7 @@ private fun SuggestionSheet(
 /** Budget mit Einheit, z. B. «CHF 500.00 / Mt.» */
 @Composable
 private fun budgetLabel(c: Category): String =
-    c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget")
+    c.monthlyBudget?.let { ch.privat.budget.ui.money(it) + if (c.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("ohne Budget")
 
 @Composable
 private fun CategoryCard(items: List<Category>, kind: String, fixedByCat: Map<Long, Long>, onClick: (Category) -> Unit) {
@@ -518,7 +518,7 @@ internal fun CategoryDialog(
                     ValidFrom(from, preset, before = { m ->
                         // Einheit nur, wenn sie wechselt: sonst bricht die Zeile um
                         val old = category.budgetAt(m.minusMonths(1))
-                        old.monthlyBudget?.let { ch.privat.budget.ui.money(it, withCurrency = false) + if (old.budgetYearly == yearly) "" else if (old.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("kein Budget")
+                        old.monthlyBudget?.let { ch.privat.budget.ui.money(it, withCurrency = false) + if (old.budgetYearly == yearly) "" else if (old.budgetYearly) tr(" / Jahr") else tr(" / Mt.") } ?: tr("ohne Budget")
                     }) { allMonths = it == null; if (it != null) chosenFrom = it }
                 }
                 val current = ch.privat.budget.ui.CategoryIcons.forCategory(name, iconKey)

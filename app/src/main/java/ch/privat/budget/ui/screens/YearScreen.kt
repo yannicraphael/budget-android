@@ -142,17 +142,16 @@ fun YearScreen(
     val balances = remember(state, plan, goals, year) { balancesOf(state, plan, goals, year) }
     val shortMonth = months.firstOrNull { (balances[it.month]?.cash ?: 0) < 0 }?.month
     val doubled = remember(state.entries, state.categories, plan.fixedCosts, pay) { ch.privat.budget.ui.doubledBudgets(state, plan.fixedCosts) }
-    val dayFmt = ch.privat.budget.util.Lang.date("d. MMM")
     fun balanceLines(m: YearPlan.Month): List<Pair<String, List<Pair<String, Long>>>> {
         val ahead = balances[m.month]?.let {
-            tr("Voraussichtlich am {0}", pay.end(m.month).format(dayFmt)) to listOfNotNull(tr("Lohnkonto") to it.cash, (tr("Sparkonto") to it.savings).takeIf { state.savings != null }, tr("Vermögen mit Bitcoin") to it.total)
+            tr("Voraussichtlich am {0}", Dates.dayMonth(pay.end(m.month))) to listOfNotNull(tr("Lohnkonto") to it.cash, (tr("Sparkonto") to it.savings).takeIf { state.savings != null }, tr("Vermögen mit Bitcoin") to it.total)
         }
         return when (m.kind) {
             YearPlan.Kind.PAST -> {
                 val endDay = pay.end(m.month)
                 val end = endDay.toEpochDay()
                 if (state.entries.none { it.date <= end }) emptyList()
-                else listOf(tr("Stand am {0}", endDay.format(dayFmt)) to listOfNotNull(
+                else listOf(tr("Stand am {0}", Dates.dayMonth(endDay)) to listOfNotNull(
                     // Wie auf der Bank: ohne das Guthaben in der Kauf-App (FM-27Q1-106)
                     tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed } -
                         (state.btcOrder?.restAfter(m.month, endDay.plusDays(1), state.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }) ?: 0),
@@ -212,7 +211,7 @@ fun YearScreen(
         if (p != null && missing > 0) {
             WarnCard(
                 if (missing == 1) tr("1 Fixkost ohne Termin") else tr("{0} Fixkosten ohne Termin", missing),
-                tr("Gleichmässig verteilt. Termin in Mein Plan eintragen"),
+                tr("Gleichmässig verteilt. Termin in Mein Plan eintragen."),
                 onOpenPlan,
             )
         }
@@ -221,8 +220,8 @@ fun YearScreen(
         if (p != null && doubled.isNotEmpty()) {
             WarnCard(
                 if (doubled.size == 1) tr("Budget «{0}» zählt doppelt", doubled[0].label) else tr("{0} Budgets zählen doppelt", doubled.size),
-                if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen")
-                else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen", doubled.joinToString { it.label }),
+                if (doubled.size == 1) tr("Es gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen.")
+                else tr("{0}:\nEin Budget gilt zusätzlich zu den Fixkosten der Kategorie. Budget entfernen.", doubled.joinToString { it.label }),
                 onOpenCategories,
             )
         }
@@ -230,7 +229,7 @@ fun YearScreen(
         if (shortMonth != null) {
             WarnCard(
                 tr("Im {0} fehlen {1}", Dates.month(shortMonth).substringBefore(" "), ch.privat.budget.ui.moneyWhole(-balances.getValue(shortMonth).cash)),
-                tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen"),
+                tr("Wenn du ausgibst, was eingeplant ist. Mein Plan öffnen."),
                 onOpenPlan,
             )
         }
