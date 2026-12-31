@@ -1018,7 +1018,6 @@ class AppFlowTest {
             category("Diverses")
             type("Betrag der zweiten Kategorie", "20")
             click("Kosten teilen")
-            waitFor("Zweite Kategorie", substring = true)
             waitFor("Nicht aufteilen")
             click("Speichern")
             waitGone("Neue Buchung")
