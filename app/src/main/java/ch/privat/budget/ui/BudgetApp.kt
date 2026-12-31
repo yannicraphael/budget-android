@@ -180,6 +180,14 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
     // Zählt bei jedem Wechsel zu Buchungen hoch: Suche und Filter sind dann wieder zu (Yannic 28.12.2026)
     var bookingsSearch by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var savingsVisit by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Wechsel in einen anderen Hauptbereich (auch mit der Zurück-Taste): er beginnt wieder oben. Unterseiten zählen nicht.
+    var lastTab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var tabVisits by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(IntArray(Tab.entries.size)) }
+    val tabIndex = Tab.entries.indexOfFirst { it.route == current?.route }
+    if (tabIndex >= 0 && current?.route != lastTab) {
+        if (lastTab != null) tabVisits = tabVisits.copyOf().also { it[tabIndex]++ }
+        lastTab = current?.route
+    }
     fun goTab(tab: Tab) {
         if (navController.currentDestination?.route != tab.route) {
             if (tab == Tab.Bookings) bookingsSearch++
@@ -333,7 +341,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     slideOutHorizontally(tween(260, easing = ease)) { w -> if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -w / 4 else w / 4 }
             },
         ) {
-            page(Tab.Overview.route) {
+            page(Tab.Overview.route) { androidx.compose.runtime.CompositionLocalProvider(ch.privat.budget.ui.components.LocalTabVisit provides tabVisits[Tab.Overview.ordinal]) {
                 OverviewScreen(
                     state = state,
                     onOpen = { openEntry(it) },
@@ -381,11 +389,11 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenYear = { navController.navigate("year?y=$it") },
                     onOpenYearCategory = { y, id -> navController.navigate("month?y=$y&cat=$id") },
                 )
-            }
-            page(Tab.Bookings.route) { BookingsScreen(state, filterOpen = filterOpen, onFilterOpen = { filterOpen = it }, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, searchVisit = bookingsSearch, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
+            } }
+            page(Tab.Bookings.route) { androidx.compose.runtime.CompositionLocalProvider(ch.privat.budget.ui.components.LocalTabVisit provides tabVisits[Tab.Bookings.ordinal]) { BookingsScreen(state, filterOpen = filterOpen, onFilterOpen = { filterOpen = it }, monthText = bookingsMonth, onMonth = { bookingsMonth = it }, visit = bookingsVisit, searchVisit = bookingsSearch, onOpenPart = { m, part -> navController.navigate("month?m=$m&t=$part") },
                 onOpenPartFrom = { m, part -> navController.navigate("month?m=$m&t=$part&later=1") },
-                onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } }
-            page(Tab.Month.route) {
+                onOpenYearMonth = if (plan.ready) ({ m -> navController.navigate("year?m=$m") }) else null, onDelete = ::deleteEntry, onDuplicate = ::duplicateEntry, startSearch = searchRequest, onSearchStarted = { searchRequest = false }) { openEntry(it) } } }
+            page(Tab.Month.route) { androidx.compose.runtime.CompositionLocalProvider(ch.privat.budget.ui.components.LocalTabVisit provides tabVisits[Tab.Month.ordinal]) {
                 androidx.compose.runtime.key(savingsVisit) { SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.MONTH,
                     state, plan, monthPrices,
@@ -415,8 +423,8 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 ) {
                     navController.navigate("categories")
                 } }
-            }
-            page(Tab.Wealth.route) {
+            } }
+            page(Tab.Wealth.route) { androidx.compose.runtime.CompositionLocalProvider(ch.privat.budget.ui.components.LocalTabVisit provides tabVisits[Tab.Wealth.ordinal]) {
                 SavingsScreen(
                     ch.privat.budget.ui.screens.SavingsSection.WEALTH,
                     state, plan, monthPrices,
@@ -439,7 +447,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                 ) {
                     navController.navigate("categories")
                 }
-            }
+            } }
             // Sparkonto (Yannic 19.12.2026): Stand, Überträge, Einzahlen/Abheben
             page("savings") {
                 ch.privat.budget.ui.screens.SavingsAccountScreen(

@@ -129,7 +129,7 @@ fun BookingsScreen(
     val month = (monthText?.let { YearMonth.parse(it) } ?: thisMonth).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
-    val listState = androidx.compose.runtime.key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val listState = androidx.compose.runtime.key(visit, ch.privat.budget.ui.components.LocalTabVisit.current) { androidx.compose.foundation.lazy.rememberLazyListState() }
     val searchState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Beim Zurückkehren in den Bereich stellt Navigation den alten Stand wieder her: dann Suche und Filter gleich schliessen, noch bevor
     // etwas zu sehen ist. Nicht mit key(searchVisit) um die Werte oben: mehrere solche Blöcke teilen sich gespeicherte Werte (Absturz im Test).

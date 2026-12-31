@@ -1851,20 +1851,26 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
             val expense = kind == BookingKind.EXPENSE
-            var hinted = split != null && budgetHint(split.second, date, split.first, null, note = note)
+            // Geteilt und aufgeteilt: ein fester Anteil verteilt sich nach den Beträgen auf beide Buchungen
+            val splitShare = split?.let { (part, _) -> shareAmount?.takeIf { expense }?.let { it * part / (amount + part) } }
+            val ownFixed = shareAmount?.let { (it - (splitShare ?: 0)).coerceAtMost(amount - 1) }
+            val splitPct = sharePct.takeIf { expense && shareAmount == null }
+            var hinted = split != null && budgetHint(split.second, date, Share.cost(split.first, Share.own(split.first, splitPct, splitShare), 0), null, note = note)
             if (expense) {
                 val repaid = state.value.entries.firstOrNull { it.type == EntryType.EXPENSE && it.id == id }?.repaid ?: 0
-                hinted = budgetHint(categoryId, date, (Share.cost(amount, Share.own(amount, sharePct, shareAmount), repaid) - goalAmount).coerceAtLeast(0), id, paid = amount, note = note, fixedId = fixedId) || hinted
+                hinted = budgetHint(categoryId, date, (Share.cost(amount, Share.own(amount, sharePct, ownFixed), repaid) - goalAmount).coerceAtLeast(0), id, paid = amount, note = note, fixedId = fixedId) || hinted
             }
             val cost = if (!expense || fixedId == null) null else db.fixedCosts().all().firstOrNull { it.id == fixedId }
             val term = if (cost == null) null else fixedMonth ?: ch.privat.budget.util.FixedMonth.monthNear(cost, date)
             var absorbed = emptyList<Booking>()
             db.withTransaction {
                 val old = if (id == null) null else db.bookings().get(id) ?: return@withTransaction
-                if (split != null) db.bookings().insert(Booking(accountId = accountId, categoryId = split.second, kind = kind, amount = split.first, date = date.toEpochDay(), note = note.trim()))
+                if (split != null) db.bookings().insert(
+                    Booking(accountId = accountId, categoryId = split.second, kind = kind, amount = split.first, date = date.toEpochDay(), note = note.trim(), sharePct = splitPct, shareAmount = splitShare),
+                )
                 val b = (old ?: Booking(accountId = accountId, categoryId = null, kind = kind, amount = amount, date = 0)).copy(
                     categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim(),
-                    sharePct = if (expense && shareAmount == null) sharePct else null, shareAmount = if (expense) shareAmount else null,
+                    sharePct = if (expense && shareAmount == null) sharePct else null, shareAmount = if (expense) ownFixed else null,
                     refundCategoryId = if (expense) null else refundCategoryId,
                     goalId = goalId.takeIf { expense && goalAmount > 0 }, goalAmount = goalAmount.takeIf { expense && it > 0 && goalId != null },
                     currency = currency.takeIf { foreignAmount != null }, foreignAmount = foreignAmount.takeIf { currency != null },
