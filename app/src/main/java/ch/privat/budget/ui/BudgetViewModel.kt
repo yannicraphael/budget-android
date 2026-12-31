@@ -1670,6 +1670,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             }
             priceState.update { PriceState(price = fresh ?: it.price, loading = false, failed = fresh == null && !prices.unconfirmed, unconfirmed = fresh == null && prices.unconfirmed, keyHint = prices.keyStatus().hint()) }
             _bitpandaKey.value = prices.keyStatus()
+            // Von Hand aktualisiert und nichts Neues: sagen, sonst wirkt der alte Wert aktuell (UM-27Q1-068)
+            if (force && fresh == null && !prices.unconfirmed) {
+                val at = priceState.value.price?.fetchedAt
+                _snack.value = Snack(
+                    if (at == null) tr("Kein Kurs (keine Verbindung)")
+                    else tr("Kein neuer Kurs, Stand {0}", java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(ch.privat.budget.util.Lang.date("d. MMM, HH:mm")))
+                )
+            }
         }
     }
 

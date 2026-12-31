@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -447,6 +449,24 @@ fun EditBookingScreen(
 
     val noteFocus = remember { FocusRequester() }
     val whatFocus = remember { FocusRequester() }
+    // Fehlt beim Speichern etwas, springt die Seite zum obersten fehlenden Feld (UM-27Q1-028)
+    var failed by remember { mutableStateOf(0) }
+    val pageScroll = androidx.compose.foundation.rememberScrollState()
+    val satsFocus = remember { FocusRequester() }
+    val categoryView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val shareView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(failed) {
+        if (failed == 0) return@LaunchedEffect
+        when {
+            // Der Cursor steht oft schon im Betrag, darum die Seite selbst nach oben schieben
+            amount == null || overdrawn -> { amountFocus.requestFocus(); pageScroll.animateScrollTo(0) }
+            isTransfer -> {}
+            isBtc -> satsFocus.requestFocus()
+            !noteOk -> noteFocus.requestFocus()
+            !categoryOk || !splitOk -> { focusManager.clearFocus(); categoryView.bringIntoView() }
+            else -> { focusManager.clearFocus(); shareView.bringIntoView() }
+        }
+    }
     val title = when {
         isTransfer && transferId == null -> tr("Neuer Übertrag")
         isTransfer -> tr("Übertrag bearbeiten")
@@ -466,7 +486,7 @@ fun EditBookingScreen(
                     vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note, bitpanda)
                     fromDue?.let { vm.handleDue(it, book = false) }
                     onClose()
-                } else feedback.reject()
+                } else { feedback.reject(); failed++ }
             } else if (isBtc) {
                 if (amount != null && sats != null && !tooMuch && !soldAlready) {
                     saving = true
@@ -474,7 +494,7 @@ fun EditBookingScreen(
                     vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
                     if (!sale) fromDue?.let { vm.handleDue(it, book = false) }
                     onClose()
-                } else feedback.reject()
+                } else { feedback.reject(); failed++ }
             } else if (amount != null && categoryOk && shareOk && noteOk && splitOk) {
                 saving = true
                 feedback.confirm()
@@ -507,10 +527,11 @@ fun EditBookingScreen(
                     base = values()
                     amountFocus.requestFocus()
                 } else onClose()
-            } else feedback.reject()
+            } else { feedback.reject(); failed++ }
     }
     FormPage(
         title = title,
+        scroll = pageScroll,
         onClose = { if (dirty && !saving) confirmDiscard = true else onClose() },
         actions = {
             // Favorit merken: erst wenn Betrag und Bezeichnung stehen, sonst wäre er unbrauchbar
@@ -632,6 +653,7 @@ fun EditBookingScreen(
                 value = satsText,
                 onValueChange = { satsText = it },
                 label = { Text(if (sale) tr("Verkaufte Menge in BTC") else tr("Erhaltene Menge in BTC")) },
+                modifier = Modifier.focusRequester(satsFocus),
                 singleLine = true,
                 isError = (triedSave && sats == null) || tooMuch || soldAlready,
                 supportingText = {
@@ -663,7 +685,9 @@ fun EditBookingScreen(
                 label = { Text(if (kind == BookingKind.EXPENSE) tr("Zahlung an") else if (plain) tr("Zahlung von") else tr("Bezeichnung (freiwillig)")) },
                 singleLine = true,
                 isError = triedSave && !noteOk,
-                supportingText = if (triedSave && !noteOk) { { Text(tr("Eines der beiden Felder ausfüllen")) } } else null,
+                // Selbst gewählte Kategorie hier nennen: die Kacheln liegen oft hinter der Tastatur (UM-27Q1-030)
+                supportingText = if (triedSave && !noteOk) { { Text(tr("Eines der beiden Felder ausfüllen")) } }
+                    else categories.firstOrNull { categoryAuto && !splitting && it.id == categoryId }?.let { c -> { Text(c.label) } },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = if (plain) androidx.compose.ui.text.input.ImeAction.Next else androidx.compose.ui.text.input.ImeAction.Done,
@@ -712,6 +736,7 @@ fun EditBookingScreen(
             )
             val categoryError = if (triedSave && !categoryOk) tr("Kategorie fehlt") else null
             val pick: (Long?) -> Unit = { categoryId = it; categoryAuto = false; categoryTouched = true }
+            Column(Modifier.bringIntoViewRequester(categoryView), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!splitting) CategoryPicker(
                 visibleCategories, categoryId, error = categoryError,
                 footer = if (!canSplit) null else ({
@@ -762,6 +787,7 @@ fun EditBookingScreen(
                     splitCategory = it; if (it != null) splitPick = 0
                 }
             }
+            }
         }
 
         // Datum: meist heute, oft gestern, sonst Kalender
@@ -781,7 +807,7 @@ fun EditBookingScreen(
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             // Mein Anteil (Yannic 23.12.2026): wie bei den Fixkosten in % oder CHF
-            FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it; shareTouched = true }
+            Box(Modifier.bringIntoViewRequester(shareView)) { FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it; shareTouched = true } }
             if (shared) {
                 ShareInput(
                     shareText, shareChf, error = if (shareOk) null else ch.privat.budget.ui.components.shareError(shareText, shareChf, tr("Anteil muss kleiner als der Betrag sein")), onText = { shareText = it; shareTouched = true },

@@ -279,7 +279,7 @@ internal fun SavingsTargetDialog(
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = if (percent) androidx.compose.ui.text.input.KeyboardType.Number else androidx.compose.ui.text.input.KeyboardType.Decimal,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
                 )
                 if (current != null) FormAction(tr("Kein Ziel"), AppIcons.Close) { onSave(null); onDismiss() }
             }

@@ -130,7 +130,7 @@ fun ScrollTabList(
             }
             content()
         }
-        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brand.colors.header))
+        StatusBarStrip()
     }
 }
 
@@ -146,12 +146,19 @@ fun ScrollTabPage(
     header: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (onRefresh != null) {
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-            ScrollTabColumn(header, content)
-        }
-    } else ScrollTabColumn(header, content)
+    Box(Modifier.fillMaxSize()) {
+        if (onRefresh != null) {
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+                ScrollTabColumn(header, content)
+            }
+        } else ScrollTabColumn(header, content)
+        StatusBarStrip()
+    }
 }
+
+/** Nachtblauer Streifen hinter Uhr und Akku: ihre Symbole sind weiss und müssen auch über dem hellen Blatt lesbar sein (UM-27Q1-029) */
+@Composable
+fun StatusBarStrip() = Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brand.colors.header))
 
 @Composable
 private fun ScrollTabColumn(header: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {

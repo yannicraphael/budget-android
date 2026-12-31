@@ -51,6 +51,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -302,7 +305,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
         title = { Text(tr("Bitcoin-Sparplan")) },
         text = {
             Column {
-                AmountField(text, { text = it }, tr("Betrag pro Monat in CHF"))
+                AmountField(text, { text = it }, tr("Betrag pro Monat in CHF"), autoFocus = true)
                 if (invalid && Money.parse(text) == 0L) Text(tr("Ungültiger Betrag"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(8.dp))
                 if (askFrom) ValidFrom(
@@ -353,7 +356,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
             Column {
                 FormSwitch(tr("Einrechnen"), on) { on = it }
                 if (on) {
-                    AmountField(text, { text = it }, if (plan.bonusAverage != null) tr("Eigener Betrag in CHF (freiwillig)") else tr("Betrag pro Jahr in CHF"))
+                    AmountField(text, { text = it }, if (plan.bonusAverage != null) tr("Eigener Betrag in CHF (freiwillig)") else tr("Betrag pro Jahr in CHF"), autoFocus = true)
                     plan.bonusAverage?.let {
                         Text(tr("Leer: Schnitt deiner gebuchten Boni, {0} pro Jahr", ch.privat.budget.ui.money(it)), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
@@ -445,7 +448,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(12.dp))
-                    AmountField(text, { text = it }, tr("Kurs in CHF pro Bitcoin"))
+                    AmountField(text, { text = it }, tr("Kurs in CHF pro Bitcoin"), autoFocus = true)
                 }
             },
             confirmButton = {
@@ -475,7 +478,7 @@ internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
         title = { Text(tr("Einmalige Ausgabe")) },
         text = {
             Column {
-                AmountField(text, { text = it }, tr("Betrag in CHF"))
+                AmountField(text, { text = it }, tr("Betrag in CHF"), autoFocus = true)
                 FormRow(tr("Monat"), Dates.month(month)) { pick = true }
                 if (plan.scenarioOneOff != null) {
                     FormAction(tr("Entfernen"), AppIcons.Trash, danger = true) { onSave(null, null); onDismiss() }
@@ -533,7 +536,7 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
         title = { Text(tr("Vermögensziel")) },
         text = {
             Column {
-                AmountField(text, { text = it }, tr("Gesamtvermögen in CHF"))
+                AmountField(text, { text = it }, tr("Gesamtvermögen in CHF"), autoFocus = true)
                 if (current != null) {
                     FormAction(tr("Entfernen"), AppIcons.Trash, danger = true) { onSet(null); onDismiss() }
                 }
@@ -676,7 +679,7 @@ internal fun niceStep(raw: Long): Long {
 }
 
 @Composable
-internal fun AmountField(text: String, onChange: (String) -> Unit, label: String, negative: Boolean = false) {
+internal fun AmountField(text: String, onChange: (String) -> Unit, label: String, negative: Boolean = false, autoFocus: Boolean = false) {
     val parsed = Money.parse(text)?.takeIf { negative || it >= 0 }
     FormField(
         value = text,
@@ -686,7 +689,7 @@ internal fun AmountField(text: String, onChange: (String) -> Unit, label: String
         isError = text.isNotBlank() && parsed == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         supportingText = if (text.isNotBlank() && parsed == null) { { Text(tr("Ungültiger Betrag")) } } else null,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(autoFocus && text.isEmpty())),
     )
 }
 
@@ -811,7 +814,7 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                AmountField(text, { text = it }, tr("Reserve pro Monat in CHF"))
+                AmountField(text, { text = it }, tr("Reserve pro Monat in CHF"), autoFocus = true)
             }
         },
         confirmButton = {
@@ -894,14 +897,29 @@ internal fun FixedCostScreen(
     var tried by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val feedback = ch.privat.budget.ui.components.rememberFeedback()
+    // Cursor gleich im Betrag (UM-27Q1-060); fehlt beim Speichern etwas, dorthin springen (UM-27Q1-028)
+    val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val shopFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val shareView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var failed by remember { mutableStateOf(0) }
+    val pageScroll = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(Unit) { if (current == null && !askDate) amountFocus.requestFocus() }
+    LaunchedEffect(failed) {
+        if (failed == 0) return@LaunchedEffect
+        // Der Cursor steht oft schon im Betrag, darum die Seite selbst nach oben schieben
+        if (amount == null) { amountFocus.requestFocus(); pageScroll.animateScrollTo(0) }
+        else if (name.isBlank()) shopFocus.requestFocus()
+        else { focusManager.clearFocus(); shareView.bringIntoView() }
+    }
     FormPage(
         title = if (current == null) tr("Neue Fixkost") else tr("Fixkost"),
         onClose = back,
+        scroll = pageScroll,
         header = {
             HeaderAmountField(
                 text = text, onTextChange = { text = it }, label = tr("Betrag pro Zahlung in CHF"),
                 error = if (tried && amount == null) (if (text.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt")) else null,
-                focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
+                focusRequester = amountFocus,
                 onDone = { focusManager.clearFocus() },
             )
         },
@@ -912,7 +930,7 @@ internal fun FixedCostScreen(
                     if (name.isNotBlank() && amount != null && shareOk) {
                         feedback.confirm()
                         onSave(current?.id, name, amount, interval, categoryId, nextDue, endMonth, standingOrder, newPct, newShare, earlier); onBack()
-                    } else feedback.reject()
+                    } else { feedback.reject(); failed++ }
                 },
                 modifier = Modifier.weight(1f),
             ) { Text(tr("Speichern")) }
@@ -926,6 +944,7 @@ internal fun FixedCostScreen(
             singleLine = true, isError = tried && name.isBlank(),
             supportingText = if (tried && name.isBlank()) { { Text(tr("Eines der beiden Felder ausfüllen")) } } else null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.focusRequester(shopFocus),
         )
         FormField(
             value = what, onValueChange = { what = it }, label = { Text(tr("Wofür")) }, placeholder = { Text(tr("z. B. Miete")) },
@@ -957,7 +976,7 @@ internal fun FixedCostScreen(
             FormRow(tr("Letzte Zahlung"), endMonth?.let { Dates.month(it) } ?: tr("Unbefristet")) { pickEnd = true }
         }
         // B53: geteilte Kosten (Yannic bezahlt alles, der Rest kommt zurück)
-        FormCard {
+        Box(Modifier.bringIntoViewRequester(shareView)) { FormCard {
             FormSwitch(tr("Kosten teilen"), sharing, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { on ->
                 sharing = on
                 if (on) shareText = keptShare else { if (shareText.isNotBlank()) keptShare = shareText; shareText = "" }
@@ -967,7 +986,7 @@ internal fun FixedCostScreen(
                 shareText = ch.privat.budget.ui.components.switchedShare(chf, shareText, pctText, amount)
                 shareChf = chf
             })
-        }
+        } }
         // Löschen ohne Rückfrage, dafür kurz «Rückgängig» (wie bei Buchungen)
         if (current != null) FormCard {
             if (current.end == null) FormAction(tr("Fixkost beenden"), AppIcons.Close) { ending = true }

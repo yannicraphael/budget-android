@@ -114,12 +114,13 @@ fun OverviewScreen(
 ) {
     var adjustBalance by remember { mutableStateOf(false) }
     var goalDue by remember { mutableStateOf<ch.privat.budget.ui.DueItem?>(null) }
-    var showFreeDetails by remember { mutableStateOf(false) }
-    var showAllDue by remember { mutableStateOf(false) }
+    var showFreeDetails by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showAllDue by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val account = state.account
     // Lohnmonat: «gespart im November» gilt bis zum Dezember-Lohn
     val monthName = Dates.month(state.currentPeriod).substringBefore(" ")
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // Kopfbereich in Nachtblau
         Column(
@@ -335,6 +336,8 @@ fun OverviewScreen(
                 Spacer(Modifier.height(96.dp))
             }
         }
+    }
+    ch.privat.budget.ui.components.StatusBarStrip()
     }
 
     if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, onBook = onBookDifference)
@@ -659,7 +662,8 @@ internal fun GoalAmountDialog(d: ch.privat.budget.ui.DueItem, onDismiss: () -> U
                 Spacer(Modifier.height(8.dp))
                 FormField(
                     value = text, onValueChange = { text = it }, label = { Text(tr("Betrag in CHF")) }, singleLine = true,
-                    isError = text.isNotBlank() && amount == null, modifier = Modifier.fillMaxWidth(),
+                    isError = text.isNotBlank() && amount == null, modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(text.isEmpty())),
+                    supportingText = if (text.isNotBlank() && amount == null) { { Text(tr("Ungültiger Betrag")) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 )
             }

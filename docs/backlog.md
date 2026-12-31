@@ -2,6 +2,17 @@
 
 Gewählte und offene Punkte aus dem Optimierungsbericht vom 25. Dezember 2026 (gelöscht, liegt im Git-Verlauf, Commit `04ec297`). Stand: 31. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
 
+## Design-Audit 2027-q1 (31. Dezember 2026)
+
+Alle Funde: `docs/audit-master.md`. Yannic hat alles gemäss Empfehlung freigegeben. Je Paket ein Pull Request.
+
+| Paket | Inhalt | Stand |
+|---|---|---|
+| 3 | Erfassen, Eingabefenster, Rückmeldungen | umgesetzt |
+| 1 und 2 | Grosse Schrift | entfällt (Yannic 31.12.2026). Offen bleibt nur, was auch bei normaler Schrift auftritt |
+| 4 | Antippen und Farben | offen |
+| P3 | Bestätigter Feinschliff und die übrigen Entscheide | offen |
+
 ## Gewählt von Yannic
 
 | Nr. | Was | Vorgabe von Yannic | Aufwand |

@@ -72,7 +72,7 @@ private const val RANKING_VISIBLE = 10
 @Composable
 fun ExpenseRanking(items: List<RankItem>, onOpen: (RankItem) -> Unit) {
     val sorted = items.filter { it.amount != 0L }.sortedByDescending { it.amount }
-    var showAll by remember { mutableStateOf(false) }
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val biggest = sorted.firstOrNull()?.amount ?: 1L
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

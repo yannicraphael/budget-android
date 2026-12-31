@@ -66,7 +66,7 @@ internal fun ChfAmountSheet(original: String, chf: Long?, custom: Boolean, onSav
         title = { Text(tr("{0} in CHF", original)) },
         text = {
             Column {
-                AmountField(text, { text = it }, tr("Betrag laut Karte in CHF"))
+                AmountField(text, { text = it }, tr("Betrag laut Karte in CHF"), autoFocus = true)
                 if (custom) FormAction(tr("Tageskurs verwenden"), AppIcons.Refresh) { onSave(null); onDismiss() }
             }
         },

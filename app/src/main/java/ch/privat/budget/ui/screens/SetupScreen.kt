@@ -151,7 +151,7 @@ fun SetupScreen(vm: BudgetViewModel, onDone: () -> Unit) {
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("13. Monatslohn im Dezember"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                            Switch(checked = thirteenth, onCheckedChange = { thirteenth = it })
+                            ch.privat.budget.ui.components.AppSwitch(checked = thirteenth, onCheckedChange = { thirteenth = it })
                         }
                     }
                     3 -> {
