@@ -12,19 +12,359 @@
 | 1 | Layout, Design-System, 360/384 dp, grosse Schrift | erledigt, 31.12.2026 |
 | 2 | Barrierefreiheit, Tastatur, Zustände, System-Leisten | erledigt, 31.12.2026 |
 | 3 | Hierarchie, Ersterlebnis, Schriftbild, Alltag | erledigt, 31.12.2026 |
-| 4 | Bericht mit Pflicht-Outputs 1 bis 3 | offen |
+| 4 | Bericht mit Pflicht-Outputs 1 bis 3 | erledigt, 31.12.2026 |
+
+## Übersicht
+
+**App-Stand:** Commit `c909d28` (Pull Request 155). Geprüft wurden Pass 1 bis 3 getrennt, darum melden zwei Passes manchmal dasselbe. Beide Zeilen bleiben und verweisen aufeinander.
+
+| Pass | Funde | P0 | P1 | P2 | P3 | Gelesene App-Dateien |
+|---|---|---|---|---|---|---|
+| 1 | 115 | 0 | 9 | 32 | 74 | 49 |
+| 2 | 27 | 0 | 2 | 10 | 15 | 53 (davon 5 Beschreibungsdateien) |
+| 3 | 30 | 0 | 1 | 11 | 18 | 47 |
+| **Vorläufig** | **172** | **0** | **12** | **53** | **107** | **58 verschiedene** |
+| **Nach Pass 4** | **164 im Backlog, 8 entkräftet oder bewusst so gelassen** | **0** | **15** | **52** | **97** | |
+
+58 verschiedene Dateien: 53 Kotlin- und 5 Beschreibungsdateien, 41 davon hat jeder Pass gelesen. Einzelne wurden nur teilweise gelesen, siehe Dateilisten im Anhang. Von den Dateien der Oberfläche fehlt eine: `ui/PayAccount.kt` (Rechnung der Karte «Lohnkonto»).
+
+**Kurz gesagt:** Bei normaler Schrift auf 384 dp ist die App ruhig, aufgeräumt und verständlich. Kein Fund blockiert einen Kernablauf. Vier wichtige Punkte treffen den Alltag heute schon: UC-007, UC-116, UC-140 und UC-148. Die übrigen elf P1 entstehen erst bei grosser Schrift.
 
 ## Pflicht-Output 1: Kompaktes UI/UX-Audit
 
-Folgt in Pass 4.
+### Stärken
+
+- **Klares Gerüst:** Vier Bereiche mit gleichem nachtblauem Kopf und genau einer grossen Zahl. Man weiss immer, wo man ist.
+- **Schnelles Erfassen:** Ein Einkauf in einem bekannten Geschäft braucht drei Tipps, eine Fixkost einen. «Speichern» bleibt über der Tastatur sichtbar.
+- **Verzeihend:** Löschen und Buchen haben «Rückgängig», eingetippte Angaben gehen beim Schliessen nicht still verloren.
+- **Ruhig und einheitlich:** Eine Schrift, wenige Farben, eine Buchungszeile überall, durchgehend dunkle Darstellung. Texte sind in beiden Darstellungen gut lesbar.
+- **«Beträge verbergen» hält:** Auf allen erreichten Seiten bleiben nur Kurs, Prozente, Balken und eigene Eingaben sichtbar, so ist es geregelt. Einzige Ausnahme ist die Umrechnung in UC-142.
+
+### Mängel und Reibung
+
+Es gibt keinen Blocker (P0). «Major» entspricht P1, «Minor» P2 und P3. Die Einzelheiten jedes Funds stehen im Backlog.
+
+**Layout und Geometrie**
+- Major, grosse Schrift, Zahlen oder Wörter fehlen: UC-001, UC-002, UC-003, UC-004, UC-006, UC-008, UC-009, UC-012, UC-017, UC-021. «Nein» ist nicht erreichbar: UC-005.
+- Major, normale Schrift: Jahr bei «Gilt ab» fehlt: UC-007.
+- Minor, grosse Schrift: UC-010, UC-011, UC-013 bis UC-016, UC-018 bis UC-020, UC-022 bis UC-030.
+- Minor, Ränder und Abstände: UC-032 bis UC-034, UC-036 bis UC-041, UC-044, UC-045.
+- Minor, kleine Tippflächen: UC-048 bis UC-071.
+
+**Karten-Symmetrie und Hierarchie**
+- Minor, doppelt oder ungleich: UC-043, UC-078, UC-087, UC-109, UC-110, UC-113, UC-114, UC-155.
+- Minor, antippbar oder nicht: UC-072 bis UC-077, UC-079 bis UC-084, UC-168, UC-169.
+- Minor, Knöpfe und Bausteine: UC-097 bis UC-108, UC-115, UC-153, UC-156 bis UC-158.
+
+**Kontrast und Barrierefreiheit**
+- Major: Uhr und Akku unlesbar nach dem Scrollen: UC-140.
+- Minor: UC-085, UC-086, UC-088 bis UC-096, UC-127, UC-135, UC-141.
+
+**Tastatur und Zustände**
+- Major: Fehler ausserhalb des Bildes: UC-116. Kategorie hinter der Tastatur: UC-148.
+- Minor: UC-117 bis UC-122, UC-130 bis UC-134, UC-136 bis UC-139, UC-142, UC-149 bis UC-152.
+
+**Onboarding und Abläufe**
+- Minor: UC-143 bis UC-147, UC-154, UC-167, UC-170 bis UC-172.
+
+**Schriftbild**
+- Minor: UC-031, UC-035, UC-042, UC-111, UC-112, UC-159 bis UC-166.
+
+### Geänderte Prioritäten
+
+Massstab: P1 sind falsch lesbare Beträge, fehlende entscheidende Angaben, unerreichbare Knöpfe, Bausteine auf fast jeder Maske und Störungen im täglichen Ablauf. Verstümmelte, aber verständliche Texte bei grosser Schrift sind P2.
+
+| ID | Bisher | Neu | Grund |
+|---|---|---|---|
+| UC-007 | P2 | P1 | Einziger Fall, in dem die gewählte Angabe schon bei normaler Schrift auf 384 dp fehlt. Dieselbe Zeile ist in UC-006 P1. |
+| UC-017 | P2 | P1 | Das fehlende Wort ist die ganze Aussage. |
+| UC-021 | P2 | P1 | «1'456.147 %» ist eine falsch lesbare Zahl wie in UC-001. |
+| UC-031 | P3 | P2 | Dieselbe Stelle und Ursache wie UC-159 (P2). |
+| UC-122 | P3 | P2 | Gleiche Wirkung wie UC-116, aber nur bei der Einrichtung. |
+
+### Widersprüche zwischen den Passes
+
+- **Platzhalter «0.00» im Kopf:** Pass 1 nennt 3.04 (hell) und 2.80 (dunkel), Pass 2 3.80 und 3.53. Nachgerechnet mit den heutigen Farben und 60 % Deckkraft: 3.79 und 3.54. Pass 2 stimmt, beide Darstellungen genügen für grosse Schrift. Kein Fund, BL-103 (K-13) ist damit überholt.
+- **Haarlinien «nur Zierde» (Pass 1) und Schalter fast unsichtbar (UC-135):** Beides stimmt. Dieselbe Farbe ist als Trennlinie in Ordnung, beim Schalter trägt sie die Bedeutung. Die blassen Ränder in UC-089 bleiben P3, weil dort die Schrift gut lesbar ist.
+- **Umrechnung bei Fremdwährung (UC-142):** Verletzt den Wortlaut der Regel zu «Beträge verbergen» und wäre nach Skala P0. Es bleibt P3: Die Zahl verrät nichts, was nicht als eigene Eingabe direkt darüber steht.
+- **Zurückkehren auf die Übersicht:** Pass 2 meldet einen Fund (UC-130), Pass 3 vier einzelne (UC-149 bis UC-152). Es ist überall dieselbe Ursache.
+
+### Explizit entkräftet oder bewusst so lassen
+
+**Funde mit Nummer (8).** Bei allen stimmt die Beobachtung. Sie kommen nicht ins Backlog, weil Code oder Entscheid dafür sprechen.
+
+| ID | Prio bisher | Fund | Warum nicht im Backlog |
+|---|---|---|---|
+| UC-046 | P3 | Leere Fläche im Zeitraum-Kalender | Die feste Höhe ist nötig, weil die Monatsliste selbst scrollt (`AskSheet.kt`: «Feste Höhe: die Monatsliste scrollt selbst»). Der Rohfund empfiehlt selbst «So lassen». |
+| UC-047 | P3 | Querformat und breite Bildschirme gestreckt | Entscheid vom 25.12.2026, Nr. 6: kein eigenes Querformat, Yannics Handy ist im Hochformat fixiert. Alles bleibt erreichbar. |
+| UC-123 | P3 | Vorlesen: Gewähltes nur an der Farbe erkennbar | Entscheid: «Ausbau der Vorlesefunktion» ist abgelehnt (`docs/entscheidungen.md`, «Nicht umsetzen», und 23.12.2026). |
+| UC-124 | P3 | Vorlesen: Schalter und Kästchen ohne Namen | Derselbe Entscheid. |
+| UC-125 | P3 | Vorlesen: Fehler nach «Speichern» nicht angesagt | Derselbe Entscheid. Der sichtbare Teil ist UC-116. |
+| UC-126 | P3 | Vorlesen: keine Überschriften | Derselbe Entscheid. |
+| UC-128 | P3 | Vorlesen: Diagramme nur mit dem Finger bedienbar | Derselbe Entscheid. |
+| UC-129 | P3 | Vorlesen: gleichnamige «Buchen»-Knöpfe, Punkte ohne Text | Derselbe Entscheid. |
+
+Wer die App mit Vorlesefunktion nutzen müsste, hätte mit UC-123 bis UC-129 echte Hürden. Ändert sich das, gehören die sechs Punkte zurück ins Backlog. UC-127 bleibt dort: Es ist ein falscher Text, kein Ausbau.
+
+**Verdacht ohne Nummer.** Diese Punkte haben die Passes selbst geprüft und verworfen, Begründungen im Anhang:
+
+- Pass 1: Goldschrift auf Grau, Rechnen im Betragsfeld, kleine Symbolknöpfe, Kalender mit Sonntag zuerst, schwarze Schrift im Zeitraum-Fenster, stehende Meldung, Knopf «Wählen», weisses Blatt, keine dritte Zeile, kein Querformat.
+- Pass 2: Wischen als einziger Weg, still verworfene Änderungen, Navigationsleiste nach dem System, Beträge in Filterfeldern, «+» nach dem Scrollen, Sperre, zweimal Passwort, Zurück in der Einrichtung, graue Monatspfeile.
+- Pass 3: Einrichtung nicht fortsetzbar, «Überspringen», Bitcoin-Schritt, «+» unter Vermögen, Lage der Konten, «Buchung löschen», Lohnkonto ohne Seite, doppelte Hauptzahl der Projektion, Rechnen im Betragsfeld, Datum unter den Kategorien.
+
+### Blinde Flecken und Abdeckung
+
+- **Kein echtes Handy:** Die Bilder stammen aus dem Testprogramm. Samsung-Tastatur (mit 300 dp nachgestellt), Vorlesefunktion, Vibration, Bewegung und die Zurück-Geste mit Vorschau sind nicht geprüft.
+- **Eingestellte Schriftgrösse unbekannt:** Davon hängt die Dringlichkeit von elf der 15 P1 ab (Challenge 1).
+- **Englisch und Spanisch** wurden in keinem Pass abgebildet. Längere Wörter könnten schon bei normaler Schrift umbrechen.
+- **Nur aus dem Code beurteilt:** Sperrbildschirm, aufgeklappte Mitteilungen, kommende Buchungen, «Rückzahlung erfassen», Kursabruf ohne Verbindung, ausgeschaltete Animationen, dazu UC-152, UC-154, UC-160, UC-162 bis UC-165 und UC-169.
+- **Fenster:** Abdunklung, Griff und Uhr über einem offenen Fenster sind gerechnet, nicht fotografiert (UC-141).
+- **Januar:** Jahres- und Monatsrückblick zusammen wurden nicht gesehen.
+- **Fehlende Dateien:** `audit-config.json` gibt es nicht. `ui/PayAccount.kt` hat kein Pass gelesen.
+- **Pass 4** hat alle P1 nochmals am Code geprüft und acht Bilder angesehen, aber keine neuen Bilder erstellt. P2 und P3 wurden nur bei Widersprüchen nachgeprüft.
 
 ## Pflicht-Output 2: Challenge-Punkte
 
-Folgt in Pass 4.
+Fünf Fragen, die nur Yannic entscheiden kann. Reihenfolge nach Wirkung.
+
+**1. Welche Schriftgrösse ist auf dem Handy eingestellt, und wie weit soll die App mitwachsen?**
+Elf der fünfzehn P1 treten bei doppelt so grosser Schrift auf (UC-001 bis UC-006, UC-008, UC-009, UC-012, UC-017, UC-021), einzelne Mängel schon ab 130 %. Bei normaler Schrift sieht man keinen davon.
+- A: Nur diese elf beheben, damit auch bei grosser Schrift nie ein falscher Betrag dasteht.
+- B: Alles bis 200 % sauber machen, auch die unschönen Umbrüche.
+- C: Nur bis 130 % beheben. Bei 200 % bliebe z. B. «12'00» statt «12'000» stehen.
+- **Empfehlung: A.** Die meisten Korrekturen sind klein, und eine Geld-App darf keine Beträge abschneiden. Steht das Handy auf normaler Schrift, reicht «bei Gelegenheit», und UC-007, UC-116, UC-140 und UC-148 kommen zuerst.
+
+**2. Woran erkennt man, dass etwas antippbar ist?** (Frage 3 im Backlog, UC-072, UC-073, UC-075, UC-077)
+«Bearbeiten» und «Alle» sehen heute aus wie eine zweite Überschrift.
+- A: Kleiner Pfeil dahinter, wie in den Listen.
+- B: Kleiner hellblauer Knopf.
+- C: So lassen.
+- **Empfehlung: A.** Der Pfeil bedeutet in der App schon überall «hier geht es weiter» und bleibt ruhig.
+
+**3. Grössere Tippflächen oder kürzere Seiten?** (Frage 4 im Backlog, UC-048 bis UC-064)
+Eine Rechnung mit acht Zeilen wird mit 48 statt 40 dp um rund 64 dp länger, das ist etwas mehr als eine Zeile.
+- A: 48 dp überall.
+- B: 48 dp nur, wo antippbare Zeilen direkt untereinander stehen.
+- C: So lassen.
+- **Empfehlung: B.** Dort tippt man daneben. Einzelne Zeilen mit 40 oder 44 dp trifft man auch so.
+
+**4. Vermögen: Wo sollen die Beträge der Konten stehen?** (UC-155, dazu UC-021 und UC-050)
+Heute stehen sie im Kopf und direkt darunter unter «Konten» nochmals.
+- A: Im Kopf nur Balken, Name und Prozent, nicht antippbar. Die Beträge stehen unter «Konten».
+- B: Die Prozente kommen in die Karte «Konten», im Kopf bleibt nur der Balken.
+- C: So lassen.
+- **Empfehlung: A.** Die Aufteilung bleibt auf einen Blick sichtbar, und UC-021 und UC-050 lösen sich gleich mit. Vor dem Umbau gibt es ein Bild dazu.
+
+**5. Soll die goldene Zahl «gespart, erwartet» fehlen, solange Angaben fehlen?** (UC-144, UC-145)
+Nur mit einem Lohn von CHF 5'000 verspricht die App heute CHF 5'000 Gespartes. Wer mitten im Lohnmonat beginnt, sieht bis zum nächsten Lohn eine falsche Zahl.
+- A: Zahl weglassen und «Fixkosten fehlen noch» zeigen. Im ersten angebrochenen Lohnmonat gar keine Erwartung.
+- B: Zahl zeigen, mit Hinweis daneben.
+- C: So lassen.
+- **Empfehlung: A.** Keine Zahl ist besser als eine falsche. Yannic selbst sieht das nur nach einem Neubeginn ohne Sicherung, darum eilt es nicht.
+
+### Übrige offene Fragen
+
+- **A. Gold oder Grün für Gespartes** (Frage 5 im Backlog, UC-087): Empfehlung Gold, Minus weiterhin Rot.
+- **B. Tastatur gleich öffnen in Fenstern mit einem Feld** (UC-118): Empfehlung ja, ausser beim blossen Nachsehen.
+- **C. Umrechnung «= CHF 15.10» verbergen** (UC-142): Empfehlung ja. Die Regel sagt es schon, ohne Einwand wird es so umgesetzt.
+- **D. Soll die App auch für andere Personen taugen?** Davon hängt ab, wie viel UC-143, UC-146, UC-147 und UC-171 wert sind. Empfehlung: nur die kleinen Punkte bei Gelegenheit.
+- **E. «22. Dez. · Wofür» unter «Fällig»** (UC-164): Empfehlung als Ausnahme festhalten, weil die Zeile wie eine Buchung aussieht.
+- **F. Kategorie bei offener Tastatur** (UC-148): unter «Zahlung an» nennen oder dorthin scrollen? Empfehlung: nennen, dann springt nichts. Mit Bild vor dem Umbau.
+
+Frage 1 im Backlog (offenes Fenster beim Sperren) ist seit dem 30.12.2026 entschieden, Frage 2 (Prozente und Balken bei verborgenen Beträgen) ebenso.
 
 ## Pflicht-Output 3: Backlog «Heute vs. Neu»
 
-Folgt in Pass 4.
+164 Funde, keiner davon umgesetzt oder gewählt. Neue Ideen stehen hier keine.
+
+- **Nachweis:** aus dem Rohfund übernommen. `[Belegt]` heisst nachgewiesen, `[Wahrscheinlich]` heisst abgeleitet.
+- **Wo:** Dateien unter `app/src/main/java/ch/privat/budget/`, mit der ersten Zeile aus dem Rohfund. Alle weiteren Stellen stehen dort.
+- **Grosse Schrift:** 200 % bei 360 dp Breite, wenn nichts anderes steht. 130 % wurde bei 384 dp geprüft.
+- **Aufwand:** Schätzung. Klein ist eine Stelle oder ein Baustein, Mittel sind mehrere Seiten oder eine neue Regel.
+- **«Gehört zu» und «Umfasst»:** dieselbe Ursache, eine Umsetzung genügt.
+
+### P0: Sofort beheben (0)
+
+Kein Fund.
+
+### P1: Wichtig (15)
+
+| ID | Prio | Nachweis | Wo | Heute | Neu | Aufwand |
+|---|---|---|---|---|---|---|
+| UC-001 | P1 | [Belegt] | Übersicht, Konten: `OverviewScreen.kt:444` | Bei doppelt so grosser Schrift fehlt das Ende des Betrags: «3'500.» statt «3'500.00», ohne Zeichen dafür. (bekannt: BL-012) | Der Betrag wird kleiner statt abgeschnitten. | Klein |
+| UC-002 | P1 | [Belegt] | Jahresübersicht: `YearScreen.kt:292` | Bei doppelt so grosser Schrift steht «12'00» statt «12'000». Aus zwölftausend wird zwölfhundert. | Alle drei Spalten werden kleiner, notfalls stehen sie untereinander. | Klein |
+| UC-003 | P1 | [Belegt] | Bitcoin, Liste der Käufe: `BitcoinScreen.kt:126` | Bei doppelt so grosser Schrift steht «0.001» statt «0.00126460 BTC», vom Datum bleibt «Fr.,». | Menge und Kurs bekommen bei wenig Platz eigene Zeilen. | Klein |
+| UC-004 | P1 | [Belegt] | Kategorien und Budgets: `CategoriesScreen.kt:348` | Bei doppelt so grosser Schrift steht «Fixkosten CHF 1'74» statt «Fixkosten CHF 1'745 / Mt.». | Die Zeile darf umbrechen. | Klein |
+| UC-005 | P1 | [Belegt] | Lohnmonat, Fixkosten: `SavingsScreen.kt:774` | Weicht eine Zahlung ab, stehen «Betrag übernehmen» und «Nein» nebeneinander. Bei doppelt so grosser Schrift liegt «Nein» ausserhalb: Ablehnen geht dort nicht mehr. | «Nein» rutscht auf die nächste Zeile. | Klein |
+| UC-006 | P1 | [Belegt] | Lohn, Fixkost, Kategorie, Filter: `Form.kt:324` | Bei doppelt so grosser Schrift bleibt von «Nächste Zahlung» nur «…», bei «Gilt ab» und «Lohntag» fehlen Wert und Pfeil ganz. (bekannt: BL-015) | Der Wert rutscht bei wenig Platz auf eine eigene Zeile, der Pfeil hat immer Platz. | Mittel |
+| UC-007 | P1 | [Belegt] | Fenster «Monatslohn»: `ProjectionScreen.kt:701` | Schon bei normaler Schrift auf 384 dp steht unter «Gilt ab» nur «Januar …». Das Jahr fehlt, also genau die gewählte Angabe. (bekannt: BL-015, dort nur für grosse Schrift) | Der Wert bekommt zuerst Platz, der Zusatz «Bis Dezember 2026 …» bricht um. Gleiche Stelle wie UC-006. | Klein |
+| UC-008 | P1 | [Belegt] | Fast alle Eingabeseiten, Umschalter: `Form.kt:174` | Bei doppelt so grosser Schrift enden Wörter am Rand: «Ausgab», «Gester», «Aufs Sparko». (bekannt: BL-014) | Die Schrift im Umschalter wird bei Platzmangel kleiner, in allen Feldern gleich. | Klein |
+| UC-009 | P1 | [Belegt] | Einstellungen, Datensicherung: `SettingsScreen.kt:249` | Bei doppelt so grosser Schrift bleibt von «Sicherung wiederherstellen» nur «Sicherung», direkt unter «Daten sichern». Die zwei Knöpfe tun das Gegenteil. (bekannt: BL-089) | Der Knopf wächst mit dem Text. | Klein |
+| UC-012 | P1 | [Belegt] | Rückfragen, z. B. «Eingaben verwerfen?»: `AskSheet.kt:37` | Bei doppelt so grosser Schrift steht «Verwerf» und «Weiter bearl». Hier können Eingaben verloren gehen. | Schrift verkleinern oder Knöpfe untereinander. | Klein |
+| UC-017 | P1 | [Belegt] | Lohnmonat, Kopf: `SavingsScreen.kt:214` | Bei doppelt so grosser Schrift steht nur «Ziel 20 % voraussichtlich». Das entscheidende Wort «erreicht» fehlt. | Die Zeile darf umbrechen, wie die Sparquote darüber. | Klein |
+| UC-021 | P1 | [Belegt] | Vermögen, Aufteilung im Kopf: `SavingsScreen.kt:664` | Betrag und Prozent rücken zusammen: ab 130 % Schrift berühren sie sich, bei 200 % steht «1'456.147 %» statt «1'456.14» und «7 %». (bekannt: BL-017) | Mindestens 12 dp Abstand, die Prozentspalte wächst mit. Hängt mit UC-155 zusammen. | Klein |
+| UC-116 | P1 | [Belegt] | Buchung und Fixkost erfassen: `EditBookingScreen.kt:510`, `ProjectionScreen.kt` | Fehlt etwas, vibriert «Speichern» nur. Ist man nach unten gescrollt, liegt «Betrag fehlt» ausserhalb des Bildes. Bei der Fixkost ist dann gar kein Hinweis zu sehen. | Die Seite springt zum obersten fehlenden Feld und setzt den Cursor hinein. Die Texte bleiben. | Mittel |
+| UC-140 | P1 | [Belegt] | Übersicht, Lohnmonat, Vermögen (helle Darstellung): `BudgetApp.kt:218`, `TabHeader.kt`, `OverviewScreen.kt` | Nach dem Scrollen stehen Uhr, Empfang und Akku weiss auf fast weissem Grund und sind unlesbar. Unter Buchungen ist es gelöst. | Derselbe nachtblaue Streifen hinter der Uhr wie unter Buchungen. | Klein |
+| UC-148 | P1 | [Belegt] | Erfassen: `EditBookingScreen.kt:445` | Betrag und «Migros» eingetippt: Die App wählt die Kategorie selbst, sie steht aber hinter der Tastatur. Man speichert, ohne sie gesehen zu haben. Bei neuen Geschäften sieht man nicht, dass sie fehlt. | Die gewählte Kategorie klein unter «Zahlung an» nennen, z. B. «Lebensmittel», oder nach «Weiter» bis zur Kategorie scrollen. | Mittel |
+
+### P2: Verbesserungen (52)
+
+| ID | Prio | Nachweis | Wo | Heute | Neu | Aufwand |
+|---|---|---|---|---|---|---|
+| UC-010 | P2 | [Belegt] | Ersteinrichtung: `SetupScreen.kt:194` | Knöpfe haben eine feste Höhe. Bei doppelt so grosser Schrift steht nur «Sicherung wiederher-». | Die vier Knöpfe wachsen mit dem Text. Gleiche Ursache wie UC-009. | Klein |
+| UC-011 | P2 | [Wahrscheinlich] | Fixkost, Rückzahlungen: `FixedDetailScreen.kt:94`, `RepaymentsScreen.kt` | «Zahlung vom … buchen» und «… erhalten» haben ebenfalls eine feste Höhe und nur eine Zeile. Bei grosser Schrift fehlt wohl das Ende. | Knopf wächst mit dem Text. Gleiche Ursache wie UC-009. | Klein |
+| UC-013 | P2 | [Belegt] | Fast alle Eingabefenster: `InputSheet.kt:99` | Bei doppelt so grosser Schrift steht «Abbre-/chen» neben einem niedrigeren «Speichern». (bekannt: BL-076) | Beide Knöpfe gleich hoch, Schrift kleiner oder Knöpfe untereinander. Zusammen mit UC-012. | Klein |
+| UC-014 | P2 | [Belegt] | Sparziel: `Goals.kt:223` | Drei Knöpfe auf einer Zeile: bei doppelt so grosser Schrift «Einzahl», «Bezahl», «Abhebe». | Umbruch auf eine zweite Zeile oder kleinere Schrift. | Klein |
+| UC-015 | P2 | [Belegt] | Rückblick, Erfassen, Filter: `OverviewScreen.kt:828`, `EditBookingScreen.kt`, `BookingFilter.kt` | Bei doppelt so grosser Schrift: «Abgleic», «Und nächs», «Zurücksetz», «136 anzeig». | Ein gemeinsamer Baustein für zwei Knöpfe, der verkleinert oder stapelt. Zusammen mit UC-013. | Mittel |
+| UC-016 | P2 | [Belegt] | Lohnmonat, Monatswahl: `Common.kt:216` | Bei doppelt so grosser Schrift fehlt das Jahr: «22. Dez. – 21. Jan.» statt «… 2027». | Zwei Zeilen erlauben. | Klein |
+| UC-018 | P2 | [Belegt] | Lohnmonat, Kopf: `SavingsScreen.kt:544` | Ab 130 % Schrift wird «Bitcoin gekauft» zu «Bitcoin» und liest sich wie ein Bestand. (bekannt: BL-018) | Zwei Zeilen erlauben, die drei Beträge unten ausrichten. | Klein |
+| UC-019 | P2 | [Belegt] | Lohnmonat, Kopf: `SavingsScreen.kt:545` | Bei doppelt so grosser Schrift schrumpft jede Zahl für sich: «100.00» ist grösser als «6'200.00» daneben. | Alle drei Zahlen gleich gross. | Klein |
+| UC-020 | P2 | [Belegt] | Lohnmonat, Fixkosten: `SavingsScreen.kt:733` | Ab 130 % Schrift endet die Zeile mit «Bezahlt 429.00 statt 3…». Der geplante Betrag fehlt, obwohl man darüber entscheiden soll. (bekannt: BL-016) | Die Zeile darf zweizeilig werden. Zusammen mit UC-162. | Klein |
+| UC-022 | P2 | [Belegt] | Lohnmonat, Budgets: `SavingsScreen.kt:564` | Bei doppelt so grosser Schrift wird «Alle Jahresbudgets» in eine Spalte von ein bis zwei Buchstaben gedrückt. (bekannt: BL-076) | Bei Platzmangel steht der Betrag unter dem Namen. | Klein |
+| UC-023 | P2 | [Belegt] | Vermögen, Sparziele: `Goals.kt:163` | Bei doppelt so grosser Schrift steht «V…» statt «Velo». | Gleiche Lösung wie UC-022. | Klein |
+| UC-024 | P2 | [Belegt] | Übersicht, goldene Zeile: `OverviewScreen.kt:218` | Ab 130 % Schrift verschwindet der Pfeil neben «… gespart». Man sieht nicht mehr, dass man tippen kann. (bekannt: BL-013) | Der Pfeil behält seinen Platz, der Text bricht um. | Klein |
+| UC-025 | P2 | [Belegt] | Übersicht, «Vermögen» im Kopf: `OverviewScreen.kt:367` | Bei doppelt so grosser Schrift fällt der Pfeil neben «CHF 21'185.29» aus dem Bild. | Betrag kleiner oder auf eigener Zeile. Zusammen mit UC-024. | Klein |
+| UC-026 | P2 | [Belegt] | Erfassen, Kategorie-Kacheln: `Form.kt:253` | Auf 360 dp bricht «Nebeneinkünft/e» schon bei normaler Schrift mitten im Wort, auf 384 dp erst bei grosser. (bekannt: BL-019) | Name etwas kleiner oder mit Trennstrich. | Klein |
+| UC-027 | P2 | [Belegt] | Buchung bearbeiten: `Form.kt:474` | Bei doppelt so grosser Schrift stösst der Titel an den Stern. | Gleiche Titelzeile wie auf den Unterseiten, die mit «…» kürzt. | Klein |
+| UC-031 | P2 | [Belegt] | Mein Plan: `PlanScreen.kt:103` | Bei normaler Schrift steht «13. Monatslohn im Dezember: CHF» und erst auf der nächsten Zeile «5'800». (bekannt: BL-076) | Währung und Betrag bleiben überall zusammen. Dieselbe Stelle wie UC-159. | Klein |
+| UC-159 | P2 | [Belegt] | Überall, wo ein Betrag in einem Satz steht: `Money.kt:18`, `PlanScreen.kt` | Die Zeile darf zwischen «CHF» und dem Betrag brechen. Sichtbar in Mein Plan (UC-031). (bekannt: BL-076) | Einmal an der zentralen Stelle lösen, die alle Beträge schreibt. | Klein |
+| UC-032 | P2 | [Belegt] | Einstellungen, App-Sperre: `SettingsScreen.kt:123` | Der Erklärtext stösst auf 384 dp direkt an den Schalter. (bekannt: BL-021) | 16 dp Abstand. | Klein |
+| UC-035 | P2 | [Belegt] | Erfassen, aufteilen: `EditBookingScreen.kt:936` | «Zweite Ka…» ist abgeschnitten, obwohl daneben die halbe Zeile leer ist. (bekannt: BL-020) | Der Text nutzt die ganze freie Breite. | Klein |
+| UC-048 | P2 | [Belegt] | Jahresübersicht, aufgeklappter Monat: `YearScreen.kt:367` | Bis zu elf antippbare Zeilen sind nur 26 dp hoch. Man trifft leicht die falsche. (bekannt: BL-022) | 48 dp hoch und mit Pfeil (Challenge 3). | Mittel |
+| UC-049 | P2 | [Wahrscheinlich] | Kategorien und Budgets, «Noch zu verteilen»: `CategoriesScreen.kt:230` | Die aufgeklappten Fixkosten sind rund 24 dp hoch und ohne Pfeil. (bekannt: BL-023) | 48 dp hoch und mit Pfeil (Challenge 3). | Klein |
+| UC-050 | P2 | [Belegt] | Vermögen, Aufteilung im Kopf: `SavingsScreen.kt:658` | Drei bis vier Zeilen zu 36 dp ohne Abstand. Danebentippen öffnet das falsche Konto. (bekannt: BL-023) | Reine Anzeige ohne Antippen oder 48 dp. Erst nach Challenge 4 umsetzen (UC-155). | Klein |
+| UC-051 | P2 | [Belegt] | Übersicht, Rückblick: `OverviewScreen.kt:713` | Antippbare Zeilen zu 36 dp direkt untereinander. (bekannt: BL-023) | 48 dp (Challenge 3). | Klein |
+| UC-052 | P2 | [Belegt] | Rechnungen «Frei» und «Gespart»: `Common.kt:374` | Bis zu acht antippbare Zeilen zu 40 dp ohne Abstand. (bekannt: BL-023) | 48 dp, die Rechnung wird etwas länger (Challenge 3). | Klein |
+| UC-054 | P2 | [Belegt] | Auswertung, Legende: `Charts.kt:269` | «Einnahmen» und «Ausgaben» sind rund 30 dp hoch und stehen direkt untereinander. (bekannt: BL-023) | 48 dp hoch (Challenge 3). | Klein |
+| UC-055 | P2 | [Belegt] | Buchungen, Kopf: `BookingsScreen.kt:199` | «Einnahmen» und «in Bitcoin» sind 32 dp hoch, ohne Pfeil, direkt unter der antippbaren Hauptzahl. (bekannt: BL-023) | 48 dp und mit Pfeil (Challenge 3). | Klein |
+| UC-056 | P2 | [Belegt] | Übersicht, Warnzeile im Kopf: `OverviewScreen.kt:349` | Die Warnung ist 32 dp hoch und liegt zwischen zwei anderen antippbaren Zeilen. (bekannt: BL-023) | 48 dp (Challenge 3). | Klein |
+| UC-072 | P2 | [Belegt] | Alle Seiten mit Aktion neben dem Titel: `Common.kt:72` | «Alle», «Bearbeiten», «Neues Ziel» sehen aus wie eine zweite Überschrift. (bekannt: BL-026) | Mit Pfeil oder als kleiner Knopf (Challenge 2). | Mittel |
+| UC-074 | P2 | [Belegt] | Jahresübersicht: `YearScreen.kt:282` | Ein Monat klappt beim Antippen auf, zeigt das aber nicht. In der Sparprojektion gibt es dafür einen Pfeil. (bekannt: BL-022) | Derselbe Klapp-Pfeil. | Klein |
+| UC-085 | P2 | [Belegt] | Übersicht, Kopf: `OverviewScreen.kt:352` | «1 Fixkost ohne Termin» steht in Hellgold, kurz darunter «CHF 7'083 gespart» in Gold. (bekannt: BL-024) | Warnung in der hellen Minusfarbe, das Warnsymbol bleibt. | Klein |
+| UC-086 | P2 | [Belegt] | Sparprojektion, Kopf: `ProjectionScreen.kt:134` | Auch «Du gibst CHF 200 mehr aus» steht in Gold wie Gespartes. (bekannt: BL-025) | Minus in der hellen Minusfarbe. | Klein |
+| UC-117 | P2 | [Belegt] | Lange Eingabefenster: `InputSheet.kt:68` | Bei offener Tastatur liegt «Speichern» unter dem Rand, z. B. bei «Kategorie bearbeiten» und «Monatslohn» mit 13. Monatslohn. | Die Knöpfe stehen im Fenster fest unten, über der Tastatur. | Mittel |
+| UC-118 | P2 | [Belegt] | Neue Fixkost, Eingabefenster: `ProjectionScreen.kt:904` | Beim Öffnen ist kein Feld aktiv. Jedes Mal ist ein zusätzlicher Tipp nötig, auch bei nur einem Feld. | Cursor gleich setzen bei «Neue Fixkost» und in Fenstern mit einem Feld (offene Frage B). | Mittel |
+| UC-119 | P2 | [Belegt] | Buchungen, Suche: `Form.kt:297` | Die Lupe öffnet das Feld ohne Cursor. Es gibt kein ✕ zum Leeren, und die Suchtaste schliesst die Tastatur wohl nicht. | Cursor ins Feld, ✕ bei vorhandenem Text, Suchtaste schliesst die Tastatur. | Klein |
+| UC-122 | P2 | [Belegt] | Ersteinrichtung, Lohn: `SetupScreen.kt:185` | Lohntag 45 und «Weiter»: Der Fehler steht am Ende der Seite, bei offener Tastatur unsichtbar. «Weiter» scheint nichts zu tun. | Fehler direkt am betroffenen Feld. Verwandt mit UC-116. | Klein |
+| UC-130 | P2 | [Belegt] | Übersicht, Auswertung, Sparziele: `OverviewScreen.kt:117`, `Charts.kt`, `Goals.kt` | Wer etwas aufklappt, eine Unterseite öffnet und zurückkommt, findet es zugeklappt, und die Stelle ist verschoben. | Offenes bleibt offen, wie im Lohnmonat. Umfasst UC-149 bis UC-152, eine Umsetzung genügt. | Klein |
+| UC-149 | P2 | [Belegt] | Übersicht, «Rechnung bis zum Lohn»: `OverviewScreen.kt:117` | Nach jedem angesehenen Posten ist die Rechnung wieder zu. | Bleibt offen. Gehört zu UC-130. | Klein |
+| UC-150 | P2 | [Belegt] | Übersicht, «Fällig»: `OverviewScreen.kt:118` | «Alle 4 anzeigen» ist nach dem Speichern eines Postens wieder zu. Stört vor allem am Lohntag. | Bleibt offen. Gehört zu UC-130. | Klein |
+| UC-131 | P2 | [Belegt] | Vermögen, nach unten ziehen: `SavingsScreen.kt:381`, `OverviewScreen.kt` | Ohne Verbindung verschwindet der Ladekreis wie bei Erfolg. Ein alter Bitcoin-Wert wirkt aktuell. | Kurze Meldung, z. B. «Kein neuer Kurs, Stand 30. Dez., 18:04», nur wenn man selbst aktualisiert. | Klein |
+| UC-132 | P2 | [Belegt] | Bitcoin, Kurszeile: `OverviewScreen.kt:527` | Bei normaler Schrift steht «(neuer Kurs». Das Wort «unbestätigt» fehlt, der halbe Satz sagt das Gegenteil. Selten, nur nach einem grossen Kurssprung. | Hinweis auf eine eigene Zeile. | Klein |
+| UC-133 | P2 | [Belegt] | Sparziel, Anlass, Kategorie, Bitcoin-Startbestand: `Goals.kt:273`, `OccasionScreens.kt`, `CategoriesScreen.kt`, `BtcOpeningDialog.kt` | «Speichern» ist grau, ohne zu sagen, was fehlt. Beim Erfassen ist der Knopf dagegen aktiv und zeigt den Fehler. (bekannt: BL-041) | In Fenstern mit mehreren Pflichtfeldern: Knopf aktiv, Fehler am Feld. | Mittel |
+| UC-134 | P2 | [Belegt] | Sparziel, Bitcoin-Startbestand, «zurücklegen»: `Goals.kt:290`, `BtcOpeningDialog.kt`, `OverviewScreen.kt` | Bei einer ungültigen Eingabe wird nur die Beschriftung rot. Ein Text fehlt. | «Ungültiger Betrag» darunter, wie in den anderen Feldern. | Klein |
+| UC-135 | P2 | [Belegt] | Alle Schalter: `Theme.kt:33` | Ein ausgeschalteter Schalter ist fast unsichtbar und wirkt gesperrt (Kontrast 1.37 statt 3, dunkel 1.52). | Rand und Punkt in kräftigerem Grau, einmal für alle Schalter. | Klein |
+| UC-141 | P2 | [Belegt] | Eingabefenster, helle Darstellung: `InputSheet.kt:59` | Beim Öffnen wechselt die Uhr von Weiss zu Schwarz auf Nachtblau und ist nicht mehr lesbar. | Uhr und Symbole bleiben hell. | Klein |
+| UC-143 | P2 | [Belegt] | Erfassen, erste Buchung: `Form.kt:199` | Ohne Buchungen zeigt die Auswahl sechs Kategorien nach Alphabet. «Lebensmittel» liegt hinter «Alle». | Solange weniger als vier Kategorien benutzt sind, alle zeigen. | Klein |
+| UC-144 | P2 | [Belegt] | Übersicht, Lohnmonat, Sparprojektion nach der Einrichtung: `BudgetViewModel.kt:460` | Nur mit CHF 5'000 Lohn, ohne Fixkosten, steht in Gold «CHF 5'000 gespart … erwartet» und «Sparquote 100 %». | Statt der Zahl «Fixkosten fehlen noch» mit Pfeil zu Mein Plan (Challenge 5). | Mittel |
+| UC-145 | P2 | [Belegt] | Übersicht nach der Einrichtung mitten im Lohnmonat: `BudgetApp.kt:362` | Der Lohn steckt schon im eingetragenen Kontostand, die App erwartet ihn trotzdem noch. Die goldene Zahl ist bis zum nächsten Lohn falsch. | Für diesen Monat keine erwartete Zahl zeigen (Challenge 5). | Mittel |
+| UC-146 | P2 | [Belegt] | Übersicht ohne Buchungen: `OverviewScreen.kt:325`, `SetupScreen.kt` | Unter zwei Kontokacheln ist die halbe Seite leer. Kein Hinweis auf Fixkosten oder den nächsten Schritt. | Eine Karte mit «Fixkosten eintragen» und «Noch keine Buchungen», verschwindet von selbst. | Klein |
+| UC-147 | P2 | [Belegt] | Ersteinrichtung, Lohn: `SetupScreen.kt:147`, `OverviewScreen.kt` | Der Lohntag heisst «freiwillig». Lässt man ihn weg, warnt die Übersicht, und «Frei bis zum Lohn» fehlt. | «Nötig für «Frei bis zum Lohn»» darunter schreiben. Die Warnung öffnet direkt die Eingabe. | Klein |
+| UC-153 | P2 | [Belegt] | Sparziel: `Goals.kt:221` | Beim erreichten Ziel (1'800 von 1'800) bleibt «Einzahlen» der kräftige Knopf. | Bei erreichtem Ziel ist «Bezahlen» der kräftige Knopf. | Klein |
+| UC-154 | P2 | [Belegt] | Einstellungen, automatische Sicherung: `SettingsScreen.kt:299`, `BudgetViewModel.kt` | Ein Tipp auf «Ausschalten» vergisst den Ordner, ohne Rückfrage und ohne Meldung. Die Sicherung ist das einzige Netz. | Kurze Rückfrage wie beim Passwortschutz. | Klein |
+| UC-155 | P2 | [Belegt] | Vermögen: `SavingsScreen.kt:388` | Lohnkonto, Sparkonto und Bitcoin stehen mit Betrag im Kopf und gleich darunter nochmals unter «Konten». | Beträge nur einmal zeigen (Challenge 4). | Mittel |
+
+### P3: Feinschliff und Prüfung (97)
+
+| ID | Prio | Nachweis | Wo | Heute | Neu | Aufwand |
+|---|---|---|---|---|---|---|
+| UC-028 | P3 | [Belegt] | Vermögen, Verlauf: `Charts.kt:262` | Ab 130 % Schrift bricht der Monat unter der Kurve um, bei 200 % läuft er senkrecht. | Kurz schreiben: «Sep. 26». | Klein |
+| UC-029 | P3 | [Belegt] | Sparprojektion, Diagramm: `ProjectionScreen.kt:653` | Bei doppelt so grosser Schrift liegen «300'000» und «200'000» übereinander. | Zahlen auslassen, die sich berühren, oder Diagramm höher. | Klein |
+| UC-030 | P3 | [Belegt] | Fenster «Währung»: `CurrencySheets.kt:47` | Bei doppelt so grosser Schrift bricht «MX/N» um. | Kürzel bleibt auf einer Zeile. | Klein |
+| UC-033 | P3 | [Belegt] | Einstellungen, «Mit Passwort schützen»: `SettingsScreen.kt:271` | Auch hier fehlt der Abstand zwischen Text und Schalter. (bekannt: BL-021) | 16 dp Abstand, gemeinsame Schalterzeile mit UC-032. | Klein |
+| UC-034 | P3 | [Belegt] | Fenster «Sparkonto einrichten»: `SavingsAccountScreen.kt:138` | Der Text steht dicht am Schalter. | Gleiche Schalterzeile wie UC-032. | Klein |
+| UC-036 | P3 | [Belegt] | Erfassen, Kategorie: `Form.kt:285` | «Alle» endet 8 dp vor dem Rand der Kacheln. (bekannt: BL-075) | Rechts bündig. Zusammen mit UC-066. | Klein |
+| UC-037 | P3 | [Belegt] | Erfassen, aufteilen: `EditBookingScreen.kt:733` | «Nicht aufteilen» endet 8 dp vor dem Rand. (bekannt: BL-075) | Rechts bündig. Zusammen mit UC-068. | Klein |
+| UC-038 | P3 | [Belegt] | Erfassen, Bitcoin: `EditBookingScreen.kt:652` | «Mit aktuellem Kurs schätzen» beginnt 4 dp neben den Feldern. (bekannt: BL-089) | Auf die gleiche Linie. | Klein |
+| UC-039 | P3 | [Belegt] | Alle Seiten mit Aktion neben dem Titel: `Common.kt:71` | «Alle» und «Neu» enden 3 bis 4 dp weiter links als «Bearbeiten». | Gleiche rechte Kante. Zusammen mit UC-072. | Klein |
+| UC-040 | P3 | [Belegt] | Erfassen, Übertrag, Fixkost, Filter: `Form.kt:483` | Der Umschalter im Kopf hat 20 dp Rand, in der Auswertung 24 dp. | Überall 24 dp. | Klein |
+| UC-041 | P3 | [Belegt] | Ersteinrichtung: `SetupScreen.kt:189` | Felder stehen 24 dp vom Rand, «Weiter» 16 dp. | Alles auf 16 dp. | Klein |
+| UC-042 | P3 | [Belegt] | Anlass, «Letzte Bewegungen»: `BookingRow.kt:95` | Neben «von 480.00» steht nur «Ferien & Reis…». | Datum in diesen Zeilen kürzer. Dieselbe Stelle wie UC-161, keine dritte Zeile. | Klein |
+| UC-161 | P3 | [Belegt] | Buchungszeile bei geteilten Zahlungen und Fremdwährung: `BookingRow.kt:95` | «Mo., 21. Dez. · Ferien & Reis…» ist abgeschnitten. | Wochentag weglassen: «21. Dez. · Ferien & Reisen». Dieselbe Stelle wie UC-042. | Klein |
+| UC-043 | P3 | [Belegt] | Übersicht, Kachel Bitcoin: `OverviewScreen.kt:436` | Auf 360 dp rutscht «+4.0 %» unter den Namen, die Reihe wird höher. Auf 384 dp passt es. | Eigener Platz für die Prozente. | Klein |
+| UC-044 | P3 | [Belegt] | Mehrere Eingabefenster: `BalanceDialog.kt:53`, `Goals.kt`, `CategoriesScreen.kt` | Unter dem Feld ist Platz für einen Hinweis frei, auch wenn keiner da steht. Der Abstand ist je Fenster anders. (bekannt: BL-075) | Platz nur, wenn etwas darin steht. | Klein |
+| UC-045 | P3 | [Belegt] | Sparprojektion: `ProjectionScreen.kt:425` | Der letzte Hinweis steht 8 dp vom Kartenrand statt 16 dp. | 16 dp. | Klein |
+| UC-053 | P3 | [Belegt] | Sparkonto, Sparziel, Fixkost: `Common.kt:417` | Zeilen wie «Nächste Zahlung» sind 40 dp hoch. (bekannt: BL-023) | 48 dp (Challenge 3). | Klein |
+| UC-057 | P3 | [Belegt] | Übersicht, «Vermögen» im Kopf: `OverviewScreen.kt:362` | Die Zeile ist 40 dp hoch. (bekannt: BL-066) | 48 dp (Challenge 3). | Klein |
+| UC-058 | P3 | [Belegt] | Übersicht, Lohnmonat: `OverviewScreen.kt:639`, `SavingsScreen.kt` | «Buchen», «Betrag übernehmen» und «Nein» sind sichtbar 36 dp hoch, andere Zweitknöpfe 40 dp. Treffen lassen sie sich gut. (bekannt: BL-066) | Gleiche Höhe. Zusammen mit UC-101. | Klein |
+| UC-059 | P3 | [Belegt] | Rechnung zu «Frei»: `OverviewScreen.kt:759` | «Fixkost ohne Termin fehlt» ist 40 dp hoch. (bekannt: BL-066) | 48 dp (Challenge 3). | Klein |
+| UC-060 | P3 | [Wahrscheinlich] | Lohnmonat, Kopf: `SavingsScreen.kt:228` | «Aus Sparzielen bezahlt» ist rund 36 dp hoch. (bekannt: BL-066) | 48 dp (Challenge 3). | Klein |
+| UC-061 | P3 | [Wahrscheinlich] | Lohnmonat, rote Budgetzeilen: `SavingsScreen.kt:466` | «Budget überschritten» und die Zeilen darunter sind rund 40 dp hoch. (bekannt: BL-066, BL-023) | 48 dp (Challenge 3). | Klein |
+| UC-062 | P3 | [Belegt] | Jahresübersicht: `YearScreen.kt:333` | «Buchungen ansehen» ist 40 dp hoch. (bekannt: BL-022) | 48 dp. Zusammen mit UC-048. | Klein |
+| UC-063 | P3 | [Belegt] | Jahresübersicht: `YearScreen.kt:277` | Die Monatszeilen sind 44 dp hoch. (bekannt: BL-022) | 48 dp. Zusammen mit UC-074. | Klein |
+| UC-064 | P3 | [Wahrscheinlich] | Buchungen, kommende: `BookingsScreen.kt:225` | Der antippbare Monatstitel ist rund 40 dp hoch. (bekannt: BL-066) | 48 dp (Challenge 3). | Klein |
+| UC-065 | P3 | [Belegt] | Alle Umschalter: `Form.kt:168` | Am Rand des Umschalters (3 dp oben und unten) passiert beim Tippen nichts. (bekannt: BL-066) | Die ganze Höhe reagiert. | Klein |
+| UC-066 | P3 | [Belegt] | Erfassen, Kategorie: `Form.kt:284` | «Alle» ist 32 dp hoch, direkt über den Kacheln. (bekannt: BL-066) | 48 dp. Zusammen mit UC-036. | Klein |
+| UC-067 | P3 | [Belegt] | Erfassen, Währung: `Form.kt:417` | «CHF» ist mit 32 dp klein zum Antippen. (bekannt: BL-066) | Grössere Fläche, gleiches Aussehen: Die Wahl bleibt bewusst unauffällig. | Klein |
+| UC-068 | P3 | [Belegt] | Erfassen, aufteilen: `EditBookingScreen.kt:733` | «Nicht aufteilen» ist 32 dp hoch und wird beim Drücken eckig. (bekannt: BL-066) | Gleicher Baustein wie «Alle» (UC-066). | Klein |
+| UC-069 | P3 | [Belegt] | Erfassen: `EditBookingScreen.kt:719` | «Auf zweite Kategorie aufteilen» ist 44 dp hoch. (bekannt: BL-066) | 48 dp. | Klein |
+| UC-070 | P3 | [Belegt] | Einstellungen, Wochentage: `SettingsScreen.kt:207` | Die sieben Kreise sind 40 dp gross. (bekannt: BL-066) | Zusammen mit der gemeinsamen Auswahlform (UC-108). | Klein |
+| UC-071 | P3 | [Wahrscheinlich] | Kategorie, Symbolauswahl: `CategoriesScreen.kt:541` | Die Felder sind 40 dp gross. (bekannt: BL-066) | 48 dp. | Klein |
+| UC-073 | P3 | [Belegt] | Fixkost, Bitcoin: `FixedDetailScreen.kt:104`, `BitcoinScreen.kt` | «2026: 1'585.20» steht neben dem Titel wie sonst «Bearbeiten», löst aber nichts aus. | Summe in grauer Nebenschrift. Zusammen mit UC-072. | Klein |
+| UC-075 | P3 | [Belegt] | Lohnmonat, Kategorie, Anlass: `SavingsScreen.kt:555`, `MonthBookings.kt` | Budgetzeilen öffnen eine Seite, sehen aber aus wie eine Anzeige. (bekannt: BL-067) | Kleiner Pfeil, wo der Platz reicht (Challenge 2). | Klein |
+| UC-076 | P3 | [Belegt] | Lohnmonat, rote Hinweise: `SavingsScreen.kt:303` | «CHF 150 mehr verteilt als verfügbar» öffnet eine Seite, «Budget überschritten» klappt auf. Beides ohne Zeichen. (bekannt: BL-067) | Pfeil beziehungsweise Klapp-Pfeil. | Klein |
+| UC-077 | P3 | [Belegt] | Lohnmonat und Buchungen, Kopf: `SavingsScreen.kt:543`, `BookingsScreen.kt` | Die Kopfzahlen sind antippbar, nur auf der Übersicht zeigt das ein Pfeil. (bekannt: BL-067) | Kleiner Pfeil wie auf der Übersicht (Challenge 2). | Klein |
+| UC-078 | P3 | [Belegt] | Übersicht, Konten: `OverviewScreen.kt:446` | «Rückzahlungen» allein auf einer Zeile hat einen Pfeil, die anderen Kacheln nicht. (bekannt: BL-067) | Überall gleich, am ehesten ohne. | Klein |
+| UC-079 | P3 | [Wahrscheinlich] | Erfassen, Rückerstattung: `EditBookingScreen.kt:877` | «Entlastet Kategorie» klappt auf, ohne Zeichen. (bekannt: BL-067) | Klapp-Pfeil. | Klein |
+| UC-080 | P3 | [Belegt] | Kategorie bearbeiten: `CategoriesScreen.kt:531` | Beim Symbol steht «Ändern», eine Zeile höher ein Pfeil. (bekannt: BL-067) | Klapp-Pfeil statt Wort. | Klein |
+| UC-081 | P3 | [Belegt] | Einstellungen, Uhrzeit: `SettingsScreen.kt:501` | Die Uhrzeit öffnet als einzige Auswahl ein Android-Menü und hat keinen Pfeil. (bekannt: BL-067, BL-089) | Zeile mit Pfeil und Fenster von unten. | Klein |
+| UC-082 | P3 | [Belegt] | Sparprojektion, «Gerechnet wird mit»: `ProjectionScreen.kt:214` | Tippt man auf eine Zahl, landet man in Mein Plan. Der Pfeil steht nur auf der letzten Zeile. (bekannt: BL-067) | Nur die letzte Zeile ist antippbar. | Klein |
+| UC-083 | P3 | [Belegt] | Übersicht, Auswertung: `OverviewScreen.kt:283`, `Charts.kt` | Neben «Alle 4 anzeigen» steht «+1» wie ein Betrag, in der Auswertung steht nichts. (bekannt: BL-067) | Beide mit Klapp-Pfeil, ohne «+1». | Klein |
+| UC-084 | P3 | [Wahrscheinlich] | Vermögen, abgeschlossene Ziele: `Goals.kt:116` | Die Zeile öffnet das Ziel, hat aber keinen Pfeil. | Pfeil ergänzen. | Klein |
+| UC-087 | P3 | [Belegt] | Übersicht, Jahresübersicht, Sparziele: `OverviewScreen.kt:685`, `YearScreen.kt`, `Goals.kt` | Gespartes ist im Kopf golden, im Rückblick und in der Tabelle grün. (bekannt: BL-072) | Eine Farbe (offene Frage A). | Klein |
+| UC-088 | P3 | [Belegt] | Sperrbildschirm: `LockScreen.kt:139` | «Entsperren» ist ein goldener Text statt eines Knopfs. Gold ist sonst für Gespartes. (bekannt: BL-071) | Weisser Knopf, 52 dp hoch. | Klein |
+| UC-089 | P3 | [Belegt] | Fixkost, Filter, Einstellungen: `Form.kt:346`, `SettingsScreen.kt`, `EditBookingScreen.kt` | Nicht gewählte Felder wie «monatlich» haben einen kaum sichtbaren Rand (Kontrast 1.14). Die Schrift ist gut lesbar. (bekannt: BL-069) | Graue Füllung statt Rand. Zusammen mit UC-108. | Klein |
+| UC-090 | P3 | [Belegt] | Vermögen, Sparziele: `Goals.kt:172` | Der goldene Balken ist auf Weiss schwach (Kontrast 2.10). Der Betrag steht daneben. (bekannt: BL-073) | Dunkleres Gold auf hellem Grund prüfen. | Klein |
+| UC-091 | P3 | [Belegt] | Auswertung, Kategorie: `Charts.kt:174`, `MonthBookings.kt` | Nicht gewählte Säulen sind etwas zu blass (2.78 hell, 2.99 dunkel statt 3). (bekannt: BL-073) | Etwas kräftiger. | Klein |
+| UC-092 | P3 | [Belegt] | Sparprojektion: `ProjectionScreen.kt:663` | «Ziel» ist in der Legende durchgezogen, im Diagramm gepunktet. (bekannt: BL-070) | Legende mit demselben Muster. | Klein |
+| UC-093 | P3 | [Belegt] | Sparprojektion: `ProjectionScreen.kt:652` | Die Zahl «0» deckt den Anfang der Kurven zu. (bekannt: BL-070) | Zahlen links neben das Diagramm, wie in der Auswertung. | Klein |
+| UC-094 | P3 | [Belegt] | Passwort-Fenster: `BackupPassword.kt:44` | Die Einleitung ist schwarz, in allen anderen Fenstern grau. (bekannt: BL-088) | Grau. | Klein |
+| UC-095 | P3 | [Belegt] | Buchungen, Wischen zum Löschen: `SwipeBookingRow.kt:88` | Das Rosa beim Löschen kommt von Android, nicht aus den Farben der App. Lesbar ist es. | Eigenes helles Rot festlegen. | Klein |
+| UC-096 | P3 | [Belegt] | Eingabefenster: `Form.kt:118` | Rote Beschriftung auf grauem Feld liegt knapp unter dem Richtwert (4.34 statt 4.5). (bekannt: BL-074) | Rot minimal dunkler. | Klein |
+| UC-097 | P3 | [Belegt] | Kategorien, Lohnmonat, Einstellungen: `CategoriesScreen.kt:324`, `SavingsScreen.kt`, `SettingsScreen.kt` | Sechs Karten sind anders gebaut als die übrigen. Heute sieht man es nicht. (bekannt: BL-091) | Überall derselbe Baustein. | Klein |
+| UC-098 | P3 | [Belegt] | Mehrere Seiten, nur im Code: `OverviewScreen.kt:158`, `SavingsScreen.kt`, `Common.kt`, `BookingsScreen.kt` und weitere | Rundungen der Ecken sind einzeln eingetragen, nur 6 dp unter Kategorien weicht sichtbar ab. (bekannt: BL-092) | Werte aus dem Design-System. | Klein |
+| UC-099 | P3 | [Belegt] | Mehrere Seiten, nur im Code: `OverviewScreen.kt:139`, `SavingsScreen.kt`, `BookingsScreen.kt`, `ProjectionScreen.kt` und weitere | Weiss ist einzeln eingetragen, im Kopf gibt es dadurch drei Grautöne. (bekannt: BL-093) | Farben aus dem Design-System. | Klein |
+| UC-100 | P3 | [Belegt] | Auswertung, nur im Code: `Charts.kt:60` | Zwei Listen mit je sieben Diagrammfarben, die meisten unbenutzt. (bekannt: BL-093) | Nur die benutzten Farben, am richtigen Ort. | Klein |
+| UC-101 | P3 | [Belegt] | Sparziel, Übersicht, Lohnmonat: `Goals.kt:222`, `OverviewScreen.kt`, `SavingsScreen.kt` | Sechs Zweitknöpfe sind von Hand gebaut und weichen leicht ab. (bekannt: BL-089) | Der gemeinsame Zweitknopf. | Klein |
+| UC-102 | P3 | [Belegt] | Mehrere Seiten: `FixedDetailScreen.kt:94`, `SettingsScreen.kt`, `SetupScreen.kt`, `ProjectionScreen.kt` und weitere | Gleich wichtige Knöpfe sind 52, 48 oder 40 dp hoch. (bekannt: BL-089) | Eine Höhe für Hauptknöpfe, eine für Zweitknöpfe. Verwandt mit UC-156. | Mittel |
+| UC-103 | P3 | [Belegt] | Auswahlfenster: `Common.kt:259`, `SettingsScreen.kt` | «Schliessen» ist in vier Fenstern dunkel, in «Währung» und «Fixkost» hell. (bekannt: BL-089) | Überall hell. Umfasst UC-158. | Klein |
+| UC-158 | P3 | [Belegt] | Fenster «Stand vor SpendSense»: `SettingsScreen.kt:402` | «Schliessen» ist das Auffälligste, obwohl der Knopf nichts bestätigt. (bekannt: BL-089) | Heller Knopf. Gehört zu UC-103. | Klein |
+| UC-104 | P3 | [Belegt] | Sparprojektion, Einstellungen, Einrichtung: `ProjectionScreen.kt:430`, `SettingsScreen.kt`, `SetupScreen.kt` | Aktionen am Ende einer Karte sehen dreimal verschieden aus. (bekannt: BL-089) | Eine Form. | Klein |
+| UC-105 | P3 | [Belegt] | Mehrere Seiten: `Common.kt:404`, `OverviewScreen.kt`, `SavingsScreen.kt`, `BookingsScreen.kt` und weitere | Pfeile sind 12, 14 oder 16 dp gross, mit sechs verschiedenen Abständen. (bekannt: BL-090) | Zwei feste Grössen. | Mittel |
+| UC-106 | P3 | [Belegt] | Lohnmonat, Übersicht, Sparprojektion: `SavingsScreen.kt:184`, `OverviewScreen.kt`, `ProjectionScreen.kt`, `Common.kt` | Klapp-Pfeile sind viermal eigens gebaut: Einer dreht sich, die anderen springen. (bekannt: BL-090) | Der gemeinsame Klapp-Pfeil. | Klein |
+| UC-107 | P3 | [Wahrscheinlich] | Lohnmonat, Erfassen: `SavingsScreen.kt:315`, `EditBookingScreen.kt` | Fällt ein Budget weg, wächst wohl kurz der falsche Balken. (bekannt: BL-094) | Jede Zeile fest ihrem Eintrag zuordnen. | Klein |
+| UC-108 | P3 | [Belegt] | Einstellungen, Einrichtung, Erfassen: `SettingsScreen.kt:210`, `SetupScreen.kt`, `ProjectionScreen.kt`, `EditBookingScreen.kt` | Wochentage sind einmal Kreise, einmal Felder mit Rand. (bekannt: BL-068) | Eine Form für «eines aus wenigen». | Mittel |
+| UC-109 | P3 | [Belegt] | Alle vier Bereiche: `OverviewScreen.kt:169`, `SavingsScreen.kt`, `BookingsScreen.kt` | Die Hauptzahl ist auf Übersicht und Vermögen grösser als unter Lohnmonat und Buchungen und springt beim Wechsel. (bekannt: BL-087) | Überall gleich gross. | Klein |
+| UC-110 | P3 | [Belegt] | Einstellungen, Vermögen: `SettingsScreen.kt:121`, `SavingsScreen.kt` | «App-Sperre» ist grösser und fetter als «Mit Passwort schützen» daneben. (bekannt: BL-087) | Eine Schrift für alle Zeilentitel. | Klein |
+| UC-111 | P3 | [Belegt] | Ganze App: `Type.kt:27` | Der Bindestrich ist zu breit: «App - Sperre» statt «App-Sperre». (bekannt: BL-087) | Gleich breite Zeichen nur bei Beträgen. | Mittel |
+| UC-112 | P3 | [Belegt] | Lohnmonat, Kategorie, Filter, Fällig: `SavingsScreen.kt:732`, `MonthBookings.kt`, `BookingFilter.kt`, `OverviewScreen.kt` | Angaben sind mit «·» aneinandergereiht, obwohl die Regel das nur in Buchungszeilen erlaubt. (bekannt: BL-084) | Eigene Zeile. Umfasst UC-162 bis UC-165. | Klein |
+| UC-162 | P3 | [Belegt] | Lohnmonat, Fixkosten: `SavingsScreen.kt:732` | Datum und «Wofür» stehen mit «·» in einer Zeile, die abgeschnitten wird. (bekannt: BL-084) | «Wofür» auf eigener Zeile. Gehört zu UC-112, zusammen mit UC-020. | Klein |
+| UC-163 | P3 | [Belegt] | Kategorie, Fixkosten: `MonthBookings.kt:358` | «monatlich · Wofür» in einer Zeile. (bekannt: BL-084) | Zwei Zeilen. Gehört zu UC-112. | Klein |
+| UC-164 | P3 | [Belegt] | Übersicht, «Fällig»: `OverviewScreen.kt:572` | «22. Dez. · Wofür»: ein Grenzfall, weil die Zeile wie eine Buchung aussieht. (bekannt: BL-084) | Als Ausnahme festhalten (offene Frage E). Gehört zu UC-112. | Klein |
+| UC-165 | P3 | [Belegt] | Buchungen, Filter: `BookingFilter.kt:179` | «Filter · 2» liest sich nicht als Anzahl. (bekannt: BL-084) | «Filter (2)». Gehört zu UC-112. | Klein |
+| UC-113 | P3 | [Belegt] | Sparkonto, Bitpanda, Sparziel, Fixkost: `SavingsAccountScreen.kt:59` | Leere Seiten zeigen ihren Satz mal in einer Karte, mal ohne. (bekannt: BL-045) | Immer in der Karte, die sonst die Liste enthält. | Klein |
+| UC-114 | P3 | [Belegt] | Vermögen, Konten: `OccasionScreens.kt:162` | «Sparkonto einrichten» hat als einzige Zeile kein Symbol und beginnt weiter links. | Symbol davor. | Klein |
+| UC-115 | P3 | [Belegt] | Nur im Code: `Common.kt:41`, `YearScreen.kt`, `Form.kt` | Ein unbenutzter Titel-Baustein und zwei veraltete Kommentare. (bekannt: BL-095) | Entfernen. | Klein |
+| UC-120 | P3 | [Wahrscheinlich] | Masken mit mehreren Feldern: `Form.kt:104` | Ob die Tastatur «Weiter» oder «Fertig» zeigt, legt die App nur beim Erfassen fest. | «Weiter» bis zum vorletzten Feld, «Fertig» beim letzten. Auf dem Handy prüfen. | Klein |
+| UC-121 | P3 | [Belegt] | Sicherung mit Passwort: `BackupPassword.kt:93`, `BitpandaKeyDialog.kt` | Beim Eintippen stehen nur Punkte, ein Tippfehler ist nicht zu erkennen. | Auge zum Anzeigen im Feld. | Klein |
+| UC-127 | P3 | [Belegt] | Jahresübersicht, Auswertung «Jahr»: `Common.kt:206` | Vorgelesen heissen die Pfeile «Vorheriger Monat», obwohl sie Jahre wechseln. Ein falscher Text, kein Ausbau der Vorlesefunktion. | «Vorheriges Jahr», «Nächstes Jahr». | Klein |
+| UC-136 | P3 | [Belegt] | Erfassen, Favoriten: `EditBookingScreen.kt:611` | Ein Favorit lässt sich nur durch langes Drücken entfernen. Das steht nirgends. | Gefüllter Stern in der Buchung entfernt ihn auch. Langes Drücken bleibt. | Mittel |
+| UC-137 | P3 | [Belegt] | Ersteinrichtung: `SetupScreen.kt:154` | «13. Monatslohn» reagiert nur auf dem Schalter, nicht auf dem Text. | Die ganze Zeile schaltet. | Klein |
+| UC-138 | P3 | [Belegt] | Fixkost nach einem Neustart durch Android: `BudgetApp.kt:550` | Gibt es die Fixkost nicht mehr, bleibt die Seite leer. | «Fixkost gelöscht» anzeigen. | Klein |
+| UC-139 | P3 | [Wahrscheinlich] | App-Sperre, Bitcoin, wenn Animationen im Handy aus sind: `BudgetApp.kt:134`, `OverviewScreen.kt` | Die Fingerabdruck-Abfrage wartet trotzdem 1.9 Sekunden, und beim Laden des Kurses bewegt sich nichts. | In diesem Fall ohne Wartezeit und mit «Kurs wird geladen …». Sonst bleiben die 1.9 Sekunden wie entschieden. | Klein |
+| UC-142 | P3 | [Belegt] | Erfassen, Fremdwährung: `EditBookingScreen.kt:568` | «= CHF 15.10» bleibt bei «Beträge verbergen» lesbar. Der selbst eingetippte Betrag steht direkt darüber ebenfalls. | Verbergen wie jeden fertigen Text (offene Frage C). | Klein |
+| UC-151 | P3 | [Belegt] | Auswertung: `Charts.kt:75` | «Alle … anzeigen» ist nach dem Öffnen eines Geschäfts wieder zu. | Bleibt offen. Gehört zu UC-130. | Klein |
+| UC-152 | P3 | [Belegt] | Vermögen, abgeschlossene Ziele: `Goals.kt:80` | Nach dem Ansehen eines Ziels ist die Liste wieder zu. | Bleibt offen. Gehört zu UC-130. | Klein |
+| UC-156 | P3 | [Belegt] | Einstellungen: `SettingsScreen.kt:287` | «Daten sichern» und «Ordner wählen» sind beide dunkel und gleich stark. | «Ordner wählen» hell, wie in der Einrichtung. | Klein |
+| UC-157 | P3 | [Belegt] | Erfassen: `EditBookingScreen.kt:586` | «Und nächste» ist gleich breit wie «Speichern» und sagt nicht, dass gespeichert wird. (bekannt: BL-082) | «Speichern» breiter, klarerer Text auf dem anderen Knopf. | Klein |
+| UC-160 | P3 | [Wahrscheinlich] | Kategorie: `SubPage.kt:63`, `MonthBookings.kt` | «Krankenkasse & Gesundheit» neben «Budget ändern» braucht rechnerisch 390 dp und endet auf 384 dp wohl mit «…». | Aktion kurz «Budget» nennen. | Klein |
+| UC-166 | P3 | [Belegt] | Jahresübersicht, Sparprojektion, Budgets: `YearScreen.kt:256`, `ProjectionScreen.kt`, `CategoriesScreen.kt` | «So wird gerechnet» ist ein einziger Absatz, in der Jahresübersicht rund 20 Zeilen. | Absätze mit fettem Anfang, gleicher Inhalt. | Klein |
+| UC-167 | P3 | [Belegt] | Vermögen, Verlauf: `Charts.kt:197` | Ohne Kurs steht «Kurve ab dem ersten Bitcoin-Kurs», auch ohne Bitcoin. | «Kurve ab nächstem Monat». | Klein |
+| UC-168 | P3 | [Belegt] | Mein Plan ohne Fixkosten: `PlanScreen.kt:137` | Die leere Karte nennt Beispiele, reagiert aber nicht auf Antippen. | Ganze Karte antippbar, wie beim leeren Sparziel. | Klein |
+| UC-169 | P3 | [Belegt] | Mein Plan ohne Lohn: `PlanScreen.kt:77` | «Trage zuerst deinen Monatslohn ein» ist antippbar, sieht aber aus wie Text. | Weisser Knopf wie in der Sparprojektion. | Klein |
+| UC-170 | P3 | [Belegt] | Mein Plan, Buchungen, Jahresübersicht ohne Angaben: `PlanScreen.kt:196` | Es steht «-0», «-0.00» oder grün «+0.00». | «–» oder 0.00 ohne Vorzeichen. | Klein |
+| UC-171 | P3 | [Belegt] | Erster Start: `Lang.kt:30` | Die App startet immer deutsch, umstellen geht erst nach der Einrichtung. | Sprache des Handys übernehmen, falls Englisch oder Spanisch (offene Frage D). | Klein |
+| UC-172 | P3 | [Belegt] | Buchungen, dann «+»: `EditBookingScreen.kt:96` | Wer den November ansieht und eine Buchung nachträgt, muss im Kalender nochmals zurückblättern. | «Heute» bleibt vorgewählt, der Kalender öffnet im angesehenen Monat. | Klein |
 
 ## Anhang: Rohfunde Pass 1–3
 
@@ -1974,3 +2314,31 @@ Eigene Bilder (46: 28 leere App, 11 erste Schritte, 7 Rückwege und Alltag) lieg
 #### Pass 3: Gelesene App-Dateien (47)
 
 Unter `app/src/main/java/ch/privat/budget/`: `MainActivity.kt`; `ui/`: `BudgetApp.kt`, `DueList.kt` (grösster Teil), `Privacy.kt`; `ui/screens/`: `AnalysisScreen.kt`, `BackupPassword.kt`, `BalanceDialog.kt`, `BitcoinScreen.kt`, `BitpandaKeyDialog.kt`, `BitpandaScreen.kt`, `BookingFilter.kt`, `BookingsScreen.kt`, `BtcOpeningDialog.kt`, `CategoriesScreen.kt`, `Charts.kt` (grösster Teil), `Common.kt`, `CurrencySheets.kt`, `EditBookingScreen.kt`, `FixedDetailScreen.kt`, `Goals.kt`, `LockScreen.kt`, `MonthBookings.kt`, `OccasionScreens.kt`, `OverviewScreen.kt`, `PlanScreen.kt`, `ProjectionScreen.kt`, `RepaymentsScreen.kt`, `SavingsAccountScreen.kt`, `SavingsScreen.kt`, `SettingsScreen.kt`, `SetupScreen.kt`, `YearScreen.kt`; `ui/components/`: `AskSheet.kt`, `BookingRow.kt`, `Feedback.kt`, `Form.kt`, `InputSheet.kt`, `SubPage.kt`, `SwipeBookingRow.kt`, `TabHeader.kt`; `ui/theme/`: `Tokens.kt`, `Type.kt`; `notify/`: `ReminderWorker.kt` (Anfang), `Reminders.kt`; `util/`: `AmountSteps.kt`, `Money.kt`; dazu `app/src/main/res/xml/shortcuts.xml` (46 Kotlin-Dateien, 1 XML). Nur per Suche getroffen: `BudgetViewModel.kt`, `AppDatabase.kt`, `Lang.kt`, `Texts.kt`, `PriceService.kt`, `Icons.kt`.
+
+## ID-Prüfung (Pass 4)
+
+Per Skript am 31.12.2026: alle Überschriften im Anhang gegen alle Zeilen in Pflicht-Output 3 und «Explizit entkräftet», dazu der Anhang gegen die Sicherungskopie vor Pass 4.
+
+```
+IDs in den Rohfunden:       172 verschieden: 172 (UC-001 bis UC-172)
+Zeilen im Backlog:          164 {'P1': 15, 'P2': 52, 'P3': 97}
+Explizit entkräftet:        8 UC-046, UC-047, UC-123, UC-124, UC-125, UC-126, UC-128, UC-129
+Summe:                      172
+Fehlend:                    keine
+Doppelt:                    keine
+Zu viel:                    keine
+Zeilen ohne 7 Spalten:      keine
+Nachweis abweichend:        keine
+Output 1, nicht erwähnt:    keine | zu viel: keine | doppelt: keine
+Anhang gegen Kopie:         gleich, 0 abweichende Zeilen
+ß im neuen Text:            0
+```
+
+Eindeutige Dateien aus den drei Dateilisten:
+
+```
+Pass 1 49 davon xml 2
+Pass 2 53 davon xml 5
+Pass 3 47 davon xml 1
+eindeutig 58 | in allen drei 41
+```
