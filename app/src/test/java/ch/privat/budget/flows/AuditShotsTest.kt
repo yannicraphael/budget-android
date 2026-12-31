@@ -67,7 +67,8 @@ fun measureAll(name: String, all: List<androidx.compose.ui.semantics.SemanticsNo
     val boxes = mutableListOf<Pair<String, androidx.compose.ui.geometry.Rect>>()
     for (n in all) {
         val b = n.boundsInRoot
-        val rootW = n.root?.size?.width ?: 0
+        var topNode = n; while (true) { topNode = topNode.parent ?: break }
+        val rootW = topNode.size.width
         if (androidx.compose.ui.semantics.SemanticsActions.OnClick in n.config && b.width > 0) {
             val w = n.size.width / density; val h = n.size.height / density
             if (w < 47.9f || h < 47.9f) Shots.note("KLEIN $name | %.0f x %.0f dp | x %.0f y %.0f | %s".format(w, h, b.left / density, b.top / density, deep(n).take(90).replace("\n", " ")))
