@@ -652,7 +652,7 @@ internal object Texts {
         t("Bitcoin-Kurs vom {0}", "Bitcoin rate of {0}", "Cotización de Bitcoin del {0}")
         t("Noch kein Kurs geladen", "No rate loaded yet", "Aún sin tipo de cambio")
         t("Kein Kurs für diesen Tag", "No rate for this day", "Sin tipo de cambio ese día")
-        t("Und nächste", "Save and next", "Y otro")
+        t("Speichern + neu", "Save + new", "Guardar y otra")
         t("Kauf", "Purchase", "Compra")
         t("Verkauf", "Sale", "Venta")
         t("Verkaufte Menge in BTC", "Quantity sold in BTC", "Cantidad vendida en BTC")

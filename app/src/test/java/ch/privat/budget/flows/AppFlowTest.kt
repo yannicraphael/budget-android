@@ -1268,7 +1268,7 @@ class AppFlowTest {
             type("Betrag in CHF", "4")
             type("Zahlung an", "Beleg Test")
             category("Diverses")
-            click("Und nächste")
+            click("Speichern + neu")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.amount == 400L } }
             waitFor("Gespeichert")
             waitFor("Neue Buchung")
@@ -1282,7 +1282,7 @@ class AppFlowTest {
             waitFor("Anteil an")
             // «Wofür» kommt aus der angekreuzten Ausgabe, von wem trägt er ein
             type("Zahlung von", "Anna")
-            click("Und nächste")
+            click("Speichern + neu")
             rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Anna - Teilen Test" && it.linked == 3_000L } }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.openRefund > 0 } }
             waitGone("Anteil an")
