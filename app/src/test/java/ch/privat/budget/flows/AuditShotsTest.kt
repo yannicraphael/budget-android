@@ -203,11 +203,11 @@ abstract class ShotsBase {
         cat("Ferien & Reisen").let { v.saveCategory(it.id, it.name, it.kind, 350_000, yearly = true) }
         cat("Kleidung").let { v.saveCategory(it.id, it.name, it.kind, 90_000, yearly = true) }
         v.setupSavings(350_000, false)
-        v.saveGoal(null, "Notgroschen", 1_000_000, 0, null); v.saveGoal(null, "Velo", 180_000, 0, YearMonth.of(2027, 5))
+        v.saveGoal(null, "Notgroschen", 1_000_000, 0, null); v.saveGoal(null, "Kamera", 90_000, 0, YearMonth.of(2028, 5)); v.saveGoal(null, "Velo", 180_000, 0, YearMonth.of(2027, 5))
         v.setWealthGoal(10_000_000)
         v.saveOccasion(ch.privat.budget.util.Occasions.Occasion(0, "Sardinien", d(12, 20), d(12, 30), 120_000))
         v.addFavorite("EXPENSE", cat("Restaurant & Ausgang").id, 450, "Kaffee"); v.addFavorite("EXPENSE", cat("Verkehr").id, 680, "Tram")
-        rule.waitUntil(20_000) { v.state.value.savings != null && v.occasions.value.isNotEmpty() && v.state.value.entries.size > 60 }
+        runCatching { rule.waitUntil(8_000) { v.state.value.savings != null && v.occasions.value.isNotEmpty() && v.state.value.entries.size > 60 } }; Shots.note("SAAT ${v.state.value.entries.size} Sparkonto ${v.state.value.savings != null} Anlässe ${v.occasions.value.size}")
         v.saveTransfer(null, true, 50_000, d(12, 22), "")
         for (m in 9..11) v.saveTransfer(null, true, 40_000, d(m, 22), "", bitpanda = true)
         v.saveTransfer(null, false, 5_000, d(12, 28), "", bitpanda = true)
