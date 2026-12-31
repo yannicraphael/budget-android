@@ -209,7 +209,7 @@ fun OverviewScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (saved >= 0) Gold else OnNavyMuted,
                 )
-                Icon(AppIcons.Chevron, contentDescription = tr("Zum Monat"), tint = if (saved >= 0) Gold else OnNavyMuted,
+                Icon(AppIcons.Chevron, contentDescription = tr("Zum Lohnmonat"), tint = if (saved >= 0) Gold else OnNavyMuted,
                     modifier = Modifier.padding(start = 2.dp).size(14.dp))
             }
         }
@@ -670,7 +670,7 @@ private fun YearReviewCard(
     AppCard {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (r.saved >= 0) tr("Gespart in {0}", r.year) else tr("Mehr ausgegeben in {0}", r.year), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(if (r.saved >= 0) tr("Gespart im Jahr {0}", r.year) else tr("Mehr ausgegeben im Jahr {0}", r.year), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(
                     fmt(kotlin.math.abs(r.saved), withCurrency = false),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
@@ -729,7 +729,7 @@ private fun FreeDetails(
             CalcItem(ch.privat.budget.util.BookingName.inline(i.name), i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
         })
         if (f.reserved > 0) CalcLine(tr("Für Sparziele reserviert"), f.reserved, onClick = onOpenWealth)
-        if (f.saveMissing > 0) CalcLine(tr("Monats-Sparziel, noch offen"), f.saveMissing, onClick = onOpenPlan)
+        if (f.saveMissing > 0) CalcLine(tr("Sparziel pro Monat, noch offen"), f.saveMissing, onClick = onOpenPlan)
         if (f.plannedCount > 0) CalcLine(tr("Vorerfasste Buchungen ({0})", f.plannedCount), f.planned, items = f.plannedItems.map { i ->
             val entry = state.ledger.firstOrNull { it.type == i.type && it.id == i.id }
             CalcItem(i.name, i.amount, i.date, entry?.let { e -> { onOpen(e) } })

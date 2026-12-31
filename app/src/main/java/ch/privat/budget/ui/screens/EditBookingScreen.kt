@@ -531,7 +531,7 @@ fun EditBookingScreen(
                 text = amountText,
                 onTextChange = { amountText = it; btcSuggested = false },
                 label = if (isBtc && sale) tr("Erhalten in CHF, nach Gebühren") else if (isBtc) tr("Bezahlt in CHF, inkl. Gebühren") else tr("Betrag in {0}", currency),
-                error = if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else tr("Betrag fehlt"),
+                error = if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
                 hint = when {
                     isTransfer -> if (toSavings) tr("Vom Lohnkonto aufs Sparkonto") else tr("Vom Sparkonto aufs Lohnkonto")
                     isBtc && sale -> tr("Was aufs Lohnkonto kommt")
@@ -720,7 +720,9 @@ fun EditBookingScreen(
                         ch.privat.budget.ui.components.InlineAmountField(splitText, tr("Betrag der zweiten Kategorie")) { splitText = it }
                     }
                     val error = when {
-                        splitText.isNotBlank() && amount != null && splitAmount == null -> tr("Muss kleiner als der Betrag sein")
+                        // Unlesbar oder 0 ist kein zu grosser Betrag (FM-27Q1-209)
+                        splitText.isNotBlank() && amount != null && splitAmount == null ->
+                            if ((Money.parse(splitText) ?: 0) <= 0) tr("Ungültiger Betrag") else tr("Muss kleiner als der Betrag sein")
                         !triedSave -> null
                         !categoryOk || splitCategory == null -> tr("Kategorie fehlt")
                         splitAmount == null -> tr("Betrag fehlt")
@@ -760,7 +762,7 @@ fun EditBookingScreen(
             FormSwitch(tr("Kosten teilen"), shared, ch.privat.budget.ui.CategoryIcons.of("people")?.vector) { shared = it; shareTouched = true }
             if (shared) {
                 ShareInput(
-                    shareText, shareChf, error = !shareOk, onText = { shareText = it; shareTouched = true },
+                    shareText, shareChf, error = if (shareOk) null else ch.privat.budget.ui.components.shareError(shareText, shareChf, tr("Anteil muss kleiner als der Betrag sein")), onText = { shareText = it; shareTouched = true },
                     onChf = { chf ->
                         shareTouched = true
                         if (chf && shareText.toIntOrNull() != null) pctText = shareText
@@ -771,7 +773,7 @@ fun EditBookingScreen(
                 if (amount != null && ownShare != null) Column {
                     ShareLine(tr("Mein Anteil"), ownShare)
                     ShareLine(tr("Rückzahlung"), amount - ownShare)
-                } else if (!shareOk) Text(tr("Anteil muss kleiner als der Betrag sein"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
             if (payable.isNotEmpty()) {
                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

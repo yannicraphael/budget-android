@@ -57,7 +57,7 @@ object Reminders {
         r.kinds.keys == setOf(ReminderKind.REVIEW) -> tr("Der Monatsrückblick ist bereit.")
         r.kinds.keys == setOf(ReminderKind.SALARY) -> tr("Lohn erfassen")
         r.kinds.keys == setOf(ReminderKind.BTC) -> tr("Heute ist dein Kauftag.")
-        else -> tr("Zum Erfassen antippen.")
+        else -> tr("Bereit zum Erfassen.")
     }
 
     private fun String.replaceLast(old: String, new: String): String {

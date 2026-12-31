@@ -75,7 +75,7 @@ fun PlanScreen(
         tr("Mein Plan"), onBack,
         header = {
             if (!plan.ready) Column(Modifier.fillMaxWidth().clip(CardShape).clickable { editSalary = true }.padding(top = 8.dp, end = 12.dp)) {
-                Text(tr("Trag zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text(tr("Trage zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
                 Spacer(Modifier.height(6.dp))
                 SubLine(tr("Daraus rechnet die App, was pro Monat zum Sparen bleibt."))
             } else {
@@ -93,8 +93,8 @@ fun PlanScreen(
                 tr("Monatslohn netto"),
                 listOfNotNull(
                     plan.salaryDay?.let { tr("Lohntag {0}.", it) } ?: tr("Kein Lohntag"),
-                    if (plan.salary13) tr("13. Lohn im {0}{1}", monthName(plan.month13), plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: tr(", wie Monatslohn")) else tr("Ohne 13. Lohn"),
-                    plan.salary13ChangeAt?.let { m -> tr("13. Lohn ab {0}: {1}", Dates.month(m), plan.salary13Latest?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("wie Monatslohn")) },
+                    if (plan.salary13) tr("13. Monatslohn im {0}{1}", monthName(plan.month13), plan.salary13Amount?.let { ": " + ch.privat.budget.ui.moneyWhole(it) } ?: tr(", wie Monatslohn")) else tr("Ohne 13. Monatslohn"),
+                    plan.salary13ChangeAt?.let { m -> tr("13. Monatslohn ab {0}: {1}", Dates.month(m), plan.salary13Latest?.let { ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("wie Monatslohn")) },
                     plan.salaryChangeAt?.let { tr("Ab {0}: {1}", Dates.month(it), ch.privat.budget.ui.moneyWhole(plan.salaryLatest ?: 0, withCurrency = false)) },
                     if (plan.useSalaryAverage && plan.salaryAverage != null) tr("Durchschnitt der letzten Löhne") else null,
                 ).joinToString("\n"),
@@ -119,7 +119,7 @@ fun PlanScreen(
         SectionHeader(tr("Fixkosten"), tr("Hinzufügen")) { onOpenFixed(null, false) }
         if (plan.fixedWithoutCategory) {
             Text(
-                tr("Fixkosten ohne Kategorie zählen doppelt, sobald du sie auch buchst."),
+                tr("Fixkosten ohne Kategorie: Von Hand erfasste Zahlungen erkennt die App nur bei gleichem Namen und ähnlichem Betrag."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
             )

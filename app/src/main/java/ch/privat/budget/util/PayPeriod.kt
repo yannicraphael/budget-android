@@ -49,10 +49,10 @@ class PayPeriods(salaryDates: List<LocalDate>, private val salaryDay: Int?) {
     }
 
     /** z. B. "20. Nov. – 21. Dez." */
-    fun label(m: YearMonth): String = start(m).format(fmt) + " – " + end(m).format(fmt)
+    // Jahr nur, wenn es nicht das laufende ist (FM-27Q1-157)
+    fun label(m: YearMonth): String = Dates.dayMonth(start(m)) + " – " + Dates.dayMonth(end(m))
 
     companion object {
-        private val fmt get() = Lang.date("d. MMM")
         val CALENDAR = PayPeriods(emptyList(), null)
     }
 }

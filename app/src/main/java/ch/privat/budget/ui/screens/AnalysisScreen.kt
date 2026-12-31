@@ -94,7 +94,7 @@ fun AnalysisScreen(
     )
     val ranking = if (!byShop) byCategory else ShopRanking.compute(
         entries.filter { it.inExpenses }.map { ShopRanking.Use(it.note, it.date, it.expenseCategoryId, it.savingsExpense, purchase = it.type == EntryType.EXPENSE) }
-    ).map { RankItem(null, it.name.ifEmpty { tr("Ohne Bezeichnung") }, null, it.amount, if (it.count == 0) null else if (it.count == 1) tr("1 Mal") else tr("{0} Mal", it.count), shop = it.name) }
+    ).map { RankItem(null, it.name.ifEmpty { tr("Ohne Zahlung an") }, null, it.amount, if (it.count == 0) null else if (it.count == 1) tr("1 Mal") else tr("{0} Mal", it.count), shop = it.name) }
 
     SubPage(
         tr("Auswertung"), onBack, top = SheetTop.card,

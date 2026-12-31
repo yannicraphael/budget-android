@@ -69,6 +69,8 @@ fun BtcOpeningDialog(
                             when {
                                 chfInvalid -> tr("Ungültiger Betrag")
                                 chf == null -> tr("Leer: zählt nicht für Kaufkurs und Gewinn")
+                                // 0 heisst wie leer «unbekannt» (FM-27Q1-125)
+                                chf == 0L -> tr("Bei 0: zählt nicht für Kaufkurs und Gewinn")
                                 else -> tr("Wird für Gewinn/Verlust verwendet")
                             }
                         )

@@ -130,7 +130,7 @@ fun ProjectionScreen(
                 )
                 SubLine(
                     if (plan.savedPerMonth >= 0) tr("Du sparst {0} pro Monat", ch.privat.budget.ui.moneyWhole(plan.savedPerMonth))
-                    else tr("Du gibst {0} pro Monat mehr aus als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth)),
+                    else tr("Du gibst {0} pro Monat mehr aus, als du verdienst", ch.privat.budget.ui.moneyWhole(-plan.savedPerMonth)),
                     Gold, Modifier.padding(top = 4.dp),
                 )
                 plan.savedNext?.let { (m, v) -> SubLine(tr("Ab {0}: {1}", Dates.month(m), ch.privat.budget.ui.moneyWhole(v)), Gold) }
@@ -772,7 +772,10 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
                 Line()
                 FormSwitch(tr("Mit Durchschnitt rechnen"), useAvg) { useAvg = it }
                 Text(
-                    plan.salaryAverage?.let { tr("Schnitt deiner letzten 3 Lohnmonate: {0}. Gut, wenn dein Lohn schwankt.", ch.privat.budget.ui.money(it)) }
+                    plan.salaryAverage?.let {
+                        if (plan.salaryAverageMonths == 1) tr("Bisher ein Lohn gebucht: {0}", ch.privat.budget.ui.money(it))
+                        else tr("Schnitt deiner letzten {0} Lohnmonate: {1}. Gut, wenn dein Lohn schwankt.", plan.salaryAverageMonths, ch.privat.budget.ui.money(it))
+                    }
                         ?: tr("Ohne gebuchte Löhne gilt der Betrag oben."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -897,7 +900,7 @@ internal fun FixedCostScreen(
         header = {
             HeaderAmountField(
                 text = text, onTextChange = { text = it }, label = tr("Betrag pro Zahlung in CHF"),
-                error = if (tried && amount == null) tr("Betrag fehlt") else null,
+                error = if (tried && amount == null) (if (text.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt")) else null,
                 focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
                 onDone = { focusManager.clearFocus() },
             )
@@ -959,7 +962,7 @@ internal fun FixedCostScreen(
                 sharing = on
                 if (on) shareText = keptShare else { if (shareText.isNotBlank()) keptShare = shareText; shareText = "" }
             }
-            if (sharing) ShareInput(shareText, shareChf, error = !shareOk, onText = { shareText = it }, onChf = { chf ->
+            if (sharing) ShareInput(shareText, shareChf, error = if (shareOk) null else ch.privat.budget.ui.components.shareError(shareText, shareChf, tr("Höchstens der ganze Betrag")), onText = { shareText = it }, onChf = { chf ->
                 if (chf && share != null) pctText = shareText
                 shareText = ch.privat.budget.ui.components.switchedShare(chf, shareText, pctText, amount)
                 shareChf = chf

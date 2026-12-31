@@ -359,19 +359,30 @@ fun switchedShare(toChf: Boolean, text: String, pct: String, amount: Long?): Str
 
 /** «Mein Anteil» in % oder CHF (Buchung und Fixkost) */
 @Composable
-fun ShareInput(text: String, chf: Boolean, error: Boolean, onText: (String) -> Unit, onChf: (Boolean) -> Unit) {
+fun ShareInput(text: String, chf: Boolean, error: String?, onText: (String) -> Unit, onChf: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.runtime.CompositionLocalProvider(LocalFieldColor provides MaterialTheme.colorScheme.surfaceVariant) {
             FormField(
                 value = text,
                 onValueChange = { v -> onText(if (chf) v.filter { it.isDigit() || it in ".,'" }.take(12) else v.filter { it.isDigit() }.take(3)) },
                 label = { Text(tr("Mein Anteil"), softWrap = false) }, suffix = { Text(if (chf) "CHF" else "%") },
-                singleLine = true, isError = error, modifier = Modifier.weight(1f),
+                singleLine = true, isError = error != null, modifier = Modifier.weight(1f),
+                supportingText = error?.let { e -> { Text(e) } },
                 keyboardOptions = KeyboardOptions(keyboardType = if (chf) KeyboardType.Decimal else KeyboardType.Number),
             )
         }
         Box(Modifier.width(120.dp)) { FormSegments(listOf(false to "%", true to "CHF"), chf) { if (it != chf) onChf(it) } }
     }
+}
+
+/**
+ * Grund, warum ein Anteil nicht passt: leer, unlesbar oder zu gross (FM-27Q1-207, 208).
+ * [tooBig] ist der Text für einen lesbaren, aber zu grossen Anteil.
+ */
+fun shareError(text: String, chf: Boolean, tooBig: String): String = when {
+    text.isBlank() -> tr("Anteil fehlt")
+    (if (chf) ch.privat.budget.util.Money.parse(text)?.takeIf { it >= 0 } else text.trim().toIntOrNull()) == null -> tr("Ungültiger Betrag")
+    else -> tooBig
 }
 
 /**

@@ -194,6 +194,12 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Umsetzung von Paket 8 (Auftrag Yannic, 31.12.2026: 26 Punkte, nur Texte; keine DB-Änderung):**
+  - **Abgewählt von Yannic:** FM-27Q1-149 («/ Mt.» bleibt als Kurzform). FM-27Q1-197 war schon mit Paket 3 erledigt.
+  - **Fehlertexte:** Steht etwas Unlesbares im Feld, heisst es «Ungültiger Betrag», nur ein leeres Feld «Betrag fehlt». Beim Anteil: leer «Anteil fehlt», unlesbar «Ungültiger Betrag», zu gross ein eigener Satz, auch bei den Fixkosten (`shareError`).
+  - **Begriffe:** «Sparziel pro Monat», «Abgeschlossen» für ein beendetes Sparziel, «13. Monatslohn», «Ohne Zahlung an», «laut Bank-App», «ohne Budget», «Gespart im Jahr …».
+  - **Daten** in Rechnungen, Lohnmonat und Jahresübersicht über `Dates.dayMonth` (Jahr, wenn nicht das laufende).
+  - **Lohn-Durchschnitt** nennt die wirkliche Anzahl Monate, bei einem «Bisher ein Lohn gebucht».
 - **Umsetzung von Paket 7 (Auftrag Yannic, 31.12.2026: 19 Punkte; keine DB-Änderung):**
   - **Abgewählt von Yannic:** FM-27Q1-141. Nicht wieder vorschlagen.
   - **Sicherung:** Fehler nennen den Grund in Alltagssprache (Speicher voll, Ort oder Ordner nicht erreichbar, sonst nicht schreibbar), nie die Meldung von Android. «Jetzt sichern» läuft nur einmal gleichzeitig und bestätigt mit «Gesichert». Nach dem Einlesen stehen Buchungen, Bitcoin-Einträge, Fixkosten, Sparziele und Überträge je auf einer Zeile, mit Einzahl.
