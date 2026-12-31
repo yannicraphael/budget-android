@@ -9,8 +9,7 @@ Alle Funde: `docs/audit-master.md`. Yannic hat alles gemäss Empfehlung freigege
 | Paket | Inhalt | Stand |
 |---|---|---|
 | 3 | Erfassen, Eingabefenster, Rückmeldungen | umgesetzt |
-| 1 | Beträge und Werte vollständig bei grosser Schrift | offen |
-| 2 | Knöpfe und kurze Texte bei grosser Schrift | offen |
+| 1 und 2 | Grosse Schrift | entfällt (Yannic 31.12.2026). Offen bleibt nur, was auch bei normaler Schrift auftritt |
 | 4 | Antippen und Farben | offen |
 | P3 | Bestätigter Feinschliff und die übrigen Entscheide | offen |
 
