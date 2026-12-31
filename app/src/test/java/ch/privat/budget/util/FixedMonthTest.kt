@@ -233,8 +233,11 @@ class FixedMonthTest {
         assertEquals(YearMonth.of(2027, 5), april.month)
         assertTrue(items(5).isEmpty())
         assertEquals(LocalDate.of(2027, 6, 1), items(6).single().date)
-        // Bezahlt steht sie ebenfalls im April
-        assertEquals(FixedMonth.Status.PLANNED, items(4, listOf(FixedMonth.Booking(1, LocalDate.of(2027, 4, 30), 150_000, 1, ""))).single().status)
+        // Bezahlt steht sie ebenfalls im April, neben der Miete vom 1. April
+        val may = FixedMonth.Booking(1, LocalDate.of(2027, 4, 30), 150_000, 1, "")
+        assertEquals(YearMonth.of(2027, 5) to FixedMonth.Status.PLANNED, items(4, listOf(may)).single().let { it.month to it.status })
+        val both = items(4, listOf(may, may.copy(id = 2, date = LocalDate.of(2027, 4, 1)))).associate { it.month to it.bookingId }
+        assertEquals(mapOf(YearMonth.of(2027, 4) to 2L, YearMonth.of(2027, 5) to 1L), both)
     }
 
     /** FM-27Q1-181: 0 % heisst bei einer Fixkost dasselbe wie bei einer Buchung */

@@ -222,9 +222,17 @@ object FixedMonth {
                     planned = if (again) b.amount else cost.amount, bookingId = b.id, own = b.own, month = month, share = b.share, categoryId = b.categoryId)
             }
         }
-        for (level in Match.entries) due.forEachIndexed { i, (f, amount, _) ->
-            if (matches[i] == null && !(level == Match.LOOSE && beforeNext[i]))
-                matches[i] = inRange.firstOrNull { b -> fits(f, amount, b, level) }?.also { inRange.remove(it) }
+        // Zwei Termine derselben Fixkost im Zeitraum (1. April und, vor dem Wochenende, der vom 1. Mai): zuerst der noch offene, jeder mit der
+        // Buchung, die ihm am nächsten liegt
+        val twice = due.groupBy { it.cost.id }.filterValues { it.size > 1 }.keys
+        val order = due.indices.sortedBy { due[it].cost.id in twice && beforeNext[it] }
+        for (level in Match.entries) order.forEach { i ->
+            val (f, amount, date) = due[i]
+            if (matches[i] == null && !(level == Match.LOOSE && beforeNext[i])) {
+                val fitting = inRange.filter { b -> fits(f, amount, b, level) }
+                matches[i] = (if (date != null && f.id in twice) fitting.minByOrNull { kotlin.math.abs(it.date.toEpochDay() - date.toEpochDay()) } else fitting.firstOrNull())
+                    ?.also { inRange.remove(it) }
+            }
         }
         return due.mapIndexedNotNull { i, (f, amount, date, month) ->
             val match = matches[i]
