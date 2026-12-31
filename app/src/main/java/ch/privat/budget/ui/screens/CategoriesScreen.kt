@@ -442,6 +442,8 @@ internal fun CategoryDialog(
                     isError = sameName != null,
                     supportingText = sameName?.let { { Text(if (it.archived) tr("Gibt es schon, ausgeblendet") else tr("Gibt es schon")) } },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    // Neue Kategorie: gleich den Namen tippen (UM-27Q1-060)
+                    modifier = ch.privat.budget.ui.components.rememberAutoFocus(name.isEmpty()),
                 )
                 if (category == null && sameName?.archived == true) FormAction(tr("Wieder einblenden"), AppIcons.Eye) { onShowAgain(sameName) }
                 if (kind == BookingKind.INCOME) Row(
