@@ -636,6 +636,8 @@ internal object Texts {
         t("Betrag fehlt", "Amount missing", "Falta el monto")
         t("Vorheriges Jahr", "Previous year", "Año anterior")
         t("Nächstes Jahr", "Next year", "Año siguiente")
+        t("Nötig für «Frei bis zum Lohn». Am Wochenende: Freitag davor.", "Needed for ‘Free until payday’. At the weekend: the Friday before.", "Se necesita para “Disponible hasta el sueldo”. En fin de semana: el viernes anterior.")
+        t("Favorit entfernen", "Remove favourite", "Quitar favorito")
         t("Name fehlt", "Name missing", "Falta el nombre")
         t("Vom Lohnkonto aufs Sparkonto", "From current to savings account", "De nómina a ahorro")
         t("Vom Sparkonto aufs Lohnkonto", "From savings to current account", "De ahorro a nómina")

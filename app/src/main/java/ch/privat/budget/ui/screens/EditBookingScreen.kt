@@ -77,6 +77,8 @@ fun EditBookingScreen(
     /** Übertrag: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto, 3 = an Bitpanda, 4 = von Bitpanda) */
     transferId: Long? = null,
     newTransfer: Int = 0,
+    /** Monat, der unter Buchungen offen war, null = der laufende */
+    viewedMonth: java.time.YearMonth? = null,
 ) {
     val categories = state.categories
     val isNew = bookingId == null && btcId == null && transferId == null
@@ -538,9 +540,15 @@ fun EditBookingScreen(
         onClose = { if (dirty && !saving) confirmDiscard = true else onClose() },
         actions = {
             // Favorit merken: erst wenn Betrag und Bezeichnung stehen, sonst wäre er unbrauchbar
+            val favorite = favorites.firstOrNull { it.kind == kind && it.categoryId == categoryId && it.amount == amount && it.note == note.trim() }
             if (plain && !foreign && amount != null && note.isNotBlank()) androidx.compose.material3.IconButton(
-                onClick = { feedback.confirm(); vm.addFavorite(kind, categoryId, amount, note) },
-            ) { Icon(ch.privat.budget.ui.CategoryIcons.of("star")!!.vector, contentDescription = tr("Als Favorit merken"), tint = ch.privat.budget.ui.theme.Brand.colors.onHeader) }
+                onClick = { feedback.confirm(); if (favorite != null) vm.deleteFavorite(favorite.id) else vm.addFavorite(kind, categoryId, amount, note) },
+            ) {
+                Icon(
+                    if (favorite != null) ch.privat.budget.ui.StarFilled else ch.privat.budget.ui.CategoryIcons.of("star")!!.vector,
+                    contentDescription = if (favorite != null) tr("Favorit entfernen") else tr("Als Favorit merken"), tint = ch.privat.budget.ui.theme.Brand.colors.onHeader,
+                )
+            }
         },
         header = {
             // Bei bestehenden Einträgen kann nicht zwischen Buchung und Bitcoin gewechselt werden
@@ -743,8 +751,10 @@ fun EditBookingScreen(
             val categoryError = if (triedSave && !categoryOk) tr("Kategorie fehlt") else null
             val pick: (Long?) -> Unit = { categoryId = it; categoryAuto = false; categoryTouched = true }
             Column(Modifier.bringIntoViewRequester(categoryView), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Solange erst wenige Kategorien benutzt sind, sagt die Reihenfolge nichts: alle zeigen (UM-27Q1-075)
+            val fewUsed = remember(state.entries, kind) { recentCategories(state.entries, kind, LocalDate.now()).size < 4 }
             if (!splitting) CategoryPicker(
-                visibleCategories, categoryId, error = categoryError,
+                visibleCategories, categoryId, error = categoryError, first = if (fewUsed) visibleCategories.size else 6,
                 footer = if (!canSplit) null else ({
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { split = true; splitPick = if (categoryId == null) 1 else 2 },
@@ -942,7 +952,11 @@ fun EditBookingScreen(
         onSave = { ownRate = it?.let { chf -> chf.toDouble() / typed } },
     ) { adjust = false }
 
-    if (showDate) ch.privat.budget.ui.components.DateSheet(tr("Datum"), LocalDate.ofEpochDay(dateEpoch), onDismiss = { showDate = false }) { dateEpoch = it.toEpochDay() }
+    if (showDate) ch.privat.budget.ui.components.DateSheet(
+        tr("Datum"), LocalDate.ofEpochDay(dateEpoch), onDismiss = { showDate = false },
+        // Nachtragen: wer einen früheren Monat angesehen hat, muss nicht zurückblättern. «Heute» bleibt vorgewählt
+        shown = viewedMonth.takeIf { isNew && dateEpoch == LocalDate.now().toEpochDay() },
+    ) { dateEpoch = it.toEpochDay() }
 
     removeFavorite?.let { f ->
         ch.privat.budget.ui.components.AskSheet(

@@ -52,8 +52,8 @@ private fun Modifier.fullSheetWidth() = layout { measurable, constraints ->
 /** Kalender für einen Tag */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateSheet(title: String, date: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
-    val state = rememberDatePickerState(initialSelectedDateMillis = date.millis())
+fun DateSheet(title: String, date: LocalDate, onDismiss: () -> Unit, /** Aufgeschlagener Monat, wenn nicht der von [date] (UM-27Q1-163) */ shown: java.time.YearMonth? = null, onPick: (LocalDate) -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = date.millis(), initialDisplayedMonthMillis = (shown?.atDay(1) ?: date).millis())
     InputSheet(
         onDismissRequest = onDismiss,
         title = { Text(title) },

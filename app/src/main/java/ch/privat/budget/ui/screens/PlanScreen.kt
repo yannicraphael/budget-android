@@ -51,6 +51,8 @@ internal fun FixedCost.missingDate(now: YearMonth = YearMonth.now()): Boolean = 
  */
 @Composable
 fun PlanScreen(
+    /** Gleich die Eingabe des Lohns öffnen (UM-27Q1-079) */
+    startSalary: Boolean = false,
     state: UiState,
     plan: PlanState,
     onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?, String?) -> Unit,
@@ -65,7 +67,7 @@ fun PlanScreen(
 ) {
     var editBonus by remember { mutableStateOf(false) }
     var editBtc by remember { mutableStateOf(false) }
-    var editSalary by remember { mutableStateOf(false) }
+    var editSalary by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startSalary) }
     var editVariable by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant

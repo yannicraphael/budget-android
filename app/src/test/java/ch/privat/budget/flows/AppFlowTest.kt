@@ -326,6 +326,7 @@ class AppFlowTest {
             // Ohne Lohntag zeigt die Übersicht das Vermögen gross und führt zu Mein Plan
             click("Lohntag in Mein Plan eintragen", substring = true)
             waitFor("Monatslohn netto")
+            click("Abbrechen")
             clickIcon("Zurück")
             click("gespart im", substring = true)
             waitFor("Gespart im $monthName")

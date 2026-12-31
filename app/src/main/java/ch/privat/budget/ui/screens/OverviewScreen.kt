@@ -101,6 +101,7 @@ fun OverviewScreen(
     expectedSaved: Long? = null,
     /** Noch keine Fixkosten erfasst: statt «gespart, erwartet» führt die Zeile zu Mein Plan (UM-27Q1-076) */
     fixedMissing: Boolean = false,
+    onOpenSalary: () -> Unit = {},
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
     onOpenRepayments: () -> Unit = {},
@@ -201,7 +202,7 @@ fun OverviewScreen(
                 Text(tr("Gesamtvermögen"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
                 Spacer(Modifier.height(6.dp))
                 HeaderAmount(fmt(state.netWorth), state.netWorth, style = MaterialTheme.typography.displayMedium, color = Color.White)
-                if (state.loaded) HeaderWarning(tr("Lohntag in Mein Plan eintragen"), onOpenPlan)
+                if (state.loaded) HeaderWarning(tr("Lohntag in Mein Plan eintragen"), onOpenSalary)
             }
             // Mit Plan die erwartete Zahl: kurz nach dem Lohn zählte sonst fast der ganze Lohn als gespart (Audit 5)
             val saved = expectedSaved ?: state.thisMonth.saved
