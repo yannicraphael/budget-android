@@ -320,6 +320,25 @@ data class DueItem(
     /** Mein Anteil; ohne Teilung der ganze Betrag. Gebucht wird immer [amount]. */
     val own: Long get() = ch.privat.budget.util.Share.own(amount, sharePct, shareAmount) ?: amount
     val key: String get() = "$kind-$fixedCostId-${date.toEpochDay()}"
+
+    companion object {
+        /** Damit die Erfassungsmaske den fälligen Posten nach einem Neuaufbau noch kennt (FM-27Q1-070) */
+        val Saver = androidx.compose.runtime.saveable.listSaver<DueItem?, Any?>(
+            save = { d ->
+                if (d == null) emptyList() else listOf(
+                    d.kind.name, d.title, d.amount, d.date.toEpochDay(), d.type, d.categoryId, d.fixedCostId, d.more, d.last?.toEpochDay(),
+                    d.sameCategoryAsSalary, d.goalId, d.goalPeriod?.toString(), d.sharePct, d.shareAmount, d.term?.toString(),
+                )
+            },
+            restore = { l ->
+                if (l.isEmpty()) null else DueItem(
+                    DueKind.valueOf(l[0] as String), l[1] as String, l[2] as Long, LocalDate.ofEpochDay(l[3] as Long), l[4] as String, l[5] as Long?, l[6] as Long?, l[7] as Int,
+                    (l[8] as Long?)?.let { LocalDate.ofEpochDay(it) }, l[9] as Boolean, l[10] as Long?, (l[11] as String?)?.let { YearMonth.parse(it) }, l[12] as Int?, l[13] as Long?,
+                    (l[14] as String?)?.let { YearMonth.parse(it) },
+                )
+            },
+        )
+    }
 }
 
 /** Alles, was die Sparprojektion braucht (Eingaben + Ergebnis). */
@@ -916,6 +935,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Annahmen zurück auf «wie heute», mit «Rückgängig» (FM-27Q1-140) */
+    fun resetScenario() {
+        viewModelScope.launch {
+            val old = db.settings().all().associate { it.key to it.value }
+            val empty = mapOf(SettingKeys.SC_RAISE to "0.0", SettingKeys.SC_BTC_PRICE to "", SettingKeys.SC_ONE_OFF to "", SettingKeys.SC_ONE_OFF_MONTH to "")
+            db.withTransaction { empty.forEach { (k, v) -> db.settings().put(Setting(k, v)) } }
+            _snack.value = Snack(tr("Annahmen zurückgesetzt"), undo = {
+                db.withTransaction { empty.forEach { (k, v) -> db.settings().put(Setting(k, old[k] ?: v)) } }
+            })
+        }
+    }
+
     /** Vermögensziel (E3), null = keins */
     fun setWealthGoal(rappen: Long?) {
         viewModelScope.launch { db.settings().put(Setting(SettingKeys.WEALTH_GOAL, rappen?.takeIf { it > 0 }?.toString() ?: "")) }
@@ -1063,7 +1094,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                             undo = {
                                 db.goals().get(id)?.let { g -> db.goals().update(g.copy(saved = (g.saved - a).coerceAtLeast(0))) }
                                 trackSetAside(-a)
-                                db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, ""))
+                                db.settings().put(Setting(SettingKeys.GOAL_DONE_PREFIX + id, oldDone ?: ""))
                             },
                         )
                     }
@@ -1628,7 +1659,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             if (move > 0) db.transfers().insert(
                 ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = id, amount = move, date = LocalDate.now().toEpochDay(), note = tr("Rücklagen Sparziele"))
             )
-            _snack.value = Snack(tr("Sparkonto eingerichtet"))
+            // Mit den Überträgen, die inzwischen dazukamen: sie gehören zum Konto (FM-27Q1-164)
+            _snack.value = Snack(tr("Sparkonto eingerichtet"), undo = {
+                db.withTransaction {
+                    db.transfers().all().filter { it.fromAccountId == id || it.toAccountId == id }.forEach { db.transfers().delete(it.id) }
+                    db.accounts().delete(id)
+                }
+            })
         }
     }
 
@@ -1702,20 +1739,23 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         adoptShares: Map<Long, Pair<Int?, Long?>> = emptyMap(),
         /** Fixkost der Ausgabe: null = von selbst erkennen, 0 = keine; [fixedMonth] = Monat des bezahlten Termins, null = der nächstgelegene */
         fixedId: Long? = null, fixedMonth: YearMonth? = null,
+        /** Aufgeteilter Einkauf: zweiter Betrag mit seiner Kategorie, als eigene Buchung im selben Schritt (FM-27Q1-074) */
+        split: Pair<Long, Long?>? = null,
     ) {
         viewModelScope.launch {
             val accountId = accountId() ?: return@launch
             val expense = kind == BookingKind.EXPENSE
-            var hinted = false
+            var hinted = split != null && budgetHint(split.second, date, split.first, null, note = note)
             if (expense) {
                 val repaid = state.value.entries.firstOrNull { it.type == EntryType.EXPENSE && it.id == id }?.repaid ?: 0
-                hinted = budgetHint(categoryId, date, (Share.cost(amount, Share.own(amount, sharePct, shareAmount), repaid) - goalAmount).coerceAtLeast(0), id, paid = amount, note = note, fixedId = fixedId)
+                hinted = budgetHint(categoryId, date, (Share.cost(amount, Share.own(amount, sharePct, shareAmount), repaid) - goalAmount).coerceAtLeast(0), id, paid = amount, note = note, fixedId = fixedId) || hinted
             }
             val cost = if (!expense || fixedId == null) null else db.fixedCosts().all().firstOrNull { it.id == fixedId }
             val term = if (cost == null) null else fixedMonth ?: ch.privat.budget.util.FixedMonth.monthNear(cost, date)
             var absorbed = emptyList<Booking>()
             db.withTransaction {
                 val old = if (id == null) null else db.bookings().get(id) ?: return@withTransaction
+                if (split != null) db.bookings().insert(Booking(accountId = accountId, categoryId = split.second, kind = kind, amount = split.first, date = date.toEpochDay(), note = note.trim()))
                 val b = (old ?: Booking(accountId = accountId, categoryId = null, kind = kind, amount = amount, date = 0)).copy(
                     categoryId = categoryId, kind = kind, amount = amount, date = date.toEpochDay(), note = note.trim(),
                     sharePct = if (expense && shareAmount == null) sharePct else null, shareAmount = if (expense) shareAmount else null,
@@ -1964,7 +2004,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Kategorien und Budgets ----------
 
     /** [earlier] = frühere Budgets, wenn das neue erst ab einem Monat gilt (BudgetSteps), null = es gilt für alle Monate */
-    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false, icon: String? = null, refund: Boolean = false, expected: Long? = null, earlier: String? = null) {
+    /** [hidden]: dabei ausblenden (true, mit «Rückgängig») oder wieder einblenden (false), null = unverändert (FM-27Q1-080, 139) */
+    fun saveCategory(id: Long?, name: String, kind: String, budget: Long?, yearly: Boolean = false, icon: String? = null, refund: Boolean = false, expected: Long? = null, earlier: String? = null, hidden: Boolean? = null) {
         viewModelScope.launch {
             val n = name.trim()
             if (n.isEmpty()) return@launch
@@ -1976,15 +2017,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.categories().insert(Category(name = n, kind = kind, sortOrder = db.categories().maxSortOrder(kind) + 1, monthlyBudget = b, budgetYearly = y, icon = icon, isRefund = refund && kind == BookingKind.INCOME, budgetExpected = e))
             } else {
                 val old = db.categories().get(id) ?: return@changingCategories
-                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y, icon = icon ?: old.icon, isRefund = refund && old.kind == BookingKind.INCOME, budgetExpected = e, budgetEarlier = earlier.takeIf { old.kind == BookingKind.EXPENSE }))
+                db.categories().update(old.copy(name = n, monthlyBudget = b, budgetYearly = y, icon = icon ?: old.icon, isRefund = refund && old.kind == BookingKind.INCOME, budgetExpected = e, budgetEarlier = earlier.takeIf { old.kind == BookingKind.EXPENSE }, archived = hidden ?: old.archived))
+                if (hidden == true) _snack.value = Snack(tr("«{0}» ausgeblendet", own(n)), undo = { changingCategories(id) { db.categories().update(old) } })
             } }
         }
     }
 
-    fun setCategoryHidden(id: Long, hidden: Boolean) {
+    /** Ausgeblendete Kategorie wieder zeigen, statt eine zweite mit gleichem Namen anzulegen (FM-27Q1-191) */
+    fun showCategory(id: Long) {
         viewModelScope.launch {
             val old = db.categories().get(id) ?: return@launch
-            changingCategories(id) { db.categories().update(old.copy(archived = hidden)) }
+            changingCategories(id) { db.categories().update(old.copy(archived = false)) }
         }
     }
 
@@ -2064,9 +2107,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 return@launch
             }
-            val after = (old.saved + delta).coerceAtLeast(0)
-            db.goals().update(old.copy(saved = after))
-            trackSetAside(after - old.saved)
+            val moved = (old.saved + delta).coerceAtLeast(0) - old.saved
+            if (moved == 0L) return@launch
+            db.goals().update(old.copy(saved = old.saved + moved))
+            val tracked = trackSetAside(moved)
+            _snack.value = Snack(
+                if (moved > 0) tr("{0} für «{1}» zurückgelegt", shownAmount(moved), old.name) else tr("{0} aus «{1}» abgehoben", shownAmount(-moved), old.name),
+                undo = {
+                    db.goals().get(id)?.let { g -> db.goals().update(g.copy(saved = (g.saved - moved).coerceAtLeast(0))) }
+                    trackSetAside(-tracked)
+                },
+            )
         }
     }
 

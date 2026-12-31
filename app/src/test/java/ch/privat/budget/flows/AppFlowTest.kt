@@ -626,8 +626,15 @@ class AppFlowTest {
             val id = vm().goals.value.first { it.name == "Rücklage Test" }.id
             vm().addToGoal(id, 50_000)
             rule.waitUntil(10_000) { missing() == before - 50_000 }
+            // Einzahlen und Abheben ohne Sparkonto mit «Rückgängig» (FM-27Q1-083)
+            vm().addToGoal(id, -20_000)
+            waitFor("CHF 200.00 aus «Rücklage Test» abgehoben")
+            rule.waitUntil(10_000) { missing() == before - 30_000 }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { missing() == before - 50_000 && vm().goals.value.first { it.id == id }.saved == 50_000L }
             vm().deleteGoal(id)
             rule.waitUntil(10_000) { missing() == before }
+            waitFor("Sparziel «Rücklage Test» gelöscht")
             click("Rückgängig")
             rule.waitUntil(10_000) { missing() == before - 50_000 }
             vm().deleteGoal(id)
@@ -651,6 +658,12 @@ class AppFlowTest {
             val p = vm().plan.value
             // Die Ausgabe kann das Ziel nur später machen, nie früher
             assertTrue("Ziel mit Ausgabe darf nicht früher sein", p.goalReach == null || p.goalReachBaseline == null || !p.goalReach!!.isBefore(p.goalReachBaseline))
+            // «Zurücksetzen» lässt sich rückgängig machen (FM-27Q1-140)
+            vm().resetScenario()
+            rule.waitUntil(10_000) { vm().plan.value.scenarioOneOff == null }
+            waitGone("Wie heute")
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().plan.value.scenarioOneOff == 500_000L && vm().plan.value.scenarioOneOffMonth == YearMonth.now().plusMonths(3) }
             vm().setOneOff(null, null)
             rule.waitUntil(10_000) { vm().plan.value.scenarioOneOff == null }
             waitGone("Wie heute")
@@ -727,6 +740,17 @@ class AppFlowTest {
         step("Sparkonto mit Übertrag, Sparziel aus dem Sparkonto") {
             if (!exists("Übersicht")) clickIcon("Zurück")
             val before = vm().state.value
+            // Einrichten lässt sich rückgängig machen, samt dem Übertrag der Rücklagen (FM-27Q1-164)
+            val velo = vm().goals.value.first { it.name == "Velo" }.id
+            vm().addToGoal(velo, 10_000)
+            rule.waitUntil(10_000) { vm().goals.value.first { it.id == velo }.saved == 10_000L }
+            vm().setupSavings(100_000, moveReserves = true)
+            waitFor("Sparkonto eingerichtet")
+            rule.waitUntil(10_000) { vm().state.value.balance == before.balance - 10_000 }
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().state.value.savings == null && vm().state.value.balance == before.balance }
+            vm().addToGoal(velo, -10_000)
+            rule.waitUntil(10_000) { vm().goals.value.first { it.id == velo }.saved == 0L }
             vm().setupSavings(100_000, moveReserves = false)
             rule.waitUntil(10_000) { vm().state.value.savings != null }
             vm().saveTransfer(null, toSavings = true, amount = 25_000, date = java.time.LocalDate.now(), note = "")
@@ -1009,6 +1033,10 @@ class AppFlowTest {
             // Eine einzeln überspringen: Zeile antippen, «Überspringen» unten
             click(names[0])
             waitFor("Neue Buchung")
+            // Der fällige Posten bleibt nach einem Neuaufbau verbunden (FM-27Q1-070)
+            scenario!!.recreate()
+            rule.waitForIdle()
+            waitFor("Neue Buchung")
             click("Überspringen")
             waitGone("Neue Buchung")
             rule.waitUntil(10_000) { fixed(names[0])!!.nextDue!! > today.toEpochDay() }
@@ -1127,6 +1155,49 @@ class AppFlowTest {
             repeat(3) { if (!exists("Übersicht")) clickIcon("Zurück") }
             vm().deleteFixedCost(stored())
             rule.waitUntil(10_000) { vm().plan.value.fixedCosts.none { it.id == cost.id } }
+        }
+        step("Ausgeblendete Kategorie: Änderungen, Rückgängig, alte Buchung und Favorit") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            vm().saveCategory(null, "Hobby Test", "EXPENSE", null)
+            val id = categoryId("Hobby Test")
+            fun cat() = vm().state.value.allCategories.first { it.id == id }
+            vm().saveBooking(null, "EXPENSE", 4_510, java.time.LocalDate.now(), id, "Alte Buchung")
+            // Eins nach dem anderen: sonst verdrängt die Meldung des einen Schritts die des nächsten
+            waitFor("Gespeichert")
+            vm().addFavorite("EXPENSE", id, 4_020, "Alter Favorit")
+            waitFor("Als Favorit gespeichert")
+            // Ausblenden speichert den neuen Namen mit (FM-27Q1-080), «Rückgängig» stellt alles her (FM-27Q1-139)
+            vm().saveCategory(id, "Hobby Neu", "EXPENSE", null, hidden = true)
+            rule.waitUntil(10_000) { cat().archived && cat().name == "Hobby Neu" }
+            waitFor("«Hobby Neu» ausgeblendet")
+            click("Rückgängig")
+            rule.waitUntil(10_000) { !cat().archived && cat().name == "Hobby Test" }
+            vm().saveCategory(id, "Hobby Test", "EXPENSE", null, hidden = true)
+            rule.waitUntil(10_000) { cat().archived }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            // Alte Buchung: ihre Kategorie ist da und gewählt (FM-27Q1-189)
+            tab("Buchungen")
+            click("Alte Buchung")
+            waitFor("Buchung bearbeiten")
+            waitFor("Hobby Test")
+            clickIcon("Abbrechen")
+            waitGone("Buchung bearbeiten")
+            // Favorit: Betrag und Name ja, die ausgeblendete Kategorie nicht (FM-27Q1-190)
+            tab("Übersicht")
+            clickIcon("Buchung erfassen")
+            click("Alter Favorit", substring = true)
+            waitFor("40.20")
+            assertTrue("Ausgeblendete Kategorie wird angeboten", !exists("Hobby Test"))
+            clickIcon("Abbrechen")
+            click("Verwerfen")
+            waitGone("Neue Buchung")
+            vm().showCategory(id)
+            rule.waitUntil(10_000) { !cat().archived }
+            vm().favorites.value.filter { it.note == "Alter Favorit" }.forEach { vm().deleteFavorite(it.id) }
+            vm().deleteBooking(vm().state.value.entries.first { it.note == "Alte Buchung" }.id)
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Alte Buchung" } }
+            vm().saveCategory(id, "Hobby Test", "EXPENSE", null, hidden = true)
+            rule.waitUntil(10_000) { cat().archived }
         }
         step("Misslungenes Passwort lässt den bisherigen Schutz stehen, Ziel abschliessen speichert mit") {
             // Der Schlüsselspeicher von Android fehlt im Testsystem, das Ändern misslingt hier also immer (FM-27Q1-031)

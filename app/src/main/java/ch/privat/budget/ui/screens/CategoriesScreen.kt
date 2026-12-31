@@ -127,7 +127,7 @@ fun CategoriesScreen(
 
     if (creating || editing != null) {
         val e = editing
-        CategoryEditSheet(vm, budgetPlan, e, kind) { creating = false; editing = null }
+        CategoryEditSheet(vm, budgetPlan, e, kind, onShown = { creating = false; editing = it }) { creating = false; editing = null }
     }
     suggestion?.let { (list, months) ->
         SuggestionSheet(
@@ -141,15 +141,17 @@ fun CategoriesScreen(
 
 /** Fenster «Kategorie bearbeiten» (null = neue Kategorie der Art [kind]), auch von der Kategorie-Seite aus */
 @Composable
-internal fun CategoryEditSheet(vm: BudgetViewModel, budgetPlan: BudgetPlan.Plan?, category: Category?, kind: String, onDismiss: () -> Unit) {
+internal fun CategoryEditSheet(vm: BudgetViewModel, budgetPlan: BudgetPlan.Plan?, category: Category?, kind: String, onShown: (Category) -> Unit = {}, onDismiss: () -> Unit) = key(category?.id) {
     val e = category
     val fixedByCat = budgetPlan?.fixedByCategory.orEmpty()
     CategoryDialog(
         category = e,
         kind = e?.kind ?: kind,
         onDismiss = onDismiss,
-        onSave = { name, budget, yearly, icon, refund, expected, earlier -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected, earlier) },
-        onToggleHidden = e?.let { c -> { vm.setCategoryHidden(c.id, !c.archived) } },
+        onSave = { name, budget, yearly, icon, refund, expected, earlier, hidden -> vm.saveCategory(e?.id, name, e?.kind ?: kind, budget, yearly, icon, refund, expected, earlier, hidden) },
+        others = vm.state.collectAsStateWithLifecycle().value.allCategories.filter { it.kind == (e?.kind ?: kind) && it.id != e?.id },
+        // Wieder eingeblendet: gleich ihr eigenes Fenster, mit Budget und Symbol von früher
+        onShowAgain = { c -> vm.showCategory(c.id); onShown(c.copy(archived = false)) },
         // Noch zu verteilen ohne das bisherige Budget dieser Kategorie: so zeigt das Fenster den Rest nach der Änderung
         available = { month -> if (budgetPlan == null) null else vm.budgetAvailable(e?.id, month) },
         period = vm.state.value.currentPeriod,
@@ -253,6 +255,7 @@ private fun SuggestionSheet(
     val chosen = remember(list) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>().apply { list.forEach { put(it.categoryId, true) } } }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = chosen.toMap(),
         title = { Text(tr("Budgets vorschlagen")) },
         text = {
             Column {
@@ -360,8 +363,11 @@ internal fun CategoryDialog(
     category: Category?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, Long?, Boolean, String?, Boolean, Long?, String?) -> Unit,
-    onToggleHidden: (() -> Unit)?,
+    /** Zuletzt: ausblenden (true), wieder einblenden (false) oder unverändert (null) */
+    onSave: (String, Long?, Boolean, String?, Boolean, Long?, String?, Boolean?) -> Unit,
+    /** Die übrigen Kategorien derselben Art: ein Name kommt nur einmal vor (FM-27Q1-191) */
+    others: List<Category> = emptyList(),
+    onShowAgain: (Category) -> Unit = {},
     /** Budgetplan: in diesem Monat noch zu verteilen ohne das bisherige Budget dieser Kategorie (null = kein Lohn in Mein Plan) */
     available: (YearMonth) -> Long? = { null },
     /** Laufender Lohnmonat: ab hier gilt ein geändertes Budget, wenn nichts anderes gewählt ist */
@@ -378,6 +384,7 @@ internal fun CategoryDialog(
     // «Rechne mit»: das Budget bleibt das Maximum, die Planung rechnet mit diesem Betrag
     var expectedText by remember { mutableStateOf(category?.budgetExpected?.let { Money.format(it, withCurrency = false) } ?: "") }
     val hasBudget = kind == BookingKind.EXPENSE && (budget ?: 0) > 0
+    val sameName = if (category != null && name == category.label) null else others.filter { it.label.equals(name.trim(), ignoreCase = true) || it.name.equals(name.trim(), ignoreCase = true) }.minByOrNull { it.archived }
     val expected = if (!hasBudget || expectedText.isBlank()) null else Money.parse(expectedText)?.takeIf { it >= 0 }
     val expectedError = when {
         !hasBudget || expectedText.isBlank() -> null
@@ -389,6 +396,21 @@ internal fun CategoryDialog(
     var refundChoice by remember { mutableStateOf(category?.isRefund) }
     val refund = kind == BookingKind.INCOME && (refundChoice ?: ch.privat.budget.util.Refund.isRefundCategory(name))
     var yearly by remember { mutableStateOf(category?.budgetYearly ?: false) }
+    // Wechsel zwischen Monat und Jahr rechnet um (FM-27Q1-144); unverändert zurück steht wieder der alte Text
+    var budgetSwap by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var expectedSwap by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun swap(text: String, last: Pair<String, String>?, toYear: Boolean): Pair<String, String> = text to when {
+        last != null && last.second == text -> last.first
+        else -> Money.parse(text)?.takeIf { it > 0 }?.let { ch.privat.budget.util.BudgetPlan.otherUnit(it, toYear, fixedPerMonth) }
+            ?.let { if (it > 0) Money.format(it, withCurrency = false) else "" } ?: text
+    }
+    val setYearly: (Boolean) -> Unit = { y ->
+        if (y != yearly) {
+            yearly = y
+            budgetSwap = swap(budgetText, budgetSwap, y).also { budgetText = it.second }
+            expectedSwap = swap(expectedText, expectedSwap, y).also { expectedText = it.second }
+        }
+    }
     // Geändertes Budget: gilt ab einem Monat, frühere behalten das alte (wie Lohn und Fixkosten)
     val planned = category?.budgetChangeAfter(YearMonth.now())
     val preset = planned ?: if (yearly) YearMonth.of(period.year, 1) else period
@@ -403,8 +425,12 @@ internal fun CategoryDialog(
     // Symbol (nur auf der Buchungsseite sichtbar): gewähltes oder aus dem Namen erraten
     var iconKey by remember { mutableStateOf(category?.icon) }
     var showIcons by remember { mutableStateOf(false) }
+    val ok = name.isNotBlank() && sameName == null && !budgetInvalid && expectedError == null
+    val feedback = ch.privat.budget.ui.components.rememberFeedback()
+    val save: (Boolean?) -> Unit = { hidden -> onSave(ownToStored(name, category?.name), budget, yearly, iconKey, refund, expected, earlier, hidden) }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(name, budgetText, expectedText, refundChoice, yearly, iconKey, chosenFrom, allMonths),
         title = { Text(if (category == null) tr("Neue Kategorie") else tr("Kategorie bearbeiten")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -413,8 +439,11 @@ internal fun CategoryDialog(
                     onValueChange = { name = it },
                     label = { Text(tr("Name")) },
                     singleLine = true,
+                    isError = sameName != null,
+                    supportingText = sameName?.let { { Text(if (it.archived) tr("Gibt es schon, ausgeblendet") else tr("Gibt es schon")) } },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                if (category == null && sameName?.archived == true) FormAction(tr("Wieder einblenden"), AppIcons.Eye) { onShowAgain(sameName) }
                 if (kind == BookingKind.INCOME) Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .toggleable(refund, role = androidx.compose.ui.semantics.Role.Switch) { refundChoice = it }.padding(vertical = 8.dp),
@@ -428,7 +457,7 @@ internal fun CategoryDialog(
                 }
                 if (kind == BookingKind.EXPENSE) {
                     // Monats- oder Jahresbudget (Yannics Wunsch): Jahr für Unregelmässiges wie Ferien oder Kleider
-                    FormSegments(listOf(false to tr("Pro Monat"), true to tr("Pro Jahr")), yearly) { yearly = it }
+                    FormSegments(listOf(false to tr("Pro Monat"), true to tr("Pro Jahr")), yearly, onSelect = setYearly)
                     FormField(
                         value = budgetText,
                         onValueChange = { budgetText = it },
@@ -515,15 +544,18 @@ internal fun CategoryDialog(
                         }
                     }
                 }
-                if (onToggleHidden != null && category != null) {
-                    FormAction(if (category.archived) tr("Wieder einblenden") else tr("Kategorie ausblenden"), if (category.archived) AppIcons.Eye else AppIcons.EyeOff) { onToggleHidden(); onDismiss() }
+                if (category != null) {
+                    FormAction(if (category.archived) tr("Wieder einblenden") else tr("Kategorie ausblenden"), if (category.archived) AppIcons.Eye else AppIcons.EyeOff) {
+                        // Änderungen im Fenster gelten mit (FM-27Q1-080); mit ungültigen Angaben bleibt es offen
+                        if (ok) { save(!category.archived); onDismiss() } else feedback.reject()
+                    }
                 }
             }
         },
         confirmButton = {
             FormConfirm(
-                enabled = name.isNotBlank() && !budgetInvalid && expectedError == null,
-                onClick = { onSave(ownToStored(name, category?.name), budget, yearly, iconKey, refund, expected, earlier); onDismiss() },
+                enabled = ok,
+                onClick = { save(null); onDismiss() },
             ) { Text(tr("Speichern")) }
         },
         dismissButton = { FormDismiss(onClick = onDismiss) { Text(tr("Abbrechen")) } },

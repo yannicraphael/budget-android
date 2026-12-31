@@ -57,7 +57,7 @@ fun FixedDetailScreen(
     onBack: () -> Unit,
 ) {
     if (cost == null) {
-        SubPage(tr("Fixkost"), onBack) {}
+        SubPage(tr("Fixkost"), onBack) { EmptyState(tr("Fixkost gelöscht"), "") }
         return
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant

@@ -94,6 +94,7 @@ fun ProjectionScreen(
     onOpenPlan: () -> Unit,
     onBack: () -> Unit,
     onSetScenario: (Double, Long?) -> Unit = { _, _ -> },
+    onResetScenario: () -> Unit = {},
     onSetGoal: (Long?) -> Unit = {},
     onSetOneOff: (Long?, java.time.YearMonth?) -> Unit = { _, _ -> },
 ) {
@@ -154,7 +155,7 @@ fun ProjectionScreen(
             AppCard { WealthGoalCard(plan, onSetGoal) }
 
             SectionLabel(tr("Was wäre, wenn"))
-            AppCard { ScenarioCard(plan, onSetScenario, onSetOneOff) }
+            AppCard { ScenarioCard(plan, onSetScenario, onSetOneOff, onResetScenario) }
 
             SectionLabel(tr("Pro Jahr"))
             AppCard {
@@ -297,6 +298,7 @@ internal fun BtcPlanDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long
     }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(text, firstMonth, changeFrom),
         title = { Text(tr("Bitcoin-Sparplan")) },
         text = {
             Column {
@@ -345,6 +347,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
     val invalid = text.isNotBlank() && (parsed == null || parsed <= 0)
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(on, text, month),
         title = { Text(tr("Bonus")) },
         text = {
             Column {
@@ -373,7 +376,7 @@ internal fun BonusDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Boolea
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetOneOff: (Long?, java.time.YearMonth?) -> Unit) {
+private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetOneOff: (Long?, java.time.YearMonth?) -> Unit, onReset: () -> Unit) {
     var raise by remember(plan.scenarioRaise) { mutableStateOf(plan.scenarioRaise.toFloat()) }
     var editBtc by remember { mutableStateOf(false) }
     var editOneOff by remember { mutableStateOf(false) }
@@ -424,7 +427,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
                 tr("Annahme, keine Prognose. Gestrichelt: wie heute."),
                 style = MaterialTheme.typography.bodySmall, color = muted,
             )
-            if (plan.scenarioActive) TextButton(onClick = { raise = 0f; onSet(0.0, null); onSetOneOff(null, null) }) { Text(tr("Zurücksetzen auf «wie heute»")) }
+            if (plan.scenarioActive) TextButton(onClick = { onReset() }) { Text(tr("Zurücksetzen auf «wie heute»")) }
         }
     }
     if (editOneOff) OneOffSheet(plan, onDismiss = { editOneOff = false }, onSave = onSetOneOff)
@@ -433,6 +436,7 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
         val parsed = if (text.isBlank()) null else Money.parse(text)?.takeIf { it > 0 }
         InputSheet(
             onDismissRequest = { editBtc = false },
+            edits = text,
             title = { Text(tr("Bitcoin-Kurs {0}", endMonth?.let { Dates.month(it) } ?: tr("in 5 Jahren"))) },
             text = {
                 Column {
@@ -467,6 +471,7 @@ internal fun OneOffSheet(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?,
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(text, month),
         title = { Text(tr("Einmalige Ausgabe")) },
         text = {
             Column {
@@ -524,6 +529,7 @@ internal fun WealthGoalSheet(current: Long?, onDismiss: () -> Unit, onSet: (Long
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(tr("Vermögensziel")) },
         text = {
             Column {
@@ -734,6 +740,7 @@ internal fun SalaryDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Long?
     val askFrom13 = plan.salary13 && thirteenth && latest != null && ok13 && (planned13 != null || new13 != plan.salary13Latest)
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(text, thirteenth, text13, month13, useAvg, day, from, from13),
         title = { Text(tr("Monatslohn")) },
         text = {
             Column {
@@ -792,6 +799,7 @@ internal fun VariableDialog(plan: PlanState, onDismiss: () -> Unit, onSave: (Lon
     val parsed = Money.parse(text)?.takeIf { it >= 0 }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(tr("Übrige Ausgaben")) },
         text = {
             Column {

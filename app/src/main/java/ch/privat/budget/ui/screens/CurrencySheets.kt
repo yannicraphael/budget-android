@@ -62,6 +62,7 @@ internal fun ChfAmountSheet(original: String, chf: Long?, custom: Boolean, onSav
     val parsed = Money.parse(text)?.takeIf { it > 0 }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(tr("{0} in CHF", original)) },
         text = {
             Column {

@@ -120,6 +120,7 @@ internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (L
     val parsed = if (text.isBlank()) 0L else Money.parse(text)
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(text, move),
         title = { Text(tr("Sparkonto einrichten")) },
         text = {
             Column {
@@ -156,6 +157,7 @@ internal fun SavingsBalanceSheet(current: Long, onDismiss: () -> Unit, onSave: (
     val parsed = Money.parse(text)
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(tr("Sparkonto abgleichen")) },
         text = {
             Column {

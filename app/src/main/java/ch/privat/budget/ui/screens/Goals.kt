@@ -201,7 +201,7 @@ fun GoalScreen(
     var editing by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Boolean?>(null) } // true = einzahlen
     if (goal == null) {
-        SubPage(tr("Sparziel"), onBack) {}
+        SubPage(tr("Sparziel"), onBack) { EmptyState(tr("Sparziel gelöscht"), "") }
         return
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -239,7 +239,7 @@ fun GoalScreen(
     }
     if (editing) GoalDialog(
         current = if (closed) goal else goal.copy(target = goal.target + paid), onDismiss = { editing = false }, onSave = onSave,
-        onDelete = { onDelete(it); onBack() }, savingsMode = savingsMode, onClose = onClose,
+        onDelete = { onDelete(it); onBack() }, savingsMode = savingsMode, onClose = onClose, paidUp = closed && paid >= goal.target,
     )
     val isIn = moving
     if (isIn != null) GoalMoveDialog(goal, isIn, period, savingsMode = savingsMode, onDismiss = { moving = null }) { onAdd(goal.id, if (isIn) it else -it) }
@@ -253,6 +253,8 @@ internal fun GoalDialog(
     onDelete: (Long) -> Unit,
     savingsMode: Boolean = false,
     onClose: (Long, Boolean, ch.privat.budget.ui.GoalEdit?) -> Unit = { _, _, _ -> },
+    /** Ganz bezahlt: gilt immer als eingelöst, abschliessen und wieder öffnen hätten keine Wirkung (FM-27Q1-192) */
+    paidUp: Boolean = false,
 ) {
     var name by remember { mutableStateOf(current?.name ?: "") }
     var targetText by remember { mutableStateOf(current?.let { Money.format(it.target, withCurrency = false) } ?: "") }
@@ -267,12 +269,13 @@ internal fun GoalDialog(
         ) { pickMonth = false }
     }
     val target = Money.parse(targetText)?.takeIf { it > 0 }
-    val saved = if (savedText.isBlank()) 0L else Money.parse(savedText)
+    val saved = if (savingsMode || savedText.isBlank()) 0L else Money.parse(savedText)?.takeIf { it >= 0 }
     val ok = name.isNotBlank() && target != null && saved != null
     val feedback = ch.privat.budget.ui.components.rememberFeedback()
     var tried by remember { mutableStateOf(false) }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(name, targetText, savedText, month),
         title = { Text(if (current == null) tr("Neues Sparziel") else tr("Sparziel bearbeiten")) },
         text = {
             Column {
@@ -300,7 +303,7 @@ internal fun GoalDialog(
                 FormRow(tr("Bis wann?"), month?.let { Dates.month(it) } ?: tr("Ohne Termin")) { pickMonth = true }
                 if (current != null) {
                     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    FormAction(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"), if (current.closedAt == null) AppIcons.Check else AppIcons.Refresh) {
+                    if (!paidUp) FormAction(if (current.closedAt == null) tr("Ziel abschliessen") else tr("Ziel wieder öffnen"), if (current.closedAt == null) AppIcons.Check else AppIcons.Refresh) {
                         // Geänderte Felder gelten mit (FM-27Q1-081); mit ungültigen Angaben bleibt das Fenster offen
                         if (ok) { onClose(current.id, current.closedAt == null, ch.privat.budget.ui.GoalEdit(name, target ?: 0, saved ?: 0, month)); onDismiss() }
                         else { tried = true; feedback.reject() }
@@ -325,6 +328,7 @@ internal fun GoalMoveDialog(g: SavingsGoal, isIn: Boolean, period: YearMonth, sa
     val amount = Money.parse(text)?.takeIf { it > 0 && (isIn || it <= g.saved) }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = {
             Text(
                 when {

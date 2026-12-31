@@ -34,6 +34,7 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
     val parsed = Money.parse(text)
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(tr("Startsaldo Lohnkonto")) },
         text = {
             Column {
@@ -78,6 +79,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
     val diff = parsed?.let { it - bank }
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = text,
         title = { Text(tr("Kontostand abgleichen")) },
         text = {
             Column {

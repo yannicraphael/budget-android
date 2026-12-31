@@ -41,6 +41,7 @@ fun BtcOpeningDialog(
 
     InputSheet(
         onDismissRequest = onDismiss,
+        edits = listOf(satsText, chfText),
         title = { Text(tr("Bitcoin-Startbestand")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -8,6 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import ch.privat.budget.data.Category
 import ch.privat.budget.data.FixedCost
 import ch.privat.budget.data.SavingsGoal
@@ -41,8 +46,13 @@ class SheetDialogsTest {
 
     /** Jahresbudget mit Fixkosten: der Hinweis sagt, dass sie darin enthalten sind (FM-27Q1-123) */
     private val yearlyWithFixed = d("Kategorie bearbeiten") {
-        CategoryDialog(cat.copy(monthlyBudget = 300_000, budgetYearly = true), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {}, fixedPerMonth = 10_000)
+        CategoryDialog(cat.copy(monthlyBudget = 300_000, budgetYearly = true), "EXPENSE", {}, { _, _, _, _, _, _, _, _ -> }, fixedPerMonth = 10_000)
     }
+
+    private var closed = false
+
+    /** Name einer ausgeblendeten Kategorie: die App bietet sie an, statt eine zweite anzulegen (FM-27Q1-191) */
+    private val sameName = d("Neue Kategorie") { CategoryDialog(null, "EXPENSE", { closed = true }, { _, _, _, _, _, _, _, _ -> }, others = listOf(cat.copy(id = 2, name = "Hobby", archived = true))) }
 
     /** Titel, an dem man erkennt, dass das Fenster offen ist, und das Fenster selbst */
     private fun d(title: String, content: @Composable () -> Unit) = title to content
@@ -72,11 +82,11 @@ class SheetDialogsTest {
         d("Neue Fixkost") {
             FixedCostScreen(null, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
         },
-        d("Kategorie bearbeiten") { CategoryDialog(cat.copy(budgetExpected = 60_000), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {}, spentHelp = { listOf("November" to 55_000L) }) },
+        d("Kategorie bearbeiten") { CategoryDialog(cat.copy(budgetExpected = 60_000), "EXPENSE", {}, { _, _, _, _, _, _, _, _ -> }, spentHelp = { listOf("November" to 55_000L) }) },
         // Budget und 13. Monatslohn mit schon eingetragener Änderung (Audit 7, Nr. 12)
         d("Gilt ab") {
             CategoryDialog(
-                cat.copy(monthlyBudget = 120_000, budgetEarlier = cat.budgetEarlierFrom(java.time.YearMonth.now().plusMonths(1))), "EXPENSE", {}, { _, _, _, _, _, _, _ -> }, {},
+                cat.copy(monthlyBudget = 120_000, budgetEarlier = cat.budgetEarlierFrom(java.time.YearMonth.now().plusMonths(1))), "EXPENSE", {}, { _, _, _, _, _, _, _, _ -> },
                 available = { 90_000 },
             )
         },
@@ -90,7 +100,7 @@ class SheetDialogsTest {
             MonthPickerSheet(java.time.YearMonth.now(), java.time.YearMonth.now().plusYears(10), java.time.YearMonth.now(), {}, title = "Letzte Zahlung", nearestFirst = true) {}
         },
         d("Bitpanda-Schlüssel") { BitpandaKeyDialog(true, { ch.privat.budget.data.PriceService.KeyCheck.Failed("") }, {}, {}) },
-        d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _, _, _ -> }, null) },
+        d("Neue Kategorie") { CategoryDialog(null, "INCOME", {}, { _, _, _, _, _, _, _, _ -> }) },
         d("Sparziel bearbeiten") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}) },
         // Negativer 13. Lohn und negative übrige Ausgaben: Hinweis statt Speichern (FM-27Q1-114 bis 116)
         d("Ungültiger Betrag") { SalaryDialog(plan.copy(salary13 = true, salary13Latest = -700_000), {}, { _, _, _, _, _, _, _ -> }, {}) },
@@ -123,6 +133,8 @@ class SheetDialogsTest {
         d("Sicherung mit Passwort") { SetBackupPasswordDialog({}, {}) },
         d("Gilt für neue Sicherungen, auch die automatischen. Ältere brauchen weiterhin das alte Passwort.") { SetBackupPasswordDialog({}, {}, change = true) },
         yearlyWithFixed,
+        // Ganz bezahltes Ziel (FM-27Q1-192)
+        d("Ziel löschen") { GoalDialog(goal, {}, { _, _, _, _, _ -> }, {}, paidUp = true) },
         d("Passwort eingeben") { ImportPasswordDialog(false, {}, {}) },
         // Planen und Anlässe (Erweiterungen E3–E5)
         d("Vermögensziel") { WealthGoalSheet(10_000_000, {}, {}) },
@@ -141,6 +153,7 @@ class SheetDialogsTest {
         d("Zeitraum wählen") { ch.privat.budget.ui.components.DateRangeSheet("Zeitraum wählen", java.time.LocalDate.of(2026, 12, 23), java.time.LocalDate.of(2027, 1, 5), {}) { _, _ -> } },
         d("Monat wählen") { YearMonthSheet(12, {}, {}) },
         d("Kein Lohntag") { DayOfMonthSheet("Lohntag", 22, "Kein Lohntag", {}, {}) },
+        sameName,
         d("Neuer Anlass") { OccasionSheet(null, {}, {}) },
         d("Anlass") {
             OccasionSheet(ch.privat.budget.util.Occasions.Occasion(1, "Sardinien", java.time.LocalDate.of(2027, 7, 5), java.time.LocalDate.of(2027, 7, 19), 250_000), {}, {}, {})
@@ -188,8 +201,33 @@ class SheetDialogsTest {
                     if (title == "Sparkonto abgleichen") nodes.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text }
                         .filter { it.isNotEmpty() }.forEach { failures += "$title: Feld ist nicht leer: $it" }
                 }
+                if (title == "Ziel löschen" && rule.onAllNodesWithText("Ziel abschliessen").fetchSemanticsNodes().isNotEmpty()) failures += "$title: «Ziel abschliessen» bei bezahltem Ziel"
             }.onFailure { failures += "$title: ${it::class.simpleName}: ${it.message?.lineSequence()?.firstOrNull()}" }
         } }
+        // Wegwischen mit Eingaben fragt nach, ohne Eingaben schliesst es (FM-27Q1-163)
+        runCatching {
+            fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame() }
+            fun shown(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            fun swipeAway() {
+                rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.Dismiss)).onFirst()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.Dismiss)
+                frames(90)
+            }
+            rule.runOnIdle { index = dialogs.indexOf(sameName); hide = false }
+            frames(90)
+            rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("hobby")
+            frames(30)
+            if (!shown("Gibt es schon, ausgeblendet") || !shown("Wieder einblenden")) failures += "Neue Kategorie: ausgeblendete mit gleichem Namen nicht erkannt"
+            swipeAway()
+            if (closed || !shown("Eingaben verwerfen?")) failures += "Neue Kategorie: Wegwischen fragt nicht nach (geschlossen: $closed)"
+            rule.onAllNodesWithText("Weiter bearbeiten").onFirst().performClick()
+            frames(90)
+            if (closed || shown("Eingaben verwerfen?") || !shown("hobby")) failures += "Neue Kategorie: Eingabe nach «Weiter bearbeiten» weg"
+            rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextClearance()
+            frames(30)
+            swipeAway()
+            if (!closed) failures += "Neue Kategorie: ohne Eingaben bleibt das Fenster offen"
+        }.onFailure { failures += "Wegwischen: ${it::class.simpleName}: ${it.message?.take(300)}" }
         assertTrue("Eingabefenster mit Fehler:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 }

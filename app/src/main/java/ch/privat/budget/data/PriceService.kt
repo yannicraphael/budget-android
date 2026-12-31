@@ -3,6 +3,7 @@ package ch.privat.budget.data
 import ch.privat.budget.util.tr
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import ch.privat.budget.util.PriceCheck
 import org.json.JSONObject
@@ -99,11 +100,16 @@ class PriceService(
             val direct = if (info.canReadBalance) bitpanda.portfolioRate(key, asset)?.first else null
             val chf = direct ?: BitpandaApi.toChf(bitpanda.quote(key, asset), chfPerEur())
                 ?: return@withContext KeyCheck.Failed(tr("Der Euro-Kurs ist gerade nicht erreichbar. Versuche es später nochmals."))
+            val old = fromBitpanda()?.let { (it.first * 100).roundToLong() }
+            // Inzwischen abgebrochen: nichts speichern (FM-27Q1-090)
+            ensureActive()
             val (iv, data) = BackupKeyStore.wrap(key.toByteArray(), BackupKeyStore.BITPANDA)
             prefs.edit().putString("bpIv", iv).putString("bpKey", data).putString("bpAsset", asset)
                 .putLong("bpExpires", info.expires?.toEpochDay() ?: 0).putBoolean("bpRejected", false)
                 .putBoolean("bpBalance", info.canReadBalance).apply()
-            KeyCheck.Ok((chf * 100).roundToLong(), fromBitpanda()?.let { (it.first * 100).roundToLong() }, direct != null)
+            KeyCheck.Ok((chf * 100).roundToLong(), old, direct != null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: BitpandaApi.HttpError) {
             KeyCheck.Failed(if (e.code == 401 || e.code == 403) tr("Bitpanda lehnt den Schlüssel ab") else tr("Bitpanda antwortet nicht richtig (Fehler {0})", e.code))
         } catch (e: java.io.IOException) {
