@@ -15,7 +15,7 @@ object Backup {
      * Steigt mit jeder Änderung, die eine ältere App falsch lesen würde (neue Tabelle oder Spalte, neue Bedeutung): sie weist die Datei
      * dann ab, statt still etwas wegzulassen (FM-27Q1-195). Ältere Formate liest die App immer. 2 = Stand der DB-Version 22, 3 = Anteil 0 % bei Fixkosten.
      */
-    const val FORMAT = 3
+    const val FORMAT = 4
 
     /** [skipped] = unlesbare Einträge, die weggelassen sind (Betrag 0 oder darunter, unbekannte Art, unmögliches Datum) */
     data class Summary(val bookings: Int, val btc: Int, val categories: Int, val skipped: Int = 0, val fixedCosts: Int = 0, val goals: Int = 0, val transfers: Int = 0)
@@ -240,6 +240,8 @@ object Backup {
             db.goals().insertAll(goals)
             db.favorites().insertAll(favorites)
             db.transfers().insertAll(transfers)
+            // Ältere Sicherung: der Dauerauftrag an Bitpanda war noch kein Konto
+            ch.privat.budget.util.BitpandaAccount.ensure(db)
         }
         return Summary(bookings = bookings.size, btc = btc.size, categories = categories.size, skipped = skipped, fixedCosts = fixedCosts.size, goals = goals.size, transfers = transfers.size)
     }

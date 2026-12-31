@@ -73,7 +73,7 @@ fun EditBookingScreen(
     state: UiState,
     vm: BudgetViewModel,
     onClose: () -> Unit,
-    /** Übertrag Lohnkonto <-> Sparkonto: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto) */
+    /** Übertrag: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto, 3 = an Bitpanda, 4 = von Bitpanda) */
     transferId: Long? = null,
     newTransfer: Int = 0,
 ) {
@@ -88,7 +88,9 @@ fun EditBookingScreen(
             }
         )
     }
-    var toSavings by rememberSaveable { mutableStateOf(newTransfer != 2) }
+    // Bei einem Übertrag mit Bitpanda heisst «toSavings»: vom Lohnkonto an Bitpanda. Bei Bitcoin: über das Konto dort (alte Einträge über das Lohnkonto)
+    var toSavings by rememberSaveable { mutableStateOf(newTransfer != 2 && newTransfer != 4) }
+    var bitpanda by rememberSaveable { mutableStateOf(if (transferId != null || newTransfer != 0) newTransfer >= 3 else state.bitpanda != null) }
     var satsText by rememberSaveable { mutableStateOf("") }
     var amountText by rememberSaveable { mutableStateOf("") }
     var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
@@ -183,7 +185,8 @@ fun EditBookingScreen(
     LaunchedEffect(bookingId, btcId, transferId) {
         if (transferId != null && !loaded) {
             vm.loadTransfer(transferId)?.let { t ->
-                toSavings = t.toAccountId == state.savings?.id
+                toSavings = t.fromAccountId == state.account?.id
+                bitpanda = state.bitpanda != null && (t.toAccountId == state.bitpanda.id || t.fromAccountId == state.bitpanda.id)
                 amountText = Money.format(t.amount, withCurrency = false)
                 dateEpoch = t.date
                 name = t.note
@@ -220,6 +223,7 @@ fun EditBookingScreen(
             vm.loadBtc(btcId)?.let { p ->
                 kind = EntryType.BTC
                 sale = p.isSale
+                bitpanda = p.accountId == state.bitpanda?.id
                 amountText = Money.format(p.chfAmount, withCurrency = false)
                 satsText = Btc.format(p.sats, withUnit = false)
                 dateEpoch = p.date
@@ -227,6 +231,9 @@ fun EditBookingScreen(
             }
             loaded = true
         } else if (isNew && kind == EntryType.TRANSFER) {
+            // «Ändern» bei der fälligen Einzahlung an Bitpanda
+            vm.prefill?.let { p -> amountText = Money.format(p.amount, withCurrency = false); dateEpoch = p.date.toEpochDay() }
+            vm.prefill = null
             amountFocus.requestFocus()
         } else if (isNew && vm.prefillGoal != null) {
             // «Bezahlen» bei einem Sparziel
@@ -400,6 +407,15 @@ fun EditBookingScreen(
     // Ein Kauf, von dem schon verkauft ist, kann nicht kleiner oder später werden (FM-27Q1-073)
     val soldAlready = isBtc && !sale && btcId != null && sats != null &&
         Btc.missing(btcOthers + Btc.Move(dateEpoch, btcId, sats, 0, sale = false)) > Btc.missing(btcAll)
+    // Guthaben bei Bitpanda ohne den Eintrag, der gerade bearbeitet wird: reicht es, und was zahlt sonst das Lohnkonto?
+    val atBitpanda = remember(state.entries, state.bitpandaMoves, btcId, transferId) {
+        state.bitpanda?.let { acc ->
+            val others = (state.bitpandaMoves + state.entries).filterNot { if (it.type == EntryType.BTC) it.id == btcId else it.id == transferId }
+            ch.privat.budget.util.BitpandaAccount.run(ch.privat.budget.ui.bitpandaMoves(others), acc.openingBalance)
+        }
+    }
+    val overdrawn = isTransfer && bitpanda && !toSavings && amount != null && amount > (atBitpanda?.free(dateEpoch) ?: 0)
+    val fromAccount = if (isBtc && bitpanda && !sale && amount != null) (amount - (atBitpanda?.on(dateEpoch) ?: 0).coerceAtLeast(0)).coerceAtLeast(0) else 0
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
     val visibleCategories = remember(categories, state.allCategories, kind, state.entries, presetCategory) {
@@ -444,10 +460,11 @@ fun EditBookingScreen(
             if (saving) return@save
             triedSave = true
             if (isTransfer) {
-                if (amount != null) {
+                if (amount != null && !overdrawn) {
                     saving = true
                     feedback.confirm()
-                    vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note)
+                    vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note, bitpanda)
+                    fromDue?.let { vm.handleDue(it, book = false) }
                     onClose()
                 } else feedback.reject()
             } else if (isBtc) {
@@ -526,14 +543,19 @@ fun EditBookingScreen(
                 }
             }
             // Übertrag: Richtung (Yannic 19.12.2026, Sparkonto)
-            if (isTransfer) FormSegments(listOf(true to tr("Aufs Sparkonto"), false to tr("Vom Sparkonto")), toSavings, onHeader = true) { toSavings = it }
+            if (isTransfer) FormSegments(listOf(true to if (bitpanda) tr("An Bitpanda") else tr("Aufs Sparkonto"), false to if (bitpanda) tr("Von Bitpanda") else tr("Vom Sparkonto")), toSavings, onHeader = true) { toSavings = it }
             HeaderAmountField(
                 text = amountText,
                 onTextChange = { amountText = it; btcSuggested = false },
                 label = if (isBtc && sale) tr("Erhalten in CHF, nach Gebühren") else if (isBtc) tr("Bezahlt in CHF, inkl. Gebühren") else tr("Betrag in {0}", currency),
-                error = if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
+                error = if (overdrawn) tr("Bei Bitpanda sind nur {0}", ch.privat.budget.ui.money(atBitpanda?.free(dateEpoch) ?: 0)) else if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
                 hint = when {
+                    isTransfer && bitpanda -> if (toSavings) tr("Vom Lohnkonto an Bitpanda") else tr("Von Bitpanda aufs Lohnkonto")
                     isTransfer -> if (toSavings) tr("Vom Lohnkonto aufs Sparkonto") else tr("Vom Sparkonto aufs Lohnkonto")
+                    isBtc && bitpanda && sale -> tr("Kommt zum Guthaben bei Bitpanda")
+                    fromAccount > 0 && fromAccount == amount -> tr("Was vom Lohnkonto abgeht")
+                    fromAccount > 0 -> tr("Davon vom Lohnkonto {0}", ch.privat.budget.ui.money(fromAccount))
+                    isBtc && bitpanda -> tr("Geht vom Guthaben bei Bitpanda ab")
                     isBtc && sale -> tr("Was aufs Lohnkonto kommt")
                     isBtc -> tr("Was vom Lohnkonto abgeht")
                     else -> null

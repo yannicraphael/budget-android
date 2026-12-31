@@ -47,6 +47,7 @@ fun SwipeBookingRow(
     extra: String? = null,
     markUpcoming: Boolean = false,
     showCategory: Boolean = true,
+    accountPage: Boolean = false,
     onDelete: (Entry) -> Unit,
     onDuplicate: (Entry) -> Unit,
     onClick: () -> Unit,
@@ -98,7 +99,7 @@ fun SwipeBookingRow(
         },
     ) {
         androidx.compose.foundation.layout.Box(Modifier.alpha(if (removed) 0f else 1f).background(MaterialTheme.colorScheme.surface)) {
-            BookingRow(e, categories, extra, markUpcoming, showCategory, onClick)
+            BookingRow(e, categories, extra, markUpcoming, showCategory, accountPage, onClick)
         }
     }
 }

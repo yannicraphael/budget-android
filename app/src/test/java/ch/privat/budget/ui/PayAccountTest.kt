@@ -1,7 +1,8 @@
 package ch.privat.budget.ui
 
 import ch.privat.budget.data.Account
-import ch.privat.budget.util.BtcStanding
+import ch.privat.budget.data.AccountType
+import ch.privat.budget.util.BitpandaAccount
 import ch.privat.budget.util.PayPeriods
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,13 +17,23 @@ class PayAccountTest {
     private fun d(day: Int, month: Int = 12) = LocalDate.of(if (month == 1) 2027 else 2026, month, day).toEpochDay()
     private val salary = Entry(1, EntryType.INCOME, 600_000, d(22), "Lohn", "")
 
-    private fun state(vararg e: Entry, transfers: List<Entry> = emptyList(), order: BtcStanding.Order? = null) = UiState(
-        account = Account(id = 1, name = "Lohnkonto", openingBalance = 100_000), entries = e.toList(), transfers = transfers, ledger = e.toList() + transfers,
-        pay = PayPeriods(listOf(payday), 22), currentPeriod = dec, btcOrder = order,
-    )
+    /** [moves] = Überträge mit Bitpanda; Käufe und Verkäufe mit [Entry.bitpanda] laufen dann über das Guthaben dort */
+    private fun state(vararg e: Entry, transfers: List<Entry> = emptyList(), moves: List<Entry> = emptyList()): UiState {
+        val paid = BitpandaAccount.run(bitpandaMoves(moves + e)).paid
+        val entries = e.map { if (!it.bitpanda) it else it.copy(byBitpanda = if (it.sale) it.amount else paid[it.id] ?: 0) }
+        return UiState(
+            account = Account(id = 1, name = "Lohnkonto", openingBalance = 100_000), entries = entries, transfers = transfers, ledger = entries + transfers + moves,
+            pay = PayPeriods(listOf(payday), 22), currentPeriod = dec, bitpandaMoves = moves,
+            bitpanda = if (moves.isEmpty()) null else Account(id = 2, name = "Bitpanda", type = AccountType.BITPANDA),
+        )
+    }
+
+    private fun buy(id: Long, amount: Long, date: Long, sale: Boolean = false) = Entry(id, EntryType.BTC, amount, date, "", "", sale = sale, bitpanda = true)
+    private fun toBitpanda(id: Long, amount: Long, date: Long, incoming: Boolean = false) = Entry(id, EntryType.TRANSFER, amount, date, "", "", incoming = incoming, bitpanda = true)
+    private val nov = LocalDate.of(2026, 11, 20).toEpochDay()
 
     /** Stand der Bank am Ende des Lohnmonats, direkt aus den Buchungen */
-    private fun bank(st: UiState, rest: Long = 0) = st.account!!.openingBalance + st.ledger.filter { it.date <= d(21, 1) }.sumOf { it.signed } - rest
+    private fun bank(st: UiState) = st.account!!.openingBalance + st.ledger.filter { it.date <= d(21, 1) }.sumOf { it.signed }
 
     private fun left(st: UiState, a: PayAccount): Long {
         val inMonth = st.entries.filter { st.pay.of(it.date) == dec }
@@ -55,16 +66,15 @@ class PayAccountTest {
         assertEquals(bank(st) - 70_000, a.end(left(st, a), planned = 70_000))
     }
 
-    /** Dauerauftrag: 500 gehen am Lohntag weg, auch wenn erst 100 gekauft sind; Käufe über dem Monatsbetrag zahlt das Guthaben vom Vormonat */
-    @Test fun bitcoinPerDauerauftrag() {
-        val first = BtcStanding.Order(50_000, payday, 22)
-        val one = state(salary, Entry(2, EntryType.BTC, 10_000, d(26), "", ""), order = first)
+    /** 500 gehen an Bitpanda, auch wenn erst 100 gekauft sind; Käufe über der Einzahlung zahlt das Guthaben vom Vormonat */
+    @Test fun bitcoinUeberBitpanda() {
+        val one = state(salary, buy(2, 10_000, d(26)), moves = listOf(toBitpanda(8, 50_000, d(22))))
         val a = payAccountIn(one, dec)
         assertEquals(50_000L, a.btc)
-        assertEquals(bank(one, rest = 40_000), a.end(left(one, a)))
+        assertEquals(550_000L + 100_000, bank(one))
+        assertEquals(bank(one), a.end(left(one, a)))
 
-        val older = BtcStanding.Order(50_000, LocalDate.of(2026, 11, 20), 22)
-        val two = state(salary, Entry(2, EntryType.BTC, 40_000, d(1), "", ""), Entry(3, EntryType.BTC, 60_000, d(26), "", ""), order = older)
+        val two = state(salary, buy(2, 40_000, d(1)), buy(3, 60_000, d(26)), moves = listOf(toBitpanda(8, 50_000, d(22)), toBitpanda(7, 50_000, nov)))
         val b = payAccountIn(two, dec)
         assertEquals(50_000L, b.start)
         assertEquals(50_000L, b.btc)
@@ -84,41 +94,35 @@ class PayAccountTest {
         assertEquals(bank(with), b.end(left(with, b)))
     }
 
-    /** FM-27Q1-099: Guthaben vom Vormonat zählt nicht nochmals als weggelegt, vom Lohn gingen nur 300 weg */
-    @Test fun weggelegtMitDauerauftrag() {
-        val order = BtcStanding.Order(30_000, LocalDate.of(2026, 11, 20), 22)
-        val st = state(salary, Entry(2, EntryType.BTC, 20_000, d(1), "", ""), Entry(3, EntryType.BTC, 40_000, d(26), "", ""), order = order)
-        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 28)).btc)
-        // Vor dem Kauf ist der Monatsbetrag schon weg
-        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 23)).btc)
+    /** FM-27Q1-099: Guthaben vom Vormonat zählt nicht nochmals als weggelegt; eine Auszahlung zählt dagegen, ein Verkauf nicht */
+    @Test fun weggelegtMitBitpanda() {
+        val moves = listOf(toBitpanda(8, 30_000, d(22)), toBitpanda(7, 30_000, nov))
+        assertEquals(30_000L, setAsideIn(state(salary, buy(2, 20_000, d(1)), buy(3, 40_000, d(26)), moves = moves), emptyMap(), dec).btc)
+        // 10 über dem Guthaben zahlt das Lohnkonto
+        assertEquals(31_000L, setAsideIn(state(salary, buy(3, 61_000, d(26)), moves = moves), emptyMap(), dec).btc)
+        assertEquals(25_000L, setAsideIn(state(salary, buy(4, 9_000, d(27), sale = true), moves = moves + toBitpanda(9, 5_000, d(28), incoming = true)), emptyMap(), dec).btc)
     }
 
     /** FM-27Q1-098: ein vorerfasster Kauf zählt wie ein vorerfasster Übertrag schon als weggelegt */
     @Test fun vorerfassterKaufZaehltAlsWeggelegt() {
         val st = state(salary, Entry(2, EntryType.BTC, 20_000, d(30), "", ""))
-        assertEquals(20_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 23)).btc)
+        assertEquals(20_000L, setAsideIn(st, emptyMap(), dec).btc)
     }
 
-    /** FM-27Q1-100: der Erlös eines Verkaufs kommt aufs Lohnkonto und vergrössert das Guthaben in der Kauf-App nicht */
-    @Test fun verkaufMitDauerauftrag() {
-        val sale = Entry(2, EntryType.BTC, 100_000, d(26), "", "", sale = true)
-        val st = state(salary, sale, order = BtcStanding.Order(30_000, payday, 22))
+    /** Verkäufe von vor dem Bitpanda-Konto kamen aufs Lohnkonto, neue bleiben bei Bitpanda */
+    @Test fun verkaeufe() {
+        val old = Entry(2, EntryType.BTC, 100_000, d(26), "", "", sale = true)
+        val st = state(salary, old, buy(3, 40_000, d(27), sale = true), moves = listOf(toBitpanda(8, 30_000, d(22))))
         val a = payAccountIn(st, dec)
         assertEquals(-70_000L, a.btc)
-        assertEquals(bank(st, rest = 30_000), a.end(left(st, a)))
+        assertEquals(bank(st), a.end(left(st, a)))
+        assertEquals(listOf(100_000L, 0L), st.entries.filter { it.sale }.map { it.signed })
     }
 
-    /** FM-27Q1-169: Lohn einen Tag früher gebucht: Der Monatsbetrag geht erst am Lohntag weg, bis dahin ist er nicht weggelegt */
-    @Test fun weggelegtBeiFrueheremLohn() {
-        val order = BtcStanding.Order(30_000, LocalDate.of(2026, 11, 20), 22)
-        val early = salary.copy(date = d(21))
-        val st = state(early, order = order).copy(pay = PayPeriods(listOf(LocalDate.of(2026, 12, 21)), 22))
-        // Rest vom November liegt noch in der Kauf-App und zählt nicht zum Dezember
-        assertEquals(0L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 21)).btc)
-        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec, LocalDate.of(2026, 12, 22)).btc)
-        // Kontostand und Weggelegtes zusammen ergeben an beiden Tagen dasselbe
-        fun free(day: LocalDate) = 500_000L - order.restOn(day, emptyList()) - (100_000 - setAsideIn(st, emptyMap(), dec, day).btc)
-        assertEquals(free(LocalDate.of(2026, 12, 21)), free(LocalDate.of(2026, 12, 22)))
+    /** Aus Sicht des Lohnkontos: Einzahlung ist angelegt, Auszahlung zurückgeholt, Käufe aus dem Guthaben zählen nicht nochmals */
+    @Test fun buchungenAusSichtDesLohnkontos() {
+        val st = state(salary, buy(2, 40_000, d(26)), moves = listOf(toBitpanda(8, 30_000, d(22)), toBitpanda(9, 5_000, d(28), incoming = true)))
+        assertEquals(setOf(10_000L to false, 30_000L to false, 5_000L to true), accountBookings(st).filter { it.btc }.map { it.amount to it.sale }.toSet())
     }
 
     /** FM-27Q1-184: am selben Tag steht das zuletzt Erfasste oben, auch wenn seine Nummer kleiner ist */

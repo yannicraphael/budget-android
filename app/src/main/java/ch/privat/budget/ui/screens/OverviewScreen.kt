@@ -105,6 +105,7 @@ fun OverviewScreen(
     onBookDifference: (Long) -> Unit = {},
     onOpenFixed: (Long) -> Unit = {},
     onOpenBitcoin: () -> Unit = {},
+    onOpenBitpanda: () -> Unit = {},
     /** Kategorie-Seite für diesen Lohnmonat (null = laufender) */
     onOpenCategory: (Long, java.time.YearMonth?) -> Unit = { _, _ -> },
     onOpenYear: (Int) -> Unit = {},
@@ -229,7 +230,7 @@ fun OverviewScreen(
                 // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen als erste Karte
                 if (free != null && showFreeDetails) {
                     SectionHeader(tr("Rechnung bis zum Lohn"), tr("Schliessen")) { showFreeDetails = false }
-                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments) }
+                    AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments, onOpenBitpanda) }
                 }
 
                 // Erinnerung an die Datensicherung (alle 30 Tage)
@@ -299,7 +300,7 @@ fun OverviewScreen(
 
                 review?.let { r ->
                     SectionLabel(tr("Rückblick {0}", Dates.month(r.month).substringBefore(" ")))
-                    ReviewCard(r, savingsTarget, state.bankBalance, onAdjustBalance = { adjustBalance = true }, onOpenCategory = { onOpenCategory(it, r.month) }) { onDismissReview(r.month) }
+                    ReviewCard(r, savingsTarget, state.balance, onAdjustBalance = { adjustBalance = true }, onOpenCategory = { onOpenCategory(it, r.month) }) { onDismissReview(r.month) }
                 }
 
                 SectionLabel(tr("Konten"))
@@ -307,11 +308,11 @@ fun OverviewScreen(
                 val openBack = openRepayments(state.entries)
                 AccountGrid(listOfNotNull(
                     // Antippen zeigt die Buchungen; Startwerte stehen in den Einstellungen (Yannics Wunsch)
-                    AccountTile(accountIcon("wallet"), own(account?.name ?: "Lohnkonto"), state.bankBalance, onClick = onShowAll),
+                    AccountTile(accountIcon("wallet"), own(account?.name ?: "Lohnkonto"), state.balance, onClick = onShowAll),
                     // Sparkonto (Yannic 19.12.2026): Antippen öffnet es mit den Überträgen
                     state.savings?.let { AccountTile(accountIcon("piggy"), own(it.name), state.savingsBalance, onClick = onOpenSavingsAccount) },
-                    // Bitcoin per Dauerauftrag: schon überwiesen, noch nicht gekauft. Zählt zum Vermögen.
-                    if (state.btcAppRest > 0) AccountTile(AppIcons.BitpandaLogo, "Bitpanda", state.btcAppRest, onClick = onOpenBitcoin) else null,
+                    // Guthaben für Bitcoin (Yannic 31.12.2026)
+                    state.bitpanda?.let { AccountTile(AppIcons.BitpandaLogo, "Bitpanda", state.bitpandaBalance, onClick = onOpenBitpanda) },
                     btcChange(state).let { (text, color) -> AccountTile(AppIcons.BitcoinLogo, "Bitcoin", state.btcValue ?: state.btcInvested, text, color, onOpenBitcoin) },
                     // Geteilte Zahlungen: was noch zurückkommt (nicht im Vermögen enthalten)
                     if (openBack.isEmpty()) null else AccountTile(
@@ -336,7 +337,7 @@ fun OverviewScreen(
         }
     }
 
-    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, btcAppRest = state.btcAppRest, onBook = onBookDifference)
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = onSetOpeningBalance, onBook = onBookDifference)
     goalDue?.let { d -> GoalAmountDialog(d, onDismiss = { goalDue = null }, onSave = { a -> onSaveGoalDue(d, a) }, toSavings = state.savings != null, onSkip = { onSkipDue(d) }) }
 
 }
@@ -484,7 +485,7 @@ internal fun BitcoinRow(state: UiState, onOpen: () -> Unit) {
 }
 
 @Composable
-internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit) {
+internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> Unit, onOpenBitpanda: () -> Unit) {
     val price = state.price
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(onClick = if (state.btcCount == 0) onAddBtc else null) {
@@ -492,9 +493,9 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
         if (state.btcCount == 0) {
             Text(tr("Noch keine Käufe"), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(16.dp))
             RowDivider()
-        } else if (state.btcAppRest > 0 || state.btcSales > 0) {
+        } else if (state.bitpandaBalance > 0 || state.btcSales > 0) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (state.btcAppRest > 0) DetailRow(tr("Guthaben bei Bitpanda"), fmt(state.btcAppRest))
+                if (state.bitpandaBalance > 0) DetailRow(tr("Guthaben bei Bitpanda"), fmt(state.bitpandaBalance), onClick = onOpenBitpanda)
                 // Verkäufe (F12): dieser Teil ist in Franken gesichert und schwankt nicht mehr mit dem Kurs
                 if (state.btcSales > 0) {
                     val r = state.btcRealized
@@ -575,6 +576,8 @@ private fun DueRow(
         amountColor = when {
             goal -> ch.privat.budget.ui.theme.GoldInk
             income -> Positive
+            // Übertrag an Bitpanda: keine Ausgabe
+            d.kind == ch.privat.budget.ui.DueKind.BITPANDA -> MaterialTheme.colorScheme.onSurfaceVariant
             else -> MaterialTheme.colorScheme.onSurface
         },
         primary = when {
@@ -724,7 +727,7 @@ private fun YearLine(label: String, value: String, onClick: (() -> Unit)?, color
 @Composable
 private fun FreeDetails(
     f: ch.privat.budget.util.FreeToSpend.Result, state: UiState, missing: List<Long>,
-    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit,
+    onOpen: (Entry) -> Unit, onOpenFixed: (Long) -> Unit, onOpenAccount: () -> Unit, onOpenPlan: () -> Unit, onOpenWealth: () -> Unit, onOpenRepayments: () -> Unit, onOpenBitpanda: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val note = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
@@ -733,6 +736,7 @@ private fun FreeDetails(
         if (f.fixedCount > 0) CalcLine(tr("Fixkosten bis dahin ({0})", f.fixedCount), f.fixed, items = f.fixedItems.map { i ->
             CalcItem(ch.privat.budget.util.BookingName.inline(i.name), i.amount, i.date, i.id?.let { id -> { onOpenFixed(id) } })
         })
+        if (f.bitpanda > 0) CalcLine(tr("An Bitpanda"), f.bitpanda, onClick = onOpenBitpanda)
         if (f.reserved > 0) CalcLine(tr("Für Sparziele reserviert"), f.reserved, onClick = onOpenWealth)
         if (f.saveMissing > 0) CalcLine(tr("Sparziel pro Monat, noch offen"), f.saveMissing, onClick = onOpenPlan)
         if (f.plannedCount > 0) CalcLine(tr("Vorerfasste Buchungen ({0})", f.plannedCount), f.planned, items = f.plannedItems.map { i ->
@@ -746,7 +750,7 @@ private fun FreeDetails(
         else CalcLine(tr("Frei"), f.free, "", bold = true)
         if (f.salaryPending) {
             Text(tr("Lohn vom {0} noch nicht gebucht", Dates.dayMonth(f.payday)), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
-        } else if (f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L && f.refund == 0L) {
+        } else if (f.fixedCount == 0 && f.reserved == 0L && f.plannedCount == 0 && f.saveMissing == 0L && f.refund == 0L && f.bitpanda == 0L) {
             Text(tr("Bis zum Lohn nichts geplant."), style = MaterialTheme.typography.bodySmall, color = muted, modifier = note)
         }
         if (missing.isNotEmpty()) {

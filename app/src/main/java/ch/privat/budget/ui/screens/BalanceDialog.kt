@@ -70,13 +70,11 @@ fun OpeningBalanceDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) ->
  * (Yannic 23.12.2026: vorher immer Startsaldo, so erschien Vergessenes in keinem Monat).
  */
 @Composable
-fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit, btcAppRest: Long = 0, onBook: (Long) -> Unit = {}) {
+fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onSaveOpening: (Long) -> Unit, onBook: (Long) -> Unit = {}) {
     var book by remember { mutableStateOf(true) }
     var text by remember { mutableStateOf("") }
     val parsed = Money.parse(text)
-    // Bitcoin per Dauerauftrag: der noch nicht gekaufte Rest liegt schon in der Kauf-App, fehlt also auf der Bank
-    val bank = balance - btcAppRest
-    val diff = parsed?.let { it - bank }
+    val diff = parsed?.let { it - balance }
     InputSheet(
         onDismissRequest = onDismiss,
         edits = text,
@@ -84,8 +82,7 @@ fun BalanceAdjustDialog(balance: Long, opening: Long, onDismiss: () -> Unit, onS
         text = {
             Column {
                 Text(
-                    (if (btcAppRest > 0) tr("SpendSense zeigt {0}. Davon liegen {1} schon bei Bitpanda (Dauerauftrag, noch nicht in Bitcoin). Auf der Bank sollten also {2} sein.", ch.privat.budget.ui.money(balance), ch.privat.budget.ui.money(btcAppRest), ch.privat.budget.ui.money(bank))
-                    else tr("SpendSense zeigt {0}.", ch.privat.budget.ui.money(balance))) +
+                    tr("SpendSense zeigt {0}.", ch.privat.budget.ui.money(balance)) +
                         " " + tr("Stand laut Bank-App heute."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),

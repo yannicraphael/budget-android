@@ -44,6 +44,8 @@ object FreeToSpend {
         /** Die Posten hinter [fixed] und [planned], nach Datum */
         val fixedItems: List<Line> = emptyList(),
         val plannedItems: List<Line> = emptyList(),
+        /** Fällige, noch nicht gebuchte Einzahlung an Bitpanda */
+        val bitpanda: Long = 0,
     ) {
         val perDay: Long get() = if (free > 0) free / days else 0
     }
@@ -75,6 +77,8 @@ object FreeToSpend {
         fixedBooked: Set<Pair<Long, YearMonth>> = emptySet(),
         /** Beginn des nächsten Lohnmonats. Kam der Lohn schon vor dem Lohntag, zählt erst der übernächste Lohntag (Audit 7, Nr. 3). */
         nextPay: LocalDate? = null,
+        /** Fällige Einzahlungen an Bitpanda; [setAside] enthält sie schon, soweit sie zu diesem Lohnmonat gehören */
+        bitpanda: Long = 0,
     ): Result {
         val open = salaryOpen?.takeIf { !it.isAfter(today) }
         val payday = open ?: nextPay?.takeIf { it.isAfter(today) } ?: nextPayday(today, salaryDay)
@@ -97,14 +101,14 @@ object FreeToSpend {
         // Höchstens das Sparziel: Geld, das vom Sparkonto zurückkommt, ist frei (FM-27Q1-013).
         // Wartet der Lohn noch, gehört das Sparziel zum nächsten Lohnmonat: noch nicht abziehen
         val missing = if (open != null) 0L else (saveTarget - setAside).coerceIn(0, saveTarget.coerceAtLeast(0))
-        val raw = balance - fixedSum - reserved - plannedSum - missing + refundDue.coerceAtLeast(0)
+        val raw = balance - fixedSum - reserved - plannedSum - bitpanda - missing + refundDue.coerceAtLeast(0)
         return Result(
             payday = payday, fixed = fixedSum, fixedCount = fixedItems.size,
             reserved = reserved, planned = plannedSum, plannedCount = plannedIn.size, refund = refundDue.coerceAtLeast(0),
             saveTarget = if (open != null) 0 else saveTarget, saveMissing = missing,
             free = raw.coerceAtLeast(0), shortfall = (-raw).coerceAtLeast(0), days = days,
             salaryPending = open != null, balance = balance,
-            fixedItems = fixedItems.sortedBy { it.date }, plannedItems = plannedIn.sortedBy { it.date },
+            fixedItems = fixedItems.sortedBy { it.date }, plannedItems = plannedIn.sortedBy { it.date }, bitpanda = bitpanda,
         )
     }
 }

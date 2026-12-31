@@ -21,7 +21,8 @@ class DueListTest {
         entries: List<Entry> = emptyList(),
         goals: List<SavingsGoal> = emptyList(),
         lastBtc: Long? = null,
-    ) = DueList.compute(settings, fixed, entries.sortedByDescending { it.date }, cats, lastBtc, goals, now)
+        moves: List<Entry>? = null,
+    ) = DueList.compute(settings, fixed, entries.sortedByDescending { it.date }, cats, lastBtc, goals, now, moves)
 
     private fun income(d: LocalDate, cat: Long = 1, amount: Long = 600_000) =
         Entry(d.toEpochDay(), EntryType.INCOME, amount, d.toEpochDay(), "Lohn", "", categoryId = cat)
@@ -241,5 +242,29 @@ class DueListTest {
         // Gibt es die gemerkte nicht mehr, gilt wieder der Name; die Lohn-Kategorie ist es nie
         assertEquals(3L, with("Bonus", SettingKeys.BONUS_CAT to "9"))
         assertEquals(null, bonusCategoryId(salary, listOf(Category(1, "Lohn und Bonus", "INCOME"))))
+    }
+
+    /** Einzahlung an Bitpanda am Lohntag, auch verpasste; von Hand erfasst gilt sie als erledigt, gelöscht steht sie wieder da (31.12.2026) */
+    @Test fun bitpandaDepositIsDueOnPayday() {
+        val set = mapOf(SettingKeys.SALARY_DAY to "22", SettingKeys.BTC_MONTHLY to "30000", SettingKeys.BTC_MONTHLY_FROM to "${LocalDate.of(2026, 12, 22).toEpochDay()}")
+        fun move(d: LocalDate, amount: Long) = Entry(5, EntryType.TRANSFER, amount, d.toEpochDay(), "", "", bitpanda = true)
+        val jan = LocalDate.of(2027, 1, 22)
+        fun open(settings: Map<String, String>, moves: List<Entry>?) = run(jan, settings = settings, moves = moves).open.filter { it.kind == DueKind.BITPANDA }
+        // Ohne Konto bei Bitpanda nichts
+        assertTrue(open(set, null).isEmpty())
+        val both = open(set, emptyList()).single()
+        assertEquals(LocalDate.of(2026, 12, 22), both.date)
+        assertEquals(1, both.more)
+        val done = set + (SettingKeys.BITPANDA_DONE to "2026-12")
+        val due = open(done, emptyList()).single()
+        assertEquals(jan to 30_000L, due.date to due.amount)
+        // Zusätzliche Einzahlung mit anderem Betrag: der Dauerauftrag bleibt offen
+        assertEquals(1, open(done, listOf(move(jan, 5_000))).size)
+        val r = run(jan, settings = done, moves = listOf(move(jan, 30_000)))
+        assertTrue(r.open.none { it.kind == DueKind.BITPANDA })
+        assertEquals(DueKind.BITPANDA, r.matched.single { it.kind == DueKind.BITPANDA }.kind)
+        val paid = move(jan, 30_000)
+        assertEquals("2026-12", DueList.reopenBitpanda(set + (SettingKeys.BITPANDA_DONE to "2027-01"), listOf(paid), paid))
+        assertEquals(null, DueList.reopenBitpanda(set + (SettingKeys.BITPANDA_DONE to "2027-01"), listOf(paid, paid.copy(id = 6)), paid))
     }
 }

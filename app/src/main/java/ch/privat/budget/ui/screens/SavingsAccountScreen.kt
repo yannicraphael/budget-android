@@ -102,7 +102,7 @@ fun SavingsAccountScreen(
                 shown.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
                     ch.privat.budget.ui.components.SwipeBookingRow(
-                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true,
+                        e, state.allCategories, extra = Dates.relative(LocalDate.ofEpochDay(e.date)), markUpcoming = true, accountPage = true,
                         onDelete = onDelete, onDuplicate = {},
                     ) { onOpen(e) }
                 }

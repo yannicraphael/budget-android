@@ -354,7 +354,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onSkipDue = { vm.handleDue(it, book = false, undoable = true) },
                     onEditDue = { d ->
                         vm.prefill = d
-                        openNew(btc = d.type == EntryType.BTC)
+                        if (d.kind == ch.privat.budget.ui.DueKind.BITPANDA) navController.navigate("edit?newTransfer=3") else openNew(btc = d.type == EntryType.BTC)
                     },
                     onShowAll = { goTab(Tab.Bookings) },
                     free = freeToSpend,
@@ -374,6 +374,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onBookDifference = { vm.bookDifference(it) },
                     onOpenFixed = ::openFixed,
                     onOpenBitcoin = { navController.navigate("bitcoin") },
+                    onOpenBitpanda = { navController.navigate("bitpanda") },
                     onOpenCategory = ::openCategory,
                     onOpenYear = { navController.navigate("year?y=$it") },
                     onOpenYearCategory = { y, id -> navController.navigate("month?y=$y&cat=$id") },
@@ -431,6 +432,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     refreshing = state.price.loading,
                     onOpenSavingsAccount = { navController.navigate("savings") },
                     onOpenEntry = { openEntry(it) },
+                    onOpenBitpanda = { navController.navigate("bitpanda") },
                     onSetupSavings = { b, move -> feedback.confirm(); vm.setupSavings(b, move) },
                 ) {
                     navController.navigate("categories")
@@ -450,11 +452,22 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     onOpenGoal = { navController.navigate("goal/$it") },
                 )
             }
+            // Bitpanda (Yannic 31.12.2026): Guthaben für Bitcoin mit Ein- und Auszahlungen
+            page("bitpanda") {
+                ch.privat.budget.ui.screens.BitpandaScreen(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onTransfer = { toBitpanda -> navController.navigate("edit?newTransfer=" + if (toBitpanda) 3 else 4) },
+                    onOpen = { openEntry(it) },
+                    onDelete = ::deleteEntry,
+                    onBookDifference = { feedback.confirm(); vm.bookDifference(it, bitpanda = true) },
+                )
+            }
             // Bitcoin: Bestand, Kurs, Gewinn und alle Käufe (Yannic 23.12.2026)
             page("bitcoin") {
                 ch.privat.budget.ui.screens.BitcoinScreen(
                     state, onAdd = { openNew(btc = true) }, onRefresh = { vm.refreshPrice(force = true) }, onOpen = { openEntry(it) },
-                    onSaveOpening = vm::saveBtcOpening, onBack = { navController.popBackStack() },
+                    onSaveOpening = vm::saveBtcOpening, onBack = { navController.popBackStack() }, onOpenBitpanda = { navController.navigate("bitpanda") },
                 )
             }
             page("goal/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
@@ -659,7 +672,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     navArgument("id") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("btc") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("newBtc") { type = NavType.BoolType; defaultValue = false },
-                    // Übertrag Lohnkonto <-> Sparkonto: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto)
+                    // Übertrag Lohnkonto <-> Sparkonto: bestehender (Id) oder neu (1 = aufs Sparkonto, 2 = vom Sparkonto, 3 = an Bitpanda, 4 = von Bitpanda)
                     navArgument("transfer") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("newTransfer") { type = NavType.IntType; defaultValue = 0 },
                 ),

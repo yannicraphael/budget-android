@@ -33,14 +33,17 @@ import ch.privat.budget.util.Btc
  * Das Datum steht zuerst, damit ein langer Kategoriename es nicht abschneidet (Audit 6).
  */
 @Composable
-fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, markUpcoming: Boolean = false, showCategory: Boolean = true, onClick: () -> Unit) {
+fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, markUpcoming: Boolean = false, showCategory: Boolean = true,
+    /** Auf der Seite des Sparkontos oder von Bitpanda: dort ist ein Ausgang kein Übertrag, sondern geht weg */
+    accountPage: Boolean = false, onClick: () -> Unit) {
     val hide = LocalHideAmounts.current
     val income = e.type == EntryType.INCOME || e.sale || e.incoming
     val btc = e.type == EntryType.BTC
+    val atBitpanda = btc && e.signed == 0L
     val cat = e.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
     val icon = when {
         btc -> CategoryIcons.of("bitcoin")!!
-        // Übertrag Lohnkonto <-> Sparkonto
+        // Übertrag Lohnkonto <-> Sparkonto (mit Bitpanda: dessen Logo, unten)
         e.type == EntryType.TRANSFER -> CategoryIcons.of("piggy") ?: CategoryIcons.forCategory("Sparen", null)
         else -> CategoryIcons.forCategory(cat?.name ?: e.title, cat?.icon)
     }
@@ -64,7 +67,7 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryIconBox(icon.vector, selected = false)
+        CategoryIconBox(if (e.type == EntryType.TRANSFER && e.bitpanda) ch.privat.budget.ui.AppIcons.BitpandaLogo else icon.vector, selected = false)
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         val small = MaterialTheme.typography.bodySmall
         // Geteilte Zahlung: der eigene Anteil gross, der bezahlte Betrag klein darunter (Yannic 23.12.2026)
@@ -74,10 +77,12 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(
-                    (if (income) "+" else "-") + amountText(hide, shown, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false,
+                    // Kauf oder Verkauf ganz über Bitpanda: das Lohnkonto bewegt sich nicht (Yannic 31.12.2026)
+                    (if (atBitpanda) "" else if (income) "+" else "-") + amountText(hide, shown, withCurrency = false), style = MaterialTheme.typography.bodyLarge, softWrap = false,
                     color = when {
                         // Grün ist nur eine Einnahme: Rückerstattungen (Yannic 23.12.2026), Überträge vom Sparkonto und Bitcoin-Verkäufe (30.12.2026) sind grau
-                        e.isRefund || e.sale || e.incoming || (e.linked > 0 && e.linked == e.amount) -> muted
+                        // Überträge vom Lohnkonto weg ebenso (31.12.2026): sie sind keine Ausgabe
+                        atBitpanda || (e.isTransfer && !accountPage) || e.isRefund || e.sale || e.incoming || (e.linked > 0 && e.linked == e.amount) -> muted
                         income -> Positive
                         else -> MaterialTheme.colorScheme.onSurface
                     },
@@ -96,6 +101,8 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
             if (e.linked > 0 && !repayment) Text(
                 tr("Davon Rückzahlung {0}", amountText(hide, e.linked, withCurrency = false)), style = small, color = muted, maxLines = 1,
             )
+            // Das Guthaben reichte nicht: den Rest zahlt das Lohnkonto
+            if (btc && !e.sale && e.byBitpanda > 0 && !atBitpanda) Text(tr("Davon von Bitpanda {0}", amountText(hide, e.byBitpanda, withCurrency = false)), style = small, color = muted, maxLines = 1)
             if (e.fromGoal > 0) Text(tr("Aus Sparziel {0}", amountText(hide, e.fromGoal, withCurrency = false)), style = small, color = muted, maxLines = 1)
         }
     }

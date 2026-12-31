@@ -28,7 +28,7 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - **Was als antippbar wahrgenommen werden könnte, ist antippbar und zeigt die passenden Inhalte.** Reine Summen, Daten und Erklärungen bleiben Text.
 - Texte knapp und sachlich: keine «Tippe …»-Anleitungen, Überschriften als Begriffe, Erklärungen hinter «So wird gerechnet». Infos auf eigenen Zeilen statt mit «·» aneinandergereiht (Ausnahme: zweite Zeile einer Buchung). Keine Umbrüche bei kurzen Beschriftungen (Breite von Yannics Galaxy S25 Ultra: 384 dp).
 - Schätzungen in ganzen Franken (`moneyWhole`), Gebuchtes, Kontostände und Budgets mit Rappen. «Beträge verbergen» gilt für jeden fertigen Text, auch in Fenstern und Meldungen (`ui.money()`, `shownAmount`, nie `Money.format` in der Anzeige); Kurse, Prozente, Balken und eigene Eingaben in Feldern bleiben sichtbar.
-- Bei geteilten Kosten steht der eigene Anteil gross, der bezahlte Betrag klein darunter (`OwnAmount`). Rückerstattungen, Überträge vom Sparkonto und Bitcoin-Verkäufe sind grau: grün ist nur eine Einnahme.
+- Bei geteilten Kosten steht der eigene Anteil gross, der bezahlte Betrag klein darunter (`OwnAmount`). Rückerstattungen, alle Überträge (Sparkonto, Bitpanda) und Bitcoin-Käufe und -Verkäufe über Bitpanda sind grau, letztere ohne Vorzeichen: grün ist nur eine Einnahme.
 - Bewegung ruhig (`Motion`), Vibration über `rememberFeedback()`. Listen mit Zustand pro Zeile immer mit `key` bauen.
 - Kategorie-Symbole in `ui/CategoryIcons.kt`, nur pro Kategorie. Schlüssel nie umbenennen.
 
@@ -47,12 +47,12 @@ Diese Datei gilt in jeder Sitzung. Sie enthält nur, was heute gilt, und Yannics
 - Jede Buchung gehört höchstens zu einer Fixkost (`FixedMonth`): fest über `bookings.fixedId`/`fixedMonth` (0 = keine, null = die App erkennt sie). Zugeordnet wird immer über die Nummer, nie über den Namen. Eine Fixkost erscheint erst ab ihrer nächsten Zahlung. Daueraufträge am Wochenende zählen am Freitag davor (`payDate()`), Feiertage nicht.
 - Löhne immer über `salaryDates()` erkennen (die Lohn-Kategorie kann wechseln), ihren Monat über `Recurring.salaryMonth`, nie über den Kalendermonat.
 - Vorerfasstes zählt erst an seinem Datum im Kontostand.
-- «Frei bis zum Lohn»: nur Lohnkonto, minus offene Fixkosten, Vorerfasstes und reserviertes Geld (dazu gehört der Bitcoin-Sparplan). Kennt **weder Budgets noch 13. Monatslohn noch Bonus**, auch kein Hinweis darauf.
+- «Frei bis zum Lohn»: nur Lohnkonto, minus offene Fixkosten, Vorerfasstes und reserviertes Geld (dazu gehört die fällige Einzahlung an Bitpanda). Kennt **weder Budgets noch 13. Monatslohn noch Bonus**, auch kein Hinweis darauf.
 - Budgets gelten für alles **über** den Fixkosten der Kategorie und sind ein Maximum. Prognosen rechnen mit «Rechne mit» (`budgetExpected`), Balken und «Noch zu verteilen» mit dem ganzen Budget. Kein Budget für Fixkosten.
 - «Gespart, erwartet» (`YearPlan.budgetsAhead`): Von Monatsbudgets zählt nur der Teil für die restlichen Tage, höchstens was noch übrig ist. Jahresbudgets zählen im laufenden Monat erst mit einer Buchung.
 - **Keine Durchschnitte, keine Hochrechnung, keine Teuerung und keine Kursprognose in der Planung.** Vergangenes kommt immer aus den Buchungen.
-- Bitcoin-Kauf ist kein Ausgeben, sondern Umschichten vom Lohnkonto, und zählt zum Sparziel. Gewinn ohne Gebühren.
-- Guthaben in der Kauf-App nur über `BtcStanding.Order` (nur Käufe übergeben, nie Verkäufe). Verkäuflich ist, was am gewählten Tag da war (`Btc.free`).
+- Bitcoin-Kauf ist kein Ausgeben, sondern Umschichten. Gewinn ohne Gebühren.
+- **Bitpanda ist ein eigenes Konto** (`util/BitpandaAccount.kt`) mit Ein- und Auszahlungen wie das Sparkonto. Käufe zahlt sein Guthaben, den Rest das Lohnkonto (`Entry.byBitpanda`), Verkaufserlös kommt dorthin. Zum Sparziel zählt, was das Lohnkonto Richtung Bitpanda verlässt, eine Auszahlung verringert es. `signed` ist nur das Lohnkonto, `moneySigned` alles Geld ohne Bitcoin. Verkäuflich ist, was am gewählten Tag da war (`Btc.free`).
 - Wird die Buchung des letzten erledigten Termins gelöscht, ist er wieder fällig (`DueList.reopenSettings`/`reopenFixed`).
 - Nichts wird automatisch gebucht. Fälliges bucht Yannic auf der Übersicht, Löschen und Buchen immer mit «Rückgängig» statt Rückfrage.
 

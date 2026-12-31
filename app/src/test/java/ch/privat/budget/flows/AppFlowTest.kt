@@ -241,6 +241,7 @@ class AppFlowTest {
         page("Fixkost") { tab("Lohnmonat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
         page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); if (!hidden) waitFor("100'000.00", substring = true) }
         page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Abheben") }
+        page("Bitpanda") { tab("Übersicht"); click("Bitpanda"); waitFor("Bewegungen"); waitFor("Auszahlen") }
         page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
         if (!exists("Übersicht")) clickIcon("Zurück")
     }
@@ -768,6 +769,46 @@ class AppFlowTest {
             waitFor("Vom Lohnkonto")
             clickIcon("Zurück")
             waitFor("Frei bis zum Lohn")
+        }
+        step("Bitpanda als Konto: Einzahlung unter «Fällig», Kauf, Verkauf, Auszahlung") {
+            if (!exists("Übersicht")) clickIcon("Zurück")
+            val now = java.time.LocalDate.now()
+            val before = vm().state.value
+            val salaryDay = vm().plan.value.salaryDay!!
+            val month = ch.privat.budget.util.Recurring.lastSalaryMonth(now, salaryDay)
+            vm().setBtcPlan(30_000, ch.privat.budget.util.Recurring.salaryDate(month, salaryDay))
+            rule.waitUntil(10_000) { vm().due.value.any { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
+            val item = vm().due.value.first { it.kind == ch.privat.budget.ui.DueKind.BITPANDA }
+            // Erst mit «Buchen» geht das Geld weg
+            assertEquals(before.balance, vm().state.value.balance)
+            vm().handleDue(item, book = true, undoable = true)
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 30_000L && vm().due.value.none { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
+            assertEquals(before.balance - 30_000, vm().state.value.balance)
+            assertEquals(before.netWorth, vm().state.value.netWorth)
+            // Kauf aus dem Guthaben: das Lohnkonto bleibt gleich
+            vm().saveBtc(null, 8_000, 100_000, now, "")
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 22_000L }
+            assertEquals(before.balance - 30_000, vm().state.value.balance)
+            vm().saveBtc(null, 4_000, 50_000, now, "", sale = true)
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 26_000L }
+            vm().saveTransfer(null, toSavings = false, amount = 5_000, date = now, note = "", bitpanda = true)
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 21_000L }
+            assertEquals(before.balance - 25_000, vm().state.value.balance)
+            tab("Buchungen"); waitFor("Von Bitpanda"); scanLayout("Buchungen mit Bitpanda")
+            tab("Übersicht"); click("Bitpanda"); waitFor("Vom Lohnkonto"); waitFor("Aufs Lohnkonto"); waitFor("CHF 210.00")
+            // Mehr als das Guthaben lässt sich nicht auszahlen
+            click("Auszahlen"); waitFor("Neuer Übertrag"); waitFor("Von Bitpanda aufs Lohnkonto")
+            rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("900")
+            waitFor("Bei Bitpanda sind nur", substring = true)
+            clickIcon("Abbrechen"); if (exists("Verwerfen")) click("Verwerfen")
+            waitFor("Bewegungen"); clickIcon("Zurück")
+            // Gelöschte Einzahlung: sie steht wieder unter «Fällig»
+            val deposit = vm().state.value.bitpandaMoves.first { !it.incoming }.id
+            vm().deleteTransfer(deposit)
+            rule.waitUntil(10_000) { vm().due.value.any { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
+            waitFor("An Bitpanda"); scanLayout("Fällig mit Bitpanda")
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 21_000L && vm().due.value.none { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
         }
         step("Geteilte Zahlung: nur mein Anteil zählt, Rückzahlung mit Verrechnen") {
             val cats = vm().state.value.allCategories

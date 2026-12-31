@@ -1,6 +1,6 @@
 # Backlog
 
-Gewählte und offene Punkte aus dem Optimierungsbericht vom 25. Dezember 2026 (gelöscht, liegt im Git-Verlauf, Commit `04ec297`). Stand: 30. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
+Gewählte und offene Punkte aus dem Optimierungsbericht vom 25. Dezember 2026 (gelöscht, liegt im Git-Verlauf, Commit `04ec297`). Stand: 31. Dezember 2026. Ältere Ideen stehen im Claude Doc «SpendSense Backlog». Abgelehntes steht in `docs/entscheidungen.md`.
 
 ## Gewählt von Yannic
 
@@ -32,6 +32,8 @@ Gewählte und offene Punkte aus dem Optimierungsbericht vom 25. Dezember 2026 (g
 **Zu Nr. 21:** Zwei Buchungen mit gleichem Geschäft und Datum, keine zweite Kategorie an derselben Buchung (sonst zählt der Betrag doppelt). Keine Datenbank-Änderung. Vorerst nicht kombinierbar mit Kosten teilen, Sparziel und Fremdwährung.
 
 **Zu Nr. 25:** Aktionen neben Titeln («Bearbeiten», «Neues Ziel») stehen zu weit rechts und nicht auf der Höhe des Titels. Karten haben innen teils 16, teils 20 dp Rand. Im aufgeklappten Monat der Jahresübersicht sind die Zeilenabstände ungleich.
+
+**Umgesetzt am 31. Dezember 2026 ausserhalb der Liste:** Bitpanda als eigenes Konto mit Ein- und Auszahlungen, «… weggelegt, Sparziel …» unter Lohnmonat (siehe `docs/entscheidungen.md`).
 
 ## Vorerst nicht
 
