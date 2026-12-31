@@ -56,16 +56,11 @@ fun InputSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var ask by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        // Das Fenster ist hier schon unten: mit Änderungen kommt es wieder hoch, darüber die Frage
-        onDismissRequest = { if (edits != null && edits != first) { ask = true; scope.launch { sheet.show() } } else onDismissRequest() },
-        sheetState = sheet,
-        containerColor = MaterialTheme.colorScheme.surface,
-        modifier = modifier,
-    ) {
+    // Nur Wegwerf-Branch: Inhalt ohne Fensterrahmen zeichnen, damit der Test ihn abbilden kann
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 12.dp),
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 28.dp, bottom = 12.dp),
         ) {
             // Felder im weissen Fenster sind grau, auf den grauen Seiten weiss
             CompositionLocalProvider(LocalFieldColor provides MaterialTheme.colorScheme.surfaceVariant) {
