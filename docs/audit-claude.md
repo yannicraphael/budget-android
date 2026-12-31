@@ -4,14 +4,14 @@
 - **App-Stand:** Commit `c909d285042db3637670e1db6cb32fd0ce661f17` (`origin/main`, Pull Request 155)
 - **Datum:** 31. Dezember 2026
 - **Branch:** `audit/ux-2027-q1`
-- **Fund-IDs:** `UC-001` und folgende, zuletzt vergeben: `UC-142`. Der Master-Bericht nutzt `UM-27Q1-001` und folgende.
+- **Fund-IDs:** `UC-001` und folgende, zuletzt vergeben: `UC-172`. Der Master-Bericht nutzt `UM-27Q1-001` und folgende.
 
 | Pass | Inhalt | Stand |
 |---|---|---|
 | 0 | Aufräumen und Branch vorbereiten | erledigt, 31.12.2026 |
 | 1 | Layout, Design-System, 360/384 dp, grosse Schrift | erledigt, 31.12.2026 |
 | 2 | Barrierefreiheit, Tastatur, Zustände, System-Leisten | erledigt, 31.12.2026 |
-| 3 | Hierarchie, Ersterlebnis, Schriftbild, Alltag | offen |
+| 3 | Hierarchie, Ersterlebnis, Schriftbild, Alltag | erledigt, 31.12.2026 |
 | 4 | Bericht mit Pflicht-Outputs 1 bis 3 | offen |
 
 ## Pflicht-Output 1: Kompaktes UI/UX-Audit
@@ -1548,3 +1548,429 @@ Vier Läufe über GitHub Actions auf dem Wegwerf-Branch `tmp/screenshots` (nie z
 - **Vollständig (45):** `MainActivity.kt`, `ui/BudgetApp.kt`, `ui/Privacy.kt`, `ui/Icons.kt`, `ui/components/Form.kt`, `ui/components/AskSheet.kt`, `ui/components/Feedback.kt`, `ui/components/InputSheet.kt`, `ui/components/TabHeader.kt`, `ui/components/SubPage.kt`, `ui/components/BookingRow.kt`, `ui/components/SwipeBookingRow.kt`, `ui/theme/Color.kt`, `ui/theme/Theme.kt`, `ui/theme/ThemeFade.kt`, `ui/theme/Tokens.kt`, `ui/theme/Type.kt`, `ui/screens/AnalysisScreen.kt`, `ui/screens/BackupPassword.kt`, `ui/screens/BalanceDialog.kt`, `ui/screens/BitcoinScreen.kt`, `ui/screens/BitpandaKeyDialog.kt`, `ui/screens/BitpandaScreen.kt`, `ui/screens/BookingFilter.kt`, `ui/screens/BookingsScreen.kt`, `ui/screens/BtcOpeningDialog.kt`, `ui/screens/CategoriesScreen.kt`, `ui/screens/Charts.kt`, `ui/screens/Common.kt`, `ui/screens/CurrencySheets.kt`, `ui/screens/EditBookingScreen.kt`, `ui/screens/FixedDetailScreen.kt`, `ui/screens/Goals.kt`, `ui/screens/LockScreen.kt`, `ui/screens/MonthBookings.kt`, `ui/screens/OccasionScreens.kt`, `ui/screens/OverviewScreen.kt`, `ui/screens/PlanScreen.kt`, `ui/screens/ProjectionScreen.kt`, `ui/screens/RepaymentsScreen.kt`, `ui/screens/SavingsAccountScreen.kt`, `ui/screens/SavingsScreen.kt`, `ui/screens/SettingsScreen.kt`, `ui/screens/SetupScreen.kt`, `ui/screens/YearScreen.kt`.
 - **Teilweise (3):** `ui/BudgetViewModel.kt` (Meldungen, `shownAmount`, `PriceState`), `notify/ReminderWorker.kt`, `data/PriceService.kt`.
 - **Weitere:** `AndroidManifest.xml`, `res/values*/themes.xml`, `res/values/colors.xml`, `res/xml/shortcuts.xml`.
+
+### Pass 3: Hierarchie, Onboarding, Typografie, Alltag
+
+Geprüft am 31.12.2026 am Code und an Bildern mit erfundenen Beträgen (384 dp, leere App, eingerichtete App, gefüllte App). Die Abschnitte von Pass 1 und 2 wurden nicht gelesen, Überschneidungen löst Pass 4. Pfade ohne Vorspann liegen unter `app/src/main/java/ch/privat/budget/`. 30 Funde: 1 P1, 11 P2, 18 P3.
+
+##### UC-143: Beim ersten Einkauf fehlt «Lebensmittel» in der Auswahl
+
+- [Belegt]
+- **Stelle:** `ui/components/Form.kt:199`, `CategoryPicker`
+- **Zitat:** ``val head = categories.take(first)``
+- **Bild:** PL-Erfassen, PE-Alle
+- **Heute:** Ohne Buchungen zeigt die Maske die ersten sechs Kategorien nach Alphabet: Abos & Telefon, Diverses, Ferien & Reisen, Freizeit & Hobby, Geschenke, Kleidung. Lebensmittel, Restaurant & Ausgang, Verkehr und Wohnen liegen hinter «Alle».
+- **Warum es stört:** Die allererste Buchung ist fast immer ein Einkauf. Genau dafür braucht es einen Umweg, und die sichtbaren sechs sind die seltenen. Nach der ersten Buchung rückt nur die eine benutzte Kategorie nach vorne, die fünf anderen bleiben zufällig.
+- **Vorschlag:** Solange weniger als vier Kategorien benutzt sind, alle Kacheln aufgeklappt zeigen. So bleibt das Alphabet, wie entschieden, und nichts ist versteckt.
+- **Vorläufige Priorität:** P2
+
+##### UC-144: Nur mit dem Lohn verspricht die App, dass der ganze Lohn gespart wird
+
+- [Belegt]
+- **Stelle:** `ui/BudgetViewModel.kt:460`, `PlanState.ready`
+- **Zitat:** ``val ready: Boolean get() = (effectiveSalary ?: 0) > 0``
+- **Bild:** PL-Übersicht, PL-Lohnmonat, PL-Projektion
+- **Heute:** Nach der Einrichtung mit CHF 5'000 Lohn, ohne Fixkosten und Budgets, steht auf der Übersicht in Gold «CHF 5'000 gespart im Dezember erwartet», im Lohnmonat «Sparquote 100 % deiner Einnahmen», in der Sparprojektion CHF 305'000 in 5 Jahren.
+- **Warum es stört:** Das ist der erste Eindruck der App, und die Zahlen sind offensichtlich falsch. Nirgends auf diesen Seiten steht, dass Fixkosten und übrige Ausgaben noch fehlen.
+- **Vorschlag:** Solange weder eine Fixkost noch ein Budget noch eine Reserve erfasst ist, statt der erwarteten Zahl die Zeile «Fixkosten fehlen noch» mit Pfeil zu Mein Plan zeigen.
+- **Vorläufige Priorität:** P2
+
+##### UC-145: Nach der Einrichtung mitten im Lohnmonat zählt ein Lohn, der schon auf dem Konto ist
+
+- [Belegt]
+- **Stelle:** `ui/BudgetApp.kt:362`, `expectedSaved`
+- **Zitat:** ``state.thisMonth.saved + it.income - it.fixed - it.variable``
+- **Bild:** PE-Übersicht-eingerichtet, PE1-Lohnmonat
+- **Heute:** Test: am 31. Dezember eingerichtet, Kontostand 3'000, Lohn 5'000, Lohntag 22. Der Lohnmonat läuft seit dem 22. Dezember, Einnahmen 0.00, unter «Fällig» steht kein Lohn. Trotzdem heisst es «CHF 5'000 gespart im Dezember erwartet», nach der ersten Ausgabe 4'975.
+- **Warum es stört:** Der Lohn vom 22. steckt schon im eingetragenen Kontostand und wird nie mehr gebucht. Die goldene Zahl bleibt bis zum nächsten Lohn falsch, ohne dass man etwas tun kann.
+- **Vorschlag:** Ist der Lohn des laufenden Lohnmonats bei der Einrichtung schon vorbei, für diesen Monat keine erwartete Zahl zeigen, erst ab dem nächsten Lohn. Betrifft die Rechnung, darum mit Test absichern.
+- **Vorläufige Priorität:** P2
+
+##### UC-146: Die leere Übersicht sagt nicht, was als Nächstes kommt
+
+- [Belegt]
+- **Stelle:** `ui/screens/OverviewScreen.kt:325`, `OverviewScreen`
+- **Zitat:** ``if (recent.isNotEmpty()) {``
+- **Stelle:** `ui/screens/SetupScreen.kt:182`, `SetupScreen, Schritt 5`
+- **Zitat:** ``Body(tr("Fixkosten trägst du später unter Vermögen in Mein Plan ein."))``
+- **Bild:** PL-Übersicht, PE-Übersicht-eingerichtet, PL-Setup-Ende
+- **Heute:** Ist alles eingerichtet, zeigt die Startseite zwei Kontokacheln und darunter eine leere Fläche von rund der halben Bildhöhe. «Letzte Bewegungen» fehlt ganz. Auf Fixkosten weist nur ein Satz im letzten Schritt der Einrichtung hin, danach nichts mehr.
+- **Warum es stört:** Die anderen drei Bereiche haben einen Leerzustand mit Text oder Knopf, die Startseite nicht. Die Fixkosten sind für «Frei bis zum Lohn» die wichtigste Angabe, und der Weg dorthin (Vermögen, Mein Plan, Hinzufügen) muss man sich merken.
+- **Vorschlag:** Leerzustand anstelle von «Letzte Bewegungen»: eine Karte mit «Fixkosten eintragen» (öffnet Mein Plan) und «Noch keine Buchungen». Verschwindet mit der ersten Buchung und der ersten Fixkost.
+- **Vorläufige Priorität:** P2
+
+##### UC-147: «Lohntag (freiwillig)», obwohl die Hauptzahl der App daran hängt
+
+- [Belegt]
+- **Stelle:** `ui/screens/SetupScreen.kt:147`, `SetupScreen, Schritt 3`
+- **Zitat:** ``label = { Text(tr("Lohntag im Monat (freiwillig)")) },``
+- **Stelle:** `ui/screens/OverviewScreen.kt:202`, `OverviewScreen`
+- **Zitat:** ``if (state.loaded) HeaderWarning(tr("Lohntag in Mein Plan eintragen"), onOpenPlan)``
+- **Bild:** S384-Einrichtung-3, PL-Übersicht, PL-MeinPlan
+- **Heute:** In der Einrichtung ist der Lohntag freiwillig, ohne Erklärung. Lässt man ihn weg, begrüsst einen die Übersicht mit einer Warnung, und statt «Frei bis zum Lohn» steht das Gesamtvermögen. Die Warnung öffnet Mein Plan, erst ein weiterer Tipp die Eingabe.
+- **Warum es stört:** Die App nennt etwas freiwillig und rügt es zwei Schritte später. Wer es auslässt, sieht die wichtigste Zahl nie und weiss nicht, warum.
+- **Vorschlag:** Beschriftung «Lohntag im Monat», darunter «Nötig für «Frei bis zum Lohn»». Auslassen bleibt möglich. Die Warnung öffnet direkt das Fenster «Monatslohn».
+- **Vorläufige Priorität:** P2
+
+##### UC-148: Mit offener Tastatur sieht man weder Kategorien noch die automatisch gewählte
+
+- [Belegt]
+- **Stelle:** `ui/screens/EditBookingScreen.kt:445`, `EditBookingScreen`
+- **Zitat:** ``categoryAuto = known != null``
+- **Bild:** PE-zweite-Tastatur, PE-zweite-ohne-Tastatur, PL-Erfassen-Migros
+- **Heute:** Betrag und «Zahlung an» eingetippt: Die App wählt bei einem bekannten Geschäft die Kategorie selbst, zeigt es aber nur in den Kacheln weiter unten. Gemessen bei 384 x 832 dp mit nachgestellter Tastatur von 300 dp: Die Kategorie beginnt bei 448 dp und liegt hinter den Knöpfen, nicht sichtbar. «Speichern» ist sichtbar.
+- **Warum es stört:** Der häufigste Ablauf der App. Bei bekannten Geschäften speichert man eine Kategorie, die man nicht gesehen hat. Bei neuen muss man jedes Mal zuerst die Tastatur schliessen oder scrollen, um überhaupt zu sehen, dass etwas fehlt.
+- **Vorschlag:** Die gewählte Kategorie klein unter dem Feld «Zahlung an» nennen, z. B. «Lebensmittel», sobald sie sich selbst gewählt hat. Alternative: nach «Weiter» auf der Tastatur bis zur Kategorie scrollen.
+- **Vorläufige Priorität:** P1
+
+##### UC-149: «Rechnung bis zum Lohn» ist nach «Zurück» wieder zu
+
+- [Belegt]
+- **Stelle:** `ui/screens/OverviewScreen.kt:117`, `OverviewScreen`
+- **Zitat:** ``var showFreeDetails by remember { mutableStateOf(false) }``
+- **Bild:** PB-Rechnung-offen, PB-Rechnung-nach-Zurueck
+- **Heute:** Rechnung öffnen, eine Unterseite aufmachen, «Zurück»: Die Rechnung ist zugeklappt (gemessen: vorher offen, nachher zu). Die gleiche Rechnung im Lohnmonat bleibt offen (gemessen).
+- **Warum es stört:** Die Rechnung lädt dazu ein, mehrere Posten nacheinander anzusehen. Nach jedem muss man sie neu öffnen und die Stelle suchen. Zwei gleich gebaute Rechnungen verhalten sich verschieden.
+- **Vorschlag:** Wie im Lohnmonat mit `rememberSaveable` merken.
+- **Vorläufige Priorität:** P2
+
+##### UC-150: Die aufgeklappte Liste «Fällig» ist nach dem Bearbeiten eines Postens wieder zu
+
+- [Belegt]
+- **Stelle:** `ui/screens/OverviewScreen.kt:118`, `OverviewScreen`
+- **Zitat:** ``var showAllDue by remember { mutableStateOf(false) }``
+- **Bild:** H384-Übersicht (zugeklappt), Messung im Log
+- **Heute:** «Alle 4 anzeigen» aufklappen, eine andere Seite öffnen, zurück: wieder nur drei Posten (gemessen).
+- **Warum es stört:** Trifft den Lohntag: Mehrere Posten sind fällig, Lohn und schwankende Beträge öffnen die Maske. Nach jedem Speichern steht die Liste wieder auf drei, und der nächste Posten ist weg.
+- **Vorschlag:** Mit `rememberSaveable` merken.
+- **Vorläufige Priorität:** P2
+
+##### UC-151: Lange Rangliste der Auswertung klappt nach «Zurück» zu
+
+- [Belegt]
+- **Stelle:** `ui/screens/Charts.kt:75`, `ExpenseRanking`
+- **Zitat:** ``var showAll by remember { mutableStateOf(false) }``
+- **Bild:** Messung im Log, H384-Auswertung-ZahlungAn
+- **Heute:** Jahr, «Zahlung an», «Alle … anzeigen», ein Geschäft öffnen, zurück: Die Liste zeigt wieder nur die zehn grössten (gemessen).
+- **Warum es stört:** Wer die kleineren Geschäfte der Reihe nach ansieht, muss die Liste nach jedem neu aufklappen.
+- **Vorschlag:** Mit `rememberSaveable` merken. Das Zurücksetzen beim Wechsel der Ansicht bleibt über den vorhandenen Schlüssel.
+- **Vorläufige Priorität:** P3
+
+##### UC-152: Eingelöste Sparziele klappen nach «Zurück» zu
+
+- [Belegt]
+- **Stelle:** `ui/screens/Goals.kt:80`, `GoalsSection`
+- **Zitat:** ``var showClosed by remember { mutableStateOf(false) }``
+- **Bild:** kein Bild
+- **Heute:** Dieselbe Bauart wie bei «Fällig»: Der Zustand liegt in `remember` und geht verloren, sobald man die Seite eines eingelösten Ziels öffnet. Am Code belegt, nicht eigens gemessen.
+- **Warum es stört:** Zurück unter Vermögen steht man vor der zugeklappten Zeile statt bei der Liste, aus der man kam.
+- **Vorschlag:** Mit `rememberSaveable` merken.
+- **Vorläufige Priorität:** P3
+
+##### UC-153: Erreichtes Sparziel wirbt weiter fürs Einzahlen
+
+- [Belegt]
+- **Stelle:** `ui/screens/Goals.kt:221`, `GoalScreen`
+- **Zitat:** ``Button(onClick = { moving = true }, contentPadding = pad, modifier = Modifier.weight(1f))``
+- **Bild:** H384-Sparziel, PB-Sparziel
+- **Heute:** Beim Ziel «Velo» steht «Ziel erreicht», 1'800 von 1'800. Der kräftige Knopf bleibt «Einzahlen», «Bezahlen» ist einer von zwei hellen.
+- **Warum es stört:** Ist das Geld beisammen, folgt als Nächstes der Kauf. Der Hauptknopf zeigt auf das Einzige, was nicht mehr nötig ist.
+- **Vorschlag:** Ist das Ziel erreicht, ist «Bezahlen» der kräftige Knopf und «Einzahlen» hell. Reihenfolge bleibt.
+- **Vorläufige Priorität:** P2
+
+##### UC-154: Automatische Sicherung geht mit einem Tipp aus, ohne Rückfrage und ohne Meldung
+
+- [Belegt]
+- **Stelle:** `ui/screens/SettingsScreen.kt:299`, `SettingsScreen`
+- **Zitat:** ``FormAction(tr("Ausschalten"), AppIcons.Close) { vm.setAutoFolder(null) }``
+- **Stelle:** `ui/BudgetViewModel.kt:1572`, `setAutoFolder`
+- **Zitat:** ``backupPrefs.edit().remove("autoFolder").remove("autoFolderName").remove("autoError").apply()``
+- **Bild:** kein Bild
+- **Heute:** «Ausschalten» steht direkt unter «Anderer Ordner», in derselben Farbe. Ein Tipp vergisst den Ordner und gibt die Freigabe zurück. Es erscheint weder «Rückgängig» noch eine Meldung. Der Passwortschutz auf derselben Seite fragt dagegen nach.
+- **Warum es stört:** Die Daten liegen nur auf dem Handy, die Sicherung ist das einzige Netz. Vertippt man sich, muss man den Ordner neu suchen, falls man es überhaupt merkt.
+- **Vorschlag:** Kurze Rückfrage mit `AskSheet` wie beim Passwortschutz. «Rückgängig» ginge nur, wenn die Freigabe des Ordners erst danach zurückgegeben wird.
+- **Vorläufige Priorität:** P2
+
+##### UC-155: Vermögen zeigt dieselben Beträge zweimal direkt untereinander
+
+- [Belegt]
+- **Stelle:** `ui/screens/SavingsScreen.kt:388`, `SavingsScreen`
+- **Zitat:** ``WealthSplit(state, onOpenAccount, onOpenSavingsAccount, onOpenBitpanda, onOpenBitcoin)``
+- **Bild:** S384-Vermögen-oben
+- **Heute:** Im Kopf stehen Lohnkonto, Sparkonto und Bitcoin mit Betrag und Prozent, gleich darunter in der Karte «Konten» dieselben Namen und Beträge noch einmal. Beide Listen führen auf dieselben Seiten. Der Verlauf beginnt dadurch erst am unteren Bildrand.
+- **Warum es stört:** Der erste Bildschirm enthält sieben Zeilen, davon drei doppelt. Neu ist im Kopf nur der Anteil in Prozent.
+- **Vorschlag:** Im Kopf nur Balken und eine Zeile mit Name und Prozent, die Beträge stehen in der Karte. Alternative: Prozent in die Karte nehmen und die Liste im Kopf weglassen. Die Aufteilung selbst (B47) bleibt.
+- **Vorläufige Priorität:** P2
+
+##### UC-156: Zwei kräftige Hauptknöpfe zur Sicherung auf derselben Seite
+
+- [Belegt]
+- **Stelle:** `ui/screens/SettingsScreen.kt:287`, `SettingsScreen`
+- **Zitat:** ``Button(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth().height(48.dp))``
+- **Bild:** H384-Einstellungen, PL-Einstellungen-unten
+- **Heute:** «Daten sichern» und «Ordner wählen» sind beide dunkel gefüllt und auf einem Bildschirm sichtbar. In der Einrichtung ist derselbe Knopf «Ordner wählen» hell.
+- **Warum es stört:** Zwei gleich starke Knöpfe nehmen einander das Gewicht, und dieselbe Aktion sieht an zwei Orten verschieden aus.
+- **Vorschlag:** «Ordner wählen» auch in den Einstellungen als `SecondaryButton`.
+- **Vorläufige Priorität:** P3
+
+##### UC-157: «Und nächste» ist gleich breit wie «Speichern» und sagt nicht, dass gespeichert wird
+
+- [Belegt]
+- **Stelle:** `ui/screens/EditBookingScreen.kt:586`, `EditBookingScreen`
+- **Zitat:** ``Text(tr("Und nächste"), maxLines = 1, softWrap = false)``
+- **Bild:** S384-Erfassen-oben
+- **Heute:** Beide Knöpfe teilen sich die Fusszeile je zur Hälfte. In Eingabefenstern ist der Hauptknopf dagegen breiter (1 zu 1.4).
+- **Warum es stört:** Die seltene Aktion bekommt gleich viel Platz wie die tägliche und liegt links, wo in allen Fenstern «Abbrechen» steht.
+- **Vorschlag:** Verhältnis 1 zu 1.4 wie in `InputSheet`, Text gemäss Backlog.
+- **Vorläufige Priorität:** P3
+- **bekannt: BL-082**
+
+##### UC-158: Auswahlfenster ohne Eingabe haben «Schliessen» als kräftigen Hauptknopf
+
+- [Belegt]
+- **Stelle:** `ui/screens/SettingsScreen.kt:402`, `StartValuesSheet`
+- **Zitat:** ``confirmButton = { ch.privat.budget.ui.components.FormConfirm(onClick = onDismiss) { Text(tr("Schliessen")) } },``
+- **Bild:** FH384-F31-Stand_vor_SpendSense
+- **Heute:** Im Fenster «Stand vor SpendSense» ist «Schliessen» das Auffälligste, die zwei Zeilen darüber sind das, worum es geht. In der Währungsauswahl ist derselbe Knopf hell.
+- **Warum es stört:** Der Blick geht auf den Knopf, der nichts tut.
+- **Vorschlag:** `FormDismiss` wie in der Währungsauswahl.
+- **Vorläufige Priorität:** P3
+- **bekannt: BL-089**
+
+##### UC-159: Zwischen «CHF» und dem Betrag kann die Zeile brechen
+
+- [Belegt]
+- **Stelle:** `util/Money.kt:18`, `Money.format, Money.formatWhole`
+- **Zitat:** ``return if (withCurrency) "CHF $signed" else signed``
+- **Stelle:** `ui/screens/PlanScreen.kt:103`, `PlanScreen`
+- **Zitat:** ``tr("13. Monatslohn im {0}: {1}", monthName(plan.month13), ch.privat.budget.ui.moneyWhole(it))``
+- **Bild:** H384-MeinPlan
+- **Heute:** In Mein Plan steht bei normaler Schrift «13. Monatslohn im Dezember: CHF» und auf der nächsten Zeile allein «5'800».
+- **Warum es stört:** Der Betrag verliert seine Währung und wirkt wie eine eigene Angabe. Es kann überall passieren, wo ein Betrag in einem Satz steht.
+- **Vorschlag:** Geschütztes Leerzeichen an der einen Stelle in `Money`, statt an einzelnen Orten. Tests, die Beträge als Text vergleichen, müssen mitziehen.
+- **Vorläufige Priorität:** P2
+- **bekannt: BL-076 (dort nur einzelne Stellen, die Ursache liegt zentral)**
+
+##### UC-160: Titel «Krankenkasse & Gesundheit» passt mit Budget nicht in die Titelzeile
+
+- [Wahrscheinlich]
+- **Stelle:** `ui/components/SubPage.kt:63`, `SubTopBar`
+- **Zitat:** ``maxLines = 1, overflow = TextOverflow.Ellipsis) },``
+- **Stelle:** `ui/screens/MonthBookings.kt:235`, `CategoryScreen`
+- **Zitat:** ``SubAction(if (budget != null) tr("Budget ändern") else tr("Budget")) { editing = true }``
+- **Bild:** H384-Kategorie-Jahr (kürzerer Name, schon aus der Mitte geschoben)
+- **Heute:** Mit der Schriftdatei der App nachgerechnet: Titel 218 dp, «Budget ändern» 124 dp, Pfeil 48 dp, zusammen 390 dp bei 384 dp Breite, noch ohne Ränder. Der Titel endet dann mit «…». Nicht im Bild geprüft.
+- **Warum es stört:** Der Name der Seite ist die einzige Angabe, wo man ist, und es ist eine der Standardkategorien.
+- **Vorschlag:** Aktion kurz «Budget» nennen, auch wenn eines gesetzt ist, oder einen Stift als Symbol.
+- **Vorläufige Priorität:** P3
+
+##### UC-161: Kategorie in der Buchungszeile endet bei geteilten Zahlungen mit «…»
+
+- [Belegt]
+- **Stelle:** `ui/components/BookingRow.kt:95`, `BookingRow`
+- **Zitat:** ``Text(sub, style = small, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))``
+- **Bild:** H384-Anlass
+- **Heute:** «Mo., 21. Dez. · Ferien & Reis…» neben «von 480.00», bei normaler Schrift und 384 dp.
+- **Warum es stört:** Der Umbau vom 28. Dezember sollte abgeschnittene Kategorien beseitigen. Bei geteilten Zahlungen und Fremdwährungen bleibt es so, weil die zweite Zeile den Platz teilt.
+- **Vorschlag:** In diesen Fällen den Wochentag weglassen («21. Dez. · Ferien & Reisen»).
+- **Vorläufige Priorität:** P3
+
+##### UC-162: Fixkosten im Lohnmonat: Datum und «Wofür» mit «·» in einer abgeschnittenen Zeile
+
+- [Belegt]
+- **Stelle:** `ui/screens/SavingsScreen.kt:732`, `FixedMonthCard`
+- **Zitat:** ``if (w.isEmpty()) "" else " · $w" },``
+- **Bild:** kein Bild
+- **Heute:** Status und «Wofür» sind mit «·» verbunden, auf eine Zeile begrenzt und enden mit «…», wenn es nicht reicht.
+- **Warum es stört:** Gegen die eigene Regel, und das «Wofür» unterscheidet oft zwei Zahlungen ans gleiche Geschäft.
+- **Vorschlag:** «Wofür» auf eine eigene Zeile, wie in Mein Plan.
+- **Vorläufige Priorität:** P3
+- **bekannt: BL-084**
+
+##### UC-163: Fixkosten auf der Kategorie-Seite: Rhythmus und «Wofür» mit «·» verbunden
+
+- [Belegt]
+- **Stelle:** `ui/screens/MonthBookings.kt:358`, `CategoryScreen`
+- **Zitat:** ``ch.privat.budget.util.BookingName.detail(f.name)).filter { it.isNotEmpty() }.joinToString(" · ")``
+- **Bild:** kein Bild
+- **Heute:** «monatlich · Wofür» steht in einer Zeile.
+- **Warum es stört:** Gegen die eigene Regel, die nur Buchungszeilen ausnimmt.
+- **Vorschlag:** Zeilenwechsel statt «·», wie in Mein Plan.
+- **Vorläufige Priorität:** P3
+- **bekannt: BL-084**
+
+##### UC-164: «Fällig» verbindet Datum und «Wofür» mit «·»
+
+- [Belegt]
+- **Stelle:** `ui/screens/OverviewScreen.kt:572`, `DueRow`
+- **Zitat:** ``ch.privat.budget.util.BookingName.detail(d.title)).filter { it.isNotEmpty() }.joinToString(" · ")``
+- **Bild:** kein Bild
+- **Heute:** «22. Dez. · Wofür» in der zweiten Zeile.
+- **Warum es stört:** Grenzfall: sieht aus wie eine Buchungszeile, ist aber keine. Die Regel nennt nur Buchungen als Ausnahme.
+- **Vorschlag:** Als Ausnahme festhalten oder eigene Zeile.
+- **Vorläufige Priorität:** P3
+- **bekannt: BL-084**
+
+##### UC-165: Filterknopf «Filter · 2»
+
+- [Belegt]
+- **Stelle:** `ui/screens/BookingFilter.kt:179`, `ActiveFilterChips`
+- **Zitat:** ``tr("Filter · {0}", filter.activeCount)``
+- **Bild:** kein Bild
+- **Heute:** Die Anzahl der Filter hängt mit «·» am Wort.
+- **Warum es stört:** Gegen die eigene Regel, und «· 2» liest sich nicht als Anzahl.
+- **Vorschlag:** «Filter (2)».
+- **Vorläufige Priorität:** P3
+- **bekannt: BL-084**
+
+##### UC-166: «So wird gerechnet» öffnet eine Textwand
+
+- [Belegt]
+- **Stelle:** `ui/screens/YearScreen.kt:256`, `YearScreen`
+- **Zitat:** ``tr("Jeder Monat läuft von Lohn zu Lohn. Vergangene Monate: deine Buchungen.``
+- **Stelle:** `ui/screens/ProjectionScreen.kt:229`, `ProjectionScreen`
+- **Zitat:** ``tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat.``
+- **Stelle:** `ui/screens/CategoriesScreen.kt:211`, `CategoriesScreen`
+- **Zitat:** ``tr("Lohn aus Mein Plan; 13. Monatslohn und Bonus``
+- **Bild:** PL-Jahr (zugeklappt)
+- **Heute:** Jahresübersicht 962 Zeichen, Sparprojektion 551, Kategorien und Budgets 506, je ein einziger Absatz in 13er-Schrift. Bei etwa 50 Zeichen pro Zeile ergibt die Jahresübersicht rund 20 Zeilen ohne Gliederung.
+- **Warum es stört:** Wer eine Zahl nicht versteht, sucht eine bestimmte Antwort und muss dafür alles lesen.
+- **Vorschlag:** Absätze mit fettem Anfang, z. B. «Vergangene Monate», «Laufender Monat», «Kommende Monate», «Sparkonto». Der Text bleibt gleich.
+- **Vorläufige Priorität:** P3
+
+##### UC-167: Leerer Verlauf spricht von einem Bitcoin-Kurs
+
+- [Belegt]
+- **Stelle:** `ui/screens/Charts.kt:197`, `NetWorthLine`
+- **Zitat:** ``if (points.isEmpty()) tr("Kurve ab dem ersten Bitcoin-Kurs")``
+- **Bild:** PL-Vermögen
+- **Heute:** Ohne geladenen Kurs steht unter «Verlauf» nur dieser Satz, auch wenn man gar keine Bitcoin hat.
+- **Warum es stört:** Es klingt, als brauche man Bitcoin, um den Verlauf des Vermögens zu sehen.
+- **Vorschlag:** «Kurve ab nächstem Monat», wie es die Karte mit einem Monat schon macht.
+- **Vorläufige Priorität:** P3
+
+##### UC-168: Leere Fixkosten: Die Karte zeigt Beispiele, lässt sich aber nicht antippen
+
+- [Belegt]
+- **Stelle:** `ui/screens/PlanScreen.kt:137`, `PlanScreen`
+- **Zitat:** ``tr("Miete, Krankenkasse, Versicherungen, Abos, Steuern"),``
+- **Bild:** PL-MeinPlan
+- **Heute:** Die Karte enthält nur die Aufzählung in kleiner grauer Schrift. Erfassen geht allein über «Hinzufügen» rechts über der Karte. Das leere Sparziel daneben ist dagegen als ganze Karte antippbar.
+- **Warum es stört:** Hier soll man am Anfang fünf bis zehn Einträge machen. Man tippt auf die Karte, und nichts geschieht, gegen die Regel «Was antippbar wirkt, ist antippbar».
+- **Vorschlag:** Leere Karte antippbar machen, wie beim Sparziel: Titel «Noch keine Fixkosten», darunter die Beispiele.
+- **Vorläufige Priorität:** P3
+
+##### UC-169: Mein Plan ohne Lohn: antippbare Überschrift ohne Zeichen dafür
+
+- [Belegt]
+- **Stelle:** `ui/screens/PlanScreen.kt:77`, `PlanScreen`
+- **Zitat:** ``if (!plan.ready) Column(Modifier.fillMaxWidth().clip(CardShape).clickable { editSalary = true }``
+- **Bild:** kein Bild
+- **Heute:** «Trage zuerst deinen Monatslohn ein» steht als Titel im Kopf und öffnet die Eingabe, sieht aber aus wie Text. Die Sparprojektion zeigt im gleichen Zustand einen weissen Knopf «Monatslohn eintragen».
+- **Warum es stört:** Dieselbe Aufforderung, einmal als Knopf, einmal versteckt.
+- **Vorschlag:** Derselbe weisse Knopf wie in der Sparprojektion.
+- **Vorläufige Priorität:** P3
+
+##### UC-170: «-0» und «+0.00» in leeren Zeilen
+
+- [Belegt]
+- **Stelle:** `ui/screens/PlanScreen.kt:196`, `PlanScreen, Übrige Ausgaben`
+- **Zitat:** ``"-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false),``
+- **Bild:** PL-MeinPlan, PL-Buchungen, PL-Jahr
+- **Heute:** Ohne Angaben steht bei den übrigen Ausgaben «-0». Unter Buchungen steht grün «+0.00 Einnahmen», in der Jahresübersicht «-0.00».
+- **Warum es stört:** Ein Vorzeichen vor null wirkt wie ein Fehler. In Mein Plan steht bei Bonus und Bitcoin-Sparplan im gleichen Fall «–».
+- **Vorschlag:** In Mein Plan «–», sonst 0.00 ohne Vorzeichen und ohne Grün.
+- **Vorläufige Priorität:** P3
+
+##### UC-171: Beim ersten Start gibt es keine Wahl der Sprache
+
+- [Belegt]
+- **Stelle:** `util/Lang.kt:30`, `Lang.load`
+- **Zitat:** ``getString("language", DE))``
+- **Bild:** S384-Einrichtung-1
+- **Heute:** Die App startet immer deutsch, auch auf einem Handy in Englisch oder Spanisch. Umstellen kann man erst nach der Einrichtung unter Einstellungen, Darstellung.
+- **Warum es stört:** Wer kein Deutsch liest, muss fünf deutsche Schritte schaffen, um zur Sprachwahl zu kommen. Für Yannic selbst ohne Folgen.
+- **Vorschlag:** Ohne gespeicherte Wahl die Sprache des Handys nehmen, falls Englisch oder Spanisch, sonst Deutsch.
+- **Vorläufige Priorität:** P3
+
+##### UC-172: Vergessene Buchung im Vormonat: Der Kalender beginnt trotzdem bei heute
+
+- [Belegt]
+- **Stelle:** `ui/screens/EditBookingScreen.kt:96`, `EditBookingScreen`
+- **Zitat:** ``var dateEpoch by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }``
+- **Bild:** PB-Erfassen-im-Vormonat
+- **Heute:** Unter Buchungen den November ansehen, «+» antippen: Datum steht auf heute, und der Kalender hinter «Anderes» öffnet den laufenden Monat.
+- **Warum es stört:** Man blättert denselben Weg zweimal zurück. Vergisst man es, landet die Buchung im falschen Monat und erscheint nicht in der Liste, die man vor sich hatte.
+- **Vorschlag:** «Heute» bleibt vorgewählt, aber der Kalender öffnet im angesehenen Monat.
+- **Vorläufige Priorität:** P3
+
+#### Pass 3: Geprüft, kein Fund
+
+- **Hauptzahl zuoberst:** Alle vier Bereiche und alle Unterseiten mit Betrag zeigen genau eine grosse Zahl im ersten Bild (S384-…-oben).
+- **Daumenreichweite:** «+», «Speichern», Fenster-Knöpfe und Navigation liegen im unteren Drittel. Oben liegen nur seltene Aktionen (Einstellungen, Suche, «Bearbeiten», «Abgleichen»).
+- **Löschen:** Buchung, Übertrag, Bitcoin, Sparziel, Fixkost, Anlass, Favorit, Startbestand und Kategorie ausblenden haben im ViewModel eine Meldung mit «Rückgängig». Ausnahme siehe Fund zur automatischen Sicherung.
+- **Wiederherstellen:** fragt vorher und nennt die Folge.
+- **Leerzustände:** Buchungen («Noch keine Buchungen»), Budgets (mit Knopf), Sparziel (ganze Karte antippbar), Anlass («Neuer Anlass»), Bitcoin («Noch keine Käufe»), Jahresübersicht. Suche und Auswertung sind ohne Buchungen ausgeblendet.
+- **Voreinstellungen:** Datum heute, CHF, Art «Ausgabe», Betrag mit Ziffernblock, Kategorie bei bekanntem Geschäft.
+- **Meldung nach dem Speichern:** «Gespeichert» erscheint auf der Seite, von der man kam (PE-nach-erster-Ausgabe).
+- **Verbotene Zeichen:** kein «›» in angezeigten Texten, keine «Tippe …»-Anleitung in `tr("…")`. «·» ausserhalb der Buchungszeile nur an den vier Stellen der Funde.
+- **Schnellzugriffe am App-Symbol:** Erfassen, Bitcoin, Suche; während der Einrichtung ohne Wirkung.
+
+#### Pass 3: Explizit entkräftet
+
+- **Einrichtung nicht fortsetzbar, Zurück-Geste, Wert nicht leerbar:** von Yannic abgewählt (FM-27Q1-160, 161, 162).
+- **«Überspringen» verwirft Eingetipptes:** Das ist die Bedeutung des Knopfs, «Weiter» steht grösser darüber.
+- **Bitcoin-Schritt für alle:** persönliche App, der Schritt lässt sich mit einem Tipp auslassen.
+- **«+» unter Vermögen erfasst Bitcoin, «+» verschwindet beim Scrollen, «Fällig» zeigt drei Posten:** entschieden.
+- **Konten auf der Übersicht erst unter «Fällig» und Rückblick:** Reihenfolge nach Dringlichkeit, beide verschwinden nach dem Erledigen.
+- **«Buchung löschen» direkt unter «Heute nochmals»:** rot, mit Symbol, beides mit «Rückgängig».
+- **Lohnkonto ohne eigene Seite und ohne «Abgleichen»:** eigene Seite abgelehnt, «Kontostand abgleichen» liegt auf Wunsch unter Planung.
+- **Hauptzahl der Sparprojektion doppelt (Kopf und Diagramm):** Die zweite wechselt beim Antippen eines Monats.
+- **Rechnen im Betragsfeld geht nicht** (H384-Erfassen-ausgefuellt zeigt «Ungültiger Betrag»): auf Wunsch entfernt, nur der Kommentar in `Form.kt` ist veraltet.
+- **Datum erst unter den Kategorien, unten angeschnitten:** Reihenfolge entschieden, der Anschnitt zeigt, dass es weitergeht.
+
+#### Pass 3: Messergebnisse
+
+Tipps ab geöffneter App auf der Übersicht, ohne die Zeichen auf der Tastatur, aus dem Code gezählt:
+
+| Ablauf | Tipps | Weg |
+|---|---|---|
+| Favorit | 3 | «+», Favorit, Speichern |
+| Einkauf, bekanntes Geschäft | 3 | «+», «Fertig» auf der Tastatur, Speichern |
+| Einkauf, neues Geschäft | 5 | dazu Tastatur schliessen, Kategorie |
+| Derselbe Einkauf in der leeren App | 6 | dazu «Alle» |
+| Fixkost mit festem Betrag buchen | 1 | «Buchen» |
+| Lohn buchen | 2 | «Buchen», Speichern |
+| Bitcoin-Kauf | 3 | Vermögen, «+», Speichern (Menge eintippen) |
+| Betrag einer der letzten fünf Buchungen ändern | 3 | Buchung, Betrag, Speichern |
+| Vormonat ansehen | 2 | Buchungen, Pfeil |
+| Budgetstand | 1 | Lohnmonat |
+| Aufs Sparkonto einzahlen | 3 | Sparkonto, Einzahlen, Speichern |
+| Kontostand abgleichen | 3 | Zahnrad, Zeile, Übernehmen |
+| Einrichtung ohne Angaben | 5 | «Neu beginnen», 3 x «Weiter», «Fertig» |
+
+Erfassen bei 384 x 832 dp, nachgestellte Tastatur 300 dp: «Zahlung an» bei 308 dp, «Wofür» bei 376 dp, «Speichern» sichtbar bei 460 dp, Kategorie erst ab 448 dp (nicht sichtbar), Datum bei 774 dp.
+
+Zustand nach «Zurück» (gemessen im Test): Rechnung der Übersicht zu, «Fällig» zu, Rangliste zu, Rechnung im Lohnmonat offen.
+
+Eigene Bilder (46: 28 leere App, 11 erste Schritte, 7 Rückwege und Alltag) liegen in `/mnt/project-files/audit-ux-2027-q1/pass-3/`, Kürzel `PL`, `PE`, `PB`.
+
+#### Pass 3: Offene Fragen an Yannic
+
+1. Soll die App auch für andere Personen taugen? Davon hängt ab, wie viel die Funde zum ersten Start (Sprache, leere Übersicht, Lohn ohne Fixkosten) wert sind. Yannic selbst sieht sie nur nach einer Neuinstallation ohne Sicherung.
+2. Soll die erwartete Zahl ausgeblendet werden, solange Angaben fehlen (UC-144, UC-145)? Das ist auch ein Entscheid zur Rechnung.
+3. Vermögen: Beträge im Kopf weglassen oder die Prozente in die Karte «Konten» nehmen?
+
+#### Pass 3: Blinde Flecken
+
+- UC-160 ist nur aus der Schriftbreite gerechnet; UC-152, 154, 162 bis 165 und 169 sind nur am Code belegt, ohne eigenes Bild.
+- Englisch und Spanisch nicht geprüft.
+- Keine echte Tastatur: 300 dp sind nachgestellt, auf dem Galaxy S25 Ultra kann die Höhe abweichen.
+- Januar mit Jahresrückblick und Monatsrückblick zusammen, weil das Datum im Test nicht verstellt wurde.
+- System-Fenster (Ordnerauswahl, Fingerabdruck, Mitteilungen) nicht bedient.
+- Die leere Seite «Anlass», «Fixkost gelöscht» und «Keine offenen Rückzahlungen» nur im Code gelesen (BL-045).
+- Zeit bis zur ersten Buchung nicht mit einer Person gemessen.
+
+#### Pass 3: Gelesene App-Dateien (47)
+
+Unter `app/src/main/java/ch/privat/budget/`: `MainActivity.kt`; `ui/`: `BudgetApp.kt`, `DueList.kt` (grösster Teil), `Privacy.kt`; `ui/screens/`: `AnalysisScreen.kt`, `BackupPassword.kt`, `BalanceDialog.kt`, `BitcoinScreen.kt`, `BitpandaKeyDialog.kt`, `BitpandaScreen.kt`, `BookingFilter.kt`, `BookingsScreen.kt`, `BtcOpeningDialog.kt`, `CategoriesScreen.kt`, `Charts.kt` (grösster Teil), `Common.kt`, `CurrencySheets.kt`, `EditBookingScreen.kt`, `FixedDetailScreen.kt`, `Goals.kt`, `LockScreen.kt`, `MonthBookings.kt`, `OccasionScreens.kt`, `OverviewScreen.kt`, `PlanScreen.kt`, `ProjectionScreen.kt`, `RepaymentsScreen.kt`, `SavingsAccountScreen.kt`, `SavingsScreen.kt`, `SettingsScreen.kt`, `SetupScreen.kt`, `YearScreen.kt`; `ui/components/`: `AskSheet.kt`, `BookingRow.kt`, `Feedback.kt`, `Form.kt`, `InputSheet.kt`, `SubPage.kt`, `SwipeBookingRow.kt`, `TabHeader.kt`; `ui/theme/`: `Tokens.kt`, `Type.kt`; `notify/`: `ReminderWorker.kt` (Anfang), `Reminders.kt`; `util/`: `AmountSteps.kt`, `Money.kt`; dazu `app/src/main/res/xml/shortcuts.xml` (46 Kotlin-Dateien, 1 XML). Nur per Suche getroffen: `BudgetViewModel.kt`, `AppDatabase.kt`, `Lang.kt`, `Texts.kt`, `PriceService.kt`, `Icons.kt`.
