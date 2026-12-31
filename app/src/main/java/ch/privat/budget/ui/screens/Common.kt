@@ -324,7 +324,7 @@ fun HowItWorks(text: String, modifier: Modifier = Modifier, /** Rand des umgeben
                     val lead = p.indexOf(": ").takeIf { it in 1..40 }?.let { it + 1 } ?: 0
                     Text(
                         androidx.compose.ui.text.buildAnnotatedString {
-                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold))
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
                             append(p.take(lead))
                             pop()
                             append(p.drop(lead))
