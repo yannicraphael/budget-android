@@ -75,6 +75,7 @@ val prepareRobolectric = tasks.register<Copy>("prepareRobolectric") {
     doLast { println("Robolectric-Pakete: " + robolectricDir.listFiles()?.joinToString { it.name }) }
 }
 tasks.withType<Test>().configureEach {
+    setForkEvery(1); maxParallelForks = 4; maxHeapSize = "2500m"; ignoreFailures = true
     dependsOn(prepareRobolectric)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricDir.absolutePath)

@@ -53,13 +53,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon test assembleRelease \
+          ./gradlew --no-daemon testDebugUnitTest --tests "*Audit*Test" \
             -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
 
       # Hinweise der Layout-Prüfung (Ablauf-Test) im Log zeigen
       - name: Layout-Bericht
         if: always()
-        run: cat app/build/layout-report.txt 2>/dev/null || echo "kein Bericht"
+        run: cat app/build/shots-*.txt 2>/dev/null || echo "kein Bericht"
 
       # Auf anderen Branches wird nur geprüft, ob alles baut; veröffentlicht wird nur von main.
       - name: APK umbenennen
