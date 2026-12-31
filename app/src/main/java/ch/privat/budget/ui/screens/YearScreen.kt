@@ -80,7 +80,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
 internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
     val p = yearPlanOf(state, plan) ?: return null
     val m = state.currentPeriod
-    val bookings = ch.privat.budget.ui.yearBookings(state.entries)
+    val bookings = ch.privat.budget.ui.accountBookings(state)
     return YearPlan.rest(p, m, state.pay.start(m), state.pay.end(m), LocalDate.now(), bookings)
 }
 
@@ -95,10 +95,9 @@ internal fun balancesOf(state: UiState, plan: PlanState, goals: List<ch.privat.b
         target = plan.savingsTarget,
         goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
     )
-    // Bitpanda-Rest aus früheren Monaten liegt nicht mehr auf dem Lohnkonto; der Rest dieses Monats steckt im Sparplan
-    val older = if (plan.btcMonthly == null) 0L else (state.btcAppRest - (currentRest(state, plan)?.btc ?: 0)).coerceAtLeast(0)
     return YearPlan.balances(
-        LocalDate.now(), ch.privat.budget.ui.yearBookings(state.entries), p, state.pay, state.balance - older, (state.btcValue ?: state.btcInvested) + older, year, savings,
+        // Was an Bitpanda geht, verlässt das Lohnkonto; das Guthaben dort steht zusammen mit dem Bitcoin
+        LocalDate.now(), ch.privat.budget.ui.accountBookings(state), p, state.pay, state.balance, (state.btcValue ?: state.btcInvested) + state.bitpandaBalance, year, savings,
     )
 }
 
@@ -152,17 +151,15 @@ fun YearScreen(
                 val end = endDay.toEpochDay()
                 if (state.entries.none { it.date <= end }) emptyList()
                 else listOf(tr("Stand am {0}", Dates.dayMonth(endDay)) to listOfNotNull(
-                    // Wie auf der Bank: ohne das Guthaben in der Kauf-App (FM-27Q1-106)
-                    tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed } -
-                        (state.btcOrder?.restAfter(m.month, endDay.plusDays(1), state.entries.filter { it.isBtcBuy }.map { LocalDate.ofEpochDay(it.date) to it.amount }) ?: 0),
+                    tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
                     state.savings?.let { s -> tr("Sparkonto") to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
                 ))
             }
             YearPlan.Kind.CURRENT -> listOfNotNull(
                 tr("Stand heute") to listOfNotNull(
-                    tr("Lohnkonto") to state.bankBalance,
+                    tr("Lohnkonto") to state.balance,
                     (tr("Sparkonto") to state.savingsBalance).takeIf { state.savings != null },
-                    ("Bitpanda" to state.btcAppRest).takeIf { it.second > 0 },
+                    ("Bitpanda" to state.bitpandaBalance).takeIf { it.second > 0 },
                 ),
                 ahead,
             )

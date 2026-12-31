@@ -28,6 +28,8 @@ object DueList {
         lastBtcAmount: Long?,
         goalList: List<SavingsGoal>,
         now: LocalDate,
+        /** Überträge an und von Bitpanda, null = kein Konto dort */
+        bitpandaMoves: List<Entry>? = null,
     ): Result {
         val items = mutableListOf<DueItem>()
         val salary = settings[SettingKeys.SALARY]?.toLongOrNull()?.takeIf { it > 0 }
@@ -80,10 +82,19 @@ object DueList {
                 items += withLater(DueItem(DueKind.BTC, tr("Bitcoin-Kauf"), lastBtcAmount ?: 0, d, EntryType.BTC, null), open.drop(1))
             }
         }
+        // Einzahlung an Bitpanda am Lohntag (Yannic 31.12.2026), auch verpasste Monate
+        if (bitpandaMoves != null) {
+            val open = ch.privat.budget.util.BitpandaAccount.open(settings, now).map { DueItem(DueKind.BITPANDA, tr("An Bitpanda"), it.amount, it.date, EntryType.TRANSFER, null, term = it.month) }
+            open.firstOrNull()?.let { d ->
+                val later = open.drop(1).filterNot { alreadyRecorded(it, bitpandaMoves) }
+                items += d.copy(more = later.size, last = later.lastOrNull()?.date)
+            }
+        }
         // F9: Schon von Hand erfasst? Dann Erinnerung selbst abhaken statt doppelt nachzufragen.
         val dueMonth = fixed.associate { f -> f.id to f.nextDue?.let { YearMonth.from(LocalDate.ofEpochDay(it)) } }
         val (matched, open) = items.partition { d ->
-            if (d.kind == DueKind.FIXED) dueMonth[d.fixedCostId]?.let { (d.fixedCostId!! to it) in bookedFixed } == true else alreadyRecorded(d, entries)
+            if (d.kind == DueKind.FIXED) dueMonth[d.fixedCostId]?.let { (d.fixedCostId!! to it) in bookedFixed } == true
+            else alreadyRecorded(d, if (d.kind == DueKind.BITPANDA) bitpandaMoves.orEmpty() else entries)
         }
         // B33: Nach dem Lohn für jedes offene Sparziel einen Betrag zum Zurücklegen vorschlagen (frei änderbar)
         val goalItems = mutableListOf<DueItem>()
@@ -153,6 +164,16 @@ object DueList {
         return out
     }
 
+    /** Wie [reopenSettings] für die Einzahlung an Bitpanda: neuer Wert für den Vermerk, null = er bleibt */
+    fun reopenBitpanda(settings: Map<String, String>, moves: List<Entry>, deleted: Entry): String? {
+        val done = settings[SettingKeys.BITPANDA_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() } ?: return null
+        val order = ch.privat.budget.util.BitpandaAccount.order(settings) ?: return null
+        val payday = Recurring.salaryDate(done, order.day).toEpochDay()
+        // Der Betrag kann beim Buchen geändert worden sein
+        fun paid(e: Entry) = !e.incoming && kotlin.math.abs(e.date - payday) <= 12
+        return if (paid(deleted) && moves.none { it.id != deleted.id && paid(it) }) done.minusMonths(1).toString() else null
+    }
+
     /** Wie [reopenSettings] für Fixkosten: Nummer -> Termin der gelöschten Zahlung, wenn es die letzte abgehakte war */
     fun reopenFixed(fixed: List<FixedCost>, entries: List<Entry>, deleted: Entry): Map<Long, Long> {
         if (deleted.type != EntryType.EXPENSE) return emptyMap()
@@ -176,6 +197,8 @@ object DueList {
             DueKind.SALARY13 -> entries.count { it.type == EntryType.INCOME && it.categoryId == d.categoryId && near(it, 10) } >=
                 (if (d.sameCategoryAsSalary) 2 else 1)
             DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
+            // Gleicher Betrag: eine zusätzliche Einzahlung um den Lohntag ist nicht der Dauerauftrag
+            DueKind.BITPANDA -> entries.any { it.isTransfer && !it.incoming && it.amount == d.amount && near(it, 5) }
             DueKind.FIXED, DueKind.GOAL -> false
         }
     }

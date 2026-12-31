@@ -264,7 +264,7 @@ internal fun AssumptionRow(title: String, subtitle: String, value: String, onCli
 }
 
 /**
- * Bitcoin-Sparplan: Betrag pro Monat, der am Lohntag an die Kauf-App geht (leer = kein Sparplan). Yannic erfasst weiter jeden Kauf
+ * Bitcoin-Sparplan: Betrag pro Monat, der am Lohntag an Bitpanda geht (leer = kein Sparplan). Die Einzahlung steht dann unter «Fällig», jeden Kauf erfasst Yannic
  * einzeln; die App kennt so den noch nicht gekauften Rest.
  */
 @Composable

@@ -1,0 +1,90 @@
+package ch.privat.budget.util
+
+import ch.privat.budget.data.Account
+import ch.privat.budget.data.AccountType
+import ch.privat.budget.data.AppDatabase
+import ch.privat.budget.data.Setting
+import ch.privat.budget.data.SettingKeys
+import ch.privat.budget.data.Transfer
+import ch.privat.budget.ui.buildEntries
+import ch.privat.budget.ui.salaryDates
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * Bitpanda als eigenes Konto (Yannic 31.12.2026): Geld kommt mit Überträgen vom Lohnkonto und geht mit Überträgen dorthin zurück.
+ * Käufe gehen vom Guthaben ab, der Erlös eines Verkaufs kommt dazu. Reicht das Guthaben für einen Kauf nicht, zahlt den Rest das Lohnkonto.
+ */
+object BitpandaAccount {
+    /** Reihenfolge am selben Tag: zuerst, was dazukommt */
+    enum class Kind { IN, SALE, BUY, OUT }
+
+    data class Move(val date: Long, val kind: Kind, val amount: Long, val id: Long = 0)
+
+    /** [balances] = Stand nach jeder Bewegung, [paid] = Kauf (Nummer) -> Teil, den das Guthaben zahlt */
+    data class Result(val opening: Long, val balances: List<Pair<Long, Long>>, val paid: Map<Long, Long>) {
+        fun on(day: Long): Long = balances.lastOrNull { it.first <= day }?.second ?: opening
+        /** So viel lässt sich am [day] auszahlen, ohne dass danach etwas fehlt */
+        fun free(day: Long): Long = (balances.filter { it.first > day }.map { it.second } + on(day)).min().coerceAtLeast(0)
+    }
+
+    fun run(moves: List<Move>, opening: Long = 0): Result {
+        var balance = opening
+        val paid = mutableMapOf<Long, Long>()
+        val balances = moves.sortedWith(compareBy({ it.date }, { it.kind }, { it.id })).map { m ->
+            when (m.kind) {
+                Kind.IN, Kind.SALE -> balance += m.amount
+                Kind.OUT -> balance -= m.amount
+                Kind.BUY -> minOf(m.amount, balance.coerceAtLeast(0)).let { paid[m.id] = it; balance -= it }
+            }
+            m.date to balance
+        }
+        return Result(opening, balances, paid)
+    }
+
+    /** Dauerauftrag aus den Einstellungen, null = keiner */
+    fun order(settings: Map<String, String>): BtcStanding.Order? {
+        val monthly = settings[SettingKeys.BTC_MONTHLY]?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        val from = settings[SettingKeys.BTC_MONTHLY_FROM]?.toLongOrNull()?.let { LocalDate.ofEpochDay(it) } ?: return null
+        val day = settings[SettingKeys.SALARY_DAY]?.toIntOrNull()?.takeIf { it in 1..31 } ?: from.dayOfMonth
+        return BtcStanding.Order(monthly, from, day, AmountSteps.parse(settings[SettingKeys.BTC_MONTHLY_EARLIER]))
+    }
+
+    /** Einzahlungen des Dauerauftrags, die bis [today] fällig und noch nicht erledigt sind (Monat, Lohntag, Betrag) */
+    fun open(settings: Map<String, String>, today: LocalDate): List<BtcStanding.Payment> {
+        val done = settings[SettingKeys.BITPANDA_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+        return order(settings)?.payments(today).orEmpty().filter { (done == null || it.month > done) && it.amount > 0 }
+    }
+
+    /**
+     * Einmalig nach dem Update oder dem Einlesen einer älteren Sicherung: Der Dauerauftrag war bisher nur gerechnet. Er wird zum Konto mit
+     * den schon erfolgten Einzahlungen, alle Kontostände bleiben gleich. Käufe vor der ersten Einzahlung und bisherige Verkäufe
+     * bleiben beim Lohnkonto. Gibt es das Konto schon oder keinen Dauerauftrag, passiert nichts.
+     */
+    suspend fun ensure(db: AppDatabase, today: LocalDate = LocalDate.now()) = db.withTransaction {
+        if (db.accounts().all().any { it.type == AccountType.BITPANDA }) return@withTransaction
+        val settings = db.settings().all().associate { it.key to it.value }
+        val order = order(settings) ?: return@withTransaction
+        val lohn = db.accounts().first()?.id ?: return@withTransaction
+        val id = create(db)
+        val paid = order.payments(today)
+        val first = paid.firstOrNull() ?: return@withTransaction
+        val buys = db.btc().all().filter { !it.isOpening && !it.isSale && it.accountId == lohn && it.date >= first.date.toEpochDay() }
+        val booked = buildEntries(db.bookings().observeAll().first().filter { it.accountId == lohn }, emptyList(), today = today)
+        val pay = PayPeriods(salaryDates(settings, db.categories().all(), booked), order.day)
+        paid.filter { it.amount > 0 }.forEach { p ->
+            // Kam der Lohn erst nach dem Lohntag, gehört die Einzahlung trotzdem zu seinem Lohnmonat; ausser dazwischen ist schon damit gekauft
+            val payday = p.date.toEpochDay()
+            val start = pay.start(p.month).toEpochDay()
+            val date = if (start in payday..today.toEpochDay() && buys.none { it.date in payday until start }) start else payday
+            db.transfers().insert(Transfer(fromAccountId = lohn, toAccountId = id, amount = p.amount, date = date))
+        }
+        buys.forEach { db.btc().update(it.copy(accountId = id)) }
+        db.settings().put(Setting(SettingKeys.BITPANDA_DONE, paid.last().month.toString()))
+    }
+
+    suspend fun create(db: AppDatabase): Long =
+        db.accounts().insert(Account(name = "Bitpanda", type = AccountType.BITPANDA, sortOrder = 2))
+}

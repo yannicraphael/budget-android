@@ -46,6 +46,7 @@ fun BitcoinScreen(
     onOpen: (Entry) -> Unit,
     onSaveOpening: (Long, Long) -> Unit,
     onBack: () -> Unit,
+    onOpenBitpanda: () -> Unit = {},
 ) {
     var editOpening by remember { mutableStateOf(false) }
     val moves = state.entries.filter { it.type == EntryType.BTC }.sortedWith(ch.privat.budget.ui.newestFirst)
@@ -54,7 +55,7 @@ fun BitcoinScreen(
         actions = { IconButton(onClick = onAdd) { Icon(AppIcons.Plus, contentDescription = tr("Bitcoin-Kauf erfassen")) } },
         header = { BitcoinHeader(state) },
     ) {
-        BitcoinCard(state, onAddBtc = onAdd, onRefresh = onRefresh)
+        BitcoinCard(state, onAddBtc = onAdd, onRefresh = onRefresh, onOpenBitpanda = onOpenBitpanda)
         moves.groupBy { LocalDate.ofEpochDay(it.date).year }.forEach { (year, list) ->
             val bought = list.filter { it.isBtcBuy }.sumOf { it.amount }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {

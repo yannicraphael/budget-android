@@ -329,7 +329,7 @@ fun SettingsScreen(vm: BudgetViewModel, startAt: String? = null, onOpenCategorie
         }
     }
 
-    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = vm::setOpeningBalance, btcAppRest = state.btcAppRest, onBook = { vm.bookDifference(it) })
+    if (adjustBalance) BalanceAdjustDialog(state.balance, state.account?.openingBalance ?: 0, onDismiss = { adjustBalance = false }, onSaveOpening = vm::setOpeningBalance, onBook = { vm.bookDifference(it) })
     if (editStart) StartValuesSheet(
         state,
         onOpening = { editStart = false; editOpening = true },

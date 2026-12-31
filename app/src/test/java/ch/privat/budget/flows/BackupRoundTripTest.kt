@@ -62,6 +62,9 @@ class BackupRoundTripTest {
         source.favorites().insert(Favorite(kind = BookingKind.EXPENSE, categoryId = food.id, amount = 450, note = "Kaffee"))
         val savingsId = source.accounts().insert(ch.privat.budget.data.Account(name = "Sparkonto", type = ch.privat.budget.data.AccountType.SAVINGS, openingBalance = 1_000_000, sortOrder = 1))
         source.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = account.id, toAccountId = savingsId, amount = 50_000, date = 20_004, note = "Ferien"))
+        val bitpandaId = source.accounts().insert(ch.privat.budget.data.Account(name = "Bitpanda", type = ch.privat.budget.data.AccountType.BITPANDA, sortOrder = 2))
+        source.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = account.id, toAccountId = bitpandaId, amount = 30_000, date = 20_004))
+        source.btc().insert(BtcPurchase(accountId = bitpandaId, chfAmount = 8_000, sats = 90_000, date = 20_006))
         source.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = savingsId, toAccountId = account.id, amount = 10_000, date = 20_006, note = "Ferien", bookingId = paid))
 
         val first = Backup.export(source, "test")
@@ -71,7 +74,7 @@ class BackupRoundTripTest {
         val summary = Backup.import(target, first)
         assertEquals(7, summary.bookings)
         assertEquals(1, target.repayments().all().size)
-        assertEquals(3, summary.btc)
+        assertEquals(4, summary.btc)
         val second = Backup.export(target, "test")
         target.close()
 

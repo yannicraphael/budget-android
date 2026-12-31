@@ -71,7 +71,7 @@ class SheetDialogsTest {
         d("Bonus") { BonusDialog(plan.copy(bonusAverage = 400_000), {}, { _, _, _ -> }) },
         d("Aus «Ferien» abheben") { GoalMoveDialog(goal, false, java.time.YearMonth.of(2026, 12), onDismiss = {}, onSave = {}) },
         d("Bitcoin-Startbestand") { BtcOpeningDialog(ch.privat.budget.data.BtcPurchase(accountId = 1, chfAmount = 0, sats = 1_000_000, date = 0, note = "", isOpening = true), {}, { _, _ -> }) },
-        d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}, btcAppRest = 5_000) },
+        d("Kontostand abgleichen") { BalanceAdjustDialog(250_000, 100_000, {}, {}) },
         // Fixkost ist seit Audit 2 (Schritt 6) eine eigene Seite, wird hier aber mitgeprüft
         d("Fixkost") {
             FixedCostScreen(fixed, listOf(cat), {}, { _, _, _, _, _, _, _, _, _, _, _ -> }, {})
@@ -119,6 +119,7 @@ class SheetDialogsTest {
         d("Für «Ferien» aufs Sparkonto") { GoalMoveDialog(goal, true, java.time.YearMonth.of(2026, 12), savingsMode = true, onDismiss = {}, onSave = {}) },
         d("Sparkonto einrichten") { SavingsSetupSheet(120_000, {}, { _, _ -> }) },
         d("Sparkonto abgleichen") { SavingsBalanceSheet(500_000, {}, {}) },
+        d("Bitpanda abgleichen") { BitpandaBalanceSheet(50_000, {}, {}) },
         d("Ferien zurücklegen") {
             GoalAmountDialog(
                 ch.privat.budget.ui.DueItem(ch.privat.budget.ui.DueKind.GOAL, "Ferien zurücklegen", 20_000, java.time.LocalDate.of(2026, 12, 22), ch.privat.budget.ui.EntryType.EXPENSE, null),

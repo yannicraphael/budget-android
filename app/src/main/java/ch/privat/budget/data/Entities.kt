@@ -10,6 +10,8 @@ object AccountType {
     const val CHECKING = "CHECKING"
     /** Sparkonto (DB-Version 15, Yannic 19.12.2026): Geld kommt nur über Überträge vom/aufs Lohnkonto */
     const val SAVINGS = "SAVINGS"
+    /** Bitpanda (Yannic 31.12.2026): Guthaben für Bitcoin, mit Überträgen vom und aufs Lohnkonto ([ch.privat.budget.util.BitpandaAccount]) */
+    const val BITPANDA = "BITPANDA"
 }
 
 object BookingKind {
@@ -159,7 +161,7 @@ data class Repayment(
     val amount: Long,
 )
 
-/** Ein Bitcoin-Kauf: Geld geht vom Konto (accountId) in den Bitcoin-Bestand. */
+/** Ein Bitcoin-Kauf: Geld geht vom Konto (accountId: Bitpanda, früher das Lohnkonto) in den Bitcoin-Bestand. */
 @Entity(
     tableName = "btc_purchases",
     foreignKeys = [
@@ -362,8 +364,9 @@ object SettingKeys {
     const val BTC_DONE = "btcDone"       // letzter erledigter Kauftag (epochDay)
     const val BTC_WEEKLY = "btcWeekly"   // früherer Wochenbetrag (bis Dez. 2026), gilt umgerechnet, bis ein Monatsbetrag gespeichert wird
     const val BTC_MONTHLY = "btcMonthly" // Bitcoin per Dauerauftrag: Betrag pro Monat in Rappen ("" = kein Sparplan)
-    const val BTC_MONTHLY_FROM = "btcMonthlyFrom" // erste Überweisung an die Kauf-App (epochDay)
+    const val BTC_MONTHLY_FROM = "btcMonthlyFrom" // erste Überweisung an Bitpanda (epochDay)
     const val BTC_MONTHLY_EARLIER = "btcMonthlyEarlier" // frühere Beträge des Sparplans (AmountSteps)
+    const val BITPANDA_DONE = "bitpandaDone" // letzter Monat ("JJJJ-MM"), dessen Einzahlung an Bitpanda erledigt ist
     const val BONUS_ON = "bonusOn"       // "1" = jährlichen Bonus in der Projektion einrechnen
     const val BONUS = "bonus"            // eigener Bonus-Betrag pro Jahr in Rappen ("" = Durchschnitt der gebuchten Boni)
     const val BONUS_MONTH = "bonusMonth" // Monat des Bonus 1–12 (Standard 4 = April)

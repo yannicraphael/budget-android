@@ -135,7 +135,7 @@ fun FilteredBookingsScreen(
             (shop == null || (e.inExpenses && ch.privat.budget.util.BookingName.key(e.note) == ch.privat.budget.util.BookingName.key(shop)))
     }
     // Bei geteilten Zahlungen zählt der eigene Anteil, Rückerstattungen mindern die Ausgaben (wie unter Monat)
-    val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.signed }
+    val btc = shown.filter { it.type == ch.privat.budget.ui.EntryType.BTC }.sumOf { it.moneySigned }
     val income = shown.sumOf { it.savingsIncome } + btc.coerceAtLeast(0)
     // Hinter dem Kopf der Buchungen zählen auch Zahlungen aus Sparzielen, wie dort (FM-27Q1-142)
     val withGoals = part == BookingsPart.EXPENSE && !payPeriod

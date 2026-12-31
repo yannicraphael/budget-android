@@ -12,8 +12,8 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY sortOrder, id")
     fun observeAll(): Flow<List<Account>>
 
-    // Lohnkonto zuerst, nie das Sparkonto
-    @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY (type = 'SAVINGS'), sortOrder, id LIMIT 1")
+    // Lohnkonto zuerst, nie das Sparkonto oder Bitpanda
+    @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY (type IN ('SAVINGS', 'BITPANDA')), sortOrder, id LIMIT 1")
     suspend fun first(): Account?
 
     @Query("SELECT * FROM accounts ORDER BY id")

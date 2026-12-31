@@ -25,7 +25,7 @@ object BookingName {
     fun shop(note: String): String = split(note).first
 
     /** Notizen, die die App selbst schreibt: deutsch gespeichert, angezeigt in der eingestellten Sprache (FM-27Q1-216, 217) */
-    private val systemNotes = listOf("Abgleich", "Abgleich Sparkonto", "Rücklagen Sparziele")
+    private val systemNotes = listOf("Abgleich", "Abgleich Sparkonto", "Abgleich Bitpanda", "Rücklagen Sparziele")
 
     /** Übersetzt eine Notiz der App, auch eine früher in Englisch oder Spanisch gespeicherte */
     fun shown(text: String): String = systemNotes.firstOrNull { it == text || Lang.translate(it, Lang.EN) == text || Lang.translate(it, Lang.ES) == text }?.let { tr(it) } ?: text

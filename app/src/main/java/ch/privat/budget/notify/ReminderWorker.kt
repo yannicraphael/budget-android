@@ -51,16 +51,19 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     private suspend fun compute(ctx: Context, prefs: ReminderPrefs, today: LocalDate): Reminder {
         val db = (ctx as BudgetApplication).database
+        ch.privat.budget.util.BitpandaAccount.ensure(db, today)
         val account = db.accounts().first()
+        val bitpanda = db.accounts().all().firstOrNull { it.type == ch.privat.budget.data.AccountType.BITPANDA }
+        val moves = ch.privat.budget.ui.transferEntries(db.transfers().all(), account, bitpanda)
         val own = db.bookings().observeAll().first().filter { it.accountId == account?.id }
         val btc = db.btc().all()
-        val ownBtc = btc.filter { it.accountId == account?.id && !it.isOpening }
-        val entries = buildEntries(own, ownBtc, db.repayments().all(), today)
+        val ownBtc = btc.filter { (it.accountId == account?.id || it.accountId == bitpanda?.id) && !it.isOpening }
+        val entries = buildEntries(own, ownBtc, db.repayments().all(), today, bitpanda, moves)
         val categories = db.categories().all()
         val settings = db.settings().all().associate { it.key to it.value }
         val lastBtc = btc.filter { !it.isOpening && !it.isSale }.maxWithOrNull(compareBy({ it.date }, { it.id }))?.chfAmount
         val open = DueList.compute(settings, db.fixedCosts().all(), entries, categories, lastBtc,
-            ch.privat.budget.util.SavingsAccount.open(db.goals().all(), ch.privat.budget.ui.goalSpent(entries, if (db.accounts().all().any { it.type == ch.privat.budget.data.AccountType.SAVINGS }) today else null)), today).open
+            ch.privat.budget.util.SavingsAccount.open(db.goals().all(), ch.privat.budget.ui.goalSpent(entries, if (db.accounts().all().any { it.type == ch.privat.budget.data.AccountType.SAVINGS }) today else null)), today, moves.takeIf { bitpanda != null }).open
         // Monatsrückblick: am Tag nach Beginn des neuen Lohnmonats, wenn der letzte Monat noch nicht als erledigt markiert ist
         val pay = PayPeriods(
             ch.privat.budget.ui.salaryDates(settings, categories, entries),
