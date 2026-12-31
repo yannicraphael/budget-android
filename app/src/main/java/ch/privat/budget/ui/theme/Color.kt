@@ -27,4 +27,4 @@ val GoldInk: Color
     @Composable @ReadOnlyComposable get() = if (LocalDarkTheme.current) Gold else GoldInkLight
 val PositiveOnNavy = Color(0xFF8FD3AE) // Einnahmen auf Nachtblau
 val IconField = Color(0xFFF0F2F6)     // Feld hinter Kategorie-Symbolen
-val Negative = Color(0xFFB4533A)
+val Negative = Color(0xFFA84B33) // auch auf grauen Feldern 4.5:1 (UM-27Q1-058)

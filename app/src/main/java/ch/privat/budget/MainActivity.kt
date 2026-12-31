@@ -23,6 +23,7 @@ class MainActivity : FragmentActivity() {
     /** Datumsauswahl und andere Bausteine von Android folgen der Sprache der App, nicht jener des Handys */
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(newBase)
+        ch.privat.budget.util.Lang.firstStart(newBase)
         ch.privat.budget.util.Lang.load(newBase)
         applyOverrideConfiguration(Configuration().apply { setLocale(ch.privat.budget.util.Lang.locale) })
     }

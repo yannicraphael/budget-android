@@ -4,7 +4,6 @@ package ch.privat.budget.ui.screens
 
 import androidx.compose.ui.draw.clip
 import ch.privat.budget.ui.components.FormAction
-import ch.privat.budget.ui.components.chipColors
 import ch.privat.budget.util.Lang
 import ch.privat.budget.util.tr
 import ch.privat.budget.ui.components.SubStats
@@ -189,12 +188,7 @@ fun ProjectionScreen(
                             )
                         }
                         Text(ch.privat.budget.ui.moneyWhole(p.total, withCurrency = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 270f else 90f, label = "pfeil")
-                        Icon(
-                            AppIcons.Chevron, contentDescription = if (expanded) tr("Monate ausblenden") else tr("Monate anzeigen"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 8.dp).size(16.dp).graphicsLayer { rotationZ = turn },
-                        )
+                        FoldChevron(expanded, label = if (expanded) tr("Monate ausblenden") else tr("Monate anzeigen"))
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         visible = expanded,
@@ -226,18 +220,18 @@ fun ProjectionScreen(
             PlanSummaryRow(tr("Monatslohn netto"), plan.effectiveSalary?.takeIf { it > 0 }?.let { "+" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("fehlt"))
             if (plan.amount13 > 0) PlanSummaryRow(tr("13. Monatslohn"), "+" + ch.privat.budget.ui.moneyWhole(plan.amount13, withCurrency = false))
             if (plan.bonusOn && plan.effectiveBonus > 0) PlanSummaryRow(tr("Bonus pro Jahr"), "+" + ch.privat.budget.ui.moneyWhole(plan.effectiveBonus, withCurrency = false))
-            PlanSummaryRow(tr("Fixkosten pro Monat"), "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false))
-            PlanSummaryRow(tr("Übrige Ausgaben"), "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false))
+            PlanSummaryRow(tr("Fixkosten pro Monat"), if (plan.fixedPerMonth > 0) "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false) else "–")
+            PlanSummaryRow(tr("Übrige Ausgaben"), if (plan.variable > 0) "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false) else "–")
             PlanSummaryRow(tr("Bitcoin-Sparplan pro Monat"), if (plan.btcPerMonth > 0) ch.privat.budget.ui.moneyWhole(plan.btcPerMonth, withCurrency = false) else "–")
             RowDivider()
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("In «Mein Plan» ändern"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
             }
         }
 
         HowItWorks(
-            tr("Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg. Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst. Ein Bonus zählt nur, wenn du ihn einschaltest. Zinsen und Teuerung sind nicht eingerechnet. Monatsbudgets zählen zusätzlich zu den Fixkosten der Kategorie, in Jahresbudgets sind die Fixkosten enthalten. Für das Vermögensziel rechnet die App mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
+            tr("Rechnung: Lohn minus Fixkosten minus übrige Ausgaben, Monat für Monat. Befristete Fixkosten fallen nach ihrem letzten Monat weg.\nBitcoin und Lohn: Bitcoin zählt mit dem heutigen Kurs, Lohnerhöhung und Kursentwicklung nur, wenn du unter «Was wäre, wenn» etwas einstellst.\nNicht eingerechnet: Zinsen und Teuerung. Ein Bonus zählt nur, wenn du ihn einschaltest.\nBudgets: Monatsbudgets zählen zusätzlich zu den Fixkosten der Kategorie, in Jahresbudgets sind die Fixkosten enthalten.\nVermögensziel: Die App rechnet mit denselben Annahmen über die 5 Jahre hinaus, höchstens 30 Jahre."),
             Modifier.padding(top = 12.dp),
         )
     }
@@ -433,12 +427,12 @@ private fun ScenarioCard(plan: PlanState, onSet: (Double, Long?) -> Unit, onSetO
             plan.scenarioOneOff?.let { "-" + ch.privat.budget.ui.moneyWhole(it, withCurrency = false) } ?: tr("keine"),
             { editOneOff = true },
         )
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Text(
                 tr("Annahme, keine Prognose. Gestrichelt: wie heute."),
                 style = MaterialTheme.typography.bodySmall, color = muted,
             )
-            if (plan.scenarioActive) TextButton(onClick = { onReset() }) { Text(tr("Zurücksetzen auf «wie heute»")) }
+            if (plan.scenarioActive) TextButton(onClick = { onReset() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 12.dp)) { Text(tr("Zurücksetzen auf «wie heute»")) }
         }
     }
     if (editOneOff) OneOffSheet(plan, onDismiss = { editOneOff = false }, onSave = onSetOneOff)
@@ -596,47 +590,51 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
         val maxV = maxOf(Math.floorDiv(hi + step - 1, step) * step, minV + step)
         val range = maxV - minV
         val chartText = tr("Verlauf des Vermögens bis {0}. {1}: {2}", Dates.month(points.last().month), if (selected == 0) tr("Heute") else Dates.month(sel.month), ch.privat.budget.ui.moneyWhole(sel.total))
+        // Die Beträge stehen links neben den Kurven, damit sie nichts zudecken (UM-27Q1-119)
+        val gutter = if (hide) 0f else with(androidx.compose.ui.platform.LocalDensity.current) {
+            generateSequence(minV) { (it + step).takeIf { n -> n <= maxV } }.maxOf { measurer.measure(Money.formatWhole(it, withCurrency = false), labelStyle).size.width } + 8.dp.toPx()
+        }
         fun pick(x: Float, width: Float) {
-            val i = Math.round(x / (width / (points.size - 1))).coerceIn(0, points.lastIndex)
+            val i = Math.round((x - gutter) / ((width - gutter) / (points.size - 1))).coerceIn(0, points.lastIndex)
             if (i != selected) selected = i
         }
         Canvas(
             Modifier.fillMaxWidth().height(200.dp)
                 .semantics { contentDescription = chartText }
-                .pointerInput(points.size) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
-                .pointerInput(points.size) { detectHorizontalDragGestures { c, _ -> pick(c.position.x, size.width.toFloat()) } }
+                .pointerInput(points.size, gutter) { detectTapGestures { o -> pick(o.x, size.width.toFloat()) } }
+                .pointerInput(points.size, gutter) { detectHorizontalDragGestures { c, _ -> pick(c.position.x, size.width.toFloat()) } }
         ) {
             val bottom = size.height - 18.dp.toPx() // Platz für die Jahreszahlen
-            val stepX = size.width / (points.size - 1)
+            val stepX = (size.width - gutter) / (points.size - 1)
             fun y(v: Long) = bottom - bottom * 0.9f * (v - minV) / range - bottom * 0.05f
             // Betragslinien (Beschriftung kommt am Schluss, damit die Kurven sie nicht verdecken)
             var v = minV
             while (v <= maxV) {
-                drawLine(grid, Offset(0f, y(v)), Offset(size.width, y(v)), if (v == 0L) 1.dp.toPx() else 0.5.dp.toPx())
+                drawLine(grid, Offset(gutter, y(v)), Offset(size.width, y(v)), if (v == 0L) 1.dp.toPx() else 0.5.dp.toPx())
                 v += step
             }
             // Jahreswechsel als feine senkrechte Linie, die Jahreszahl steht mittig unter ihren Monaten
             val bounds = listOf(0) + points.indices.filter { it > 0 && points[it].month.monthValue == 12 } +
                 listOf(points.lastIndex).filter { points[it].month.monthValue != 12 }
             bounds.zipWithNext().forEach { (a, b) ->
-                if (points[b].month.monthValue == 12 && b < points.lastIndex) drawLine(grid, Offset(b * stepX, 0f), Offset(b * stepX, bottom), 0.5.dp.toPx())
+                if (points[b].month.monthValue == 12 && b < points.lastIndex) drawLine(grid, Offset(gutter + b * stepX, 0f), Offset(gutter + b * stepX, bottom), 0.5.dp.toPx())
                 val t = measurer.measure(points[b].month.year.toString(), labelStyle)
                 if ((b - a) * stepX >= t.size.width + 4.dp.toPx()) {
-                    val left = ((a + b) / 2f * stepX - t.size.width / 2f).coerceIn(0f, size.width - t.size.width)
+                    val left = (gutter + (a + b) / 2f * stepX - t.size.width / 2f).coerceIn(gutter, size.width - t.size.width)
                     drawText(t, topLeft = Offset(left, bottom + 4.dp.toPx()))
                 }
             }
             // Vermögensziel als feine gestrichelte Linie, nur wenn es im sichtbaren Bereich liegt
             if (goal != null && goal in minV..maxV) {
                 drawLine(
-                    navy.copy(alpha = 0.45f), Offset(0f, y(goal)), Offset(size.width, y(goal)), 1.dp.toPx(),
+                    navy.copy(alpha = 0.45f), Offset(gutter, y(goal)), Offset(size.width, y(goal)), 1.dp.toPx(),
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())),
                 )
             }
             fun line(sel: (Projection.Point) -> Long, color: Color, w: Float, pts: List<Projection.Point> = points, dashed: Boolean = false) {
                 val path = Path()
                 pts.forEachIndexed { i, p ->
-                    val o = Offset(i * stepX, y(sel(p)))
+                    val o = Offset(gutter + i * stepX, y(sel(p)))
                     if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
                 }
                 drawPath(
@@ -648,7 +646,7 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             line({ it.btc }, Gold, 2.dp.toPx())
             line({ it.total }, navy, 3.dp.toPx())
             // Gewählter Monat: senkrechte Linie und Punkte
-            val sx = selected.coerceIn(0, points.lastIndex) * stepX
+            val sx = gutter + selected.coerceIn(0, points.lastIndex) * stepX
             drawLine(navy.copy(alpha = 0.35f), Offset(sx, 0f), Offset(sx, bottom), 1.dp.toPx())
             drawCircle(surface, 6.dp.toPx(), Offset(sx, y(sel.total)))
             drawCircle(navy, 4.5.dp.toPx(), Offset(sx, y(sel.total)))
@@ -659,9 +657,7 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
                 var w = minV
                 while (w <= maxV) {
                     val t = measurer.measure(Money.formatWhole(w, withCurrency = false), labelStyle)
-                    val top = (y(w) - t.size.height - 1.dp.toPx()).let { if (it < 0f) y(w) + 1.dp.toPx() else it }
-                    drawRect(surface.copy(alpha = 0.85f), Offset(0f, top), androidx.compose.ui.geometry.Size(t.size.width + 4.dp.toPx(), t.size.height.toFloat()))
-                    drawText(t, topLeft = Offset(0f, top))
+                    drawText(t, topLeft = Offset(gutter - 8.dp.toPx() - t.size.width, (y(w) - t.size.height / 2f).coerceIn(0f, size.height - t.size.height)))
                     w += step
                 }
             }
@@ -671,7 +667,15 @@ private fun ProjectionChart(points: List<Projection.Point>, baseline: List<Proje
             LegendItem({ Box(Modifier.size(10.dp).background(navy, CircleShape)) }, tr("Gesamtvermögen"), muted)
             LegendItem({ Box(Modifier.size(10.dp).background(Gold, CircleShape)) }, tr("davon Bitcoin"), muted)
             if (baseline.isNotEmpty()) LegendItem({ Box(Modifier.size(width = 14.dp, height = 2.dp).background(muted)) }, tr("wie heute"), muted)
-            if (goal != null && goal in minV..maxV) LegendItem({ Box(Modifier.size(width = 14.dp, height = 1.dp).background(navy.copy(alpha = 0.45f))) }, tr("Ziel"), muted)
+            if (goal != null && goal in minV..maxV) // Gepunktet wie im Diagramm (UM-27Q1-057)
+                LegendItem({
+                    androidx.compose.foundation.Canvas(Modifier.size(width = 14.dp, height = 2.dp)) {
+                        drawLine(
+                            navy.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), 1.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())),
+                        )
+                    }
+                }, tr("Ziel"), muted)
         }
     }
 }
@@ -964,7 +968,7 @@ internal fun FixedCostScreen(
         FormCard(tr("Rhythmus")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 intervals.forEach { (m, label) ->
-                    FilterChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(tr(label).replaceFirstChar { it.uppercase() }, softWrap = false) }, colors = chipColors())
+                    ch.privat.budget.ui.components.AppChip(selected = interval == m, onClick = { feedback.tick(); interval = m }, label = { Text(tr(label).replaceFirstChar { it.uppercase() }, softWrap = false) })
                 }
             }
         }

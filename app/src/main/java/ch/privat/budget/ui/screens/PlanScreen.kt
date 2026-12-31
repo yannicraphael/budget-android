@@ -51,6 +51,8 @@ internal fun FixedCost.missingDate(now: YearMonth = YearMonth.now()): Boolean = 
  */
 @Composable
 fun PlanScreen(
+    /** Gleich die Eingabe des Lohns öffnen (UM-27Q1-079) */
+    startSalary: Boolean = false,
     state: UiState,
     plan: PlanState,
     onSetSalary: (Long?, Boolean, Int?, Long?, Int, String?, String?) -> Unit,
@@ -65,7 +67,7 @@ fun PlanScreen(
 ) {
     var editBonus by remember { mutableStateOf(false) }
     var editBtc by remember { mutableStateOf(false) }
-    var editSalary by remember { mutableStateOf(false) }
+    var editSalary by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startSalary) }
     var editVariable by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -75,9 +77,13 @@ fun PlanScreen(
         tr("Mein Plan"), onBack,
         header = {
             if (!plan.ready) Column(Modifier.fillMaxWidth().clip(CardShape).clickable { editSalary = true }.padding(top = 8.dp, end = 12.dp)) {
-                Text(tr("Trage zuerst deinen Monatslohn ein"), style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Spacer(Modifier.height(6.dp))
                 SubLine(tr("Daraus rechnet die App, was pro Monat zum Sparen bleibt."))
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.Button(
+                    onClick = { editSalary = true },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ch.privat.budget.ui.theme.Brand.colors.header),
+                    modifier = Modifier.height(52.dp),
+                ) { Text(tr("Trage zuerst deinen Monatslohn ein")) }
             } else {
                 SubFigure(
                     tr("Bleibt pro Monat im Schnitt"), ch.privat.budget.ui.moneyWhole(plan.savedPerMonth),
@@ -132,7 +138,7 @@ fun PlanScreen(
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
             )
         }
-        AppCard {
+        AppCard(onClick = if (plan.fixedCosts.isEmpty()) ({ onOpenFixed(null, false) }) else null) {
             if (plan.fixedCosts.isEmpty()) {
                 Text(
                     tr("Miete, Krankenkasse, Versicherungen, Abos, Steuern"),
@@ -180,7 +186,7 @@ fun PlanScreen(
                 RowDivider()
                 Row(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text(tr("Pro Monat umgerechnet"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
+                    Text(if (plan.fixedPerMonth > 0) "-" + ch.privat.budget.ui.moneyWhole(plan.fixedPerMonth, withCurrency = false) else "–", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 22.dp))
                 }
             }
         }
@@ -194,7 +200,7 @@ fun PlanScreen(
                     plan.variableEstimate != null -> if (plan.expectedUsed) tr("Budgets mit «Rechne mit», pro Monat") else tr("Summe deiner Budgets pro Monat")
                     else -> tr("Budgets festlegen oder Reserve eintragen")
                 },
-                "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false),
+                if (plan.variable > 0) "-" + ch.privat.budget.ui.moneyWhole(plan.variable, withCurrency = false) else "–",
                 { editVariable = true },
             )
             RowDivider()

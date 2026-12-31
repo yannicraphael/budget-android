@@ -191,13 +191,15 @@ fun FormSwitch(label: String, checked: Boolean, icon: ImageVector? = null, onCha
 fun <T> FormSegments(options: List<Pair<T, String>>, selected: T?, onHeader: Boolean = false, onSelect: (T) -> Unit) {
     val feedback = rememberFeedback()
     val track = if (onHeader) Brand.colors.onHeader.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.field)).background(track).padding(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.field)).background(track).padding(horizontal = 3.dp)) {
         options.forEach { (v, label) ->
             val on = v == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 42.dp).clip(RoundedCornerShape(Radius.field - 2.dp))
+                // Die ganze Höhe reagiert, auch der Rand um die gewählte Fläche (UM-27Q1-048)
+                Modifier.weight(1f).selectable(on, role = Role.RadioButton) { feedback.tick(); onSelect(v) }.padding(vertical = 3.dp)
+                    .heightIn(min = 42.dp).clip(RoundedCornerShape(Radius.field - 2.dp))
                     .background(if (!on) Color.Transparent else if (onHeader) Color.White else MaterialTheme.colorScheme.primary)
-                    .selectable(on, role = Role.RadioButton) { feedback.tick(); onSelect(v) }.padding(horizontal = 4.dp),
+                    .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -312,7 +314,7 @@ fun CategoryMultiPicker(categories: List<Category>, selected: Set<Long>, title: 
 @Composable
 private fun ShowAll(all: Boolean, onClick: () -> Unit) = Text(
     if (all) tr("Weniger") else tr("Kategorien|Alle"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+    modifier = Modifier.clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick).padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
 )
 
 /** Suchfeld auf dem nachtblauen Kopf */
@@ -379,11 +381,15 @@ fun FormAction(label: String, icon: ImageVector, danger: Boolean = false, enable
     }
 }
 
-/** Auswahl-Knöpfe wie überall: gewählt = Nachtblau */
+/** Auswahl-Chip: nicht gewählte mit grauer Füllung statt kaum sichtbarem Rand (UM-27Q1-054, 133) */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun chipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-    selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+fun AppChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) = androidx.compose.material3.FilterChip(
+    selected = selected, onClick = onClick, label = label, border = null,
+    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    ),
 )
 
 /** Eingabe nach dem Wechsel zwischen % und CHF: derselbe Anteil; [pct] = zuletzt eingegebene Prozente */
@@ -521,7 +527,7 @@ fun FormPage(
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             Column(
-                Modifier.fillMaxWidth().background(colors.header).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                Modifier.fillMaxWidth().background(colors.header).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), content = header,
             )
             Box(Modifier.fillMaxWidth().background(colors.header)) {

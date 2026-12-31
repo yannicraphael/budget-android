@@ -195,15 +195,15 @@ fun BookingsScreen(
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { openPart(BookingsPart.EXPENSE) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (future) tr("Ausgaben vorerfasst") else if (month == thisMonth) tr("Ausgaben bisher") else tr("Ausgaben"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
-                    Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                    Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                 }
                 Spacer(Modifier.height(4.dp))
-                HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
+                HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displayMedium, color = Color.White)
             }
             val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { openPart(p) }.heightIn(min = 48.dp) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 // Bei allem Kommenden ist «+0.00 Einnahmen» der Normalfall und sagt nichts
-                if (!future || inc != 0L) PartLink(tr("+{0} Einnahmen", ch.privat.budget.ui.amountText(hide, inc, withCurrency = false)), PositiveOnNavy, part(BookingsPart.INCOME))
+                if (!future || inc != 0L) PartLink(tr("{0}{1} Einnahmen", if (inc > 0) "+" else "", ch.privat.budget.ui.amountText(hide, inc, withCurrency = false)), if (inc > 0) PositiveOnNavy else OnNavyMuted, part(BookingsPart.INCOME))
                 if (btc != 0L) PartLink(tr("{0} in Bitcoin", ch.privat.budget.ui.amountText(hide, btc, withCurrency = false)), Gold, part(BookingsPart.BTC))
             }
         }
@@ -231,7 +231,7 @@ fun BookingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
-                        if (onOpenYearMonth != null) Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                        if (onOpenYearMonth != null) Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                         Spacer(Modifier.weight(1f))
                         if (sum != 0L) Text((if (sum > 0) "+" else "-") + ch.privat.budget.ui.amountText(hide, kotlin.math.abs(sum), withCurrency = false),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -355,6 +355,6 @@ fun BookingsScreen(
 private fun PartLink(text: String, color: Color, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = color, softWrap = false)
-        Icon(AppIcons.Chevron, contentDescription = null, tint = color, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+        Icon(AppIcons.Chevron, contentDescription = null, tint = color, modifier = Modifier.padding(start = 4.dp).size(14.dp))
     }
 }

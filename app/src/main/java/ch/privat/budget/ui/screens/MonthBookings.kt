@@ -232,7 +232,7 @@ fun CategoryScreen(
     if (editing && latest != null) editSheet(latest) { editing = false }
     SubPage(
         cat?.label ?: tr("Kategorie"), onBack, scroll = scroll, top = if (budget != null) SheetTop.card else SheetTop.title,
-        actions = { if (cat != null) SubAction(if (budget != null) tr("Budget ändern") else tr("Budget")) { editing = true } },
+        actions = { if (cat != null) SubAction(tr("Budget")) { editing = true } },
         header = {
             MonthSwitcher(
                 label = Dates.month(month), sub = if (pay.active) pay.label(month) else null,
@@ -355,7 +355,7 @@ fun CategoryScreen(
             AppCard {
                 fixed.forEachIndexed { i, f ->
                     if (i > 0) RowDivider()
-                    AssumptionRow(ch.privat.budget.util.BookingName.title(f.name), listOf(intervalName(f.intervalMonths), ch.privat.budget.util.BookingName.detail(f.name)).filter { it.isNotEmpty() }.joinToString(" · "), "-" + money(f.at(YearMonth.now()).let { it.own(it.amount) }, withCurrency = false), { onOpenFixed(f.id) })
+                    AssumptionRow(ch.privat.budget.util.BookingName.title(f.name), listOf(intervalName(f.intervalMonths), ch.privat.budget.util.BookingName.detail(f.name)).filter { it.isNotEmpty() }.joinToString("\n"), "-" + money(f.at(YearMonth.now()).let { it.own(it.amount) }, withCurrency = false), { onOpenFixed(f.id) })
                 }
             }
         }

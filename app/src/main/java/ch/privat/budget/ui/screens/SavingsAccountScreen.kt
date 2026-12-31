@@ -91,10 +91,12 @@ fun SavingsAccountScreen(
         }
         if (shown.isEmpty()) {
             item {
-                Text(
-                    tr("Noch keine Überträge"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
-                )
+                AppCard {
+                    Text(
+                        tr("Noch keine Überträge"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
             }
         } else item {
             SectionLabel(tr("Überträge"))
@@ -128,7 +130,7 @@ internal fun SavingsSetupSheet(reserves: Long, onDismiss: () -> Unit, onSave: (L
                 if (reserves > 0) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth().clickable { move = !move }, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 16.dp)) {
                             Text(tr("Rücklagen übertragen"), style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 tr("{0} aus den Sparzielen heute vom Lohnkonto aufs Sparkonto", money(reserves)),

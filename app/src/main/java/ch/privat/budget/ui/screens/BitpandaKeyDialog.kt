@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 /** Bitpanda-Schlüssel eintragen und prüfen. Gespeichert wird er nur, wenn er nur Marktdaten und Guthaben lesen darf. */
 @Composable
 fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<KeyCheck?>(null) }
@@ -59,7 +60,8 @@ fun BitpandaKeyDialog(isSet: Boolean, onCheck: suspend (String) -> KeyCheck, onR
                         enabled = !checking,
                         isError = error != null,
                         supportingText = error?.let { { Text(it) } },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { RevealIcon(shown) { shown = !shown } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(!isSet)),
                     )

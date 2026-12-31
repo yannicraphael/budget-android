@@ -75,10 +75,12 @@ fun BitpandaScreen(
             }
         }
         if (shown.isEmpty()) item {
-            Text(
-                tr("Noch keine Bewegungen"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp),
-            )
+            AppCard {
+                Text(
+                    tr("Noch keine Bewegungen"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         } else item {
             SectionLabel(tr("Bewegungen"))
             AppCard {
