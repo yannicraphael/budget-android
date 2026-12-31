@@ -99,6 +99,8 @@ fun OverviewScreen(
     savingsTarget: ch.privat.budget.util.SavingsTarget.Target? = null,
     /** Bis zum nächsten Lohn voraussichtlich gespart (Audit 5), null = ohne Plan nicht bekannt */
     expectedSaved: Long? = null,
+    /** Noch keine Fixkosten erfasst: statt «gespart, erwartet» führt die Zeile zu Mein Plan (UM-27Q1-076) */
+    fixedMissing: Boolean = false,
     onSetOpeningBalance: (Long) -> Unit = {},
     onOpenSavingsAccount: () -> Unit = {},
     onOpenRepayments: () -> Unit = {},
@@ -205,7 +207,8 @@ fun OverviewScreen(
             // Mit Plan die erwartete Zahl: kurz nach dem Lohn zählte sonst fast der ganze Lohn als gespart (Audit 5)
             val saved = expectedSaved ?: state.thisMonth.saved
             // Antippen öffnet Monat; Einnahmen/Ausgaben stehen dort (B49, keine doppelte Monatskarte mehr)
-            Row(
+            if (fixedMissing) HeaderLink(tr("Fixkosten fehlen noch"), "", tr("Mein Plan"), onOpenPlan)
+            else Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSavings).heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -230,7 +233,7 @@ fun OverviewScreen(
             ) {
                 // Rechnung zur Hauptzahl im Kopf (B25), erscheint nach Antippen als erste Karte
                 if (free != null && showFreeDetails) {
-                    SectionHeader(tr("Rechnung bis zum Lohn"), tr("Schliessen")) { showFreeDetails = false }
+                    SectionHeader(tr("Rechnung bis zum Lohn"), tr("Schliessen"), arrow = false) { showFreeDetails = false }
                     AppCard { FreeDetails(free, state, fixedWithoutDate, onOpen, onOpenFixed, onShowAll, onOpenPlan, onOpenWealth, onOpenRepayments, onOpenBitpanda) }
                 }
 
@@ -324,7 +327,7 @@ fun OverviewScreen(
                 // Nur bis heute: Vorerfasstes steht unter Buchungen (Yannic 23.12.2026)
                 val recent = state.ledger.filter { it.date <= LocalDate.now().toEpochDay() }.take(5)
                 if (recent.isNotEmpty()) {
-                    SectionHeader(tr("Letzte Bewegungen"), tr("Buchungen|Alle"), onShowAll)
+                    SectionHeader(tr("Letzte Bewegungen"), tr("Buchungen|Alle"), onAction = onShowAll)
                     AppCard {
                         recent.forEachIndexed { i, e ->
                             if (i > 0) RowDivider()
@@ -345,16 +348,17 @@ fun OverviewScreen(
 
 }
 
-/** Hinweiszeile im Kopf (gold), antippbar */
+/** Hinweiszeile im Kopf, antippbar. In der hellen Minusfarbe: Gold bleibt Gespartem (UM-27Q1-026) */
 @Composable
 private fun HeaderWarning(text: String, onClick: () -> Unit) {
+    val warn = ch.privat.budget.ui.theme.Brand.colors.onHeaderNegative
     Row(
-        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 32.dp),
+        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AppIcons.Warning, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(end = 6.dp).size(16.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = GoldOnNavy, maxLines = 1, softWrap = false)
-        Icon(AppIcons.Chevron, contentDescription = null, tint = GoldOnNavy, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+        Icon(AppIcons.Warning, contentDescription = null, tint = warn, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = warn, maxLines = 1, softWrap = false)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = warn, modifier = Modifier.padding(start = 2.dp).size(14.dp))
     }
 }
 
@@ -362,7 +366,7 @@ private fun HeaderWarning(text: String, onClick: () -> Unit) {
 @Composable
 private fun HeaderLink(label: String, amount: String, description: String, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = description, onClick = onClick).heightIn(min = 40.dp),
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = description, onClick = onClick).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
@@ -371,8 +375,6 @@ private fun HeaderLink(label: String, amount: String, description: String, onCli
         Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
     }
 }
-
-private val GoldOnNavy = Color(0xFFE8C96A)
 
 @Composable
 private fun HintCard(title: String, text: String, onClick: () -> Unit, action: String = tr("Sichern"), alert: Boolean = false) {
@@ -524,10 +526,10 @@ internal fun BitcoinCard(state: UiState, onAddBtc: () -> Unit, onRefresh: () -> 
                     p == null -> tr("Kein Kurs (keine Verbindung)")
                     else -> (if (p.source.isNotEmpty()) p.source + ", " else "") +
                         Instant.ofEpochMilli(p.fetchedAt).atZone(ZoneId.systemDefault()).format(timeFmt) +
-                        if (price.failed) tr(" (offline)") else if (price.unconfirmed) tr(" (neuer Kurs unbestätigt)") else ""
+                        if (price.failed) tr(" (offline)") else if (price.unconfirmed) "\n" + tr(" (neuer Kurs unbestätigt)").trim() else ""
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = muted, maxLines = 1,
+                color = muted, maxLines = 2,
                 modifier = Modifier.weight(1f),
             )
             // Pfeil dreht sich beim Aktualisieren ruhig einmal (Yannics Wunsch), solange geladen wird weiter
@@ -686,7 +688,7 @@ private fun YearReviewCard(
                 Text(
                     fmt(kotlin.math.abs(r.saved), withCurrency = false),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    color = if (r.saved >= 0) Positive else MaterialTheme.colorScheme.error,
+                    color = if (r.saved >= 0) ch.privat.budget.ui.theme.GoldInk else MaterialTheme.colorScheme.error,
                 )
             }
             val parts = listOfNotNull(
@@ -714,7 +716,7 @@ private fun YearReviewCard(
 @Composable
 private fun YearLine(label: String, value: String, onClick: (() -> Unit)?, color: Color = MaterialTheme.colorScheme.onSurface) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 36.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
@@ -760,7 +762,7 @@ private fun FreeDetails(
         if (missing.isNotEmpty()) {
             // Eine einzige öffnet sich gleich, mehrere stehen in «Mein Plan» zuoberst
             val only = missing.singleOrNull()
-            Row(Modifier.fillMaxWidth().clickable { if (only != null) onOpenFixed(only) else onOpenPlan() }.heightIn(min = 40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { if (only != null) onOpenFixed(only) else onOpenPlan() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (missing.size == 1) tr("1 Fixkost ohne Termin fehlt") else tr("{0} Fixkosten ohne Termin fehlen", missing.size),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                 Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp).size(14.dp))
@@ -791,7 +793,7 @@ private fun ReviewCard(
                 Text(
                     fmt(kotlin.math.abs(r.saved), withCurrency = false),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    color = if (r.saved >= 0) Positive else MaterialTheme.colorScheme.error,
+                    color = if (r.saved >= 0) ch.privat.budget.ui.theme.GoldInk else MaterialTheme.colorScheme.error,
                 )
             }
             val rate = r.rate

@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
 import androidx.compose.animation.core.tween
@@ -192,15 +193,18 @@ fun BookingsScreen(
             val btc = -inMonth.filter { it.type == EntryType.BTC }.sumOf { it.ownSigned }
             Spacer(Modifier.height(6.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { openPart(BookingsPart.EXPENSE) }) {
-                Text(if (future) tr("Ausgaben vorerfasst") else if (month == thisMonth) tr("Ausgaben bisher") else tr("Ausgaben"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (future) tr("Ausgaben vorerfasst") else if (month == thisMonth) tr("Ausgaben bisher") else tr("Ausgaben"), style = MaterialTheme.typography.bodySmall, color = OnNavyMuted)
+                    Icon(AppIcons.Chevron, contentDescription = null, tint = OnNavyMuted, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                }
                 Spacer(Modifier.height(4.dp))
                 HeaderAmount(ch.privat.budget.ui.amountText(hide, exp), exp, style = MaterialTheme.typography.displaySmall, color = Color.White)
             }
-            val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { openPart(p) }.padding(vertical = 8.dp) }
+            val part = { p: String -> Modifier.clip(RoundedCornerShape(8.dp)).clickable { openPart(p) }.heightIn(min = 48.dp) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 // Bei allem Kommenden ist «+0.00 Einnahmen» der Normalfall und sagt nichts
-                if (!future || inc != 0L) Text(tr("+{0} Einnahmen", ch.privat.budget.ui.amountText(hide, inc, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = PositiveOnNavy, softWrap = false, modifier = part(BookingsPart.INCOME))
-                if (btc != 0L) Text( tr("{0} in Bitcoin", ch.privat.budget.ui.amountText(hide, btc, withCurrency = false)), style = MaterialTheme.typography.bodySmall, color = Gold, softWrap = false, modifier = part(BookingsPart.BTC))
+                if (!future || inc != 0L) PartLink(tr("+{0} Einnahmen", ch.privat.budget.ui.amountText(hide, inc, withCurrency = false)), PositiveOnNavy, part(BookingsPart.INCOME))
+                if (btc != 0L) PartLink(tr("{0} in Bitcoin", ch.privat.budget.ui.amountText(hide, btc, withCurrency = false)), Gold, part(BookingsPart.BTC))
             }
         }
     }
@@ -223,7 +227,7 @@ fun BookingsScreen(
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (n == 0) 0.dp else 16.dp)
                             .then(if (onOpenYearMonth != null) Modifier.clickable(onClickLabel = tr("In der Jahresübersicht zeigen")) { onOpenYearMonth(ym) } else Modifier)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .heightIn(min = 48.dp).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(Dates.month(ym), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
@@ -343,5 +347,14 @@ fun BookingsScreen(
                 onApply = { filter = it; onFilterOpen(false) }, onDismiss = { onFilterOpen(false) },
             )
         }
+    }
+}
+
+/** «Einnahmen» und «in Bitcoin» im Kopf: 48 dp mit Pfeil (UM-27Q1-022) */
+@Composable
+private fun PartLink(text: String, color: Color, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color, softWrap = false)
+        Icon(AppIcons.Chevron, contentDescription = null, tint = color, modifier = Modifier.padding(start = 2.dp).size(14.dp))
     }
 }

@@ -361,6 +361,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
                     expectedSaved = androidx.compose.runtime.remember(state, plan) {
                         ch.privat.budget.ui.screens.currentRest(state, plan)?.let { state.thisMonth.saved + it.income - it.fixed - it.variable }
                     },
+                    fixedMissing = ch.privat.budget.ui.screens.fixedMissing(plan),
                     review = review,
                     onDismissReview = vm::dismissReview,
                     yearReview = yearReview,

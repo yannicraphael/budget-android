@@ -2,6 +2,7 @@
 
 package ch.privat.budget.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import ch.privat.budget.util.label
 import ch.privat.budget.util.own
 import ch.privat.budget.util.tr
@@ -45,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import ch.privat.budget.ui.PlanState
 import ch.privat.budget.ui.UiState
 import ch.privat.budget.ui.money
-import ch.privat.budget.ui.theme.Positive
+import ch.privat.budget.ui.theme.GoldInk
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.YearPlan
 import java.time.LocalDate
@@ -78,11 +79,17 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
 
 /** Was im laufenden Lohnmonat noch kommt (offener Lohn, offene Fixkosten, Rest in den Budgets); null ohne Plan */
 internal fun currentRest(state: UiState, plan: PlanState): YearPlan.Rest? {
+    // Mitten im Lohnmonat begonnen: der Lohn steckt schon im Kontostand, darum keine erwartete Zahl (UM-27Q1-077)
+    val first = state.firstWholeMonth
+    if (first == null || state.currentPeriod < first) return null
     val p = yearPlanOf(state, plan) ?: return null
     val m = state.currentPeriod
     val bookings = ch.privat.budget.ui.accountBookings(state)
     return YearPlan.rest(p, m, state.pay.start(m), state.pay.end(m), LocalDate.now(), bookings)
 }
+
+/** Lohn eingetragen, aber keine Fixkosten: «gespart, erwartet» wäre fast der ganze Lohn (UM-27Q1-076) */
+internal fun fixedMissing(plan: PlanState): Boolean = (plan.salary ?: 0) > 0 && plan.fixedCosts.isEmpty()
 
 /** Voraussichtliche Kontostände bis Ende [year]: Jahresübersicht und Karte «Lohnkonto» im Lohnmonat nennen so dieselbe Zahl (FM-27Q1-107) */
 internal fun balancesOf(state: UiState, plan: PlanState, goals: List<ch.privat.budget.data.SavingsGoal>, year: Int): Map<YearMonth, YearPlan.Balance> {
@@ -278,11 +285,13 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
         Box(Modifier.width(4.dp).fillMaxHeight().background(if (current) MaterialTheme.colorScheme.primary else Color.Transparent))
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    name, style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = color,
-                    modifier = Modifier.width(48.dp),
-                )
+                Row(Modifier.width(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name, style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = color, maxLines = 1,
+                    )
+                    FoldChevron(expanded)
+                }
                 val st = MaterialTheme.typography.bodyMedium
                 // Vergangene Monate ohne Buchung (vor SpendSense) und kommende ohne Plan: Strich statt Nullen
                 val empty = (m.kind == YearPlan.Kind.PAST && m.income == 0L && m.expenses == 0L && m.btc == 0L) || (future && !planned)
@@ -293,7 +302,7 @@ private fun MonthLine(m: YearPlan.Month, planned: Boolean, expanded: Boolean, ba
                     Text(fr(exp), style = st, color = color, modifier = Modifier.weight(1f), textAlign = TextAlign.End, maxLines = 1)
                     Text(
                         fr(saved), style = st, fontWeight = FontWeight.Medium, maxLines = 1,
-                        color = if (saved < 0) MaterialTheme.colorScheme.error else if (future) muted else Positive,
+                        color = if (saved < 0) MaterialTheme.colorScheme.error else if (future) muted else GoldInk,
                         modifier = Modifier.weight(1f), textAlign = TextAlign.End,
                     )
                 }
@@ -315,7 +324,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
         balance.forEach { (title, lines) ->
             Text(title, style = MaterialTheme.typography.labelMedium, color = muted)
             lines.forEach { (label, amount) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 5.dp, end = CalcChevronWidth)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                     Spacer(Modifier.width(8.dp))
                     Text(if (title.startsWith(tr("Erwartet am {0}", ""))) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -330,7 +339,7 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
             DetailLine(tr("Ausgaben"), m.expenses, "-") { links.part(BookingsPart.EXPENSE) }
             if (m.btc != 0L) DetailLine(if (m.btc > 0) tr("In Bitcoin angelegt") else tr("Aus Bitcoin verkauft"), kotlin.math.abs(m.btc)) { links.part(BookingsPart.BTC) }
             // B39: direkt zu den Buchungen dieses Monats
-            Row(Modifier.fillMaxWidth().clickable(onClick = onOpenMonth).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(onClick = onOpenMonth).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Buchungen ansehen"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Icon(ch.privat.budget.ui.AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(14.dp))
             }
@@ -363,10 +372,14 @@ private fun MonthDetails(m: YearPlan.Month, planned: Boolean, balance: List<Pair
 @Composable
 private fun DetailLine(label: String, amount: Long, sign: String = "", whole: Boolean = false, onClick: (() -> Unit)? = null) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    // Höher als reiner Text, damit sich jede Zeile gut treffen lässt
-    Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 5.dp)) {
+    // Antippbare Zeilen 48 dp mit Pfeil (UM-27Q1-016); ohne Aktion bleibt sein Platz leer, damit die Beträge untereinander stehen
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick).heightIn(min = 48.dp) else Modifier).padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
         Text(sign + if (whole) ch.privat.budget.ui.moneyWhole(amount, withCurrency = false) else money(amount, withCurrency = false), style = MaterialTheme.typography.bodySmall, color = muted)
+        CalcChevron(0f, onClick != null)
     }
 }

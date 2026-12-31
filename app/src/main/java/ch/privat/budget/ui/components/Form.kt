@@ -345,19 +345,22 @@ fun HeaderSearchField(value: String, placeholder: String, onValueChange: (String
 
 /** Zeile «Beschriftung … Wert ›», öffnet beim Antippen eine Auswahl. */
 @Composable
-fun FormRow(label: String, value: String, icon: ImageVector? = null, /** kleine Zeile unter der Beschriftung */ sub: String? = null, onClick: () -> Unit) {
+fun FormRow(
+    label: String, value: String, icon: ImageVector? = null, /** kleine Zeile unter der Beschriftung */ sub: String? = null,
+    /** Kurzer Wert: er bekommt zuerst Platz, die kleine Zeile bricht um (UM-27Q1-007) */ shortValue: Boolean = false, onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.chip)).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 12.dp).size(20.dp))
-        Column {
+        Column(if (shortValue) Modifier.weight(1f) else Modifier) {
             Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, softWrap = false)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (shortValue) 2 else 1, softWrap = shortValue)
         }
         Text(
             value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp),
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = (if (shortValue) Modifier else Modifier.weight(1f)).padding(start = 12.dp),
         )
         Icon(AppIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
     }

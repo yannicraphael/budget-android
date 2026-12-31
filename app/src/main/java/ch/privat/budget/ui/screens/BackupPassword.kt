@@ -73,7 +73,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Diese Sicherung ist mit einem Passwort geschützt."), style = MaterialTheme.typography.bodyMedium)
-                PasswordField(pw, { pw = it }, tr("Passwort"), if (wrong) tr("Passwort stimmt nicht") else null)
+                PasswordField(pw, { pw = it }, tr("Passwort"), if (wrong) tr("Passwort stimmt nicht") else null, autoFocus = true)
             }
         },
         confirmButton = { FormConfirm(enabled = pw.isNotEmpty(), onClick = { onSubmit(pw) }) { Text(tr("Wiederherstellen")) } },
@@ -82,7 +82,7 @@ fun ImportPasswordDialog(wrong: Boolean, onSubmit: (String) -> Unit, onCancel: (
 }
 
 @Composable
-private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, error: String?) {
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, error: String?, autoFocus: Boolean = false) {
     FormField(
         value = value,
         onValueChange = onChange,
@@ -92,6 +92,6 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
         supportingText = error?.let { { Text(it) } },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(ch.privat.budget.ui.components.rememberAutoFocus(autoFocus)),
     )
 }

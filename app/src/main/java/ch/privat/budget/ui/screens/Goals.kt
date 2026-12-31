@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import ch.privat.budget.data.SavingsGoal
 import ch.privat.budget.ui.money
 import ch.privat.budget.ui.theme.Gold
-import ch.privat.budget.ui.theme.Positive
 import ch.privat.budget.util.Dates
 import ch.privat.budget.util.Money
 import java.time.YearMonth
@@ -117,6 +116,7 @@ fun GoalsSection(
                                 Text(g.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(8.dp))
                                 Text(tr("Bezahlt {0}", money(spent[g.id] ?: 0, withCurrency = false)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                CalcChevron(0f, true)
                             }
                         }
                     }
@@ -168,14 +168,14 @@ private fun GoalProgress(g: SavingsGoal, paid: Long, period: YearMonth, title: S
     LinearProgressIndicator(
         progress = { p.ratio },
         modifier = Modifier.fillMaxWidth().height(8.dp),
-        color = if (p.reached) Positive else Gold,
+        color = Gold,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
         strokeCap = StrokeCap.Round,
         gapSize = 0.dp,
         drawStopIndicator = {},
     )
     Spacer(Modifier.height(4.dp))
-    Text(p.text(), style = MaterialTheme.typography.bodySmall, color = if (p.reached) Positive else muted)
+    Text(p.text(), style = MaterialTheme.typography.bodySmall, color = if (p.reached) ch.privat.budget.ui.theme.GoldInk else muted)
     if (paid > 0) Text(tr("Davon bezahlt {0}", money(paid)), style = MaterialTheme.typography.bodySmall, color = muted)
 }
 
