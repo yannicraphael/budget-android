@@ -271,7 +271,7 @@ abstract class ShotsBase {
         RuntimeEnvironment.setQualifiers(q); RuntimeEnvironment.setFontScale(font)
         val ctx = ApplicationProvider.getApplicationContext<BudgetApplication>()
         ctx.getSharedPreferences("btc_price", 0).edit().putLong("rappen", 85_000_00).putLong("at", System.currentTimeMillis()).putString("source", "Bitpanda").putLong("usd", 106_250_00).commit()
-        ctx.getSharedPreferences("ui", 0).edit().remove("setupDone").putString("theme", if (dark) "dark" else "light").commit()
+        ctx.getSharedPreferences("ui", 0).edit().remove("setupDone").putString("language", "de").putString("theme", if (dark) "dark" else "light").commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         val p = "$prefix-"
         rule.waitForIdle(); vm().setThemeMode(if (dark) "dark" else "light"); rule.waitForIdle()
