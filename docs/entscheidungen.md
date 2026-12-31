@@ -194,6 +194,7 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - **Erwartetes Lohnkonto im Lohnmonat** zieht den geplanten Übertrag aufs Sparkonto ab, als eigene Zeile, wie die Jahresübersicht (FM-27Q1-107; Paket 3).
   - **Bitcoin-Seite:** keine zusätzliche Erklärung zum Gewinn (FM-27Q1-147).
 - **Rechnungen aus Paket 1 (Claude, 30.12.2026, Fehlerbehebung nach geltenden Regeln):** Ein neuer Betrag im Bitcoin-Sparplan gilt ab einem Monat wie beim Lohn. Das Guthaben bei Bitpanda wird der Reihe nach geführt und nie unter 0 vorgetragen, Verkäufe zählen dort nicht. «Weggelegt» ist mit Dauerauftrag, was wirklich vom Lohnkonto abging. Vom Sparziel wird höchstens das Ziel selbst abgezogen, ein Rückzug vom Sparkonto ist also frei. Ein vorerfasster Bitcoin-Kauf ohne Dauerauftrag zählt schon als weggelegt.
+- **Paket 10 zurückgestellt (Yannic, 31.12.2026):** Die fünf Punkte nur im Code (FM-27Q1-168, 177, 178, 179, 180) kommen nicht als eigenes Paket. Sie stehen im Backlog und werden mitgemacht, wenn an der Stelle ohnehin gearbeitet wird.
 - **Umsetzung von Paket 9 (Auftrag Yannic, 31.12.2026: alle 13 Punkte; keine DB-Änderung):**
   - **Gleiches deutsches Wort, andere Übersetzung:** Schlüssel mit Zusatz vor «|», z. B. `tr("Kategorien|Alle")`. Angezeigt wird nur der Teil danach (Spanisch «Todas», «Todos», Fixkost «Ninguno»).
   - **Notizen der App** («Abgleich», «Abgleich Sparkonto», «Rücklagen Sparziele») werden deutsch gespeichert und erst in der Anzeige übersetzt (`BookingName.shown`), auch früher übersetzt gespeicherte.

@@ -83,7 +83,7 @@ Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Reques
 | 7 | Sicherung, Mitteilungen, Suche, Kurse (FM-27Q1-032, 091, 092, 093, 095, 096, 097, 112, 113, 146, 158, 159, 166, 183, 200, 203, 205, 206, 211) | umgesetzt |
 | 8 | Deutsche Texte (FM-27Q1-049, 050, 125 bis 131, 133, 135, 136, 148, 150 bis 153, 155, 156, 157, 196, 201, 207 bis 210) | umgesetzt |
 | 9 | Englisch und Spanisch (FM-27Q1-053 bis 058, 154, 212 bis 217) | umgesetzt |
-| 10 | 5 kleinere Punkte, Auswahl von Yannic im Claude Doc «SpendSense: 106 kleinere Punkte zum Entscheiden»: abgehakt heisst, dass er den Punkt nicht will | offen |
+| 10 | Nur im Code, in der App nicht sichtbar (FM-27Q1-168, 177 bis 180): doppelte Rechnungen zusammenfassen, tote Aktionen auf der Übersicht entfernen. Yannic 31.12.2026: nicht als eigenes Paket, sondern jeweils mitmachen, wenn an der Stelle ohnehin gearbeitet wird | zurückgestellt |
 
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
 
