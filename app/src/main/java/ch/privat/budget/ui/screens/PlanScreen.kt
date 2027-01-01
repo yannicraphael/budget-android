@@ -271,7 +271,7 @@ internal fun SavingsTargetDialog(
         text = {
             Column {
                 Text(
-                    tr("Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Bitcoin-Käufe zählen als gespart."),
+                    tr("Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Was an Bitpanda geht, zählt als gespart."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))

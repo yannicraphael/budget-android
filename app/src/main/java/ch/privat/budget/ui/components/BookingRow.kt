@@ -93,7 +93,7 @@ fun BookingRow(e: Entry, categories: List<Category>, extra: String? = null, mark
                 )
             }
             // Rechts unter dem Betrag: Gesamtbetrag einer geteilten Zahlung, Originalbetrag in Fremdwährung
-            val total = if (shown != e.amount) tr("von {0}", amountText(hide, e.amount, withCurrency = false)) else null
+            val total = (e.partOf ?: e.amount.takeIf { shown != it })?.let { tr("von {0}", amountText(hide, it, withCurrency = false)) }
             val original = e.foreignAmount?.let { e.currency + " " + amountText(hide, it, withCurrency = false) }
             if (sub.isNotEmpty() || total != null || original != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(sub, style = small, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

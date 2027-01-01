@@ -92,6 +92,8 @@ data class Entry(
     val forBooking: Long? = null,
     /** Übertrag eines Abgleichs (Folgeaudit Paket 3): bewegt das Geld, zählt aber weder als weggelegt noch als Einzahlung */
     val adjust: Boolean = false,
+    /** Nur Seite Bitpanda: ganzer Betrag eines Kaufs, von dem hier der Teil aus dem Guthaben steht */
+    val partOf: Long? = null,
     /** Buchung zum Übertrag eines Abgleichs: beide werden zusammen geändert und gelöscht */
     val partner: Long? = null,
     /** Fremdwährung: Kürzel und Originalbetrag, null = CHF ([amount] ist immer CHF) */
@@ -171,7 +173,10 @@ internal fun btcMoves(st: UiState): List<Btc.Move> =
     st.entries.filter { it.type == EntryType.BTC }.map { Btc.Move(it.date, it.id, it.sats, it.amount, it.sale) } + listOfNotNull(st.btcOpening?.move())
 
 /** Was in einem Lohnmonat weggelegt ist: Bitcoin, Sparkonto und (ohne Sparkonto) in Sparziele zurückgelegt */
-internal data class SetAside(val btc: Long, val savings: Long, val goals: Long) {
+internal data class SetAside(val btc: Long, val savings: Long, val goals: Long,
+    /** Was wirklich aufs Sparkonto ging, samt Abgleichen: dort liegt es, auch wenn es nicht als weggelegt zählt */
+    val savingsMoved: Long = savings,
+) {
     val total: Long get() = btc + savings + goals
 }
 
@@ -184,7 +189,7 @@ internal fun setAsideIn(st: UiState, settings: Map<String, String>, period: Year
     // Überträge aufs Sparkonto (minus Rückzüge), auch vorerfasste; Zahlungen aus einem Sparziel nicht
     val transfers = st.transfers.filter { it.forBooking == null && st.pay.of(it.date) == period }
     val savings = transfers.sumOf { -it.signed } + adjusted(st, transfers)
-    return SetAside(btc, savings, settings[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0)
+    return SetAside(btc, savings, settings[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0, transfers.sumOf { -it.signed })
 }
 
 /** Was die Einzahlungen [due] vor [until] vom Lohnkonto nehmen: Käufe, die es sonst selbst zahlt, übernimmt danach das Guthaben */
@@ -2206,7 +2211,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val rest = all.filterNot { if (it.type == EntryType.BTC) it.id == btcId else it.type == EntryType.TRANSFER && it.id == transferId }
         val after = BitpandaAccount.short(bitpandaMoves(rest) + listOfNotNull(new), acc.openingBalance)
         if (after <= BitpandaAccount.short(bitpandaMoves(all), acc.openingBalance)) return false
-        _snack.value = Snack(tr("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Auszahlung."))
+        _snack.value = Snack(tr("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Abhebung."))
         return true
     }
 

@@ -248,14 +248,14 @@ fun SavingsScreen(
             val payAccount = remember(state, month) { ch.privat.budget.ui.payAccountIn(state, month) }
             // Samt der Einzahlung an Bitpanda, die in diesem Lohnmonat noch kommt
             val coins = payAccount.btc + (if (state.bitpanda != null) monthRest?.btc ?: 0 else 0)
-            val cash = (expected ?: saved) - coins - setAside.savings
-            if (coins != 0L || setAside.savings != 0L) {
+            val cash = (expected ?: saved) - coins - setAside.savingsMoved
+            if (coins != 0L || setAside.savingsMoved != 0L) {
                 fun sign(a: Long) = if (a < 0) "-" else ""
                 Spacer(Modifier.height(12.dp))
                 AppCard {
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        if (coins != 0L) CalcLine("Bitcoin", kotlin.math.abs(coins), sign(coins)) { onOpenBitcoin() }
-                        if (setAside.savings != 0L) CalcLine(tr("Sparkonto"), kotlin.math.abs(setAside.savings), sign(setAside.savings)) { onOpenSavingsAccount() }
+                        if (coins != 0L) CalcLine(if (state.bitpanda != null) tr("Bitcoin und Bitpanda") else "Bitcoin", kotlin.math.abs(coins), sign(coins)) { onOpenBitcoin() }
+                        if (setAside.savingsMoved != 0L) CalcLine(tr("Sparkonto"), kotlin.math.abs(setAside.savingsMoved), sign(setAside.savingsMoved)) { onOpenSavingsAccount() }
                         CalcLine(tr("Lohnkonto"), kotlin.math.abs(cash), sign(cash), whole = expected != null) { onOpenAccount() }
                     }
                 }

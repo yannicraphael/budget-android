@@ -604,7 +604,7 @@ fun EditBookingScreen(
                 text = amountText,
                 onTextChange = { amountText = it; btcSuggested = false },
                 label = if (isBtc && sale) tr("Erhalten in CHF, nach Gebühren") else if (isBtc) tr("Bezahlt in CHF, inkl. Gebühren") else tr("Betrag in {0}", currency),
-                error = if (overdrawn) tr("Bei Bitpanda sind nur {0}", ch.privat.budget.ui.money(atBitpanda?.second?.free(dateEpoch) ?: 0)) else if (missingThere) tr("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Auszahlung.") else if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
+                error = if (overdrawn) tr("An diesem Tag abhebbar: {0}", ch.privat.budget.ui.money(atBitpanda?.second?.free(dateEpoch) ?: 0)) else if (missingThere) tr("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Abhebung.") else if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
                 hint = when {
                     isTransfer && bitpanda -> if (toSavings) tr("Vom Lohnkonto an Bitpanda") else tr("Von Bitpanda aufs Lohnkonto")
                     isTransfer -> if (toSavings) tr("Vom Lohnkonto aufs Sparkonto") else tr("Vom Sparkonto aufs Lohnkonto")

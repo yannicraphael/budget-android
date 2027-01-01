@@ -38,7 +38,7 @@ import java.time.LocalDate
 /** Bewegungen aus Sicht von Bitpanda: Überträge gedreht, von einem Kauf nur der Teil, den das Guthaben zahlt */
 internal fun bitpandaStatement(state: UiState): List<Entry> =
     (state.bitpandaMoves.map { it.copy(title = if (it.incoming) tr("Aufs Lohnkonto") else tr("Vom Lohnkonto"), incoming = !it.incoming) } +
-        state.entries.filter { it.type == EntryType.BTC && it.byBitpanda > 0 }.map { it.copy(amount = it.byBitpanda, byBitpanda = 0) }).sortedWith(newestFirst)
+        state.entries.filter { it.type == EntryType.BTC && it.byBitpanda > 0 }.map { it.copy(amount = it.byBitpanda, byBitpanda = 0, partOf = it.amount.takeIf { a -> a > it.byBitpanda }) }).sortedWith(newestFirst)
 
 /** Bitpanda als eigenes Konto (Yannic 31.12.2026), wie [SavingsAccountScreen]: Guthaben, das noch nicht in Bitcoin steckt */
 @Composable
@@ -71,7 +71,7 @@ fun BitpandaScreen(
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), softWrap = false) }
-                SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Auszahlen"), softWrap = false) }
+                SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), softWrap = false) }
             }
         }
         if (shown.isEmpty()) item {

@@ -66,7 +66,7 @@ import java.time.YearMonth
 internal fun matchesQuery(e: Entry, query: String): Boolean {
     val q = query.trim().lowercase()
     if (q.isEmpty()) return true
-    if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q)) return true
+    if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q) || ch.privat.budget.util.BookingName.shown(e.note).lowercase().contains(q)) return true
     // Betrag: "45" findet 45.00, "45.5" findet 45.50; Tausenderzeichen wie beim Erfassen (', ’, Leerschlag) zählen nicht (FM-27Q1-183)
     val digits = q.replace("'", "").replace("’", "").replace(" ", "").replace(",", ".")
     // Bei geteilten Zahlungen findet der eigene Anteil sie genauso wie der bezahlte Betrag
