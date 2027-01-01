@@ -104,3 +104,121 @@ Alles Übrige gilt wie im Inventar vom 30.12.2026 (`git show 4ace55c:docs/func-a
 | D6 | App sperren mit offenem Fenster → entsperren → weiterschreiben |
 | D7 | Lohn- oder Bonus-Kategorie umbenennen, ausblenden, wechseln → frühere Lohnmonate bleiben |
 | D8 | Suche, Filter und Auswertung → gleiche Summen wie in den Listen |
+
+## Pass 1 – Verdrahtung
+
+Geprüft ist nur der Diff `49d94b3..4ace55c -- app` samt direkt Abhängigem, durch Lesen des Codes (nichts gebaut oder ausgeführt). Pfade ab `app/src/main/java/ch/privat/budget/`. Beträge sind erfunden.
+
+FC-192 bis FC-194 haben dieselbe Ursache: Ob das Guthaben bei Bitpanda reicht, prüft die App nur beim Auszahlen. Eine gemeinsame Prüfung für Speichern und Löschen würde alle drei lösen.
+
+#### FC-192 – Einzahlung an Bitpanda löschen oder verkleinern: Guthaben fällt unter 0
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P0 · **Kategorie:** Zahlen
+- **Wo:** Seite Bitpanda und Buchungen (Wischen), Maske «Übertrag», `ui/BudgetViewModel.kt:1822` `deleteTransfer`, `ui/screens/EditBookingScreen.kt:425` `overdrawn`
+- **Zitat:** `val overdrawn = isTransfer && bitpanda && !toSavings && amount != null`
+- **Heute:** Gelöscht wird ohne jede Prüfung. Beim Ändern wird nur eine Auszahlung geprüft, nicht eine Einzahlung, die kleiner oder später wird. Beispiel: 500 eingezahlt, 400 ausgezahlt, dann die Einzahlung gelöscht: Bitpanda steht auf -400, das Lohnkonto um 500 höher.
+- **Soll:** Das Guthaben fällt nie unter 0, auch nicht durch späteres Löschen oder Ändern. Meldung und alles bleibt, wie es war (wie bei schon verkauften Bitcoin).
+- **Bekannt:** Klärung vom 1.1.2027, `docs/entscheidungen.md:56` («noch nichts umgesetzt»).
+
+#### FC-193 – Nachgetragener Bitcoin-Kauf vor einer Auszahlung: Guthaben fällt unter 0
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P0 · **Kategorie:** Zahlen
+- **Wo:** Maske «Bitcoin», `util/BitpandaAccount.kt:39` `run`
+- **Zitat:** `Kind.OUT -> balance -= m.amount`
+- **Heute:** Ein Kauf nimmt, was an seinem Tag da ist. Eine spätere Auszahlung wird danach ungeprüft abgezogen. Beispiel: Am 1.12. 500 eingezahlt, am 20.12. 500 ausgezahlt. Nun wird ein Kauf über 300 vom 10.12. nachgetragen: Die Maske sagt «Geht vom Guthaben bei Bitpanda ab», danach steht Bitpanda auf -300. Dasselbe, wenn ein bestehender Kauf vordatiert oder vergrössert wird.
+- **Soll:** Ein Kauf nimmt höchstens das, was nicht schon für spätere Auszahlungen gebraucht wird; den Rest zahlt das Lohnkonto. Oder die App lehnt ihn ab.
+- **Bekannt:** Regel aus der Klärung vom 1.1.2027; dieser Weg ist noch nirgends notiert.
+
+#### FC-194 – Verkauf löschen oder verkleinern nach dem Auszahlen: Guthaben fällt unter 0
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Zahlen
+- **Wo:** Buchungen, Bitcoin-Seite, Maske «Bitcoin», `ui/BudgetViewModel.kt:2151` `deleteBtc`, ebenso `saveBtc`
+- **Zitat:** `if (uncovers(all, all.filter { it.id != id })) return@launch`
+- **Heute:** Geprüft wird nur, ob genug Bitcoin bleiben, nicht ob genug Franken bleiben. Beispiel: Verkauf für 1'000, die 1'000 aufs Lohnkonto ausgezahlt, dann den Verkauf gelöscht (z. B. um ihn neu zu erfassen): Bitpanda steht auf -1'000.
+- **Soll:** Wie FC-192.
+- **Bekannt:** Klärung vom 1.1.2027.
+
+#### FC-195 – «Bitpanda abgleichen» nimmt ein negatives Guthaben an, obwohl das Feld «Ungültiger Betrag» zeigt
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Verdrahtung
+- **Wo:** Fenster «Bitpanda abgleichen», `ui/screens/BitpandaScreen.kt:106` und `:123` `BitpandaBalanceSheet`
+- **Zitat:** `confirmButton = { FormConfirm(enabled = parsed != null, onClick = { if (diff != 0L) onBook(diff); onDismiss() })`
+- **Heute:** Bei «-100» ist das Feld rot mit «Ungültiger Betrag», darunter steht «… als Ausgabe von heute», «Speichern» ist aktiv und bucht. Bitpanda steht danach auf -100.
+- **Soll:** Unter 0 ist ungültig, «Speichern» bucht nichts.
+
+#### FC-196 – Jahresübersicht zeigt die gebuchte Einzahlung an Bitpanda weiter als «Noch offen»
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Sync
+- **Wo:** Jahresübersicht, laufender Monat, `ui/screens/YearScreen.kt:142` (Tabelle) gegenüber `:107` (Kontostände)
+- **Zitat:** `val bookings = remember(state.entries) { ch.privat.budget.ui.yearBookings(state.entries) }`
+- **Heute:** Die Kontostände rechnen mit den Überträgen an Bitpanda (`accountBookings`), die Monatszeile darunter nur mit den Käufen (`yearBookings`). Beispiel: Sparplan 500, «Fällig: An Bitpanda» gebucht, noch nichts gekauft: Unter «Noch offen» steht weiter «Bitcoin-Sparplan 500». Umgekehrt: 500 aus altem Guthaben gekauft, Einzahlung noch fällig: Die Zeile fehlt, obwohl das Geld noch vom Lohnkonto geht.
+- **Soll:** «Noch offen» zeigt, was vom Lohnkonto noch an Bitpanda geht, gleich wie «Lohnmonat» und die Kontostände.
+
+#### FC-197 – Übersprungene oder kleiner gebuchte Einzahlung wird weiter eingeplant
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat (Karten «Bitcoin/Lohnkonto» und «Lohnkonto»), Jahresübersicht, `util/YearPlan.kt:233` `rest`
+- **Zitat:** `btc = (plan.btcIn(m) - bought).coerceAtLeast(0),`
+- **Heute:** Die Rechnung kennt den Vermerk «erledigt» (`BITPANDA_DONE`) nicht, «Frei bis zum Lohn» schon. Beispiel: Sparplan 500, diesen Monat «Überspringen»: Lohnmonat und Jahresübersicht ziehen die 500 trotzdem ab, das erwartete Lohnkonto ist um 500 zu tief. Mit 300 statt 500 gebucht bleiben 200 eingeplant.
+- **Soll:** Ein erledigter Termin (gebucht oder übersprungen) wird für diesen Monat nicht mehr eingeplant.
+
+#### FC-198 – «Wieder fällig» hängt an irgendeiner Einzahlung um den Lohntag
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Verdrahtung
+- **Wo:** Einzahlung löschen, `ui/DueList.kt:173` und `:174` `reopenBitpanda`
+- **Zitat:** `fun paid(e: Entry) = !e.incoming && kotlin.math.abs(e.date - payday) <= 12`
+- **Heute:** Der Betrag zählt nicht. Beispiel 1: Dauerauftrag 500 diesen Monat übersprungen, ein paar Tage später 50 von Hand eingezahlt und wieder gelöscht: «Fällig: An Bitpanda 500» ist zurück. Beispiel 2: Die 500 gebucht, dazu 50 von Hand, dann die 500 gelöscht: Sie werden nicht wieder fällig.
+- **Soll:** Wieder fällig wird der Termin genau dann, wenn die Einzahlung gelöscht wird, die ihn erledigt hat.
+
+#### FC-199 – «Abgleich Bitpanda»: Wer eine der zwei Zeilen löscht, verschiebt das Lohnkonto
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Daten
+- **Wo:** Buchungen und Seite Bitpanda nach dem Abgleichen, `ui/BudgetViewModel.kt:1735` `bookDifference`
+- **Zitat:** `val transfer = if (savings || bitpanda) insertTransfer(diff > 0, amount + short, today, note, bitpanda)`
+- **Heute:** Es entstehen eine Buchung und ein Übertrag ohne Verbindung. Beispiel: 50 Gebühren abgeglichen. Später wird die Ausgabe «Abgleich Bitpanda» gelöscht: Der Übertrag bleibt, das Lohnkonto zeigt 50 zu viel. Nur den Übertrag gelöscht: 50 zu wenig. «Rückgängig» direkt nach dem Abgleichen nimmt dagegen beide zurück.
+- **Soll:** Löschen oder Ändern der einen Zeile nimmt die andere mit.
+- **Bekannt:** nein. Beim Sparkonto verhält es sich seit früher gleich.
+
+#### FC-200 – Aufteilen beim Bearbeiten: Budgetmeldung kann den alten Betrag doppelt zählen
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Maske «Ausgabe» beim Bearbeiten, `ui/BudgetViewModel.kt:1858` `saveBooking`
+- **Zitat:** `var hinted = split != null && budgetHint(split.second, date,`
+- **Heute:** Für den zweiten Teil zählt die bisherige Buchung noch mit vollem Betrag mit. Sichtbar, wenn ihre bisherige Kategorie zur zweiten wird und die erste kein Budget hat. Beispiel: 100 in «Haushalt» (Budget 200) werden zu 60 ohne Budget und 40 «Haushalt»: Die Meldung sagt «noch 60 übrig», richtig sind 160.
+- **Soll:** Die bearbeitete Buchung zählt in keinem der beiden Teile doppelt.
+
+#### FC-201 – Fällige Einzahlung «Ändern» und auf «Von Bitpanda» stellen: gilt als erledigt
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Verdrahtung
+- **Wo:** «Fällig: An Bitpanda», «Ändern», `ui/screens/EditBookingScreen.kt:493`
+- **Zitat:** `fromDue?.let { vm.handleDue(it, book = false) }`
+- **Heute:** Die Richtung lässt sich umstellen. Gespeichert wird dann eine Auszahlung, und die fällige Einzahlung verschwindet trotzdem.
+- **Soll:** Abgehakt wird nur eine Einzahlung, oder die Richtung ist hier fest.
+
+#### FC-202 – Anteil «CHF 0» wird beim Wechsel auf Prozent zu 1 %
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** «Mein Anteil» in Buchung und Fixkost, `util/Share.kt:16` `percent`
+- **Zitat:** `fun percent(amount: Long, own: Long): Int = if (amount <= 0) 50 else Math.round(own * 100.0 / amount).toInt().coerceIn(1, 99)`
+- **Heute:** «0» in CHF getippt und auf «%» gestellt: Im Feld steht 1. Anteil 0 ist seit diesem Stand gültig.
+- **Soll:** 0 bleibt 0.
+
+### Geprüft: kein Fund
+
+- Neue Wege und Parameter: `bitpanda`, `edit?newTransfer=3/4`, `plan?salary=true`, `settings?s=…` sind verdrahtet; die Vergleiche mit dem Routennamen passen zu den neuen Mustern.
+- Sperre über offenen Fenstern: «Zurück» verlässt die App, nach Neuaufbau innerhalb derselben Sitzung und Frist bleibt offen, nach Beenden durch Android wird gesperrt.
+- Umwandlung alter Daten: läuft beim Start, beim Einlesen einer Sicherung und im Mitteilungs-Lauf; Lohnkonto plus Bitpanda ergeben dasselbe wie vorher (Rechnung nachvollzogen).
+- Doppeltes Antippen: Speichern der Masken, fällige Fixkosten und Einzahlung sind gesperrt bzw. erkennen «schon erledigt».
+- Auszahlen in der Maske: rechnet auch mit späteren (vorerfassten) Bewegungen.
+- Löschen eines Kaufs oder Verkleinern, wenn davon schon verkauft ist: wird abgelehnt.
+- Mitteilungen: Für «An Bitpanda» gibt es keine eigene. Vorher gab es den Posten nicht, darum kein Rückschritt.
+- Eingabefenster mit Rückfrage, «Abbrechen» direkt; Ersteinrichtung mit Wiederherstellen (falsche Datei oder Passwort beendet die Einrichtung nicht).
+- Kategorienamen doppelt, Wiedereinblenden, Ausblenden mit geänderten Feldern; «Fixkost beenden» und «Ziel abschliessen» nehmen Änderungen mit.
+- Suche, Filter, Auswertung «Jahr» mit Vorerfasstem, Rückerstattungen ohne Kategorie, Anlässe als ganzes Wort.
+- Offline und Netz: kein Login; Kurs und Fremdwährung ohne Verbindung haben Hinweis bzw. «Nochmals laden».
+
+### Geprüfte Dateien
+
+Diff gelesen (ab `app/src/main/`): `AndroidManifest.xml`; `MainActivity.kt`; `data/` Backup, Daos, Entities, FxService, PriceService; `notify/` ReminderWorker, Reminders; `ui/` BudgetApp, BudgetViewModel, CategoryIcons, DueList, PayAccount, Privacy; `ui/components/` AskSheet, BookingRow, Form, InputSheet, SwipeBookingRow, TabHeader; `ui/theme/` Color, Theme; `ui/screens/` alle geänderten; `util/` alle geänderten ausser `Texts.kt` (Texte sind Pass 3).
+
+Grosse Diffs wurden in Abschnitten gelesen; einzelne reine Anordnungs- und Farbänderungen darin wurden nicht Zeile für Zeile verfolgt. Testdateien nicht geprüft (Pass 2B).
