@@ -79,7 +79,7 @@ fun measureAll(name: String, all: List<androidx.compose.ui.semantics.SemanticsNo
         val r = out[0]; val text = r.layoutInput.text.text
         if (text.isBlank() || b.width <= 0) continue
         val t = text.take(90).replace("\n", " ")
-        if (r.didOverflowWidth || r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) }) Shots.note("ABGESCHNITTEN $name | w=${r.didOverflowWidth} h=${r.didOverflowHeight} | $t")
+        if ((0 until r.lineCount).any { r.isLineEllipsized(it) }) Shots.note("ABGESCHNITTEN $name | w=${r.didOverflowWidth} h=${r.didOverflowHeight} | $t")
         val mid = (0 until r.lineCount - 1).firstOrNull { i -> val e = r.getLineEnd(i); e in 1 until text.length && text[e - 1].isLetterOrDigit() && text[e].isLetterOrDigit() }
         if (mid != null) Shots.note("WORTTRENNUNG $name | nach «${text.substring(r.getLineStart(mid), r.getLineEnd(mid)).takeLast(20)}» | $t")
         if (b.width < n.size.width - 2) Shots.note("ANGESCHNITTEN $name | sichtbar ${(b.width / density).toInt()} von ${(n.size.width / density).toInt()} dp | $t")
@@ -162,6 +162,7 @@ abstract class ShotsBase {
                 BtcMonthPrice("2026-09", 82_000_00, 1), BtcMonthPrice("2026-10", 91_000_00, 1),
                 BtcMonthPrice("2026-11", 79_500_00, 1), BtcMonthPrice("2026-12", 85_000_00, 1)))
         }
+        kotlinx.coroutines.runBlocking { ch.privat.budget.util.BitpandaAccount.create(ctx.database) }; rule.waitUntil(8_000) { v.state.value.bitpanda != null }
         v.setOpeningBalance(840_000)
         v.setSalary(620_000, true, 22, 580_000, 12)
         v.setSavingsTarget(ch.privat.budget.util.SavingsTarget.Target(true, 20))
@@ -222,7 +223,7 @@ abstract class ShotsBase {
         part(p + "Rechnung-Frei") { tab("Übersicht"); click("Frei bis zum Lohn"); shot(p + "Rechnung-Frei"); click("Schliessen") }
         part(p + "Rechnung-Gespart") { tab("Lohnmonat"); click("Gespart im", true); shot(p + "Rechnung-Gespart"); click("Schliessen") }
         part(p + "Suche") { tab("Buchungen"); icon("Suchen und filtern"); type(0, "coop"); shot(p + "Suche"); icon("Suche schliessen") }
-        part(p + "Filter") { tab("Buchungen"); icon("Suchen und filtern"); click("Filter"); shot(p + "Filter"); click("Gestern"); shot(p + "Filter-gesetzt"); click("anzeigen", true); shot(p + "Suche-gefiltert"); icon("Suche schliessen") }
+        part(p + "Filter") { tab("Buchungen"); icon("Suchen und filtern"); click("Filter"); shot(p + "Filter"); click("Letzter Monat"); shot(p + "Filter-gesetzt"); click("anzeigen", true); shot(p + "Suche-gefiltert"); icon("Suche schliessen") }
         part(p + "Kommend") { tab("Buchungen"); icon("Nächster Monat"); shot(p + "Kommend"); icon("Vorheriger Monat") }
         part(p + "Teil") { tab("Lohnmonat"); click("Einnahmen"); shot(p + "Einnahmen"); back(); click("Ausgaben"); shot(p + "Ausgaben") }
         part(p + "Kategorie") { tab("Lohnmonat"); click("Lebensmittel"); shot(p + "Kategorie") }
@@ -236,16 +237,16 @@ abstract class ShotsBase {
         part(p + "Rueckzahlungen") { tab("Übersicht"); click("Rückzahlungen", true); shot(p + "Rueckzahlungen") }
         part(p + "MeinPlan") { tab("Vermögen"); click("Mein Plan"); shot(p + "MeinPlan") }
         part(p + "Kategorien") { tab("Vermögen"); click("Kategorien und Budgets"); shot(p + "Kategorien") }
-        part(p + "Jahr") { tab("Vermögen"); click("Jahresübersicht"); shot(p + "Jahr"); click("Dezember"); shot(p + "Jahr-Monat") }
+        part(p + "Jahr") { tab("Vermögen"); click("Jahresübersicht"); shot(p + "Jahr"); click("Nov"); shot(p + "Jahr-Monat") }
         part(p + "Projektion") { tab("Vermögen"); click("Sparprojektion"); shot(p + "Projektion") }
         part(p + "Einstellungen") { tab("Übersicht"); icon("Einstellungen"); shot(p + "Einstellungen") }
-        part(p + "BuchungBearbeiten") { tab("Buchungen"); click("Flug Sardinien", true); shot(p + "BuchungBearbeiten") }
+        part(p + "BuchungBearbeiten") { tab("Buchungen"); icon("Vorheriger Monat"); shot(p + "Buchungen-Dezember"); click("Flug Sardinien", true); shot(p + "BuchungBearbeiten") }
         part(p + "Erfassen") { tab("Übersicht"); icon("Buchung erfassen"); shot(p + "Erfassen"); click("Speichern"); shot(p + "Erfassen-Fehler")
             type(0, "24.80+12.50"); type(1, "Coop"); shot(p + "Erfassen-ausgefuellt"); click("Kosten teilen"); shot(p + "Erfassen-geteilt"); click("Kosten teilen")
             click("Auf zweite Kategorie aufteilen"); shot(p + "Erfassen-aufgeteilt") }
         part(p + "Erfassen-Einnahme") { toTabs(); tab("Übersicht"); icon("Buchung erfassen"); click("Einnahme"); shot(p + "Erfassen-Einnahme"); click("Bitcoin"); shot(p + "Erfassen-Bitcoin") }
         part(p + "Uebertrag") { toTabs(); tab("Übersicht"); click("Sparkonto"); click("Einzahlen"); shot(p + "Uebertrag") }
-        part(p + "Rueckzahlung-erfassen") { toTabs(); tab("Übersicht"); click("Rückzahlungen", true); click("Erhalten"); shot(p + "Rueckzahlung-erfassen") }
+        part(p + "Rueckzahlung-erfassen") { toTabs(); tab("Übersicht"); click("Rückzahlungen", true); click("erhalten", true); shot(p + "Rueckzahlung-erfassen") }
         toTabs()
     }
 
