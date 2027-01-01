@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import ch.privat.budget.MainActivity
 import ch.privat.budget.data.PriceService
 import ch.privat.budget.util.Dates
@@ -805,13 +806,26 @@ class AppFlowTest {
             waitFor("Bei Bitpanda sind nur", substring = true)
             clickIcon("Abbrechen"); if (exists("Verwerfen")) click("Verwerfen")
             waitFor("Bewegungen"); clickIcon("Zurück")
-            // Gelöschte Einzahlung: sie steht wieder unter «Fällig»
+            // Ausgezahltes Geld bleibt gedeckt: weder Einzahlung noch Verkauf lassen sich jetzt löschen
             val deposit = vm().state.value.bitpandaMoves.first { !it.incoming }.id
+            val withdrawal = vm().state.value.bitpandaMoves.first { it.incoming }.id
+            vm().deleteTransfer(deposit)
+            waitFor("Bei Bitpanda würde sonst Geld fehlen", substring = true)
+            assertEquals(21_000L, vm().state.value.bitpandaBalance)
+            // Abgleich unter 0 bucht nichts
+            tab("Übersicht"); click("Bitpanda"); waitFor("Bewegungen"); click("Abgleichen"); waitFor("Bitpanda abgleichen")
+            rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("-100")
+            rule.onNode(hasText("Speichern") and hasClickAction()).assertIsNotEnabled()
+            click("Abbrechen")
+            waitFor("Bewegungen"); clickIcon("Zurück")
+            // Ohne die Auszahlung geht es. Gelöschte Einzahlung: sie steht wieder unter «Fällig»
+            vm().deleteTransfer(withdrawal)
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 26_000L }
             vm().deleteTransfer(deposit)
             rule.waitUntil(10_000) { vm().due.value.any { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
             waitFor("An Bitpanda"); scanLayout("Fällig mit Bitpanda")
             click("Rückgängig")
-            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 21_000L && vm().due.value.none { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 26_000L && vm().due.value.none { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
         }
         step("Geteilte Zahlung: nur mein Anteil zählt, Rückzahlung mit Verrechnen") {
             val cats = vm().state.value.allCategories

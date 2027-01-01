@@ -53,6 +53,13 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
 
 ## Verlauf der Entscheide
 
+- **Entscheide zum Folgeaudit (Yannic, 1.1.2027, «alles gemäss Empfehlung»; Bericht: `docs/func-audit-master.md`):**
+  - **Nachgetragener Kauf:** Ist das Guthaben danach schon ausgezahlt, zahlt das Lohnkonto den Kauf (FM-27Q1-219; Paket 1).
+  - **Abgleich bei Bitpanda** ändert weder «weggelegt» noch «Frei bis zum Lohn» (FM-27Q1-232; noch offen).
+  - **Abgleich-Zeilen:** Wird die Buchung oder der Übertrag eines Abgleichs gelöscht, geht die andere mit, auch beim Sparkonto (FM-27Q1-225; noch offen).
+  - **Ein Wort:** überall «Abheben» statt «Auszahlen» (FM-27Q1-249; noch offen).
+  - **Zusätzliche Einzahlung** von Hand kommt zum Dauerauftrag dazu, der bleibt offen (FM-27Q1-231; noch offen).
+- **Umsetzung von Paket 1 des Folgeaudits (Auftrag Yannic, 1.1.2027; keine DB-Änderung):** Löschen oder Ändern einer Einzahlung oder eines Verkaufs, dessen Geld schon ausgezahlt ist, wird mit einer Meldung abgelehnt, ebenso ein Abgleich, der eine spätere Auszahlung ungedeckt liesse (FM-27Q1-218, 220). Ein Abgleich unter 0 bucht nichts (FM-27Q1-221). Steht das Guthaben aus früheren Versionen schon unter 0, bleiben andere Änderungen möglich.
 - **Klärungen fürs Folgeaudit (Yannic, 1.1.2027, noch nichts umgesetzt):** Das Guthaben bei Bitpanda darf nie unter 0 fallen, auch nicht durch späteres Löschen oder Ändern. Ein fester Anteil in CHF verteilt sich bei einem aufgeteilten Einkauf nach den Beträgen auf beide Buchungen, das ist richtig so.
 - **Zwei Korrekturen (Yannic, 31.12.2026):** Wer eine zweite Kategorie erfasst und dann Kosten teilt, behält beide; beide Buchungen bekommen den Anteil. Nach einem Wechsel zwischen den 4 Bereichen beginnt die Seite oben; nach «Zurück» aus einer Unterseite bleibt die Stelle.
 - **Design-Audit 2027-q1 (Yannic, 31.12.2026): «Alles gemäss deiner Empfehlung umsetzen».** Funde und Pakete in `docs/audit-master.md`.

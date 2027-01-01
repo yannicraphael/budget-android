@@ -103,7 +103,8 @@ internal fun BitpandaBalanceSheet(current: Long, onDismiss: () -> Unit, onBook: 
     // Wie beim Sparkonto: bei «Beträge verbergen» bleibt das Feld leer (FM-27Q1-005)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     var text by remember { mutableStateOf(if (hide) "" else Money.format(current, withCurrency = false)) }
-    val parsed = Money.parse(text)
+    // Unter 0 bucht nichts (Yannic 1.1.2027)
+    val parsed = Money.parse(text)?.takeIf { it >= 0 }
     val diff = parsed?.minus(current) ?: 0
     InputSheet(
         onDismissRequest = onDismiss,

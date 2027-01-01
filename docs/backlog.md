@@ -113,6 +113,17 @@ Alle Funde mit Beispielen: `docs/func-audit-master.md` (am 31.12.2026 gelöscht,
 | FM-27Q1-065 | Eine Unterseite aus einer Unterseite öffnen und den Zurück-Pfeil zweimal ganz schnell antippen. | Die App bleibt bedienbar und zeigt nie eine leere Fläche. Zwei Seiten zurück wäre der Fehler. |
 | FM-27Q1-088 | App ganz schliessen und neu öffnen, dabei auf den Kopf der Übersicht achten. Lohntag ist eingetragen. | «Lohntag in Mein Plan eintragen» blitzt nicht auf. |
 
+## Folgeaudit 2027-q1 (1. Januar 2027)
+
+Alle Funde: `docs/func-audit-master.md`. Zweitprüfung durch Gemini fehlt. Je Paket ein Pull Request, Start auf Auftrag von Yannic.
+
+| Paket | Inhalt | Stand |
+|---|---|---|
+| 1 | Guthaben bei Bitpanda nie unter 0 (FM-27Q1-218 bis 221) | umgesetzt |
+| 2 | Offene Einzahlung an Bitpanda überall gleich (FM-27Q1-222 bis 224, 227, 230, 231, 233, 238) | offen |
+| 3 | Abgleich, Kontostände, kleine Rechenfehler (FM-27Q1-225, 226, 228, 229, 232, 234 bis 237, 241) | offen |
+| 4 | Texte und Darstellung (FM-27Q1-239, 240, 242 bis 246, 248, 249) | offen |
+
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
 
 Yannic hat das Audit am 30. Dezember 2026 abgebrochen, bevor die Funde gegengeprüft waren. **Nichts davon ist gewählt oder umgesetzt.** Die neuen Audits nach `docs/vorlagen/` bestätigen oder verwerfen die Funde und nennen die alte Nummer («bekannt: BL-001» oder «bekannt: F-01»).
