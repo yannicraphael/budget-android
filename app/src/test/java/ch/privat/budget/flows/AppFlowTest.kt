@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import ch.privat.budget.MainActivity
 import ch.privat.budget.data.PriceService
 import ch.privat.budget.util.Dates
@@ -243,7 +244,7 @@ class AppFlowTest {
         page("Fixkost") { tab("Lohnmonat"); click("Krankenkasse"); waitFor("Zahlungen"); waitFor("Bearbeiten") }
         page("Bitcoin") { tab("Vermögen"); click("Bitcoin"); waitFor("Gekauft ", substring = true); if (!hidden) waitFor("100'000.00", substring = true) }
         page("Sparziel") { tab("Vermögen"); click("Velo"); waitFor("Aus dem Ziel bezahlt"); waitFor("Abheben") }
-        page("Bitpanda") { tab("Übersicht"); click("Bitpanda"); waitFor("Bewegungen"); waitFor("Auszahlen") }
+        page("Bitpanda") { tab("Übersicht"); click("Bitpanda"); waitFor("Bewegungen"); waitFor("Abheben") }
         page("Sparkonto") { tab("Übersicht"); click("Sparkonto"); waitFor("Verteilt auf die Sparziele") }
         if (!exists("Übersicht")) clickIcon("Zurück")
     }
@@ -399,6 +400,8 @@ class AppFlowTest {
             assertEquals(1, copies().size)
             click("Verwerfen")
             waitFor("Kopie für heute erstellt")
+            // Die Meldung kann vor der neuen Liste da sein
+            rule.waitUntil(10_000) { copies().size == 2 }
             assertEquals(listOf(2_500L, 2_500L), copies().map { it.amount })
             click("Rückgängig")
             rule.waitUntil(10_000) { copies().size == 1 }
@@ -800,18 +803,31 @@ class AppFlowTest {
             tab("Buchungen"); waitFor("Von Bitpanda"); scanLayout("Buchungen mit Bitpanda")
             tab("Übersicht"); click("Bitpanda"); waitFor("Vom Lohnkonto"); waitFor("Aufs Lohnkonto"); waitFor("CHF 210.00")
             // Mehr als das Guthaben lässt sich nicht auszahlen
-            click("Auszahlen"); waitFor("Neuer Übertrag"); waitFor("Von Bitpanda aufs Lohnkonto")
+            click("Abheben"); waitFor("Neuer Übertrag"); waitFor("Von Bitpanda aufs Lohnkonto")
             rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("900")
-            waitFor("Bei Bitpanda sind nur", substring = true)
+            waitFor("An diesem Tag abhebbar", substring = true)
             clickIcon("Abbrechen"); if (exists("Verwerfen")) click("Verwerfen")
             waitFor("Bewegungen"); clickIcon("Zurück")
-            // Gelöschte Einzahlung: sie steht wieder unter «Fällig»
+            // Ausgezahltes Geld bleibt gedeckt: weder Einzahlung noch Verkauf lassen sich jetzt löschen
             val deposit = vm().state.value.bitpandaMoves.first { !it.incoming }.id
+            val withdrawal = vm().state.value.bitpandaMoves.first { it.incoming }.id
+            vm().deleteTransfer(deposit)
+            waitFor("Bei Bitpanda würde sonst Geld fehlen", substring = true)
+            assertEquals(21_000L, vm().state.value.bitpandaBalance)
+            // Abgleich unter 0 bucht nichts
+            tab("Übersicht"); click("Bitpanda"); waitFor("Bewegungen"); click("Abgleichen"); waitFor("Bitpanda abgleichen")
+            rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("-100")
+            rule.onNode(hasText("Speichern") and hasClickAction()).assertIsNotEnabled()
+            click("Abbrechen")
+            waitFor("Bewegungen"); clickIcon("Zurück")
+            // Ohne die Auszahlung geht es. Gelöschte Einzahlung: sie steht wieder unter «Fällig»
+            vm().deleteTransfer(withdrawal)
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 26_000L }
             vm().deleteTransfer(deposit)
             rule.waitUntil(10_000) { vm().due.value.any { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
             waitFor("An Bitpanda"); scanLayout("Fällig mit Bitpanda")
             click("Rückgängig")
-            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 21_000L && vm().due.value.none { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
+            rule.waitUntil(10_000) { vm().state.value.bitpandaBalance == 26_000L && vm().due.value.none { it.kind == ch.privat.budget.ui.DueKind.BITPANDA } }
         }
         step("Geteilte Zahlung: nur mein Anteil zählt, Rückzahlung mit Verrechnen") {
             val cats = vm().state.value.allCategories
@@ -916,9 +932,9 @@ class AppFlowTest {
             assertEquals(s.thisMonth.expenses + 5_000, vm().state.value.thisMonth.expenses)
             rule.waitUntil(10_000) { vm().goalHistory.value.closed.any { it.name == "Kamera" } }
             tab("Vermögen")
-            waitFor("1 eingelöst")
+            waitFor("1 abgeschlossen")
             // Direkt auslösen: die kurze Meldung unten liegt hier über der Zeile
-            rule.onAllNodes(hasText("1 eingelöst") and hasClickAction()).onFirst()
+            rule.onAllNodes(hasText("1 abgeschlossen") and hasClickAction()).onFirst()
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             waitFor("Bezahlt 300.00")
             // Kleinerer Betrag: der Übertrag geht mit, das Ziel ist wieder offen
@@ -951,6 +967,14 @@ class AppFlowTest {
             assertTrue("Zählt als Ausgabe des Monats", vm().state.value.thisMonth.expenses == s.thisMonth.expenses + 8_000)
             // Zinsen auf dem Sparkonto: Einnahme, das Lohnkonto bleibt gleich
             vm().bookDifference(1_250, savings = true)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
+            // Folgeaudit Paket 3: wird eine der zwei Zeilen gelöscht, geht die andere mit; «Rückgängig» bringt beide
+            rule.waitUntil(10_000) { vm().state.value.transfers.any { it.adjust && it.partner != null } }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            vm().deleteTransfer(vm().state.value.transfers.first { it.adjust }.id)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance && vm().state.value.transfers.none { it.adjust } }
+            assertEquals(s.balance - 8_000, vm().state.value.balance)
+            click("Rückgängig")
             rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
         }
         step("Kontostand anpassen lässt sich rückgängig machen") {
@@ -1008,6 +1032,39 @@ class AppFlowTest {
             assertEquals(mapOf(categoryId("Lebensmittel") to 3_000L, categoryId("Diverses") to 2_000L), later.associate { it.categoryId to it.amount })
             later.forEach { vm().deleteBooking(it.id) }
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Nachher Test" } }
+            // Kosten teilen lässt die zweite Kategorie stehen, beide Teile bekommen den Anteil
+            clickIcon("Buchung erfassen")
+            waitFor("Neue Buchung")
+            type("Betrag in CHF", "80")
+            type("Zahlung an", "Doppelt Test")
+            category("Lebensmittel")
+            click("Auf zweite Kategorie aufteilen")
+            category("Diverses")
+            type("Betrag der zweiten Kategorie", "20")
+            click("Kosten teilen")
+            waitFor("Nicht aufteilen")
+            click("Speichern")
+            waitGone("Neue Buchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.count { it.note == "Doppelt Test" } == 2 }
+            val both = vm().state.value.entries.filter { it.note == "Doppelt Test" }
+            assertEquals(mapOf(6_000L to 3_000L, 2_000L to 1_000L), both.associate { it.amount to it.openRefund })
+            both.forEach { vm().deleteBooking(it.id) }
+            rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Doppelt Test" } }
+        }
+        step("Nach einem Seitenwechsel wieder oben") {
+            fun scrolled() = rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes()
+                .mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() }.maxOrNull() ?: 0f
+            for (name in listOf("Übersicht", "Lohnmonat", "Vermögen")) {
+                tab(name)
+                rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 2_000f) }
+                rule.waitForIdle()
+                assertTrue("$name liess sich nicht scrollen", scrolled() > 0f)
+                tab("Buchungen")
+                tab(name)
+                rule.waitForIdle()
+                assertEquals("$name beginnt nicht oben", 0f, scrolled(), 0f)
+            }
         }
         step("Nur «Wofür» genügt, auch bei einer Fixkost") {
             val today = java.time.LocalDate.now()
@@ -1377,7 +1434,12 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Schuhladen Test" || it.note == "Pfand Test" } }
             rule.waitUntil(30_000) { !exists("Rückgängig") }
         }
-        step("Layout aller Seiten prüfen") { scanAllScreens("") }
+        step("Layout aller Seiten prüfen") {
+            // «Gespart, erwartet» und die Karte «Lohnkonto» brauchen einen ganzen Lohnmonat, an jedem Kalendertag (am 1.1.2027 fehlte er)
+            vm().saveBooking(null, "EXPENSE", 100, java.time.LocalDate.now().minusDays(45), categoryId("Diverses"), "Altbuchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Altbuchung" } }
+            scanAllScreens("")
+        }
         step("Beträge verbergen: auf keiner Seite steht ein Betrag") {
             vm().toggleHideAmounts()
             hidden = true

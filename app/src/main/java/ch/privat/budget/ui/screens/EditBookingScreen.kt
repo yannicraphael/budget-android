@@ -238,7 +238,11 @@ fun EditBookingScreen(
             loaded = true
         } else if (isNew && kind == EntryType.TRANSFER) {
             // «Ändern» bei der fälligen Einzahlung an Bitpanda
-            vm.prefill?.let { p -> amountText = Money.format(p.amount, withCurrency = false); dateEpoch = p.date.toEpochDay() }
+            // Gleiches Datum wie «Buchen»: kam der Lohn erst nach dem Lohntag, sein Tag (FM-27Q1-238)
+            vm.prefill?.let { p ->
+                amountText = Money.format(p.amount, withCurrency = false)
+                dateEpoch = maxOf(p.date, minOf(state.pay.start(p.term ?: java.time.YearMonth.from(p.date)), LocalDate.now())).toEpochDay()
+            }
             vm.prefill = null
             amountFocus.requestFocus()
         } else if (isNew && vm.prefillGoal != null) {
@@ -400,8 +404,10 @@ fun EditBookingScreen(
     val categoryOk = kind != BookingKind.EXPENSE || categoryId != null || (!isNew && !hadCategory)
     // Eine Angabe ist Pflicht, es genügt «Zahlung an» (oder «von») oder «Wofür» (Yannic 28.12.2026); alte Buchungen ohne bleiben gültig und lassen sich ohne ändern
     val noteOk = !plain || note.isNotBlank() || (!isNew && !hadNote)
-    // Vorerst nicht zusammen mit Kosten teilen, Sparziel, Fremdwährung oder einem fälligen Posten; auch beim Bearbeiten (UM-27Q1-085)
-    val canSplit = btcId == null && transferId == null && kind == BookingKind.EXPENSE && !foreign && !sharing && paying == null && fromDue == null
+    // Auch beim Bearbeiten (UM-27Q1-085) und zusammen mit Kosten teilen (Yannic 31.12.2026): beide Teile bekommen den Anteil.
+    // Nicht mit Sparziel, Fremdwährung, fälligem Posten oder wenn schon etwas zurückbezahlt ist
+    val repaidAlready = bookingId != null && state.entries.any { it.type == EntryType.EXPENSE && it.id == bookingId && it.repaid > 0 }
+    val canSplit = btcId == null && transferId == null && kind == BookingKind.EXPENSE && !foreign && paying == null && fromDue == null && !repaidAlready
     val splitting = split && canSplit
     val splitAmount = if (splitting) Money.parse(splitText)?.takeIf { it > 0 && amount != null && it < amount } else null
     val splitOk = !splitting || (splitAmount != null && splitCategory != null)
@@ -417,11 +423,28 @@ fun EditBookingScreen(
     val atBitpanda = remember(state.entries, state.bitpandaMoves, btcId, transferId) {
         state.bitpanda?.let { acc ->
             val others = (state.bitpandaMoves + state.entries).filterNot { if (it.type == EntryType.BTC) it.id == btcId else it.id == transferId }
-            ch.privat.budget.util.BitpandaAccount.run(ch.privat.budget.ui.bitpandaMoves(others), acc.openingBalance)
+            val moves = ch.privat.budget.ui.bitpandaMoves(others)
+            moves to ch.privat.budget.util.BitpandaAccount.run(moves, acc.openingBalance)
         }
     }
-    val overdrawn = isTransfer && bitpanda && !toSavings && amount != null && amount > (atBitpanda?.free(dateEpoch) ?: 0)
-    val fromAccount = if (isBtc && bitpanda && !sale && amount != null) (amount - (atBitpanda?.on(dateEpoch) ?: 0).coerceAtLeast(0)).coerceAtLeast(0) else 0
+    val overdrawn = isTransfer && bitpanda && !toSavings && amount != null && amount > (atBitpanda?.second?.free(dateEpoch) ?: 0)
+    // Einzahlung oder Verkauf kleiner oder später: Das Geld darf nicht schon ausgezahlt sein (Yannic 1.1.2027)
+    val missingThere = bitpanda && amount != null && (transferId != null || (isBtc && btcId != null)) && atBitpanda?.let { (moves, _) ->
+        val opening = state.bitpanda?.openingBalance ?: 0
+        val kind = when {
+            isBtc -> if (sale) ch.privat.budget.util.BitpandaAccount.Kind.SALE else ch.privat.budget.util.BitpandaAccount.Kind.BUY
+            else -> if (toSavings) ch.privat.budget.util.BitpandaAccount.Kind.IN else ch.privat.budget.util.BitpandaAccount.Kind.OUT
+        }
+        val now = ch.privat.budget.ui.bitpandaMoves(state.bitpandaMoves + state.entries)
+        ch.privat.budget.util.BitpandaAccount.short(moves + ch.privat.budget.util.BitpandaAccount.Move(dateEpoch, kind, amount), opening) >
+            ch.privat.budget.util.BitpandaAccount.short(now, opening)
+    } == true
+    // Was bei einem Kauf das Lohnkonto zahlt, gerechnet wie beim Kontostand
+    val fromAccount = if (isBtc && bitpanda && !sale && amount != null) atBitpanda?.let { (moves, _) ->
+        val id = btcId ?: Long.MAX_VALUE
+        val buy = ch.privat.budget.util.BitpandaAccount.Move(dateEpoch, ch.privat.budget.util.BitpandaAccount.Kind.BUY, amount, id)
+        amount - (ch.privat.budget.util.BitpandaAccount.run(moves + buy, state.bitpanda?.openingBalance ?: 0).paid[id] ?: 0)
+    } ?: 0 else 0
     val livePrice = state.price.price
     // Zuletzt benutzte Kategorien (bis 4) zuerst, danach die übrigen in der gewohnten Reihenfolge
     val visibleCategories = remember(categories, state.allCategories, kind, state.entries, presetCategory) {
@@ -463,7 +486,7 @@ fun EditBookingScreen(
         if (failed == 0) return@LaunchedEffect
         when {
             // Der Cursor steht oft schon im Betrag, darum die Seite selbst nach oben schieben
-            amount == null || overdrawn -> { amountFocus.requestFocus(); pageScroll.animateScrollTo(0) }
+            amount == null || overdrawn || missingThere -> { amountFocus.requestFocus(); pageScroll.animateScrollTo(0) }
             isTransfer -> {}
             isBtc -> satsFocus.requestFocus()
             !noteOk -> noteFocus.requestFocus()
@@ -484,15 +507,14 @@ fun EditBookingScreen(
             if (saving) return@save
             triedSave = true
             if (isTransfer) {
-                if (amount != null && !overdrawn) {
+                if (amount != null && !overdrawn && !missingThere) {
                     saving = true
                     feedback.confirm()
-                    vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note, bitpanda)
-                    fromDue?.let { vm.handleDue(it, book = false) }
+                    vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note, bitpanda, due = fromDue)
                     onClose()
                 } else { feedback.reject(); failed++ }
             } else if (isBtc) {
-                if (amount != null && sats != null && !tooMuch && !soldAlready) {
+                if (amount != null && sats != null && !tooMuch && !soldAlready && !missingThere) {
                     saving = true
                     feedback.confirm()
                     vm.saveBtc(btcId, amount, sats, LocalDate.ofEpochDay(dateEpoch), note, sale)
@@ -582,7 +604,7 @@ fun EditBookingScreen(
                 text = amountText,
                 onTextChange = { amountText = it; btcSuggested = false },
                 label = if (isBtc && sale) tr("Erhalten in CHF, nach Gebühren") else if (isBtc) tr("Bezahlt in CHF, inkl. Gebühren") else tr("Betrag in {0}", currency),
-                error = if (overdrawn) tr("Bei Bitpanda sind nur {0}", ch.privat.budget.ui.money(atBitpanda?.free(dateEpoch) ?: 0)) else if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
+                error = if (overdrawn) tr("An diesem Tag abhebbar: {0}", ch.privat.budget.ui.money(atBitpanda?.second?.free(dateEpoch) ?: 0)) else if (missingThere) tr("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Abhebung.") else if (!triedSave || amount != null) null else if (typed != null) (if (dayRate == null && fxDays.isNotEmpty()) tr("CHF-Betrag laut Karte eintragen") else tr("CHF-Betrag fehlt")) else if (amountText.isNotBlank()) tr("Ungültiger Betrag") else tr("Betrag fehlt"),
                 hint = when {
                     isTransfer && bitpanda -> if (toSavings) tr("Vom Lohnkonto an Bitpanda") else tr("Von Bitpanda aufs Lohnkonto")
                     isTransfer -> if (toSavings) tr("Vom Lohnkonto aufs Sparkonto") else tr("Vom Sparkonto aufs Lohnkonto")

@@ -103,6 +103,22 @@ class PayAccountTest {
         assertEquals(25_000L, setAsideIn(state(salary, buy(4, 9_000, d(27), sale = true), moves = moves + toBitpanda(9, 5_000, d(28), incoming = true)), emptyMap(), dec).btc)
     }
 
+    /** Folgeaudit Paket 3: ein Abgleich bewegt das Geld, zählt aber nicht als weggelegt (FM-27Q1-232) */
+    @Test fun abgleichZaehltNichtAlsWeggelegt() {
+        val fee = Entry(2, EntryType.EXPENSE, 5_000, d(23), "Diverses", "Abgleich Bitpanda")
+        val back = toBitpanda(9, 5_000, d(23), incoming = true).copy(adjust = true, partner = 2)
+        val st = state(salary, fee, moves = listOf(toBitpanda(8, 30_000, d(22)), back))
+        assertEquals(30_000L, setAsideIn(st, emptyMap(), dec).btc)
+        // Nach oben steckt im Übertrag auch der Teil eines Kaufs, den das Lohnkonto bezahlt hatte: der bleibt gezählt
+        val gain = Entry(3, EntryType.INCOME, 5_000, d(23), "Diverses", "Abgleich Bitpanda")
+        val up = toBitpanda(9, 7_000, d(23)).copy(adjust = true, partner = 3)
+        assertEquals(32_000L, setAsideIn(state(salary, gain, moves = listOf(toBitpanda(8, 30_000, d(22)), up)), emptyMap(), dec).btc)
+        val spar = Entry(11, EntryType.TRANSFER, 5_000, d(23), "", "", incoming = true, adjust = true, partner = 2)
+        assertEquals(0L, setAsideIn(state(salary, fee, transfers = listOf(spar)), emptyMap(), dec).savings)
+        // Auf dem Sparkonto fehlt das Geld trotzdem: so steht es in «Wo das Gesparte liegt»
+        assertEquals(-5_000L, setAsideIn(state(salary, fee, transfers = listOf(spar)), emptyMap(), dec).savingsMoved)
+    }
+
     /** FM-27Q1-098: ein vorerfasster Kauf zählt wie ein vorerfasster Übertrag schon als weggelegt */
     @Test fun vorerfassterKaufZaehltAlsWeggelegt() {
         val st = state(salary, Entry(2, EntryType.BTC, 20_000, d(30), "", ""))
@@ -122,7 +138,8 @@ class PayAccountTest {
     /** Aus Sicht des Lohnkontos: Einzahlung ist angelegt, Auszahlung zurückgeholt, Käufe aus dem Guthaben zählen nicht nochmals */
     @Test fun buchungenAusSichtDesLohnkontos() {
         val st = state(salary, buy(2, 40_000, d(26)), moves = listOf(toBitpanda(8, 30_000, d(22)), toBitpanda(9, 5_000, d(28), incoming = true)))
-        assertEquals(setOf(10_000L to false, 30_000L to false, 5_000L to true), accountBookings(st).filter { it.btc }.map { it.amount to it.sale }.toSet())
+        // Die 50 sind später ausgezahlt, darum zahlt der Kauf sie vom Lohnkonto (Yannic 1.1.2027)
+        assertEquals(setOf(15_000L to false, 30_000L to false, 5_000L to true), accountBookings(st).filter { it.btc }.map { it.amount to it.sale }.toSet())
     }
 
     /** FM-27Q1-184: am selben Tag steht das zuletzt Erfasste oben, auch wenn seine Nummer kleiner ist */

@@ -12,8 +12,14 @@ object Share {
         else -> null
     }
 
-    /** Fester Anteil in Prozent, gerundet (1 bis 99) */
-    fun percent(amount: Long, own: Long): Int = if (amount <= 0) 50 else Math.round(own * 100.0 / amount).toInt().coerceIn(1, 99)
+    /** Fester Anteil in Prozent, gerundet (1 bis 99); «nichts» bleibt 0 */
+    fun percent(amount: Long, own: Long): Int = if (amount <= 0) 50 else if (own == 0L) 0 else Math.round(own * 100.0 / amount).toInt().coerceIn(1, 99)
+
+    /** Aufgeteilt in [first] und [part] mit [pct] %: Anteil des ersten Teils in CHF, wenn beide abgerundet nicht die Summe ergäben, sonst null */
+    fun splitRest(first: Long, part: Long, pct: Int?): Long? {
+        val total = own(first + part, pct, null) ?: return null
+        return (total - (own(part, pct, null) ?: 0)).takeIf { it != own(first, pct, null) }
+    }
 
     /** Kosten für mich: der eigene Anteil, nie mehr als nach den Rückzahlungen übrig bleibt */
     fun cost(amount: Long, own: Long?, repaid: Long): Long = minOf(own ?: amount, amount - repaid).coerceAtLeast(0)

@@ -266,5 +266,13 @@ class DueListTest {
         val paid = move(jan, 30_000)
         assertEquals("2026-12", DueList.reopenBitpanda(set + (SettingKeys.BITPANDA_DONE to "2027-01"), listOf(paid), paid))
         assertEquals(null, DueList.reopenBitpanda(set + (SettingKeys.BITPANDA_DONE to "2027-01"), listOf(paid, paid.copy(id = 6)), paid))
+        // Eine zusätzliche Einzahlung daneben ändert nichts: die 300 gelöscht, ist der Termin wieder fällig (FM-27Q1-224)
+        val extra = move(jan, 5_000).copy(id = 6)
+        val both2 = set + (SettingKeys.BITPANDA_DONE to "2027-01")
+        assertEquals("2026-12", DueList.reopenBitpanda(both2, listOf(paid, extra), paid))
+        assertEquals(null, DueList.reopenBitpanda(both2, listOf(paid, extra), extra))
+        // Mit Vermerk zählt nur die Einzahlung, die den Termin erledigt hat; übersprungen bleibt übersprungen
+        assertEquals("2026-12", DueList.reopenBitpanda(both2 + (SettingKeys.BITPANDA_BY to "2027-01:6"), listOf(paid, extra), extra))
+        assertEquals(null, DueList.reopenBitpanda(both2 + (SettingKeys.BITPANDA_BY to "2027-01:0"), listOf(paid), paid))
     }
 }

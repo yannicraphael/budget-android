@@ -96,7 +96,8 @@ fun PlanScreen(
                         }
                     }),
                 )
-                if (plan.btcPerMonth > 0) SubLine(tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth)), Gold, Modifier.padding(top = 8.dp))
+                val btcNow = plan.btcIn(java.time.YearMonth.now())
+                if (btcNow > 0) SubLine(tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(btcNow)), Gold, Modifier.padding(top = 8.dp))
             }
         },
     ) {
@@ -270,7 +271,7 @@ internal fun SavingsTargetDialog(
         text = {
             Column {
                 Text(
-                    tr("Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Bitcoin-Käufe zählen als gespart."),
+                    tr("Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Was an Bitpanda geht, zählt als gespart."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))

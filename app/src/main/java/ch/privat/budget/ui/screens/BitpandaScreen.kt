@@ -38,7 +38,7 @@ import java.time.LocalDate
 /** Bewegungen aus Sicht von Bitpanda: Überträge gedreht, von einem Kauf nur der Teil, den das Guthaben zahlt */
 internal fun bitpandaStatement(state: UiState): List<Entry> =
     (state.bitpandaMoves.map { it.copy(title = if (it.incoming) tr("Aufs Lohnkonto") else tr("Vom Lohnkonto"), incoming = !it.incoming) } +
-        state.entries.filter { it.type == EntryType.BTC && it.byBitpanda > 0 }.map { it.copy(amount = it.byBitpanda, byBitpanda = 0) }).sortedWith(newestFirst)
+        state.entries.filter { it.type == EntryType.BTC && it.byBitpanda > 0 }.map { it.copy(amount = it.byBitpanda, byBitpanda = 0, partOf = it.amount.takeIf { a -> a > it.byBitpanda }) }).sortedWith(newestFirst)
 
 /** Bitpanda als eigenes Konto (Yannic 31.12.2026), wie [SavingsAccountScreen]: Guthaben, das noch nicht in Bitcoin steckt */
 @Composable
@@ -71,7 +71,7 @@ fun BitpandaScreen(
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { onTransfer(true) }, modifier = Modifier.weight(1f)) { Text(tr("Einzahlen"), softWrap = false) }
-                SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Auszahlen"), softWrap = false) }
+                SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Abheben"), softWrap = false) }
             }
         }
         if (shown.isEmpty()) item {
@@ -103,7 +103,8 @@ internal fun BitpandaBalanceSheet(current: Long, onDismiss: () -> Unit, onBook: 
     // Wie beim Sparkonto: bei «Beträge verbergen» bleibt das Feld leer (FM-27Q1-005)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     var text by remember { mutableStateOf(if (hide) "" else Money.format(current, withCurrency = false)) }
-    val parsed = Money.parse(text)
+    // Unter 0 bucht nichts (Yannic 1.1.2027)
+    val parsed = Money.parse(text)?.takeIf { it >= 0 }
     val diff = parsed?.minus(current) ?: 0
     InputSheet(
         onDismissRequest = onDismiss,

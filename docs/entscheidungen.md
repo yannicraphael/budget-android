@@ -2,7 +2,7 @@
 
 Zuerst, was Yannic nicht will, danach der Verlauf aller Entscheide (bis 25. Dezember 2026 in `CLAUDE.md`). Die heute gültigen Regeln stehen kurz in `CLAUDE.md`. Steht hier etwas Älteres, das ein neuerer Eintrag ersetzt, gilt der neuere.
 
-Die im Verlauf genannten Berichte `docs/audit-2026-12*.md`, `docs/brief-audit-*.md`, `docs/erweiterungen-2026-12.md` und `docs/optimierung-2026-12-25.md` wurden am 30.12.2026 gelöscht. Ihr letzter Stand liegt im Git-Verlauf (Commit `04ec297`).
+Die im Verlauf genannten Berichte `docs/audit-2026-12*.md`, `docs/brief-audit-*.md`, `docs/erweiterungen-2026-12.md` und `docs/optimierung-2026-12-25.md` wurden am 30.12.2026 gelöscht. Ihr letzter Stand liegt im Git-Verlauf (Commit `04ec297`). Die Berichte des Funktions-Audits 2027-q1 (`docs/func-audit-*.md`, Nummern FC, FG und FM-27Q1) wurden am 31.12.2026 gelöscht, letzter Stand: Commit `4ace55c`.
 
 ## Nicht umsetzen
 
@@ -53,6 +53,18 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
 
 ## Verlauf der Entscheide
 
+- **Entscheide zum Folgeaudit (Yannic, 1.1.2027, «alles gemäss Empfehlung»; Bericht: `docs/func-audit-master.md`):**
+  - **Nachgetragener Kauf:** Ist das Guthaben danach schon ausgezahlt, zahlt das Lohnkonto den Kauf (FM-27Q1-219; Paket 1).
+  - **Abgleich bei Bitpanda** ändert weder «weggelegt» noch «Frei bis zum Lohn» (FM-27Q1-232; Paket 3).
+  - **Abgleich-Zeilen:** Wird die Buchung oder der Übertrag eines Abgleichs gelöscht, geht die andere mit, auch beim Sparkonto (FM-27Q1-225; Paket 3).
+  - **Ein Wort:** überall «Abheben» statt «Auszahlen» (FM-27Q1-249; Paket 4).
+  - **Zusätzliche Einzahlung** von Hand kommt zum Dauerauftrag dazu, der bleibt offen (FM-27Q1-231; Paket 2).
+- **Umsetzung von Paket 4 des Folgeaudits (Auftrag Yannic, 1.1.2027; keine DB-Änderung):** «Abheben» statt «Auszahlen», Suche findet die Notizen der App auch übersetzt, «von …» beim teilweise aus dem Guthaben bezahlten Kauf, «Bitcoin und Bitpanda» in der Rechnung, «abgeschlossen» statt «eingelöst», Texte zum Sparziel nennen die Einzahlung, spanische Namen vereinheitlicht (FM-27Q1-239, 240, 242 bis 246, 248, 249). Dazu ein Nachtrag zu Paket 3: «Wo das Gesparte liegt» nennt beim Sparkonto samt Abgleichen, was wirklich dorthin ging.
+- **Umsetzung von Paket 3 des Folgeaudits (Auftrag Yannic, 1.1.2027; keine DB-Änderung):** Ein Abgleich verknüpft Buchung und Übertrag über `transfers.bookingId`; Löschen oder Ändern der einen Zeile nimmt die andere mit, auch beim Sparkonto (FM-27Q1-225). Er zählt weder als «weggelegt» noch gegen den Sparplan (232). Dazu 226, 228, 229, 234 bis 237 und 241: Budgetmeldung beim Aufteilen, Anteil 0, Lohn-Kategorie vom Buchungstag, «Konten» in der Projektion, Bitpanda in vergangenen Monaten, Rappen beim Aufteilen mit %, Sparplan erst ab Beginn in Mein Plan, Anlass mit Budget 0 = ohne Budget.
+- **Umsetzung von Paket 2 des Folgeaudits (Auftrag Yannic, 1.1.2027; keine DB-Änderung):** «Lohnmonat», Jahresübersicht und Kontostände zeigen als offen, was «Fällig» noch verlangt: Erledigtes (auch übersprungen oder kleiner) nicht mehr, ältere offene im laufenden Monat, zusätzliche Einzahlungen ändern nichts (FM-27Q1-222, 223, 231, 233). «Wieder fällig» wird nur die Einzahlung, die den Termin erledigt hat, vermerkt in der Einstellung `bitpandaDoneBy` (224). «Von Bitpanda» hakt nichts ab (227). Kommt der Lohn nach der gebuchten Einzahlung und mit späterem Datum, rückt sie auf seinen Tag (230); «Ändern» schlägt dasselbe Datum vor wie «Buchen» (238).
+- **Umsetzung von Paket 1 des Folgeaudits (Auftrag Yannic, 1.1.2027; keine DB-Änderung):** Löschen oder Ändern einer Einzahlung oder eines Verkaufs, dessen Geld schon ausgezahlt ist, wird mit einer Meldung abgelehnt, ebenso ein Abgleich, der eine spätere Auszahlung ungedeckt liesse (FM-27Q1-218, 220). Ein Abgleich unter 0 bucht nichts (FM-27Q1-221). Steht das Guthaben aus früheren Versionen schon unter 0, bleiben andere Änderungen möglich.
+- **Klärungen fürs Folgeaudit (Yannic, 1.1.2027, noch nichts umgesetzt):** Das Guthaben bei Bitpanda darf nie unter 0 fallen, auch nicht durch späteres Löschen oder Ändern. Ein fester Anteil in CHF verteilt sich bei einem aufgeteilten Einkauf nach den Beträgen auf beide Buchungen, das ist richtig so.
+- **Zwei Korrekturen (Yannic, 31.12.2026):** Wer eine zweite Kategorie erfasst und dann Kosten teilt, behält beide; beide Buchungen bekommen den Anteil. Nach einem Wechsel zwischen den 4 Bereichen beginnt die Seite oben; nach «Zurück» aus einer Unterseite bleibt die Stelle.
 - **Design-Audit 2027-q1 (Yannic, 31.12.2026): «Alles gemäss deiner Empfehlung umsetzen».** Funde und Pakete in `docs/audit-master.md`.
   - Grosse Schrift: **ignorieren** (Yannic, 31.12.2026, endgültig: «Wir stellen die Schrift nie auf grösser um»). Funde, die nur dort auftreten, entfallen, auch in künftigen Audits.
   - «Gespart, erwartet» fehlt, solange Angaben fehlen (kein Fixkosten-Eintrag, erster angebrochener Lohnmonat).
@@ -189,6 +201,15 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
   - Der eigene Anteil wird auf den Rappen abgerundet, der Rest zählt zur Rückzahlung. Nichts geht verloren.
   - Eine neue Buchung fragt beim Verlassen nicht nach, wenn nur Datum oder Kategorie geändert wurde.
   - Eine Meldung mit «Rückgängig» verschwindet beim Öffnen einer Unterseite, sonst läge sie über «Speichern».
+- **Im Funktions-Audit 2027-q1 geprüft, kein Fehler (Claude, 30.12.2026, keine Entscheide von Yannic; übertragen am 31.12.2026, Zeilennummern vom Stand v1.0.518):**
+  - FM-27Q1-046: Suche spricht von «Bezeichnung», ein Feld dieses Namens gibt es bei Ausgaben nicht. Entscheid vom 28.12.2026, `docs/entscheidungen.md:156`: «Suche, Anlässe, Überträge und Bitcoin behalten das Wort «Bezeichnung»».
+  - FM-27Q1-047: Anlass: Hilfetext verweist auf die «Bezeichnung». Gleicher Entscheid, `docs/entscheidungen.md:156`: Anlässe behalten das Wort «Bezeichnung».
+  - FM-27Q1-048: Anlass ohne Buchungen: gleicher alter Feldname. Gleicher Entscheid, `docs/entscheidungen.md:156`: Anlässe behalten das Wort «Bezeichnung».
+  - FM-27Q1-059: Sparkonto einrichten: zwei schnelle Tipps legen zwei Konten an. Das Fenster schliesst beim ersten Tipp im selben Aufruf (`ui/screens/SavingsAccountScreen.kt:143`: `onSave(…); onDismiss()`), der Knopf ist mit dem nächsten Bild weg. Einen zweiten Weg zum Einrichten gibt es dann nicht.
+  - FM-27Q1-060: Doppeltipp auf «Unterschied buchen» bucht den Abgleich zweimal. Gleicher Aufbau: `ui/screens/BalanceDialog.kt:112` bucht und schliesst im selben Aufruf, ein zweiter Tipp trifft kein Fenster mehr.
+  - FM-27Q1-061: Doppeltipp beim Einzahlen oder Abheben eines Sparziels zählt zweimal. `ui/screens/Goals.kt:348` speichert und schliesst im selben Aufruf (`onSave(…); onDismiss()`), ein zweiter Tipp trifft kein Fenster mehr.
+  - FM-27Q1-145: Zweitknopf «Und nächste» nennt das Speichern nicht. Der Begriff «Und nächste» ist so festgehalten (`docs/entscheidungen.md:122`), der Knopf steht neben «Speichern» (`ui/screens/EditBookingScreen.kt:524`).
+  - FM-27Q1-204: Gleiche Zahl heisst «Vermögen» und «Gesamtvermögen». Die Beschriftung «Vermögen ›» im Kopf der Übersicht ist ein Entscheid von Yannic (`docs/entscheidungen.md:58`).
 - **Klärungen fürs Funktions-Audit (Yannic, 30.12.2026, noch nichts umgesetzt):**
   - **Durchschnitte:** Der Durchschnitt der letzten 3 Löhne und der Bonus aus früheren Boni bleiben in «Mein Plan», als freiwillige Ausnahme von «Keine Durchschnitte in der Planung».
   - **Bitcoin-Verkauf mit früherem Datum:** Es gilt der Bestand am gewählten Tag, nicht der heutige.

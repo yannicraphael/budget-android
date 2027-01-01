@@ -58,7 +58,7 @@ import java.time.format.TextStyle
 private fun fr(rappen: Long): String = ch.privat.budget.ui.moneyWhole(rappen, withCurrency = false)
 
 /** Plan für Jahresübersicht und Sparziel-Prognose; null ohne Lohn */
-internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
+internal fun yearPlanOf(state: UiState, plan: PlanState, withRecorded: Boolean = false): YearPlan.Plan? {
     if (!plan.ready) return null
     val month = ch.privat.budget.ui.latestBudgetMonth(state.categories)
     val budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts, month)
@@ -74,6 +74,8 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
         salary13Earlier = plan.salary13Earlier,
         bonusCategoryId = plan.bonusCategoryId,
         month13 = plan.month13,
+        salaryCategories = plan.salaryCategories,
+        deposits = ch.privat.budget.ui.openDeposits(state, plan.bitpandaOrder, plan.bitpandaDone, withRecorded),
     )
 }
 
@@ -93,12 +95,12 @@ internal fun fixedMissing(plan: PlanState): Boolean = (plan.salary ?: 0) > 0 && 
 
 /** Voraussichtliche Kontostände bis Ende [year]: Jahresübersicht und Karte «Lohnkonto» im Lohnmonat nennen so dieselbe Zahl (FM-27Q1-107) */
 internal fun balancesOf(state: UiState, plan: PlanState, goals: List<ch.privat.budget.data.SavingsGoal>, year: Int): Map<YearMonth, YearPlan.Balance> {
-    val p = yearPlanOf(state, plan) ?: return emptyMap()
+    val p = yearPlanOf(state, plan, withRecorded = true) ?: return emptyMap()
     // Sparkonto (Yannic 23.12.2026): das Sparziel wandert jeden Monat vom Lohnkonto aufs Sparkonto
     val savings = if (state.savings == null) null else YearPlan.Savings(
         balance = state.savingsBalance,
-        transfers = state.transfers.filter { it.forBooking == null }.map { it.date to -it.signed },
-        payments = state.transfers.filter { it.forBooking != null }.map { it.date to -it.signed },
+        transfers = state.transfers.filter { it.forBooking == null && !it.adjust }.map { it.date to -it.signed },
+        payments = state.transfers.filter { it.forBooking != null || it.adjust }.map { it.date to -it.signed },
         target = plan.savingsTarget,
         goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
     )
@@ -160,6 +162,9 @@ fun YearScreen(
                 else listOf(tr("Stand am {0}", Dates.dayMonth(endDay)) to listOfNotNull(
                     tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
                     state.savings?.let { s -> tr("Sparkonto") to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
+                    state.bitpanda?.let { a ->
+                        "Bitpanda" to ch.privat.budget.util.BitpandaAccount.run(ch.privat.budget.ui.bitpandaMoves(state.bitpandaMoves + state.entries), a.openingBalance).on(end)
+                    }?.takeIf { it.second > 0 },
                 ))
             }
             YearPlan.Kind.CURRENT -> listOfNotNull(
@@ -190,7 +195,7 @@ fun YearScreen(
                 modifier = Modifier.headerSwitcherWidth(), onHeader = true,
             )
             SubFigure(
-                if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart {0}", year) else tr("Gespart {0}, voraussichtlich", year),
+                if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart im Jahr {0}", year) else tr("Gespart {0}, voraussichtlich", year),
                 if (p == null || !hasFuture) money(if (p == null) soFar else total) else ch.privat.budget.ui.moneyWhole(total),
                 // F1: vergangene Monate sind Lohnmonate, also bis Ende des letzten abgeschlossenen Lohnmonats
                 listOfNotNull(
@@ -261,7 +266,7 @@ fun YearScreen(
         }
         // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
         HowItWorks(
-            tr("Jeder Monat läuft von Lohn zu Lohn. Ein Monat lässt sich für Details und seine Buchungen aufklappen.\nVergangene Monate: deine Buchungen.\nLaufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets.\nKommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf).\nSparkonto: Jeden Monat geht dein Sparziel vom Lohnkonto dorthin. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto.\nBitcoin: Käufe zählen als gespart, mit Sparkonto als Teil des Sparziels."),
+            tr("Jeder Monat läuft von Lohn zu Lohn. Ein Monat lässt sich für Details und seine Buchungen aufklappen.\nVergangene Monate: deine Buchungen.\nLaufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets.\nKommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf).\nSparkonto: Jeden Monat geht dein Sparziel vom Lohnkonto dorthin. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto.\nBitcoin: Was vom Lohnkonto an Bitpanda oder in Käufe geht, zählt als gespart, mit Sparkonto als Teil des Sparziels."),
         )
     }
 }

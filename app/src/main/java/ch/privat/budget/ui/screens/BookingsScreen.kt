@@ -66,7 +66,7 @@ import java.time.YearMonth
 internal fun matchesQuery(e: Entry, query: String): Boolean {
     val q = query.trim().lowercase()
     if (q.isEmpty()) return true
-    if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q)) return true
+    if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q) || ch.privat.budget.util.BookingName.shown(e.note).lowercase().contains(q)) return true
     // Betrag: "45" findet 45.00, "45.5" findet 45.50; Tausenderzeichen wie beim Erfassen (', ’, Leerschlag) zählen nicht (FM-27Q1-183)
     val digits = q.replace("'", "").replace("’", "").replace(" ", "").replace(",", ".")
     // Bei geteilten Zahlungen findet der eigene Anteil sie genauso wie der bezahlte Betrag
@@ -129,7 +129,7 @@ fun BookingsScreen(
     val month = (monthText?.let { YearMonth.parse(it) } ?: thisMonth).coerceIn(firstMonth, lastMonth)
     val hide = ch.privat.budget.ui.LocalHideAmounts.current
     // Kopf scrollt mit der Liste mit, wie auf den anderen drei Bereichen (Yannic, 23.12.2026)
-    val listState = androidx.compose.runtime.key(visit) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    val listState = androidx.compose.runtime.key(visit, ch.privat.budget.ui.components.LocalTabVisit.current) { androidx.compose.foundation.lazy.rememberLazyListState() }
     val searchState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Beim Zurückkehren in den Bereich stellt Navigation den alten Stand wieder her: dann Suche und Filter gleich schliessen, noch bevor
     // etwas zu sehen ist. Nicht mit key(searchVisit) um die Werte oben: mehrere solche Blöcke teilen sich gespeicherte Werte (Absturz im Test).

@@ -41,6 +41,26 @@ class BitpandaAccountTest {
         assertEquals(mapOf(2L to 80L), r.paid)
     }
 
+    /** Ein nachgetragener Kauf nimmt nichts, was später ausgezahlt wird: das Lohnkonto zahlt ihn (Yannic 1.1.2027) */
+    @Test fun nachgetragenerKaufVorAuszahlung() {
+        val moves = listOf(Move(1, Kind.IN, 500), Move(10, Kind.BUY, 300, 1), Move(20, Kind.OUT, 500))
+        val r = BitpandaAccount.run(moves)
+        assertEquals(mapOf(1L to 0L), r.paid)
+        assertEquals(0L, r.on(20))
+        // Nur der Teil, der nicht ausgezahlt wird, und spätere Einzahlungen zählen mit
+        assertEquals(mapOf(1L to 100L), BitpandaAccount.run(listOf(Move(1, Kind.IN, 500), Move(10, Kind.BUY, 300, 1), Move(20, Kind.OUT, 400))).paid)
+        assertEquals(mapOf(1L to 300L), BitpandaAccount.run(moves + Move(15, Kind.SALE, 300, 2)).paid)
+    }
+
+    @Test fun fehlbetrag() {
+        val moves = listOf(Move(1, Kind.IN, 500), Move(5, Kind.SALE, 100, 1), Move(20, Kind.OUT, 400))
+        assertEquals(0L, BitpandaAccount.short(moves))
+        // Einzahlung gelöscht, Verkauf gelöscht, Einzahlung erst nach der Auszahlung
+        assertEquals(300L, BitpandaAccount.short(moves.drop(1)))
+        assertEquals(0L, BitpandaAccount.short(moves - moves[1]))
+        assertEquals(300L, BitpandaAccount.short(moves.drop(1) + Move(30, Kind.IN, 500)))
+    }
+
     /** Bisheriger Dauerauftrag wird zum Konto: Einzahlungen am Lohntag, spätere Käufe von dort, Früheres und Verkäufe bleiben beim Lohnkonto */
     @Test fun bestehenderDauerauftragWirdZumKonto() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()

@@ -308,6 +308,15 @@ class YearPlanTest {
         assertEquals(300_000L, open(income(200_000, 9)))         // Lohn in zwei Teilen
     }
 
+    /** Folgeaudit Paket 3: die Lohn-Kategorie wechselt, der schon gebuchte Lohn wird nicht nochmals erwartet */
+    @Test fun gebuchterLohnZaehltInDerKategorieSeinesTags() {
+        val from = LocalDate.of(2027, 2, 22)
+        val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = emptyList(), variable = 0, btcPerMonth = 0,
+            salaryCategoryId = 7, salaryCategories = listOf(SalaryCategory.Step(9, from.toEpochDay() + 5)))
+        val b = listOf(YearPlan.Booking(from.toEpochDay(), true, 500_000, id = 1, categoryId = 9))
+        assertEquals(0L, YearPlan.rest(plan, YearMonth.of(2027, 2), from, LocalDate.of(2027, 3, 21), from.plusDays(6), b).income)
+    }
+
     @Test fun vorerfassteFixkostBrauchtDasBudgetNichtAuf() {
         val miete = rent.copy(categoryId = 2, nextDue = LocalDate.of(2027, 3, 1).toEpochDay())
         val plan = YearPlan.Plan(salary = 500_000, salary13 = false, bonus = 0, bonusMonth = 4, fixed = listOf(miete), variable = 30_000, btcPerMonth = 0,

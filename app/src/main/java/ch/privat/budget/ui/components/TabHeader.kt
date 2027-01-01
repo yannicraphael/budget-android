@@ -134,6 +134,9 @@ fun ScrollTabList(
     }
 }
 
+/** Zählt die Wechsel in einen Hauptbereich: nach jedem beginnt er wieder oben (Yannic 31.12.2026), nach «Zurück» aus einer Unterseite nicht */
+val LocalTabVisit = androidx.compose.runtime.compositionLocalOf { 0 }
+
 /**
  * Wie [TabScaffold], aber Kopf und Blatt scrollen zusammen (Monat, Vermögen: der Kopf ist hoch,
  * fest stehend bliebe zu wenig Platz für die Karten). Am Ende Platz für den goldenen Knopf.
@@ -162,7 +165,7 @@ fun StatusBarStrip() = Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(Wind
 
 @Composable
 private fun ScrollTabColumn(header: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(androidx.compose.runtime.key(LocalTabVisit.current) { rememberScrollState() })) {
         Box(Modifier.fillMaxWidth().background(Brand.colors.header)) { header() }
         Box(Modifier.fillMaxWidth().background(Brand.colors.header)) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, SheetTopShape).padding(top = 4.dp)) {

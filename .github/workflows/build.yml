@@ -53,7 +53,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest --tests "*AuditH384Test" \
+          ./gradlew --no-daemon testDebugUnitTest --tests "*.AuditH384Test" --tests "*.AuditD384Test" --tests "*.AuditH360Test" --tests "*.AuditS384Test" --tests "*.AuditFH384Test" --tests "*.AuditFD384Test" --tests "*.AuditP2SetupTest" --tests "*.AuditP2HellTest" --tests "*.AuditP2DunkelTest" --tests "*.AuditP3HohTest" --tests "*.AuditP3Test" --tests "*.AuditP4Test" --tests "*.AuditP6ErsteTest" --tests "*.AuditP2SheetTest" --tests "*.AuditP2KursTest" --tests "*.AuditNHochTest" --tests "*.AuditNDunkelTest" \
             -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
 
       # Hinweise der Layout-Prüfung (Ablauf-Test) im Log zeigen

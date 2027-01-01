@@ -33,15 +33,40 @@ object BitpandaAccount {
     fun run(moves: List<Move>, opening: Long = 0): Result {
         var balance = opening
         val paid = mutableMapOf<Long, Long>()
-        val balances = moves.sortedWith(compareBy({ it.date }, { it.kind }, { it.id })).map { m ->
+        val sorted = moves.sortedWith(order)
+        // Was nach jeder Bewegung liegen bleiben muss, damit spätere Auszahlungen gedeckt sind: ein nachgetragener Kauf nimmt davon nichts
+        val keep = LongArray(sorted.size)
+        var need = 0L
+        for (i in sorted.indices.reversed()) {
+            keep[i] = need
+            need = (need - change(sorted[i])).coerceAtLeast(0)
+        }
+        val balances = sorted.mapIndexed { i, m ->
             when (m.kind) {
                 Kind.IN, Kind.SALE -> balance += m.amount
                 Kind.OUT -> balance -= m.amount
-                Kind.BUY -> minOf(m.amount, balance.coerceAtLeast(0)).let { paid[m.id] = it; balance -= it }
+                Kind.BUY -> minOf(m.amount, (balance - keep[i]).coerceAtLeast(0)).let { paid[m.id] = it; balance -= it }
             }
             m.date to balance
         }
         return Result(opening, balances, paid)
+    }
+
+    private val order = compareBy<Move>({ it.date }, { it.kind }, { it.id })
+
+    /** Was eine Bewegung am Guthaben ändert; Käufe nehmen nie mehr, als da ist, und zählen hier nicht */
+    private fun change(m: Move): Long = when (m.kind) {
+        Kind.IN, Kind.SALE -> m.amount
+        Kind.OUT -> -m.amount
+        Kind.BUY -> 0
+    }
+
+    /** So weit fiele das Guthaben unter 0 (0 = gar nicht). Yannic 1.1.2027: das darf keine Änderung vergrössern. */
+    fun short(moves: List<Move>, opening: Long = 0): Long {
+        var balance = opening
+        var lowest = 0L
+        moves.sortedWith(order).forEach { balance += change(it); lowest = minOf(lowest, balance) }
+        return -lowest
     }
 
     /** Dauerauftrag aus den Einstellungen, null = keiner */
@@ -83,6 +108,31 @@ object BitpandaAccount {
         }
         buys.forEach { db.btc().update(it.copy(accountId = id)) }
         db.settings().put(Setting(SettingKeys.BITPANDA_DONE, paid.last().month.toString()))
+    }
+
+    /** Übertrag, der die Einzahlung des Monats [done] erledigt hat: Nummer, 0 = übersprungen, null = nicht vermerkt (ältere Stände) */
+    fun settledBy(settings: Map<String, String>, done: YearMonth): Long? =
+        settings[SettingKeys.BITPANDA_BY]?.split(':')?.takeIf { it.size == 2 && it[0] == done.toString() }?.get(1)?.toLongOrNull()
+
+    /**
+     * Die Einzahlung war vor dem Lohn gebucht und der Lohn kam erst am [salary] (FM-27Q1-230): sie rückt auf dessen Tag und gehört so
+     * zu seinem Lohnmonat, wie umgekehrt auch ([ensure]). Nicht, wenn dazwischen schon mit dem Geld gekauft ist.
+     */
+    suspend fun followSalary(db: AppDatabase, salary: LocalDate, today: LocalDate = LocalDate.now()) = db.withTransaction {
+        val settings = db.settings().all().associate { it.key to it.value }
+        val order = order(settings) ?: return@withTransaction
+        val account = db.accounts().all().firstOrNull { it.type == AccountType.BITPANDA }?.id ?: return@withTransaction
+        val month = Recurring.salaryMonth(salary, order.day)
+        if (settings[SettingKeys.BITPANDA_DONE] != month.toString() || salary.isAfter(today)) return@withTransaction
+        val payday = Recurring.salaryDate(month, order.day).toEpochDay()
+        val before = payday until salary.toEpochDay()
+        val by = settledBy(settings, month)
+        val amount = order.payments(salary).lastOrNull { it.month == month }?.amount
+        val deposit = db.transfers().all().firstOrNull {
+            it.toAccountId == account && it.note != "Abgleich Bitpanda" && it.date in before && (if (by != null) it.id == by else it.amount == amount)
+        } ?: return@withTransaction
+        if (db.btc().all().any { !it.isOpening && !it.isSale && it.accountId == account && it.date >= deposit.date && it.date < salary.toEpochDay() }) return@withTransaction
+        db.transfers().update(deposit.copy(date = salary.toEpochDay()))
     }
 
     suspend fun create(db: AppDatabase): Long =

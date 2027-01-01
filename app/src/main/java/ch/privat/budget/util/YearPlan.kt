@@ -69,6 +69,10 @@ object YearPlan {
         /** Beginn des Bitcoin-Sparplans (null = gilt schon) und frühere Beträge: [btcPerMonth] gilt erst nach dem letzten Schritt */
         val btcFrom: YearMonth? = null,
         val btcEarlier: List<AmountSteps.Step> = emptyList(),
+        /** Dauerauftrag an Bitpanda: Lohnmonat -> was dafür noch vom Lohnkonto geht; null = ohne Dauerauftrag */
+        val deposits: Map<YearMonth, Long>? = null,
+        /** Frühere Lohn-Kategorien: ein gebuchter Lohn zählt in der, die an seinem Tag galt */
+        val salaryCategories: List<SalaryCategory.Step> = emptyList(),
     ) {
         fun btcIn(m: YearMonth): Long = BtcStanding.amountIn(btcPerMonth, btcFrom, btcEarlier, m)
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
@@ -191,7 +195,7 @@ object YearPlan {
         return withoutPreBooked(
             plannedIncome(plan, m),
             // Ohne bekannte Lohn-Kategorie zählt jede Einnahme als Lohn
-            income.filter { if (plan.salaryCategoryId == null) bonusCat == null || it.categoryId != bonusCat else it.categoryId == plan.salaryCategoryId }.sumOf { it.counted },
+            income.filter { if (plan.salaryCategoryId == null) bonusCat == null || it.categoryId != bonusCat else it.categoryId == SalaryCategory.at(plan.salaryCategories, plan.salaryCategoryId, it.date) }.sumOf { it.counted },
             income.filter { bonusCat != null && it.categoryId == bonusCat }.sumOf { it.counted },
         )
     }
@@ -230,7 +234,8 @@ object YearPlan {
             fixedItems = fixedRest,
             variable = if (plan.budgets.isNotEmpty()) budgetsLeft.values.sum()
                 else minOf((plan.variable - spent).coerceAtLeast(0), plan.variable * days / total),
-            btc = (plan.btcIn(m) - bought).coerceAtLeast(0),
+            // Mit Dauerauftrag zählt, was unter «Fällig» noch offen ist, nicht was im Monat schon gekauft oder eingezahlt ist
+            btc = plan.deposits?.get(m) ?: (plan.btcIn(m) - bought).coerceAtLeast(0),
             refundCash = bookings.filter { it.date <= to.toEpochDay() }.sumOf { it.openRefund ?: 0 },
             variableItems = budgetsLeft.filterValues { it > 0 }.toList().sortedByDescending { it.second },
             days = days,
@@ -474,7 +479,7 @@ object YearPlan {
                 planIncome = planIncome,
                 planFixed = items.sumOf { it.amount },
                 planVariable = openRest?.variable ?: if (plan == null || kind == Kind.PAST) 0 else futureVariable(plan, preByCategory) + planYearly,
-                planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else (plan.btcIn(m) - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
+                planBtc = openRest?.btc ?: if (plan == null || kind == Kind.PAST) 0 else plan.deposits?.get(m) ?: (plan.btcIn(m) - l.filter { it.btc && !it.sale }.sumOf { it.amount }).coerceAtLeast(0),
                 fixedItems = items,
                 incomeItems = incomeItems,
                 preItems = preItems,

@@ -85,7 +85,7 @@ Alle 25 Punkte sind von Yannic freigegeben, je Paket ein Pull Request. Nummern w
 
 ## Funktions-Audit 2027-q1 (30. Dezember 2026)
 
-Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Request, Start auf Auftrag von Yannic.
+Alle Funde mit Beispielen: `docs/func-audit-master.md` (am 31.12.2026 gelöscht, letzter Stand im Git-Verlauf, Commit `4ace55c`). Je Paket ein Pull Request, Start auf Auftrag von Yannic.
 
 | Paket | Inhalt | Stand |
 |---|---|---|
@@ -99,6 +99,30 @@ Alle Funde mit Beispielen: `docs/func-audit-master.md`. Je Paket ein Pull Reques
 | 8 | Deutsche Texte (FM-27Q1-049, 050, 125 bis 131, 133, 135, 136, 148, 150 bis 153, 155, 156, 157, 196, 201, 207 bis 210) | umgesetzt |
 | 9 | Englisch und Spanisch (FM-27Q1-053 bis 058, 154, 212 bis 217) | umgesetzt |
 | 10 | Nur im Code, in der App nicht sichtbar (FM-27Q1-168, 177 bis 180): doppelte Rechnungen zusammenfassen, tote Aktionen auf der Übersicht entfernen. Yannic 31.12.2026: nicht als eigenes Paket, sondern jeweils mitmachen, wenn an der Stelle ohnehin gearbeitet wird | zurückgestellt |
+
+### Offene Gerätetests aus dem Funktions-Audit 2027-q1
+
+Übertragen am 31. Dezember 2026. Am besten mit erfundenen Einträgen, die danach gelöscht werden.
+
+| ID | Testschritt | Erwartet |
+|---|---|---|
+| FM-27Q1-016 | App-Sperre ein. App öffnen und noch während der Animation mit dem «S» zum Startbildschirm wechseln. Dann zurück in die App. | Die Fingerabdruck-Abfrage oder der Knopf «Entsperren» erscheint. |
+| FM-27Q1-019 | Buchung öffnen und «Heute nochmals» zweimal ganz schnell antippen. | Es entsteht genau eine Kopie. |
+| FM-27Q1-025 | Neue Fixkost ausfüllen und «Speichern» zweimal ganz schnell antippen. | Die Fixkost steht einmal in Mein Plan. |
+| FM-27Q1-028 | Unter «Fällig» bei einem Sparziel «Zurücklegen» zweimal ganz schnell antippen. | Es entsteht genau ein Übertrag. |
+| FM-27Q1-065 | Eine Unterseite aus einer Unterseite öffnen und den Zurück-Pfeil zweimal ganz schnell antippen. | Die App bleibt bedienbar und zeigt nie eine leere Fläche. Zwei Seiten zurück wäre der Fehler. |
+| FM-27Q1-088 | App ganz schliessen und neu öffnen, dabei auf den Kopf der Übersicht achten. Lohntag ist eingetragen. | «Lohntag in Mein Plan eintragen» blitzt nicht auf. |
+
+## Folgeaudit 2027-q1 (1. Januar 2027)
+
+Alle Funde: `docs/func-audit-master.md`. Zweitprüfung durch Gemini fehlt. Je Paket ein Pull Request, Start auf Auftrag von Yannic.
+
+| Paket | Inhalt | Stand |
+|---|---|---|
+| 1 | Guthaben bei Bitpanda nie unter 0 (FM-27Q1-218 bis 221) | umgesetzt |
+| 2 | Offene Einzahlung an Bitpanda überall gleich (FM-27Q1-222 bis 224, 227, 230, 231, 233, 238) | umgesetzt |
+| 3 | Abgleich, Kontostände, kleine Rechenfehler (FM-27Q1-225, 226, 228, 229, 232, 234 bis 237, 241) | umgesetzt |
+| 4 | Texte und Darstellung (FM-27Q1-239, 240, 242 bis 246, 248, 249) | umgesetzt |
 
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
 
