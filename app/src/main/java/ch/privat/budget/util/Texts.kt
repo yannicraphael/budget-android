@@ -340,6 +340,7 @@ internal object Texts {
         t("Pfeil zurück", "Back arrow", "Flecha de regreso")
         t("Funkeln", "Sparkles", "Destellos")
         t("Bitcoin", "Bitcoin", "Bitcoin")
+        t("Bitcoin und Bitpanda", "Bitcoin and Bitpanda", "Bitcoin y Bitpanda")
         t("Rechnungen", "Bills", "Recibos")
         t("Kredit", "Credit", "Crédito")
         t("Anlagen", "Investments", "Inversiones")
