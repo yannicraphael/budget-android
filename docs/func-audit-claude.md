@@ -222,3 +222,157 @@ FC-192 bis FC-194 haben dieselbe Ursache: Ob das Guthaben bei Bitpanda reicht, p
 Diff gelesen (ab `app/src/main/`): `AndroidManifest.xml`; `MainActivity.kt`; `data/` Backup, Daos, Entities, FxService, PriceService; `notify/` ReminderWorker, Reminders; `ui/` BudgetApp, BudgetViewModel, CategoryIcons, DueList, PayAccount, Privacy; `ui/components/` AskSheet, BookingRow, Form, InputSheet, SwipeBookingRow, TabHeader; `ui/theme/` Color, Theme; `ui/screens/` alle geänderten; `util/` alle geänderten ausser `Texts.kt` (Texte sind Pass 3).
 
 Grosse Diffs wurden in Abschnitten gelesen; einzelne reine Anordnungs- und Farbänderungen darin wurden nicht Zeile für Zeile verfolgt. Testdateien nicht geprüft (Pass 2B).
+
+## Pass 2A – Zahlen, Formeln, Kappungen
+
+Geprüft ist der Diff `49d94b3..4ace55c -- app` samt direkt Abhängigem, durch Lesen des Codes; einzelne Rechenfälle mit einem kleinen Nachbau in Python (Guthaben-Rechnung, Lohnmonat, Aufteilen). Nichts gebaut oder in der App ausgeführt. Pfade ab `app/src/main/java/ch/privat/budget/`. Beträge sind erfunden. Funde aus Pass 1 sind nicht wiederholt.
+
+#### FC-203 – Lohn-Kategorie im Lohnmonat ausgeblendet: Der gebuchte Lohn wird nochmals erwartet
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Zahlen
+- **Wo:** Übersicht («… gespart erwartet»), Lohnmonat, Jahresübersicht, `util/YearPlan.kt:194` `openIncome`, `ui/BudgetViewModel.kt:1321` `changingCategories`
+- **Zitat:** `income.filter { if (plan.salaryCategoryId == null) bonusCat == null || it.categoryId != bonusCat else it.categoryId == plan.salaryCategoryId }.sumOf { it.counted },`
+- **Heute:** Beim Ausblenden merkt sich die App, dass die alte Kategorie bis heute galt. `salaryDates()` beachtet das, `openIncome` kennt aber nur die neueste Kategorie. Beispiel: Lohn 5'000 am 22. in «Lohn» gebucht, am 28. «Lohn» ausgeblendet: Im Lohnmonat steht wieder «Lohn, noch offen 5'000», «Gespart, erwartet» und das erwartete Lohnkonto sind um 5'000 zu hoch.
+- **Soll:** Ein gebuchter Lohn zählt in der Kategorie, die an seinem Tag galt (wie bei `salaryDates()`).
+- **Bekannt:** FM-27Q1-119, für diese Rechnung nicht umgesetzt.
+
+#### FC-204 – Einzahlung an Bitpanda vor dem Lohn gebucht, Lohn trägt ein späteres Datum: Sie zählt zum Vormonat
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Zahlen
+- **Wo:** «Fällig: An Bitpanda», «Frei bis zum Lohn», Lohnmonat, `ui/BudgetViewModel.kt:1148` `handleDue`
+- **Zitat:** `val date = maxOf(item.date, minOf(state.value.pay.start(month), LocalDate.now()))`
+- **Heute:** Das Datum der Einzahlung wird nur angepasst, wenn der Lohn beim Buchen schon erfasst ist. Beispiel: Lohntag 25., Einzahlung 500 am 25.11. gebucht, der Lohn kommt am 26.11. Der Lohnmonat November beginnt dann am 26., die 500 liegen im Oktober. Bei Sparziel 1'000 zieht «Frei» 1'000 statt 500 ab (500 zu wenig, das Geld ist schon weg), der Lohnmonat plant die 500 nochmals ein, und das erwartete Lohnkonto ist 500 zu tief. Der Oktober zeigt 1'000 statt 500 weggelegt.
+- **Soll:** Die Einzahlung gehört zum Monat ihres Termins, egal in welcher Reihenfolge Lohn und Einzahlung gebucht werden.
+- **Bekannt:** FM-27Q1-099, nur für die Reihenfolge «zuerst Lohn» gelöst.
+
+#### FC-205 – Zusätzliche Einzahlung verkleinert den geplanten Sparplan, «Fällig» und «Frei» aber nicht
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Zahlen
+- **Wo:** Lohnmonat und Jahresübersicht gegenüber Übersicht, `util/YearPlan.kt:224` `rest`, `ui/DueList.kt:201` `alreadyRecorded`
+- **Zitat:** `val bought = inRange.filter { it.btc && !it.sale }.sumOf { it.amount }`
+- **Heute:** Für den Plan zählt jede Einzahlung des Monats als Teil des Sparplans, für «Fällig» nur eine mit genau dem Betrag. Beispiel: Sparplan 500 noch fällig, dazu 200 von Hand eingezahlt: «Fällig» und «Frei» rechnen weiter mit 500 (zusammen 700), Lohnmonat und Jahresübersicht nur noch mit 300 (zusammen 500). Das erwartete Lohnkonto ist 200 zu hoch und fällt nach dem Buchen.
+- **Soll:** Alle Stellen sehen dasselbe als offen. Eine zusätzliche Einzahlung lässt den Dauerauftrag ganz stehen.
+
+#### FC-206 – «Bitpanda abgleichen» zählt als Einzahlung bzw. Auszahlung
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Seite Bitpanda, danach «Frei», «… weggelegt», Lohnmonat, `ui/BudgetViewModel.kt:1735` `bookDifference`
+- **Zitat:** `val transfer = if (savings || bitpanda) insertTransfer(diff > 0, amount + short, today, note, bitpanda) ?: return@launch else null`
+- **Heute:** Der Hilfsübertrag wirkt wie ein echter. Beispiel 1: Sparziel 500 ist mit der Einzahlung erreicht, dann 50 Gebühren abgeglichen: Das Lohnkonto bleibt gleich, «weggelegt» sinkt auf 450 und «Frei» um 50. Beispiel 2: Sparplan 500 noch fällig, 50 Gutschrift abgeglichen: Der Plan erwartet nur noch 450, «Fällig» weiter 500.
+- **Soll:** Ein Abgleich ändert weder «Frei» noch den offenen Sparplan. Ob er beim Sparziel mitzählen soll, ist ein Entscheid.
+- **Bekannt:** nein. Verwandt mit FC-199 (andere Ursache: dort das Löschen).
+
+#### FC-207 – Nicht gebuchte Einzahlung eines früheren Monats fehlt in Lohnmonat und Jahresübersicht
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Karte «Lohnkonto» im Lohnmonat und Jahresübersicht gegenüber «Frei bis zum Lohn», `ui/BudgetViewModel.kt:2313`, `util/YearPlan.kt:233`
+- **Zitat:** `val (older, current) = openBitpanda.partition { it.month < period }`
+- **Heute:** «Frei» zieht alle offenen Einzahlungen ab, der Plan nur die des laufenden Monats. Beispiel: September und Oktober je 500 offen: «Frei» rechnet mit -1'000, «Am 21. erwartet» nur mit -500. Überfällige Fixkosten rechnet der Plan dagegen mit (`overdue`).
+- **Soll:** Alles, was unter «Fällig» offen ist, geht auch im Plan noch ab.
+
+#### FC-208 – Sparprojektion: «Lohnkonto» enthält das Guthaben bei Bitpanda
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Zahlen
+- **Wo:** Sparprojektion, Werte über dem Verlauf, `ui/BudgetViewModel.kt:935`, `ui/screens/ProjectionScreen.kt:162`
+- **Zitat:** `cashLabel = if (state.savings != null) tr("Konten") else tr("Lohnkonto")) }`
+- **Heute:** Der Wert ist `cashTotal` (samt Bitpanda). Beispiel ohne Sparkonto: Lohnkonto 3'000, Bitpanda 500: Übersicht «Lohnkonto 3'000», Projektion «Heute, Lohnkonto 3'500».
+- **Soll:** Mit Guthaben bei Bitpanda heisst es «Konten», oder das Guthaben steht beim Bitcoin wie in der Jahresübersicht.
+
+#### FC-209 – Jahresübersicht: Vergangene Monate nennen Bitpanda nicht
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Jahresübersicht, aufgeklappter Monat, `ui/screens/YearScreen.kt:162`
+- **Zitat:** `state.savings?.let { s -> tr("Sparkonto") to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },`
+- **Heute:** «Stand heute» zeigt Lohnkonto, Sparkonto und Bitpanda, «Stand am …» nur die ersten zwei. Beispiel: 500 am Monatsende bei Bitpanda: Sie fehlen beim Lohnkonto und stehen nirgends.
+- **Soll:** Dieselben Konten wie beim heutigen Stand.
+
+#### FC-210 – Aufteilen mit Anteil in %: Gespeichert ist 1 Rappen weniger als angezeigt
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Maske «Ausgabe», «Kosten teilen» mit zweiter Kategorie, `ui/BudgetViewModel.kt:1857`
+- **Zitat:** `val splitPct = sharePct.takeIf { expense && shareAmount == null }`
+- **Heute:** Jeder Teil wird für sich abgerundet. Beispiel: 60.05 und 39.95, Anteil 50 %: Die Maske zeigt «Mein Anteil 50.00», gespeichert sind 30.02 + 19.97 = 49.99.
+- **Soll:** Die zwei Anteile ergeben zusammen den angezeigten (wie beim festen Betrag in CHF).
+
+#### FC-211 – Sparplan mit Beginn in der Zukunft: Mein Plan nennt ihn schon als Abzug
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Zahlen
+- **Wo:** Mein Plan, unter «gespart pro Monat», `ui/BudgetViewModel.kt:901`, `ui/screens/PlanScreen.kt:99`
+- **Zitat:** `btcPerMonth = ch.privat.budget.util.AmountSteps.at(btcEarlier, now)?.amount ?: btcPerMonth,`
+- **Heute:** Der Beginn (`btcFirst`) wird hier nicht beachtet. Beispiel: Sparplan 500 ab März, im Januar steht «Davon gehen 500 in den Bitcoin-Sparplan», «Noch zu verteilen» rechnet dagegen mit 0.
+- **Soll:** Vor dem Beginn 0, oder der Text nennt den Beginn.
+
+### Klartext-Formeln mit 4 Fällen
+
+#### F1 Guthaben bei Bitpanda (`BitpandaAccount.run`, `Result.free`)
+
+**Formel:** Startstand, dann nach Datum und am selben Tag in der Reihenfolge Einzahlung, Verkauf, Kauf, Auszahlung. Ein Kauf nimmt `min(Betrag, max(Guthaben, 0))`, den Rest zahlt das Lohnkonto. Auszahlbar am Tag X = tiefster Stand ab X, nie unter 0.
+
+| Fall | Eingabe | Ergebnis | Urteil |
+|---|---|---|---|
+| A leer | keine Bewegung | 0, auszahlbar 0 | richtig |
+| B normal | +500, Kauf 200, Verkauf 100, -300 | 100, Kauf ganz vom Guthaben | richtig |
+| C zu grosser Kauf | +500, Kauf 700.55 | Guthaben 0, Lohnkonto 200.55 | richtig |
+| D selber Tag, Gegenbewegung | +500 und Kauf 300 am selben Tag, am Folgetag -200 | 0, Einzahlung zählt vor dem Kauf | richtig; Gegenbewegungen durch Löschen: FC-192 bis 194 |
+
+#### F2 «Frei bis zum Lohn», neue Posten (`FreeToSpend.compute`, `bitpandaCost`)
+
+**Formel:** Lohnkonto - offene Fixkosten - Reserviertes - Vorerfasstes - (offene Einzahlungen - Teil der Käufe, den sie übernehmen) - `begrenzt(Sparziel - weggelegt, 0, Sparziel)` + erwartete Rückzahlung; Anzeige nie unter 0.
+
+| Fall | Eingabe (Lohnkonto 3'000) | Ergebnis | Urteil |
+|---|---|---|---|
+| A leer | kein Sparplan, kein Sparziel | 3'000 | richtig |
+| B normal | Einzahlung 500 fällig, Sparziel 800 | 3'000 - 500 - 300 = 2'200 | richtig |
+| C über dem Ziel | 1'500 eingezahlt (Lohnkonto 1'500), Sparziel 800 | fehlt 0, frei 1'500 | richtig, kein Bonus |
+| D Kauf vor dem Buchen | Einzahlung 500 fällig, Kauf 200 schon vom Lohnkonto (2'800) | 2'800 - 300 = 2'500 | richtig; Monatsgrenze: FC-204 |
+
+#### F3 «Bitcoin noch offen» und «weggelegt» (`YearPlan.rest`, `setAsideIn`)
+
+**Formel:** offen = `max(0, Sparplan des Monats - Einzahlungen und direkt bezahlte Käufe im Lohnmonat)`; Auszahlungen zählen hier nicht. Weggelegt = Einzahlungen - Auszahlungen + direkt bezahlte Käufe, plus Sparkonto und Sparziele.
+
+| Fall | Eingabe (Sparplan 500) | offen / weggelegt Bitcoin | Urteil |
+|---|---|---|---|
+| A leer | nichts gebucht | 500 / 0 | richtig |
+| B normal | 500 eingezahlt | 0 / 500 | richtig |
+| C mehr | 800 eingezahlt | 0 / 800 | richtig |
+| D zurück | 500 ein, 500 aus | 0 / 0 | vertretbar (Dauerauftrag ist ausgeführt); übersprungen: FC-197, Teilbetrag von Hand: FC-205 |
+
+#### F4 Lohnmonat am Monatsanfang (`Recurring.salaryMonth`, `PayPeriods.of`)
+
+**Formel:** Lohnmonat = Kalendermonat des Datums, ausser der Tag liegt am oder nach dem Lohntag des Folgemonats (Wochenende auf Freitag davor).
+
+| Fall | Eingabe | Ergebnis | Urteil |
+|---|---|---|---|
+| A ohne Lohn | kein Lohntag | Kalendermonat | richtig |
+| B normal | Lohntag 25., 25.11.2026 | November | richtig |
+| C Wochenende | Lohntag 1., 30.10.2026 (1.11. ist Sonntag) | November | richtig |
+| D Grenze | Lohntag 1., 29.10.2026; Lohntag 1., 31.12.2026 | Oktober; Dezember (Feiertage zählen bewusst nicht) | richtig |
+
+#### F5 Anteil beim Aufteilen (`Share.own`, `saveBooking`)
+
+**Formel:** %: jeder Teil `Betrag × % / 100`, abgerundet. CHF: Anteil des zweiten Teils = `Anteil × zweiter / Gesamt`, abgerundet, der erste bekommt den Rest.
+
+| Fall | Eingabe | Ergebnis | Urteil |
+|---|---|---|---|
+| A Anteil 0 | 60 + 40, 0 % oder CHF 0 | 0 + 0 | richtig (Feld beim Umschalten: FC-202) |
+| B normal | 60 + 40, CHF 50 | 30 + 20 | richtig (von Yannic bestätigt) |
+| C gross, 99 % | 1'000'000'000 + 0.01 | 990'000'000, kein Überlauf | richtig |
+| D Rundung | 60.05 + 39.95, 50 % | 49.99 statt 50.00 | FC-210 |
+
+### Geprüft: kein Fund
+
+- Gesamtvermögen, Kopf unter Vermögen, Aufteilung und Vermögenskurve rechnen Bitpanda je einmal mit (`cashTotal`, `moneySigned`); Überträge ändern das Vermögen nicht.
+- «Gespart» auf Übersicht, Lohnmonat und Jahresübersicht: gleiche Einnahmen, Ausgaben, Fixkosten und Budgets; Bitcoin und Überträge ändern es nicht (Ausnahme FC-203 trifft alle gleich).
+- Karte «Lohnkonto» und «Erwartet am» der Jahresübersicht: Überträge, Auszahlungen, Verkäufe und teilweise vom Guthaben bezahlte Käufe werden auf beiden Wegen gleich behandelt.
+- `FreeToSpend.nextPayday` und `openSalaryMonths` bei Lohntag 1/2 und am Wochenende; Sparziel nach Rückzug auf höchstens das Ziel gekappt (`coerceIn`), in `wantedTransfer` ebenso.
+- Bitcoin-Bestand pro Tag (`Btc.free`, `Btc.missing`): Startbestand zuerst, Käufe vor Verkäufen am selben Tag, spätere Verkäufe reservieren Menge.
+- Prozent beim Bitcoin-Gewinn (`changeTenths`): kaufmännisch gerundet, bei 0 investiert keine Teilung durch 0.
+- Sparplan «Betrag ab Monat»: erster Monat auch bei Zahltag im Vormonat richtig (`firstMonth`), frühere Monate behalten ihren Betrag.
+- `BudgetPlan.otherUnit` (Monat/Jahr umrechnen), obere Grenzen für Beträge und Bitcoin.
+- Umwandlung alter Daten: Lohnkonto und Bitpanda verteilen sich nach Zeitfolge, die Summe bleibt (Pass 1).
+
+### Nicht beurteilbar
+
+- Verhalten auf echten Daten, vor allem FC-204 (hängt davon ab, welches Datum der Lohn bekommt).
+
+Nächste freie ID: **FC-212**.
