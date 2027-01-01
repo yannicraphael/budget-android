@@ -1,7 +1,7 @@
 <!-- START STECKBRIEF FÜR GEMINI -->
 ## Domänen-Steckbrief SpendSense (Stand 31.12.2026)
 
-**Entwurf, noch nicht bestätigt.** Private Budget-App für Android, eine Person. Herkunft: E = `docs/entscheidungen.md`, C = `CLAUDE.md`, «Yannic» = Entscheid des Nutzers. **Neu** = geändert gegenüber dem am 30.12.2026 bestätigten Steckbrief.
+Vom Nutzer bestätigt am 1.1.2027, alles gilt als Soll. Private Budget-App für Android, eine Person. Herkunft: E = `docs/entscheidungen.md`, C = `CLAUDE.md`, «Yannic» = Entscheid des Nutzers. **Neu** = geändert gegenüber dem am 30.12.2026 bestätigten Steckbrief.
 
 1. **Objekte:** Buchung (Ausgabe, Einnahme), Übertrag, Bitcoin-Kauf und -Verkauf, Kategorie, Budget, Fixkost, Sparziel, Rückzahlung, Anlass, Favorit; Lohnkonto, höchstens ein Sparkonto. **Neu:** höchstens ein Konto Bitpanda. [Doku: E, C]
 2. **Hauptzahlen:** «Frei bis zum Lohn», «Gespart» (laufend «erwartet»), Sparquote, Kontostände, Gesamtvermögen, «Noch zu verteilen», Bitcoin-Gewinn ohne Gebühren. **Neu:** «… weggelegt, Sparziel …» im Lohnmonat; «Gespart, erwartet» fehlt, solange Angaben fehlen. [Doku: E, C]
@@ -15,8 +15,8 @@
 10. **Rollen und Berechtigungen:** N/A, eine Person. App-Sperre freiwillig, beim Start und nach 2 Minuten im Hintergrund; **neu:** Eingetipptes ist verdeckt und nach dem Entsperren noch da. «Beträge verbergen» gilt für fertige Texte, nicht für Kurse, Prozente, Balken und Eingaben. [Doku: E, C]
 11. **Netzgrenzen:** Daten nur auf dem Handy. Internet nur für Kurse, ohne Netz gilt der letzte Kurs. [Doku: C]
 12. **Invarianten Geld:** Kontostand = Startsaldo + alle Bewegungen bis heute. Gespart = Einnahmen − Ausgaben. Überträge und Bitcoin-Käufe ändern «Gespart» nicht. [Doku: E, C]
-13. **Neu, Bitpanda:** Einen Kauf zahlt zuerst das Guthaben bei Bitpanda, den Rest das Lohnkonto; ein Verkauf kommt dorthin. Auszahlen lässt sich höchstens das Guthaben. Zum Sparziel zählt, was das Lohnkonto Richtung Bitpanda verlässt. [Doku: E, C] Das Guthaben fällt auch durch späteres Löschen oder Ändern nie unter 0. [Aus Code abgeleitet, Frage 2]
-14. **Invarianten Anteile:** Eigener Anteil liegt zwischen 0 und dem Betrag, Anteil + Rückzahlung = bezahlter Betrag, Prozente der Aufteilung ergeben 100. [Doku: E] **Neu:** Aufteilen und Kosten teilen gehen zusammen, beide Buchungen bekommen den Anteil. [Doku: C] Ein fester Anteil in CHF verteilt sich nach den Beträgen auf beide. [Aus Code abgeleitet, Frage 3]
+13. **Neu, Bitpanda:** Einen Kauf zahlt zuerst das Guthaben bei Bitpanda, den Rest das Lohnkonto; ein Verkauf kommt dorthin. Auszahlen lässt sich höchstens das Guthaben. Zum Sparziel zählt, was das Lohnkonto Richtung Bitpanda verlässt. [Doku: E, C] Das Guthaben fällt auch durch späteres Löschen oder Ändern nie unter 0. [Yannic, 1.1.2027]
+14. **Invarianten Anteile:** Eigener Anteil liegt zwischen 0 und dem Betrag, Anteil + Rückzahlung = bezahlter Betrag, Prozente der Aufteilung ergeben 100. [Doku: E] **Neu:** Aufteilen und Kosten teilen gehen zusammen, beide Buchungen bekommen den Anteil. [Doku: C] Ein fester Anteil in CHF verteilt sich nach den Beträgen auf beide. [Yannic, 1.1.2027]
 15. **Invarianten Buchung:** Betrag grösser als 0, höchstens 1 Milliarde Franken. Eine Kategorie mit Buchungen wird ausgeblendet, nie gelöscht; **neu:** ein Name kommt pro Art nur einmal vor. [Doku: E]
 16. **Invariante Bitcoin:** Ein Verkauf ist höchstens so gross wie der Bestand am gewählten Tag. **Neu:** Ein Kauf, von dem schon verkauft ist, lässt sich nicht löschen oder verkleinern. [Doku: E]
 17. **Zeitgesteuert:** «Fällig» beim Öffnen, Verpasstes wird nachgeholt, nichts wird automatisch gebucht. Höchstens eine Mitteilung pro Tag, ohne Beträge und Namen. Automatische Sicherung alle 7 Tage beim Öffnen. **Neu:** Bleibt die App über Mitternacht offen, rechnet sie mit dem neuen Tag. [Doku: E]

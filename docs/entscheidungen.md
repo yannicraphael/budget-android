@@ -53,6 +53,7 @@ Einschätzungen aus den alten Berichten (17. und 25.12.2026), **keine Entscheide
 
 ## Verlauf der Entscheide
 
+- **Klärungen fürs Folgeaudit (Yannic, 1.1.2027, noch nichts umgesetzt):** Das Guthaben bei Bitpanda darf nie unter 0 fallen, auch nicht durch späteres Löschen oder Ändern. Ein fester Anteil in CHF verteilt sich bei einem aufgeteilten Einkauf nach den Beträgen auf beide Buchungen, das ist richtig so.
 - **Zwei Korrekturen (Yannic, 31.12.2026):** Wer eine zweite Kategorie erfasst und dann Kosten teilt, behält beide; beide Buchungen bekommen den Anteil. Nach einem Wechsel zwischen den 4 Bereichen beginnt die Seite oben; nach «Zurück» aus einer Unterseite bleibt die Stelle.
 - **Design-Audit 2027-q1 (Yannic, 31.12.2026): «Alles gemäss deiner Empfehlung umsetzen».** Funde und Pakete in `docs/audit-master.md`.
   - Grosse Schrift: **ignorieren** (Yannic, 31.12.2026, endgültig: «Wir stellen die Schrift nie auf grösser um»). Funde, die nur dort auftreten, entfallen, auch in künftigen Audits.
