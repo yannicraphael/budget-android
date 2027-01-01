@@ -4,7 +4,7 @@ Gewählte und offene Punkte aus dem Optimierungsbericht vom 25. Dezember 2026 (g
 
 ## Design-Audit 2027-q1 (31. Dezember 2026)
 
-Alle Funde: `docs/audit-master.md`. Yannic hat alles gemäss Empfehlung freigegeben. Je Paket ein Pull Request.
+Alle Funde: `docs/audit-master.md` (am 1.1.2027 gelöscht, letzter Stand im Git-Verlauf, Commit `a393250`). Yannic hat alles gemäss Empfehlung freigegeben. Je Paket ein Pull Request.
 
 | Paket | Inhalt | Stand |
 |---|---|---|
@@ -14,6 +14,17 @@ Alle Funde: `docs/audit-master.md`. Yannic hat alles gemäss Empfehlung freigege
 | P3 | Bestätigter Feinschliff und Aufteilen beim Bearbeiten (UM-085) | umgesetzt. Offen: UM-062, 073, 074 (am Handy prüfen), UM-136 (Bindestrich, siehe unten) |
 
 UM-136: Der breite Bindestrich kommt von den gleich breiten Ziffern (`tnum`). Er bleibt, bis Yannic es anders will: die Ziffern sollen untereinander stehen.
+
+### Offene Gerätetests aus dem Design-Audit 2027-q1
+
+Übertragen am 1. Januar 2027. UM-27Q1-033 (grosse Schrift) entfällt gemäss Entscheid vom 31.12.2026.
+
+| ID | Prio | So testen | Erwartet |
+|---|---|---|---|
+| UM-27Q1-074 | P2 | Helle Darstellung. Ein Eingabefenster öffnen, z. B. «Kontostand abgleichen», und oben auf die Uhr schauen. | Uhr und Symbole bleiben lesbar. |
+| UM-27Q1-062 | P3 | Ersteinrichtung, Fixkost, Passwort und Filter: in ein Feld tippen und die Taste unten rechts der Tastatur ansehen. | «Weiter» bis zum vorletzten Feld, «Fertig» beim letzten. |
+| UM-27Q1-073 | P3 | Animationen im Handy ausschalten. App mit App-Sperre öffnen, dann den Bitcoin-Kurs aktualisieren. | Fingerabdruck kommt ohne spürbare Pause, beim Laden ist etwas zu sehen. |
+| UM-27Q1-153 | P3 | Kategorie «Krankenkasse & Gesundheit» mit Budget öffnen. | Titel steht ganz neben «Budget ändern», ohne «…». |
 
 ## Gewählt von Yannic
 
