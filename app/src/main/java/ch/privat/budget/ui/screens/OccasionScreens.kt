@@ -66,7 +66,8 @@ internal fun OccasionSheet(
     var budgetText by remember { mutableStateOf(current?.budget?.let { Money.format(it, withCurrency = false) } ?: "") }
     var pick by remember { mutableStateOf(false) }
     val budget = Money.parse(budgetText)?.takeIf { it > 0 }
-    val budgetOk = budgetText.isBlank() || budget != null
+    // 0 zählt wie leer: kein Budget (FM-27Q1-241)
+    val budgetOk = budgetText.isBlank() || budget != null || Money.parse(budgetText) == 0L
     val canSave = Occasions.clean(name).isNotEmpty() && budgetOk
     var tried by remember { mutableStateOf(false) }
     val nameMissing = tried && Occasions.clean(name).isEmpty()

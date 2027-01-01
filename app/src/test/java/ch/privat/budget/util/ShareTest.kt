@@ -36,6 +36,16 @@ class ShareTest {
         assertEquals(300_000, f.own(300_000))
     }
 
+    /** Folgeaudit Paket 3: «nichts» bleibt 0 %, und zwei Teile ergeben zusammen den angezeigten Anteil */
+    @Test
+    fun nullBleibtNullUndZweiTeileErgebenDieSumme() {
+        assertEquals(0, Share.percent(10_000, 0))
+        // 60.05 + 39.95 zu 50 %: abgerundet 30.02 + 19.97 = 49.99, der erste Teil nimmt den Rappen
+        assertEquals(3_003L, Share.splitRest(6_005, 3_995, 50))
+        assertEquals(null, Share.splitRest(6_000, 4_000, 50))
+        assertEquals(null, Share.splitRest(6_005, 3_995, null))
+    }
+
     /** Zwischen % und CHF hin und zurück ändert nichts (FM-27Q1-075) */
     @Test
     fun wechselZwischenProzentUndFranken() {

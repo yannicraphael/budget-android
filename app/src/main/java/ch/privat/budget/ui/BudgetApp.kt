@@ -160,7 +160,7 @@ fun BudgetApp(shortcutRoute: String? = null, onShortcutHandled: () -> Unit = {})
         when (e.type) {
             EntryType.BTC -> "edit?btc=${e.id}"
             // Übertrag zu einer Zahlung aus einem Sparziel: die Zahlung öffnen, sonst passen die beiden nicht mehr zusammen
-            EntryType.TRANSFER -> if (e.forBooking != null) "edit?id=${e.forBooking}" else "edit?transfer=${e.id}"
+            EntryType.TRANSFER -> (e.forBooking ?: e.partner)?.let { "edit?id=$it" } ?: "edit?transfer=${e.id}"
             else -> "edit?id=${e.id}"
         }
     )

@@ -74,6 +74,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState, withRecorded: Boolean =
         salary13Earlier = plan.salary13Earlier,
         bonusCategoryId = plan.bonusCategoryId,
         month13 = plan.month13,
+        salaryCategories = plan.salaryCategories,
         deposits = ch.privat.budget.ui.openDeposits(state, plan.bitpandaOrder, plan.bitpandaDone, withRecorded),
     )
 }
@@ -98,8 +99,8 @@ internal fun balancesOf(state: UiState, plan: PlanState, goals: List<ch.privat.b
     // Sparkonto (Yannic 23.12.2026): das Sparziel wandert jeden Monat vom Lohnkonto aufs Sparkonto
     val savings = if (state.savings == null) null else YearPlan.Savings(
         balance = state.savingsBalance,
-        transfers = state.transfers.filter { it.forBooking == null }.map { it.date to -it.signed },
-        payments = state.transfers.filter { it.forBooking != null }.map { it.date to -it.signed },
+        transfers = state.transfers.filter { it.forBooking == null && !it.adjust }.map { it.date to -it.signed },
+        payments = state.transfers.filter { it.forBooking != null || it.adjust }.map { it.date to -it.signed },
         target = plan.savingsTarget,
         goals = goals.mapNotNull { g -> g.month?.let { m -> goalPerMonth(g, state.currentPeriod)?.takeIf { it > 0 }?.let { it to m } } },
     )
@@ -161,6 +162,9 @@ fun YearScreen(
                 else listOf(tr("Stand am {0}", Dates.dayMonth(endDay)) to listOfNotNull(
                     tr("Lohnkonto") to opening + state.ledger.filter { it.date <= end }.sumOf { it.signed },
                     state.savings?.let { s -> tr("Sparkonto") to s.openingBalance - state.transfers.filter { it.date <= end }.sumOf { it.signed } },
+                    state.bitpanda?.let { a ->
+                        "Bitpanda" to ch.privat.budget.util.BitpandaAccount.run(ch.privat.budget.ui.bitpandaMoves(state.bitpandaMoves + state.entries), a.openingBalance).on(end)
+                    }?.takeIf { it.second > 0 },
                 ))
             }
             YearPlan.Kind.CURRENT -> listOfNotNull(
