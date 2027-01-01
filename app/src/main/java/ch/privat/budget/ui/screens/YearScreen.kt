@@ -58,7 +58,7 @@ import java.time.format.TextStyle
 private fun fr(rappen: Long): String = ch.privat.budget.ui.moneyWhole(rappen, withCurrency = false)
 
 /** Plan für Jahresübersicht und Sparziel-Prognose; null ohne Lohn */
-internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
+internal fun yearPlanOf(state: UiState, plan: PlanState, withRecorded: Boolean = false): YearPlan.Plan? {
     if (!plan.ready) return null
     val month = ch.privat.budget.ui.latestBudgetMonth(state.categories)
     val budgets = ch.privat.budget.ui.budgetMap(state.categories, plan.fixedCosts, month)
@@ -74,6 +74,7 @@ internal fun yearPlanOf(state: UiState, plan: PlanState): YearPlan.Plan? {
         salary13Earlier = plan.salary13Earlier,
         bonusCategoryId = plan.bonusCategoryId,
         month13 = plan.month13,
+        deposits = ch.privat.budget.ui.openDeposits(state, plan.bitpandaOrder, plan.bitpandaDone, withRecorded),
     )
 }
 
@@ -93,7 +94,7 @@ internal fun fixedMissing(plan: PlanState): Boolean = (plan.salary ?: 0) > 0 && 
 
 /** Voraussichtliche Kontostände bis Ende [year]: Jahresübersicht und Karte «Lohnkonto» im Lohnmonat nennen so dieselbe Zahl (FM-27Q1-107) */
 internal fun balancesOf(state: UiState, plan: PlanState, goals: List<ch.privat.budget.data.SavingsGoal>, year: Int): Map<YearMonth, YearPlan.Balance> {
-    val p = yearPlanOf(state, plan) ?: return emptyMap()
+    val p = yearPlanOf(state, plan, withRecorded = true) ?: return emptyMap()
     // Sparkonto (Yannic 23.12.2026): das Sparziel wandert jeden Monat vom Lohnkonto aufs Sparkonto
     val savings = if (state.savings == null) null else YearPlan.Savings(
         balance = state.savingsBalance,

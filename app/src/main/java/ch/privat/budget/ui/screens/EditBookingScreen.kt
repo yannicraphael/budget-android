@@ -238,7 +238,11 @@ fun EditBookingScreen(
             loaded = true
         } else if (isNew && kind == EntryType.TRANSFER) {
             // «Ändern» bei der fälligen Einzahlung an Bitpanda
-            vm.prefill?.let { p -> amountText = Money.format(p.amount, withCurrency = false); dateEpoch = p.date.toEpochDay() }
+            // Gleiches Datum wie «Buchen»: kam der Lohn erst nach dem Lohntag, sein Tag (FM-27Q1-238)
+            vm.prefill?.let { p ->
+                amountText = Money.format(p.amount, withCurrency = false)
+                dateEpoch = maxOf(p.date, minOf(state.pay.start(p.term ?: java.time.YearMonth.from(p.date)), LocalDate.now())).toEpochDay()
+            }
             vm.prefill = null
             amountFocus.requestFocus()
         } else if (isNew && vm.prefillGoal != null) {
@@ -506,8 +510,7 @@ fun EditBookingScreen(
                 if (amount != null && !overdrawn && !missingThere) {
                     saving = true
                     feedback.confirm()
-                    vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note, bitpanda)
-                    fromDue?.let { vm.handleDue(it, book = false) }
+                    vm.saveTransfer(transferId, toSavings, amount, LocalDate.ofEpochDay(dateEpoch), note, bitpanda, due = fromDue)
                     onClose()
                 } else { feedback.reject(); failed++ }
             } else if (isBtc) {

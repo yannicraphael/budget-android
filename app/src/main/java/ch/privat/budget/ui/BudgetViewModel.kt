@@ -181,6 +181,41 @@ internal fun setAsideIn(st: UiState, settings: Map<String, String>, period: Year
     return SetAside(btc, savings, settings[SettingKeys.SET_ASIDE_PREFIX + period]?.toLongOrNull() ?: 0)
 }
 
+/** Was die Einzahlungen [due] vor [until] vom Lohnkonto nehmen: Käufe, die es sonst selbst zahlt, übernimmt danach das Guthaben */
+internal fun bitpandaCost(st: UiState, due: List<BtcStanding.Payment>, until: LocalDate): Long {
+    val acc = st.bitpanda ?: return 0
+    if (due.isEmpty()) return 0
+    val run = { extra: List<BtcStanding.Payment> ->
+        val moves = bitpandaMoves(st.bitpandaMoves + st.entries) + extra.map { BitpandaAccount.Move(it.date.toEpochDay(), BitpandaAccount.Kind.IN, it.amount) }
+        BitpandaAccount.run(moves.filter { it.date < until.toEpochDay() }, acc.openingBalance).paid.values.sum()
+    }
+    return due.sumOf { it.amount } - (run(due) - run(emptyList()))
+}
+
+/**
+ * Offene Einzahlungen des Dauerauftrags pro Lohnmonat, wie unter «Fällig» und bei «Frei bis zum Lohn» (Folgeaudit Paket 2):
+ * erledigt ist erledigt, auch übersprungen oder kleiner gebucht; eine zusätzliche Einzahlung ändert nichts; ältere offene zählen
+ * im laufenden Monat. null = kein Dauerauftrag. Eine schon vorerfasste Einzahlung zum Termin fällt im laufenden Monat weg, in
+ * kommenden nur mit [withRecorded] (Kontostände, die den Übertrag selbst enthalten).
+ */
+internal fun openDeposits(st: UiState, order: BtcStanding.Order?, done: YearMonth?, withRecorded: Boolean): Map<YearMonth, Long>? {
+    if (st.bitpanda == null || order == null) return null
+    val now = st.currentPeriod
+    val last = now.plusYears(6)
+    val recorded = st.bitpandaMoves.filter { !it.incoming }.toMutableList()
+    val open = order.payments(st.pay.end(last)).filter { p ->
+        if (p.month > last || p.amount <= 0 || (done != null && p.month <= done)) return@filter false
+        // Gleiche Regel wie unter «Fällig»: gleicher Betrag um den Termin
+        val match = recorded.firstOrNull { it.amount == p.amount && kotlin.math.abs(it.date - p.date.toEpochDay()) <= 5 }
+        if (match == null || (p.month > now && !withRecorded)) true else { recorded.remove(match); false }
+    }
+    return generateSequence(now) { it.plusMonths(1) }.takeWhile { it <= last }.associateWith { m ->
+        val until = st.pay.start(m.plusMonths(1))
+        val upTo = open.filter { it.month <= m }
+        bitpandaCost(st, upTo, until) - (if (m == now) 0 else bitpandaCost(st, upTo.filter { it.month < m }, until))
+    }
+}
+
 /** Ausgaben pro Kategorie (eigener Anteil, Rückerstattungen mit Kategorie abgezogen) */
 internal fun List<Entry>.spentByCategory(): Map<Long?, Long> =
     filter { it.inExpenseCategory }.groupBy { it.expenseCategoryId }.mapValues { (_, l) -> l.sumOf { it.savingsExpense } }
@@ -428,6 +463,9 @@ data class PlanState(
     /** «Was wäre, wenn»: einmalige Ausgabe (E4), null = keine */
     val scenarioOneOff: Long? = null,
     val scenarioOneOffMonth: YearMonth? = null,
+    /** Dauerauftrag an Bitpanda und der letzte erledigte Monat, für [openDeposits] */
+    val bitpandaOrder: BtcStanding.Order? = null,
+    val bitpandaDone: YearMonth? = null,
 ) {
     /** Bonus (B24): eingerechnet? Eigener Betrag oder Durchschnitt der gebuchten Boni pro Jahr */
     val bonusOn: Boolean get() = bonusOnSetting
@@ -900,6 +938,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             variableEstimate = estimate, variableEstimateFromBudgets = budgets > 0, variableEarlier = if (override != null) emptyList() else budgetsEarlier.map { ch.privat.budget.util.AmountSteps.Step(it.until, it.variable) }, expectedUsed = categoriesNow.any { it.budgetExpected != null },
             btcPerMonth = ch.privat.budget.util.AmountSteps.at(btcEarlier, now)?.amount ?: btcPerMonth,
             btcMonthly = btcMonthly, btcMonthlyFrom = btcMonthlyFrom, btcFirst = btcFirst, btcEarlier = btcEarlier,
+            bitpandaOrder = BitpandaAccount.order(map),
+            bitpandaDone = map[SettingKeys.BITPANDA_DONE]?.let { runCatching { YearMonth.parse(it) }.getOrNull() },
             salaryAverage = salaryAverage, salaryAverageMonths = salaryAverageMonths, useSalaryAverage = map[SettingKeys.SALARY_AVG] == "1",
             scenarioRaise = map[SettingKeys.SC_RAISE]?.toDoubleOrNull() ?: 0.0,
             scenarioBtcPrice = map[SettingKeys.SC_BTC_PRICE]?.toLongOrNull()?.takeIf { it > 0 && st.price.price != null },
@@ -1149,6 +1189,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     db.withTransaction {
                         if (book) transferId = insertTransfer(true, item.amount, date, "", bitpanda = true)
                         db.settings().put(Setting(SettingKeys.BITPANDA_DONE, month.toString()))
+                        // Gebucht, übersprungen (0) oder von Hand erfasst und erkannt
+                        val by = transferId ?: if (undoable) 0L else state.value.bitpandaMoves.firstOrNull {
+                            !it.incoming && it.amount == item.amount && kotlin.math.abs(it.date - item.date.toEpochDay()) <= 5
+                        }?.id
+                        by?.let { db.settings().put(Setting(SettingKeys.BITPANDA_BY, "$month:$it")) }
                     }
                 }
                 DueKind.FIXED -> {
@@ -1181,6 +1226,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         fixedId = item.fixedCostId, fixedMonth = term?.toString(),
                     )
                 )
+                if (item.kind == DueKind.SALARY) BitpandaAccount.followSalary(db, item.date)
             }
             if (undoable) {
                 val booked = bookedId
@@ -1794,10 +1840,27 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadTransfer(id: Long): ch.privat.budget.data.Transfer? = db.transfers().get(id)
 
     /** Übertrag zwischen Lohn- und Sparkonto erfassen oder ändern (toSavings = vom Lohnkonto weg), mit [bitpanda] zwischen Lohnkonto und Bitpanda */
-    fun saveTransfer(id: Long?, toSavings: Boolean, amount: Long, date: LocalDate, note: String, bitpanda: Boolean = false) {
+    fun saveTransfer(
+        id: Long?, toSavings: Boolean, amount: Long, date: LocalDate, note: String, bitpanda: Boolean = false,
+        /** «Ändern» bei der fälligen Einzahlung: erledigt ist sie nur, wenn das Geld wirklich an Bitpanda geht */
+        due: DueItem? = null,
+    ) {
         viewModelScope.launch {
             if (bitpanda && lacksAtBitpanda(bitpandaTransfer(toSavings, amount, date, id ?: Long.MAX_VALUE), transferId = id)) return@launch
-            if (id == null) { if (insertTransfer(toSavings, amount, date, note, bitpanda) != null) saved(); return@launch }
+            if (id == null) {
+                val new = insertTransfer(toSavings, amount, date, note, bitpanda) ?: return@launch
+                if (due?.kind == DueKind.BITPANDA && bitpanda && toSavings) {
+                    val month = due.term ?: YearMonth.from(due.date)
+                    val done = db.settings().all().firstOrNull { it.key == SettingKeys.BITPANDA_DONE }?.value
+                        ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+                    if (done == null || month > done) {
+                        db.settings().put(Setting(SettingKeys.BITPANDA_DONE, month.toString()))
+                        db.settings().put(Setting(SettingKeys.BITPANDA_BY, "$month:$new"))
+                    }
+                }
+                saved()
+                return@launch
+            }
             val st = state.value
             val lohn = st.account?.id ?: return@launch
             val spar = (if (bitpanda) st.bitpanda else st.savings)?.id ?: return@launch
@@ -1891,6 +1954,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     absorbed = linkRepayments(bookingId, amount, refundFor, absorbRest)
                 }
             }
+            if (!expense && categoryId != null && categoryId == salaryCategoryId(db.settings().all().associate { it.key to it.value }, state.value.allCategories))
+                BitpandaAccount.followSalary(db, date)
             if (absorbed.isNotEmpty()) _snack.value = Snack(tr("Rest übernommen, Rückzahlung erledigt"), undo = { absorbed.forEach { db.bookings().update(it) } })
             else if (!hinted) saved()
         }
@@ -2305,17 +2370,6 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- Frei verfügbar bis zum Lohn (B25) ----------
-
-    /** Was die Einzahlungen [due] vor [until] vom Lohnkonto nehmen: Käufe, die es sonst selbst zahlt, übernimmt danach das Guthaben */
-    private fun bitpandaCost(st: UiState, due: List<BtcStanding.Payment>, until: LocalDate): Long {
-        val acc = st.bitpanda ?: return 0
-        if (due.isEmpty()) return 0
-        val run = { extra: List<BtcStanding.Payment> ->
-            val moves = bitpandaMoves(st.bitpandaMoves + st.entries) + extra.map { BitpandaAccount.Move(it.date.toEpochDay(), BitpandaAccount.Kind.IN, it.amount) }
-            BitpandaAccount.run(moves.filter { it.date < until.toEpochDay() }, acc.openingBalance).paid.values.sum()
-        }
-        return due.sumOf { it.amount } - (run(due) - run(emptyList()))
-    }
 
     val freeToSpend: StateFlow<ch.privat.budget.util.FreeToSpend.Result?> =
         // «due» ändert sich auch mit dem Datum (today), darum reicht es hier als Auslöser

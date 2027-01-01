@@ -367,6 +367,7 @@ object SettingKeys {
     const val BTC_MONTHLY_FROM = "btcMonthlyFrom" // erste Überweisung an Bitpanda (epochDay)
     const val BTC_MONTHLY_EARLIER = "btcMonthlyEarlier" // frühere Beträge des Sparplans (AmountSteps)
     const val BITPANDA_DONE = "bitpandaDone" // letzter Monat ("JJJJ-MM"), dessen Einzahlung an Bitpanda erledigt ist
+    const val BITPANDA_BY = "bitpandaDoneBy" // "JJJJ-MM:Nummer" des Übertrags, der diesen Monat erledigt hat (0 = übersprungen)
     const val BONUS_ON = "bonusOn"       // "1" = jährlichen Bonus in der Projektion einrechnen
     const val BONUS = "bonus"            // eigener Bonus-Betrag pro Jahr in Rappen ("" = Durchschnitt der gebuchten Boni)
     const val BONUS_MONTH = "bonusMonth" // Monat des Bonus 1–12 (Standard 4 = April)

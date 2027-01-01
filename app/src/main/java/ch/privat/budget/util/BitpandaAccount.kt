@@ -110,6 +110,31 @@ object BitpandaAccount {
         db.settings().put(Setting(SettingKeys.BITPANDA_DONE, paid.last().month.toString()))
     }
 
+    /** Übertrag, der die Einzahlung des Monats [done] erledigt hat: Nummer, 0 = übersprungen, null = nicht vermerkt (ältere Stände) */
+    fun settledBy(settings: Map<String, String>, done: YearMonth): Long? =
+        settings[SettingKeys.BITPANDA_BY]?.split(':')?.takeIf { it.size == 2 && it[0] == done.toString() }?.get(1)?.toLongOrNull()
+
+    /**
+     * Die Einzahlung war vor dem Lohn gebucht und der Lohn kam erst am [salary] (FM-27Q1-230): sie rückt auf dessen Tag und gehört so
+     * zu seinem Lohnmonat, wie umgekehrt auch ([ensure]). Nicht, wenn dazwischen schon mit dem Geld gekauft ist.
+     */
+    suspend fun followSalary(db: AppDatabase, salary: LocalDate, today: LocalDate = LocalDate.now()) = db.withTransaction {
+        val settings = db.settings().all().associate { it.key to it.value }
+        val order = order(settings) ?: return@withTransaction
+        val account = db.accounts().all().firstOrNull { it.type == AccountType.BITPANDA }?.id ?: return@withTransaction
+        val month = Recurring.salaryMonth(salary, order.day)
+        if (settings[SettingKeys.BITPANDA_DONE] != month.toString() || salary.isAfter(today)) return@withTransaction
+        val payday = Recurring.salaryDate(month, order.day).toEpochDay()
+        val before = payday until salary.toEpochDay()
+        val by = settledBy(settings, month)
+        val amount = order.payments(salary).lastOrNull { it.month == month }?.amount
+        val deposit = db.transfers().all().firstOrNull {
+            it.toAccountId == account && it.date in before && (if (by != null) it.id == by else it.amount == amount)
+        } ?: return@withTransaction
+        if (db.btc().all().any { !it.isOpening && !it.isSale && it.accountId == account && it.date >= deposit.date && it.date < salary.toEpochDay() }) return@withTransaction
+        db.transfers().update(deposit.copy(date = salary.toEpochDay()))
+    }
+
     suspend fun create(db: AppDatabase): Long =
         db.accounts().insert(Account(name = "Bitpanda", type = AccountType.BITPANDA, sortOrder = 2))
 }
