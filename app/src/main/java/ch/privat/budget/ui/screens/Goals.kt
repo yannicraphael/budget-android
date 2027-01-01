@@ -104,7 +104,7 @@ fun GoalsSection(
                     Modifier.fillMaxWidth().clickable { showClosed = !showClosed }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(tr("{0} eingelöst", closed.size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(tr("{0} abgeschlossen", closed.size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     FoldChevron(showClosed)
                 }
                 androidx.compose.animation.AnimatedVisibility(showClosed) {

@@ -115,6 +115,8 @@ class PayAccountTest {
         assertEquals(32_000L, setAsideIn(state(salary, gain, moves = listOf(toBitpanda(8, 30_000, d(22)), up)), emptyMap(), dec).btc)
         val spar = Entry(11, EntryType.TRANSFER, 5_000, d(23), "", "", incoming = true, adjust = true, partner = 2)
         assertEquals(0L, setAsideIn(state(salary, fee, transfers = listOf(spar)), emptyMap(), dec).savings)
+        // Auf dem Sparkonto fehlt das Geld trotzdem: so steht es in «Wo das Gesparte liegt»
+        assertEquals(-5_000L, setAsideIn(state(salary, fee, transfers = listOf(spar)), emptyMap(), dec).savingsMoved)
     }
 
     /** FM-27Q1-098: ein vorerfasster Kauf zählt wie ein vorerfasster Übertrag schon als weggelegt */

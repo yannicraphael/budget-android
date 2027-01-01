@@ -122,7 +122,7 @@ Alle Funde: `docs/func-audit-master.md`. Zweitprüfung durch Gemini fehlt. Je Pa
 | 1 | Guthaben bei Bitpanda nie unter 0 (FM-27Q1-218 bis 221) | umgesetzt |
 | 2 | Offene Einzahlung an Bitpanda überall gleich (FM-27Q1-222 bis 224, 227, 230, 231, 233, 238) | umgesetzt |
 | 3 | Abgleich, Kontostände, kleine Rechenfehler (FM-27Q1-225, 226, 228, 229, 232, 234 bis 237, 241) | umgesetzt |
-| 4 | Texte und Darstellung (FM-27Q1-239, 240, 242 bis 246, 248, 249) | offen |
+| 4 | Texte und Darstellung (FM-27Q1-239, 240, 242 bis 246, 248, 249) | umgesetzt |
 
 ## Aus dem alten Audit, unbestätigt (30. Dezember 2026)
 

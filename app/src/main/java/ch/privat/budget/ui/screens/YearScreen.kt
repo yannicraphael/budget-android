@@ -195,7 +195,7 @@ fun YearScreen(
                 modifier = Modifier.headerSwitcherWidth(), onHeader = true,
             )
             SubFigure(
-                if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart {0}", year) else tr("Gespart {0}, voraussichtlich", year),
+                if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart im Jahr {0}", year) else tr("Gespart {0}, voraussichtlich", year),
                 if (p == null || !hasFuture) money(if (p == null) soFar else total) else ch.privat.budget.ui.moneyWhole(total),
                 // F1: vergangene Monate sind Lohnmonate, also bis Ende des letzten abgeschlossenen Lohnmonats
                 listOfNotNull(
@@ -266,7 +266,7 @@ fun YearScreen(
         }
         // Rechenerklärung zum Aufklappen statt immer sichtbar (Audit 2, G8)
         HowItWorks(
-            tr("Jeder Monat läuft von Lohn zu Lohn. Ein Monat lässt sich für Details und seine Buchungen aufklappen.\nVergangene Monate: deine Buchungen.\nLaufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets.\nKommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf).\nSparkonto: Jeden Monat geht dein Sparziel vom Lohnkonto dorthin. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto.\nBitcoin: Käufe zählen als gespart, mit Sparkonto als Teil des Sparziels."),
+            tr("Jeder Monat läuft von Lohn zu Lohn. Ein Monat lässt sich für Details und seine Buchungen aufklappen.\nVergangene Monate: deine Buchungen.\nLaufender Monat: Gebuchtes und was noch offen ist, Monatsbudgets für die restlichen Tage, höchstens was noch übrig ist, Jahresbudgets erst, wenn etwas gebucht ist. Bei Budgets mit «Rechne mit» gilt dieser Betrag statt des ganzen Budgets.\nKommende Monate: Lohn, Fixkosten im Monat ihrer Zahlung, übrige Ausgaben laut Budgets oder Reserve, Jahresbudgets dann, wenn 13. Monatslohn und Bonus kommen, dazu schon vorerfasste Buchungen (sie brauchen das Budget ihrer Kategorie auf).\nSparkonto: Jeden Monat geht dein Sparziel vom Lohnkonto dorthin. Steht in den nächsten 12 Monaten eine grosse Rechnung an, bleibt das Geld dafür auf dem Lohnkonto, und das Sparziel wird später nachgeholt. Reicht das Lohnkonto trotzdem nicht, kommt das Fehlende vom Sparkonto.\nBitcoin: Was vom Lohnkonto an Bitpanda oder in Käufe geht, zählt als gespart, mit Sparkonto als Teil des Sparziels."),
         )
     }
 }
