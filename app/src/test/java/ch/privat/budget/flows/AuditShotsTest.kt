@@ -162,7 +162,7 @@ abstract class ShotsBase {
                 BtcMonthPrice("2026-09", 82_000_00, 1), BtcMonthPrice("2026-10", 91_000_00, 1),
                 BtcMonthPrice("2026-11", 79_500_00, 1), BtcMonthPrice("2026-12", 85_000_00, 1)))
         }
-        kotlinx.coroutines.runBlocking { ch.privat.budget.util.BitpandaAccount.create(ctx.database) }; rule.waitUntil(8_000) { v.state.value.bitpanda != null }
+        val bp = kotlinx.coroutines.runBlocking { ch.privat.budget.util.BitpandaAccount.create(ctx.database) }; val lohn = kotlinx.coroutines.runBlocking { ctx.database.accounts().all().first { it.id != bp }.id }
         v.setOpeningBalance(840_000)
         v.setSalary(620_000, true, 22, 580_000, 12)
         v.setSavingsTarget(ch.privat.budget.util.SavingsTarget.Target(true, 20))
@@ -190,7 +190,7 @@ abstract class ShotsBase {
             if (i % 7 == 0) out(640 + (i * 177L) % 4_800, day, "Verkehr", "SBB")
             if (i % 13 == 0) out(5_990, day, "Kleidung", "")
             if (i % 11 == 0) out(4_200, day, "Geschenke", "Weihnachtsgeschenk für die ganze Familie")
-            if (day.dayOfWeek.value == 5) v.saveBtc(null, 10_000, 118_000 + i * 90L, day, "")
+            if (day.dayOfWeek.value == 5) { val dd = day.toEpochDay(); val sats = 118_000 + i * 90L; kotlinx.coroutines.runBlocking { ctx.database.btc().insert(ch.privat.budget.data.BtcPurchase(accountId = bp, chfAmount = 10_000, sats = sats, date = dd, note = "")) } }
             day = day.plusDays(1)
         }
         out(87_500, d(12, 31), "Steuern", "Steuern Rate 4")
@@ -210,8 +210,8 @@ abstract class ShotsBase {
         v.addFavorite("EXPENSE", cat("Restaurant & Ausgang").id, 450, "Kaffee"); v.addFavorite("EXPENSE", cat("Verkehr").id, 680, "Tram")
         runCatching { rule.waitUntil(8_000) { v.state.value.savings != null && v.occasions.value.isNotEmpty() && v.state.value.entries.size > 60 } }; Shots.note("SAAT ${v.state.value.entries.size} Sparkonto ${v.state.value.savings != null} Anlässe ${v.occasions.value.size}")
         v.saveTransfer(null, true, 50_000, d(12, 22), "")
-        for (m in 9..11) v.saveTransfer(null, true, 40_000, d(m, 22), "", bitpanda = true)
-        v.saveTransfer(null, false, 5_000, d(12, 28), "", bitpanda = true)
+        kotlinx.coroutines.runBlocking { for (m in 9..11) ctx.database.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = lohn, toAccountId = bp, amount = 47_000, date = d(m, 22).toEpochDay()))
+            ctx.database.transfers().insert(ch.privat.budget.data.Transfer(fromAccountId = bp, toAccountId = lohn, amount = 2_000, date = d(12, 28).toEpochDay())) }
         Thread.sleep(1500); rule.waitForIdle()
     }
 
