@@ -376,3 +376,80 @@ Geprüft ist der Diff `49d94b3..4ace55c -- app` samt direkt Abhängigem, durch L
 - Verhalten auf echten Daten, vor allem FC-204 (hängt davon ab, welches Datum der Lohn bekommt).
 
 Nächste freie ID: **FC-212**.
+
+## Pass 2B – Listen, Semantik, CRUD, Eingaben, Sicherung
+
+Geprüft ist der Diff `49d94b3..4ace55c -- app` samt direkt Abhängigem, durch Lesen des Codes (nichts gebaut oder ausgeführt). Pfade ab `app/src/main/java/ch/privat/budget/`. Beträge sind erfunden. Funde aus Pass 1 und 2A sind nicht wiederholt.
+
+#### FC-212 – Fällige Einzahlung über «Ändern» gebucht: Sie bekommt den Lohntag und kann im Vormonat landen
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** CRUD
+- **Wo:** «Fällig: An Bitpanda», «Ändern», `ui/screens/EditBookingScreen.kt:241`
+- **Zitat:** `vm.prefill?.let { p -> amountText = Money.format(p.amount, withCurrency = false); dateEpoch = p.date.toEpochDay() }`
+- **Heute:** «Buchen» schiebt das Datum auf den Beginn des Lohnmonats, wenn der Lohn erst nach dem Lohntag gebucht ist (`handleDue`). «Ändern» füllt stur den Lohntag ein. Beispiel: Lohntag 25., Lohn am 26. gebucht, «Ändern» (Betrag 400 statt 500), «Speichern»: Die Einzahlung steht am 25. und zählt zum Vormonat. Der Termin gilt trotzdem als erledigt.
+- **Soll:** «Ändern» schlägt dasselbe Datum vor, das «Buchen» verwenden würde.
+- **Bekannt:** FM-27Q1-099, für diesen Weg nicht umgesetzt. Verwandt mit FC-204 (dort Buchen vor dem Lohn).
+
+#### FC-213 – Englisch und Spanisch: Die Suche findet die Notizen der App nicht so, wie sie dastehen
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Listen
+- **Wo:** Buchungen, Suche, `ui/screens/BookingsScreen.kt:69` `matchesQuery`
+- **Zitat:** `if (e.title.lowercase().contains(q) || own(e.title).lowercase().contains(q) || e.note.lowercase().contains(q)) return true`
+- **Heute:** «Abgleich», «Abgleich Sparkonto», «Abgleich Bitpanda» und «Rücklagen Sparziele» werden deutsch gespeichert und übersetzt angezeigt (`BookingName.shown`). Gesucht wird nur im deutschen Text. Wer auf Englisch oder Spanisch das Wort eintippt, das er liest, bekommt «Nichts gefunden».
+- **Soll:** Die Suche findet auch den angezeigten Text.
+
+#### FC-214 – Seite Bitpanda: Teilweise vom Guthaben bezahlter Kauf zeigt nur den Teil, ohne Hinweis
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Semantik
+- **Wo:** Seite Bitpanda, «Bewegungen», `ui/screens/BitpandaScreen.kt:41` `bitpandaStatement`
+- **Zitat:** `state.entries.filter { it.type == EntryType.BTC && it.byBitpanda > 0 }.map { it.copy(amount = it.byBitpanda, byBitpanda = 0) }).sortedWith(newestFirst)`
+- **Heute:** Kauf für 500, Guthaben 300: Die Zeile heisst «Bitcoin-Kauf», zeigt «-300.00» neben der ganzen Bitcoin-Menge der 500 und nennt die 500 nirgends. Wegwischen löscht den ganzen Kauf.
+- **Soll:** Wie bei anderen Teilbeträgen steht klein «von 500.00» darunter.
+
+#### FC-215 – Anlass mit Budget «0»: «Speichern» tut nichts und sagt nicht warum
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Eingabe
+- **Wo:** Fenster «Anlass», `ui/screens/OccasionScreens.kt:69` und `:97` `OccasionSheet`
+- **Zitat:** `val budgetOk = budgetText.isBlank() || budget != null`
+- **Heute:** «0» ist kein gültiges Budget, das Feld zeigt aber keinen Fehler (0 gilt dort als Betrag). «Speichern» vibriert nur, das Fenster bleibt stehen.
+- **Soll:** Fehler am Feld, oder 0 zählt wie leer.
+
+### Klartext-Regeln der geänderten Listen
+
+Für alle gilt `newestFirst`: Datum absteigend, am selben Tag Erfassungszeit, dann Nummer. Aufsteigend sortierte Blöcke («Vorerfasst») behalten am selben Tag «zuletzt Erfasstes oben».
+
+| Liste | Filter | Sortierung / Gruppen | Zähler und Summen | Urteil |
+|---|---|---|---|---|
+| Buchungen, Monat | Buchungen, Bitcoin und Überträge des Lohnkontos samt Bitpanda im Kalendermonat; Seite nach dem laufenden Monat: alles Spätere | Vorerfasstes oben (aufsteigend), dann Tage absteigend | Tag und «Vorerfasst» ohne Überträge und Bitcoin | richtig |
+| Suche | wie oben über alle Monate, Suchtext UND Art, Zeitraum, Kategorie, Betrag; Rückerstattung auch bei der entlasteten Kategorie | Monats- und Tagestrenner | Kopf, Monat, Tag rechnen mit `sumOf` und ergeben zusammen den Kopf; Anzahl zählt auch Überträge | richtig, ausser FC-213 |
+| Letzte Bewegungen | wie Buchungen, Datum bis heute, erste 5 | `newestFirst` | keine | richtig |
+| Bewegungen Bitpanda | alle Überträge gedreht, Käufe nur mit dem Teil vom Guthaben (0 = fehlt), Verkäufe über Bitpanda | `newestFirst`, Vorerfasstes oben markiert | Startstand + Zeilen bis heute = «Stand heute»; Rest = «Vorerfasst» | richtig, Darstellung FC-214 |
+| Bitcoin-Käufe | alle Käufe und Verkäufe | `newestFirst` | Bestand | richtig |
+| Auswertung Kategorie | Monat = Lohnmonat samt Vorerfasstem; Jahr bis heute | Betrag absteigend, Rückerstattungen ohne Kategorie als eigene Zeile | Kopf = Summe der Zeilen; Antippen zeigt dieselben Buchungen | richtig |
+| Auswertung Zahlung an | Ausgaben und alle Rückerstattungen, Gruppen nach Name ohne Gross/klein | Betrag absteigend, Gleichstand: neueste Gruppe zuerst | Kopf = Summe | richtig |
+| Anlass | im Zeitraum, Name als ganzes Wort, ohne Bitcoin | Datum absteigend (stabil) | «Ausgegeben» = Zeilen, nie unter 0 | richtig |
+| Teilliste Monat / Jahr | Teil, Kategorie oder Geschäft; laufendes Jahr bis heute | `newestFirst` | Anzahl und Betrag aus den sichtbaren Zeilen | richtig |
+
+### CRUD, Kaskaden, Sicherung
+
+| Fall | Ergebnis |
+|---|---|
+| Löschen mit «Rückgängig»: Buchung, Übertrag, Kauf, Verkauf | Nummer und Erfassungszeit bleiben, Termin wird zurückgesetzt und wiederhergestellt. Guthaben bei Bitpanda: FC-192, 194; Abgleich: FC-199 (auch «Heute nochmals» auf der Abgleich-Buchung kopiert nur die eine Hälfte) |
+| Aufteilen beim Bearbeiten | gesperrt bei Fremdwährung, Sparziel, fälligem Posten und schon Zurückbezahltem; beide Teile bekommen den Anteil; «Zahlung an» zählt als ein Mal. Budgetmeldung: FC-200 |
+| Kategorie umbenennen | Lohn- und Bonus-Kategorie bleiben; doppelter Name wird abgelehnt |
+| Kategorie ausblenden, «Rückgängig», wieder einblenden | Änderungen gehen mit, Budget und Symbol bleiben, frühere Löhne bleiben Löhne. Lohn im laufenden Monat: FC-203 |
+| Sicherung Format 4, Export und Einlesen | alle Felder der Tabellen sind dabei, auch Konto Bitpanda, neue Einstellungen und Erfassungszeit; ungültige Einträge werden weggelassen und gemeldet |
+| Alte Sicherung (Format 1 bis 3) | fehlende Felder sind freiwillig; der Dauerauftrag wird im selben Schritt zum Konto, bei Fehlern bleibt alles, wie es war |
+| App-Stände vor und nach | ältere App weist Format 4 ab; Umwandlung läuft nur, solange es kein Konto Bitpanda gibt, also einmal |
+| Eingaben | leer und nur Leerzeichen, Komma, ’ und Leerschlag als Tausenderzeichen, Obergrenzen, doppelte Namen: in Ordnung. Negatives Guthaben: FC-195. Anteil 0: FC-202 |
+
+### Testlücken
+
+- Kein Test liest eine ältere Sicherung mit Dauerauftrag ein und prüft die Umwandlung (`ensure` ist nur direkt geprüft).
+- Kein Test für Löschen oder Ändern einer Einzahlung nach einer Auszahlung (FC-192), für «Ändern» bei der fälligen Einzahlung und für die Liste `bitpandaStatement` (im Testordner nicht gefunden).
+
+### Nicht beurteilbar
+
+- Umwandlung auf Yannics echten Daten (Gerät).
+
+Nächste freie ID: **FC-216**.
