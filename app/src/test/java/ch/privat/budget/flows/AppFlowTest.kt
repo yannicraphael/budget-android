@@ -400,6 +400,8 @@ class AppFlowTest {
             assertEquals(1, copies().size)
             click("Verwerfen")
             waitFor("Kopie für heute erstellt")
+            // Die Meldung kann vor der neuen Liste da sein
+            rule.waitUntil(10_000) { copies().size == 2 }
             assertEquals(listOf(2_500L, 2_500L), copies().map { it.amount })
             click("Rückgängig")
             rule.waitUntil(10_000) { copies().size == 1 }
@@ -1424,7 +1426,12 @@ class AppFlowTest {
             rule.waitUntil(10_000) { vm().state.value.entries.none { it.note == "Schuhladen Test" || it.note == "Pfand Test" } }
             rule.waitUntil(30_000) { !exists("Rückgängig") }
         }
-        step("Layout aller Seiten prüfen") { scanAllScreens("") }
+        step("Layout aller Seiten prüfen") {
+            // «Gespart, erwartet» und die Karte «Lohnkonto» brauchen einen ganzen Lohnmonat, an jedem Kalendertag (am 1.1.2027 fehlte er)
+            vm().saveBooking(null, "EXPENSE", 100, java.time.LocalDate.now().minusDays(45), categoryId("Diverses"), "Altbuchung")
+            rule.waitUntil(10_000) { vm().state.value.entries.any { it.note == "Altbuchung" } }
+            scanAllScreens("")
+        }
         step("Beträge verbergen: auf keiner Seite steht ein Betrag") {
             vm().toggleHideAmounts()
             hidden = true
