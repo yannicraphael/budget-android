@@ -122,7 +122,8 @@ class PayAccountTest {
     /** Aus Sicht des Lohnkontos: Einzahlung ist angelegt, Auszahlung zurückgeholt, Käufe aus dem Guthaben zählen nicht nochmals */
     @Test fun buchungenAusSichtDesLohnkontos() {
         val st = state(salary, buy(2, 40_000, d(26)), moves = listOf(toBitpanda(8, 30_000, d(22)), toBitpanda(9, 5_000, d(28), incoming = true)))
-        assertEquals(setOf(10_000L to false, 30_000L to false, 5_000L to true), accountBookings(st).filter { it.btc }.map { it.amount to it.sale }.toSet())
+        // Die 50 sind später ausgezahlt, darum zahlt der Kauf sie vom Lohnkonto (Yannic 1.1.2027)
+        assertEquals(setOf(15_000L to false, 30_000L to false, 5_000L to true), accountBookings(st).filter { it.btc }.map { it.amount to it.sale }.toSet())
     }
 
     /** FM-27Q1-184: am selben Tag steht das zuletzt Erfasste oben, auch wenn seine Nummer kleiner ist */

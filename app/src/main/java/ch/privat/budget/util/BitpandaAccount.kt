@@ -33,15 +33,40 @@ object BitpandaAccount {
     fun run(moves: List<Move>, opening: Long = 0): Result {
         var balance = opening
         val paid = mutableMapOf<Long, Long>()
-        val balances = moves.sortedWith(compareBy({ it.date }, { it.kind }, { it.id })).map { m ->
+        val sorted = moves.sortedWith(order)
+        // Was nach jeder Bewegung liegen bleiben muss, damit spätere Auszahlungen gedeckt sind: ein nachgetragener Kauf nimmt davon nichts
+        val keep = LongArray(sorted.size)
+        var need = 0L
+        for (i in sorted.indices.reversed()) {
+            keep[i] = need
+            need = (need - change(sorted[i])).coerceAtLeast(0)
+        }
+        val balances = sorted.mapIndexed { i, m ->
             when (m.kind) {
                 Kind.IN, Kind.SALE -> balance += m.amount
                 Kind.OUT -> balance -= m.amount
-                Kind.BUY -> minOf(m.amount, balance.coerceAtLeast(0)).let { paid[m.id] = it; balance -= it }
+                Kind.BUY -> minOf(m.amount, (balance - keep[i]).coerceAtLeast(0)).let { paid[m.id] = it; balance -= it }
             }
             m.date to balance
         }
         return Result(opening, balances, paid)
+    }
+
+    private val order = compareBy<Move>({ it.date }, { it.kind }, { it.id })
+
+    /** Was eine Bewegung am Guthaben ändert; Käufe nehmen nie mehr, als da ist, und zählen hier nicht */
+    private fun change(m: Move): Long = when (m.kind) {
+        Kind.IN, Kind.SALE -> m.amount
+        Kind.OUT -> -m.amount
+        Kind.BUY -> 0
+    }
+
+    /** So weit fiele das Guthaben unter 0 (0 = gar nicht). Yannic 1.1.2027: das darf keine Änderung vergrössern. */
+    fun short(moves: List<Move>, opening: Long = 0): Long {
+        var balance = opening
+        var lowest = 0L
+        moves.sortedWith(order).forEach { balance += change(it); lowest = minOf(lowest, balance) }
+        return -lowest
     }
 
     /** Dauerauftrag aus den Einstellungen, null = keiner */

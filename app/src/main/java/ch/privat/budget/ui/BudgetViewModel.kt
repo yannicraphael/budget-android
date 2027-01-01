@@ -1732,6 +1732,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val note = if (savings) trKey("Abgleich Sparkonto") else if (bitpanda) trKey("Abgleich Bitpanda") else trKey("Abgleich")
             // Hat das Lohnkonto heute einen Teil eines Kaufs bezahlt, übernimmt das neue Guthaben zuerst diesen: er kommt obendrauf, sonst fehlte er am Stand
             val short = if (bitpanda && diff > 0) state.value.entries.filter { it.isBtcBuy && it.bitpanda && it.date == today.toEpochDay() }.sumOf { -it.signed } else 0
+            if (bitpanda && diff < 0 && lacksAtBitpanda(bitpandaTransfer(false, amount, today))) return@launch
             val transfer = if (savings || bitpanda) insertTransfer(diff > 0, amount + short, today, note, bitpanda) ?: return@launch else null
             val id = db.bookings().insert(Booking(accountId = accountId, categoryId = category?.id, kind = kind, amount = amount, date = today.toEpochDay(), note = note))
             _snack.value = Snack(if (diff > 0) tr("{0} als Einnahme gebucht", shownAmount(amount)) else tr("{0} als Ausgabe gebucht", shownAmount(amount)), undo = {
@@ -1795,6 +1796,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     /** Übertrag zwischen Lohn- und Sparkonto erfassen oder ändern (toSavings = vom Lohnkonto weg), mit [bitpanda] zwischen Lohnkonto und Bitpanda */
     fun saveTransfer(id: Long?, toSavings: Boolean, amount: Long, date: LocalDate, note: String, bitpanda: Boolean = false) {
         viewModelScope.launch {
+            if (bitpanda && lacksAtBitpanda(bitpandaTransfer(toSavings, amount, date, id ?: Long.MAX_VALUE), transferId = id)) return@launch
             if (id == null) { if (insertTransfer(toSavings, amount, date, note, bitpanda) != null) saved(); return@launch }
             val st = state.value
             val lohn = st.account?.id ?: return@launch
@@ -1813,6 +1815,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteTransfer(id: Long) {
         viewModelScope.launch {
             val old = db.transfers().get(id) ?: return@launch
+            if (lacksAtBitpanda(null, transferId = id)) return@launch
             // Gehört er zu einer Zahlung aus einem Sparziel, ist diese danach eine gewöhnliche Ausgabe
             val paid = old.bookingId?.let { db.bookings().get(it) }
             // Einzahlung aus «Fällig»: sie steht danach wieder dort
@@ -2073,6 +2076,24 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         return YearPlan.fixedPaidByCategory(items, to)
     }
 
+    /**
+     * Guthaben bei Bitpanda nie unter 0 (Yannic 1.1.2027): Fehlte es, wenn der Übertrag [transferId] oder der Verkauf [btcId] durch
+     * [new] ersetzt wird (null = gelöscht), kommt eine Meldung, und es bleibt, wie es war.
+     */
+    private fun lacksAtBitpanda(new: BitpandaAccount.Move?, transferId: Long? = null, btcId: Long? = null): Boolean {
+        val st = state.value
+        val acc = st.bitpanda ?: return false
+        val all = st.bitpandaMoves + st.entries
+        val rest = all.filterNot { if (it.type == EntryType.BTC) it.id == btcId else it.type == EntryType.TRANSFER && it.id == transferId }
+        val after = BitpandaAccount.short(bitpandaMoves(rest) + listOfNotNull(new), acc.openingBalance)
+        if (after <= BitpandaAccount.short(bitpandaMoves(all), acc.openingBalance)) return false
+        _snack.value = Snack(tr("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Auszahlung."))
+        return true
+    }
+
+    private fun bitpandaTransfer(toBitpanda: Boolean, amount: Long, date: LocalDate, id: Long = Long.MAX_VALUE) =
+        BitpandaAccount.Move(date.toEpochDay(), if (toBitpanda) BitpandaAccount.Kind.IN else BitpandaAccount.Kind.OUT, amount, id)
+
     /** Bitcoin, die schon verkauft sind, lassen sich nicht nachträglich entfernen (Yannic 30.12.2026): Meldung, und es bleibt, wie es war */
     private fun uncovers(before: List<BtcPurchase>, after: List<BtcPurchase>): Boolean {
         if (Btc.missing(after.map { it.move() }) <= Btc.missing(before.map { it.move() })) return false
@@ -2088,6 +2109,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 db.btc().insert(BtcPurchase(accountId = accountId, chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim(), isSale = sale))
             } else {
                 val old = db.btc().get(id) ?: return@launch
+                val new = if (sale) BitpandaAccount.Move(date.toEpochDay(), BitpandaAccount.Kind.SALE, chf, id) else null
+                if (old.accountId == state.value.bitpanda?.id && lacksAtBitpanda(new, btcId = id)) return@launch
                 db.btc().update(old.copy(chfAmount = chf, sats = sats, date = date.toEpochDay(), note = note.trim(), isSale = sale))
             }
             saved()
@@ -2149,6 +2172,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val old = db.btc().get(id) ?: return@launch
             val all = db.btc().all()
             if (uncovers(all, all.filter { it.id != id })) return@launch
+            if (old.accountId == state.value.bitpanda?.id && lacksAtBitpanda(null, btcId = id)) return@launch
             val reopen = reopenAfter(state.value.entries.firstOrNull { it.id == id && it.type == EntryType.BTC })
             db.btc().delete(id)
             val close = reopen()

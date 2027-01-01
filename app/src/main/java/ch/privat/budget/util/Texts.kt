@@ -646,6 +646,7 @@ internal object Texts {
         t("Vom Sparkonto aufs Lohnkonto", "From savings to current account", "De ahorro a nómina")
         t("Vom Lohnkonto an Bitpanda", "From current account to Bitpanda", "De nómina a Bitpanda")
         t("Von Bitpanda aufs Lohnkonto", "From Bitpanda to current account", "De Bitpanda a nómina")
+        t("Bei Bitpanda würde sonst Geld fehlen. Lösche zuerst die Auszahlung.", "Bitpanda would otherwise be short. Delete the withdrawal first.", "Si no, faltaría dinero en Bitpanda. Elimina primero el retiro.")
         t("Bei Bitpanda sind nur {0}", "Bitpanda holds only {0}", "En Bitpanda solo hay {0}")
         t("Kommt zum Guthaben bei Bitpanda", "Added to the Bitpanda balance", "Se suma al saldo en Bitpanda")
         t("Geht vom Guthaben bei Bitpanda ab", "Taken from the Bitpanda balance", "Se descuenta del saldo en Bitpanda")
