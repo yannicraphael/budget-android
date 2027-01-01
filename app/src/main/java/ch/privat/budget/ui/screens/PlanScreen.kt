@@ -96,7 +96,8 @@ fun PlanScreen(
                         }
                     }),
                 )
-                if (plan.btcPerMonth > 0) SubLine(tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(plan.btcPerMonth)), Gold, Modifier.padding(top = 8.dp))
+                val btcNow = plan.btcIn(java.time.YearMonth.now())
+                if (btcNow > 0) SubLine(tr("Davon gehen {0} in den Bitcoin-Sparplan", ch.privat.budget.ui.moneyWhole(btcNow)), Gold, Modifier.padding(top = 8.dp))
             }
         },
     ) {

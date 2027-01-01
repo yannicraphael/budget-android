@@ -174,7 +174,7 @@ object DueList {
         // Ältere Stände ohne Vermerk: eine Einzahlung mit dem Betrag des Dauerauftrags um den Lohntag
         val payday = Recurring.salaryDate(done, order.day)
         val amount = order.payments(payday).lastOrNull { it.month == done }?.amount ?: return null
-        fun paid(e: Entry) = !e.incoming && e.amount == amount && kotlin.math.abs(e.date - payday.toEpochDay()) <= 12
+        fun paid(e: Entry) = !e.incoming && !e.adjust && e.amount == amount && kotlin.math.abs(e.date - payday.toEpochDay()) <= 12
         return previous.takeIf { paid(deleted) && moves.none { it.id != deleted.id && paid(it) } }
     }
 
@@ -202,7 +202,7 @@ object DueList {
                 (if (d.sameCategoryAsSalary) 2 else 1)
             DueKind.BTC -> entries.any { it.isBtcBuy && near(it, 3) }
             // Gleicher Betrag: eine zusätzliche Einzahlung um den Lohntag ist nicht der Dauerauftrag
-            DueKind.BITPANDA -> entries.any { it.isTransfer && !it.incoming && it.amount == d.amount && near(it, 5) }
+            DueKind.BITPANDA -> entries.any { it.isTransfer && !it.incoming && !it.adjust && it.amount == d.amount && near(it, 5) }
             DueKind.FIXED, DueKind.GOAL -> false
         }
     }

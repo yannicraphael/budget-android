@@ -968,6 +968,14 @@ class AppFlowTest {
             // Zinsen auf dem Sparkonto: Einnahme, das Lohnkonto bleibt gleich
             vm().bookDifference(1_250, savings = true)
             rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
+            // Folgeaudit Paket 3: wird eine der zwei Zeilen gelöscht, geht die andere mit; «Rückgängig» bringt beide
+            rule.waitUntil(10_000) { vm().state.value.transfers.any { it.adjust && it.partner != null } }
+            rule.waitUntil(30_000) { !exists("Rückgängig") }
+            vm().deleteTransfer(vm().state.value.transfers.first { it.adjust }.id)
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance && vm().state.value.transfers.none { it.adjust } }
+            assertEquals(s.balance - 8_000, vm().state.value.balance)
+            click("Rückgängig")
+            rule.waitUntil(10_000) { vm().state.value.savingsBalance == s.savingsBalance + 1_250 && vm().state.value.balance == s.balance - 8_000 }
         }
         step("Kontostand anpassen lässt sich rückgängig machen") {
             if (!exists("Übersicht")) clickIcon("Zurück")

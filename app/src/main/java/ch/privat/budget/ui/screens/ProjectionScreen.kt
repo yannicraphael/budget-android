@@ -159,7 +159,7 @@ fun ProjectionScreen(
     ) {
         if (plan.ready) {
             SectionLabel(tr("Verlauf"))
-            AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null) tr("Konten") else tr("Lohnkonto")) }
+            AppCard { ProjectionChart(plan.points, plan.baselinePoints, plan.wealthGoal, cashLabel = if (state.savings != null || state.bitpandaBalance > 0) tr("Konten") else tr("Lohnkonto")) }
 
             SectionLabel(tr("Vermögensziel"))
             AppCard { WealthGoalCard(plan, onSetGoal) }

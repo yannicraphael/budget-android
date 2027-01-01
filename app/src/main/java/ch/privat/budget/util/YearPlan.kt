@@ -71,6 +71,8 @@ object YearPlan {
         val btcEarlier: List<AmountSteps.Step> = emptyList(),
         /** Dauerauftrag an Bitpanda: Lohnmonat -> was dafür noch vom Lohnkonto geht; null = ohne Dauerauftrag */
         val deposits: Map<YearMonth, Long>? = null,
+        /** Frühere Lohn-Kategorien: ein gebuchter Lohn zählt in der, die an seinem Tag galt */
+        val salaryCategories: List<SalaryCategory.Step> = emptyList(),
     ) {
         fun btcIn(m: YearMonth): Long = BtcStanding.amountIn(btcPerMonth, btcFrom, btcEarlier, m)
         fun salaryIn(m: YearMonth): Long = AmountSteps.at(salaryEarlier, m)?.amount ?: salary
@@ -193,7 +195,7 @@ object YearPlan {
         return withoutPreBooked(
             plannedIncome(plan, m),
             // Ohne bekannte Lohn-Kategorie zählt jede Einnahme als Lohn
-            income.filter { if (plan.salaryCategoryId == null) bonusCat == null || it.categoryId != bonusCat else it.categoryId == plan.salaryCategoryId }.sumOf { it.counted },
+            income.filter { if (plan.salaryCategoryId == null) bonusCat == null || it.categoryId != bonusCat else it.categoryId == SalaryCategory.at(plan.salaryCategories, plan.salaryCategoryId, it.date) }.sumOf { it.counted },
             income.filter { bonusCat != null && it.categoryId == bonusCat }.sumOf { it.counted },
         )
     }

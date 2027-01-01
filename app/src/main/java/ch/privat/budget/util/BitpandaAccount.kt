@@ -129,7 +129,7 @@ object BitpandaAccount {
         val by = settledBy(settings, month)
         val amount = order.payments(salary).lastOrNull { it.month == month }?.amount
         val deposit = db.transfers().all().firstOrNull {
-            it.toAccountId == account && it.date in before && (if (by != null) it.id == by else it.amount == amount)
+            it.toAccountId == account && it.note != "Abgleich Bitpanda" && it.date in before && (if (by != null) it.id == by else it.amount == amount)
         } ?: return@withTransaction
         if (db.btc().all().any { !it.isOpening && !it.isSale && it.accountId == account && it.date >= deposit.date && it.date < salary.toEpochDay() }) return@withTransaction
         db.transfers().update(deposit.copy(date = salary.toEpochDay()))
