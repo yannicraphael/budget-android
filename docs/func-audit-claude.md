@@ -453,3 +453,91 @@ Für alle gilt `newestFirst`: Datum absteigend, am selben Tag Erfassungszeit, da
 - Umwandlung auf Yannics echten Daten (Gerät).
 
 Nächste freie ID: **FC-216**.
+
+## Pass 3 – Wording, Terminologie, Sprachen
+
+Geprüft sind die neuen und geänderten Texte im Diff `49d94b3..4ace55c -- app` und geändertes Verhalten, dessen Text gleich blieb, durch Lesen des Codes (nichts gebaut oder ausgeführt). Pfade ab `app/src/main/java/ch/privat/budget/`. Beträge sind erfunden. Funde aus Pass 1 bis 2B sind nicht wiederholt.
+
+#### FC-216 – Englisch und Spanisch: «Saved so far 2027» ohne «in»
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P1 · **Kategorie:** Wording
+- **Wo:** Jahresübersicht ohne Plan mit Vorerfasstem, Kopf, `ui/screens/YearScreen.kt:193`, Schlüssel «Bisher gespart {0}»
+- **Zitat:** `if (!hasFuture) tr("Gespart im Jahr {0}", year) else if (p == null) tr("Bisher gespart {0}", year)`
+- **Heute:** Derselbe Schlüssel steht auch über dem Monatsdiagramm mit einem Betrag (`ui/screens/Charts.kt:142`). Das «in»/«en» wurde dafür entfernt. Im Jahreskopf steht darum «Saved so far 2027» bzw. «Ahorrado hasta hoy 2027». Vorher stimmte es.
+- **Soll:** Eigener Schlüssel für das Jahr. Das Diagramm behält den heutigen.
+- **Textvorschlag:** Schlüssel «Bisher gespart im Jahr {0}»: DE «Bisher gespart im Jahr {0}», EN «Saved so far in {0}», ES «Ahorrado hasta hoy en {0}».
+
+#### FC-217 – «Bitcoin-Käufe zählen als gespart» beschreibt das Sparziel nicht mehr richtig
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Fenster «Sparziel pro Monat» (`ui/screens/PlanScreen.kt:273`) und Erklärung der Jahresübersicht (`ui/screens/YearScreen.kt:264`), gegenüber `ui/BudgetViewModel.kt:177` `setAsideIn`
+- **Zitat:** `// An Bitpanda minus Auszahlungen, dazu was das Lohnkonto an Käufen direkt zahlt`
+- **Heute:** Zum Sparziel zählt, was das Lohnkonto Richtung Bitpanda verlässt. Beispiel: 500 an Bitpanda, noch nichts gekauft: schon «500 weggelegt». Nächsten Monat für 500 aus dem Guthaben gekauft: zählt nicht nochmals. Die Texte sagen «Bitcoin-Käufe zählen als gespart» bzw. «Bitcoin: Käufe zählen als gespart, mit Sparkonto als Teil des Sparziels».
+- **Soll:** Der Text nennt die Einzahlung und stimmt auch ohne Konto Bitpanda.
+- **Textvorschlag Fenster:** DE «Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Was an Bitpanda geht, zählt als gespart.» EN «Rate: grows with your income. Amount: stays fixed. Money sent to Bitpanda counts as saved.» ES «Tasa: crece con tus ingresos. Monto: queda fijo. Lo que envías a Bitpanda cuenta como ahorro.»
+- **Textvorschlag letzte Zeile Jahresübersicht:** DE «Bitcoin: Was vom Lohnkonto an Bitpanda oder in Käufe geht, zählt als gespart, mit Sparkonto als Teil des Sparziels.» EN «Bitcoin: money from the current account to Bitpanda or into purchases counts as saved; with a savings account, as part of the savings goal.» ES «Bitcoin: lo que sale de la cuenta de nómina a Bitpanda o a compras cuenta como ahorro; con cuenta de ahorro, como parte de la meta.»
+
+#### FC-218 – Lohnmonat: Zeile «Bitcoin» zeigt Geld, das noch bei Bitpanda liegt
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Lohnmonat, Rechnung zu «Gespart», Karte darunter, `ui/screens/SavingsScreen.kt:257`, Wert aus `ui/PayAccount.kt`
+- **Zitat:** `if (coins != 0L) CalcLine("Bitcoin", kotlin.math.abs(coins), sign(coins)) { onOpenBitcoin() }`
+- **Heute:** Der Wert enthält Einzahlungen an Bitpanda, auch die noch ausstehende. Beispiel: 500 eingezahlt, nichts gekauft: «Bitcoin 500.00», Antippen öffnet die Bitcoin-Seite ohne passenden Kauf.
+- **Soll:** Die Zeile nennt auch Bitpanda.
+- **Textvorschlag:** Mit Konto Bitpanda DE «Bitcoin und Bitpanda», EN «Bitcoin and Bitpanda», ES «Bitcoin y Bitpanda»; ohne Konto bleibt «Bitcoin».
+
+#### FC-219 – Sparziele: «eingelöst» und «Abgeschlossen» für denselben Zustand
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** Vermögen, Liste der Sparziele (`ui/screens/Goals.kt:107`) gegenüber Seite des Ziels (`ui/screens/Goals.kt:143`)
+- **Zitat:** `Text(tr("{0} eingelöst", closed.size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))`
+- **Heute:** Die Zeile heisst «2 eingelöst» («2 redeemed», «2 cumplidas»). Auf der Seite steht seit diesem Stand «Abgeschlossen» («Closed», «Cerrada»), ebenso in «Ziel abschliessen» und in der Meldung.
+- **Soll:** Überall «abgeschlossen».
+- **Textvorschlag:** Schlüssel «{0} abgeschlossen»: DE «{0} abgeschlossen», EN «{0} closed», ES «{0} cerradas».
+
+#### FC-220 – Spanisch: Jahresübersicht und Rückblick heissen an zwei Orten verschieden
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P2 · **Kategorie:** Wording
+- **Wo:** `util/Texts.kt`: «Jahresübersicht» (`:1132`), «Monatsrückblick» (`:131`) gegenüber `:503`, `:965`, `:135`, `:123`
+- **Zitat:** `t("Jahresübersicht", "Year overview", "Panorama del año")`
+- **Heute:** Der Titel heisst «Panorama del año», der Link «Ver en el resumen del año» und die Erklärung in Mein Plan «el resumen del año». Der Rückblick heisst «Repaso del mes», die Mitteilung «Tu resumen del mes está listo» und die Einstellung «resumen del mes».
+- **Soll:** Die neuen Namen überall.
+- **Textvorschlag (DE und EN unverändert):** «In der Jahresübersicht zeigen» ES «Ver en el panorama del año»; Erklärung Mein Plan ES «… “Pendiente”, el panorama del año y la proyección de ahorro …»; «Der Monatsrückblick ist bereit.» ES «Tu repaso del mes está listo.»; Einstellung ES «Día de pago, compra de Bitcoin, pagos pendientes y repaso del mes».
+
+#### FC-221 – Auswertung: «Ohne Zahlung an» meint Buchungen ganz ohne Text
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Auswertung «Zahlung an» (`ui/screens/AnalysisScreen.kt:97`) und die Liste dahinter (`ui/screens/MonthBookings.kt:93`), Regel in `util/ShopRanking.kt`
+- **Zitat:** `NO_NAME -> e.inExpenses && e.note.isBlank()`
+- **Heute:** Eine Buchung ohne «Zahlung an», aber mit «Wofür» («Kaffee»), steht unter «Kaffee». In «Ohne Zahlung an» sind nur Buchungen, denen beides fehlt. Die Gruppe ist also kleiner als ihr Name verspricht.
+- **Soll:** Der Name sagt, dass nichts eingetragen ist.
+- **Textvorschlag:** DE «Ohne Angabe», EN «No details», ES «Sin datos».
+
+#### FC-222 – «Bei Bitpanda sind nur CHF 0.00», obwohl an dem Tag Guthaben da ist
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Maske «Übertrag», Von Bitpanda, `ui/screens/EditBookingScreen.kt:587`
+- **Zitat:** `error = if (overdrawn) tr("Bei Bitpanda sind nur {0}", ch.privat.budget.ui.money(atBitpanda?.free(dateEpoch) ?: 0))`
+- **Heute:** Genannt wird nicht das Guthaben, sondern was ab diesem Tag frei ist. Beispiel: Am 1.12. 500 eingezahlt, am 20.12. 500 ausgezahlt. Eine Auszahlung am 10.12. meldet «Bei Bitpanda sind nur CHF 0.00», obwohl am 10.12. 500 dort waren.
+- **Soll:** Der Text sagt, was sich auszahlen lässt. Die Prüfung selbst ist richtig.
+- **Textvorschlag:** DE «Auszahlbar an diesem Tag: {0}», EN «Available to withdraw on this day: {0}», ES «Disponible para retirar ese día: {0}».
+
+#### FC-223 – «Auszahlen» bei Bitpanda, «Abheben» beim Sparkonto
+
+- **Nachweis:** [Belegt] · **Prio vorläufig:** P3 · **Kategorie:** Wording
+- **Wo:** Seite Bitpanda (`ui/screens/BitpandaScreen.kt:74`) gegenüber Seite Sparkonto (`ui/screens/SavingsAccountScreen.kt:78`) und Sparziel (`ui/screens/Goals.kt:226`)
+- **Zitat:** `SecondaryButton(onClick = { onTransfer(false) }, modifier = Modifier.weight(1f)) { Text(tr("Auszahlen"), softWrap = false) }`
+- **Heute:** Zwei Seiten mit gleichem Aufbau und Knopf «Einzahlen» benennen den Gegenknopf verschieden. Englisch und Spanisch sagen beide Male «Withdraw» bzw. «Retirar».
+- **Soll:** Ein Wort.
+- **Textvorschlag:** DE «Abheben», EN «Withdraw», ES «Retirar» (Schlüssel «Auszahlen» entfällt).
+
+### Geprüft: kein Fund
+
+- Platzhalter, fehlende und übrige Schlüssel sind durch `LangTest` abgedeckt; neue Sätze sind ganze Sätze statt zusammengesetzter Teile.
+- Kein «ß» in den neuen deutschen Texten; Spanisch mit «tú» und mexikanischen Wörtern («celular», «engrane», «renta»); Englisch britisch.
+- Einzahl und Mehrzahl: Einlese-Meldung, «noch 1 Tag», «1 Mal», Lohn-Durchschnitt mit einem Monat.
+- Erklärungen gegen den Code: Fixkosten ohne Kategorie (gleicher Name, höchstens 10 % Abweichung), Monats- und Jahresbudget samt Fixkosten, Passwortschutz für neue und ältere Sicherungen, automatische Sicherung ausschalten, Fehlertexte beim Sichern, Startbestand ohne Kaufbetrag, «Davon ist schon verkauft».
+- Fertige Texte mit Beträgen beachten «Beträge verbergen» in den geänderten Fenstern.
+- «Bezeichnung» bei Suche, Anlässen, Überträgen und Bitcoin ist entschieden. «Ir a Mes de sueldo» (neben «Mes de pago») hört nur die Vorlesefunktion, darum nicht gemeldet.
+
+Nächste freie ID: **FC-224**.
