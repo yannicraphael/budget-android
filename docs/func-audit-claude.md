@@ -35,6 +35,215 @@ Nach `docs/vorlagen/functional-audit-playbook.md` (v4.1), auf Auftrag von Yannic
 - **Fund-IDs:** ab `FC-192`. `FC-001` bis `FC-191` sind im Audit 2027-q1 vergeben und in Backlog und Entscheiden zitiert.
 - **Nicht im Umfang:** grosse Schrift (Yannic, 31.12.2026, endgültig), Layout und Farben (Guide 1), unveränderter Code.
 
+| Pass | Stand |
+|---|---|
+| 0 | erledigt, Steckbrief am 1.1.2027 bestätigt |
+| 1, 2A, 2B, 3 | erledigt, je mit frischem Kontext |
+| 4 | erledigt am 1.1.2027 |
+
+> **Die Zweitprüfung fehlt.** Zu diesem Folgeaudit gibt es keinen Gemini-Bericht und keinen Pass 5. Alle Funde stammen nur von Claude. In Pass 4 wurden alle Funde mit P0 bis P2 nochmals am Code nachgelesen, das ersetzt keine zweite, unabhängige Prüfung.
+
+## Pflicht-Output 1: End-to-End Funktions- und Prüfmatrix
+
+32 Funde (FC-192 bis FC-223). Alles beruht auf dem Lesen des Codes, dazu einzelne Rechenfälle in einem kleinen Nachbau. Die App wurde nicht ausgeführt. Die vorhandenen Tests waren für diesen Stand grün (Lauf 626), sie wurden nicht neu gestartet. Pfade ab `app/src/main/java/ch/privat/budget/`. Beträge sind erfunden.
+
+### Abdeckungs-Übersicht
+
+Geprüft sind nur die Änderungen von `49d94b3` bis `4ace55c` und was direkt davon abhängt.
+
+| Bereich | Geprüft |
+|---|---|
+| Seiten | Übersicht, Buchungen, Lohnmonat, Vermögen, Erfassen und Ändern, Bitpanda (neu), Sparkonto, Bitcoin, Sparziel, Mein Plan, Jahresübersicht, Sparprojektion, Auswertung, Anlass, Kategorien, Einstellungen, Ersteinrichtung, Sperre |
+| Eingabefenster | «Bitpanda abgleichen» (neu) und die geänderten Fenster samt Rückfrage beim Schliessen |
+| Zustand und Rechnen | `ui/BudgetViewModel.kt`, `ui/DueList.kt`, `ui/PayAccount.kt`, `ui/Privacy.kt`, die geänderten Bausteine in `util/` |
+| Daten, Netz, Mitteilungen | `data/Backup.kt`, `data/Daos.kt`, `data/Entities.kt`, `data/PriceService.kt`, `data/FxService.kt`, `notify/` |
+| Sprachen | neue und geänderte Texte in `util/Texts.kt`, `util/Lang.kt` |
+| Nicht geprüft | unveränderter Code, Layout und Farben, grosse Schrift |
+
+### Core-Journey-Matrix
+
+| Journey | Start -> Schritte -> Ziel | Ergebnis | Fund-IDs |
+|---|---|---|---|
+| D1 Lohntag | «Fällig: An Bitpanda» buchen -> Frei, Lohnkonto, Bitpanda, «weggelegt» stimmen | Fehlerhaft, wenn vor dem Lohn gebucht, übersprungen, geändert oder von Hand ergänzt wird | FC-196, FC-197, FC-201, FC-204, FC-205, FC-207, FC-212 |
+| D2 Bitcoin und Bitpanda | Kauf mit und ohne Guthaben -> Verkauf -> Auszahlen -> Abgleichen | Fehlerhaft: Das Guthaben kann unter 0 fallen | FC-192, FC-193, FC-194, FC-195, FC-199, FC-206, FC-214, FC-222, FC-223 |
+| D3 Alte Daten | Dauerauftrag oder ältere Sicherung -> Umwandlung -> gleiche Kontostände | OK, aber nur am Code. Kein Test liest eine ältere Sicherung mit Dauerauftrag ein | keine |
+| D4 Aufteilen und teilen | Zwei Kategorien, Kosten teilen -> Rückzahlung -> Summen | Teilweise: Randfälle bei Rundung, Meldung und Anteil 0 | FC-200, FC-202, FC-210 |
+| D5 Löschen | Lohn, Fixkost, Kauf oder Einzahlung löschen -> wieder fällig -> «Rückgängig» | Teilweise: nur bei der Einzahlung an Bitpanda falsch | FC-198 |
+| D6 Sperre | Mit offenem Fenster sperren -> entsperren -> weiterschreiben | OK am Code | keine |
+| D7 Lohn-Kategorie | Umbenennen, ausblenden, wechseln -> frühere Lohnmonate bleiben | Teilweise: Ausblenden im laufenden Lohnmonat | FC-203 |
+| D8 Suchen und auswerten | Suche, Filter, Auswertung -> gleiche Summen wie in den Listen | Teilweise: Summen stimmen, Suche auf Englisch und Spanisch nicht ganz | FC-213 |
+
+Ausserhalb dieser Reisen: Projektion, Jahresübersicht und Mein Plan (FC-208, FC-209, FC-211), Anlass (FC-215), Texte (FC-216 bis FC-220).
+
+### Explizit entkräftet
+
+| ID | Fund | Grund |
+|---|---|---|
+| FC-221 | «Ohne Zahlung an» meint Buchungen ganz ohne Text | Den Namen hat Yannic am 31.12.2026 festgelegt (`docs/entscheidungen.md`, Umsetzung von Paket 8, «Begriffe»). Dass ohne «Zahlung an» nach «Wofür» gruppiert wird, passt zur Regel «eines der beiden genügt». |
+
+### Sauber gelöst
+
+- Das Guthaben bei Bitpanda wird der Reihe nach geführt; ein zu grosser Kauf geht mit dem Rest aufs Lohnkonto. «Auszahlen» in der Maske rechnet auch mit vorerfassten Bewegungen.
+- Vermögen, Kopf, Aufteilung und Vermögenskurve zählen Bitpanda je genau einmal.
+- Die Umwandlung alter Daten lässt die Summe aus Lohnkonto und Bitpanda gleich und läuft nur einmal.
+- Bitcoin, die schon verkauft sind, lassen sich nicht durch Löschen oder Verkleinern eines Kaufs entfernen.
+- Sicherung Format 4 enthält alle Felder, ältere Dateien bleiben lesbar.
+- Buchungen, Suche, Auswertung und Anlässe: Kopf und Zeilen ergeben dieselben Summen.
+- Lohnmonat am Monatsanfang (Lohntag 1 oder 2, Wochenende) rechnet richtig.
+- Sperre liegt über offenen Fenstern, Eingetipptes bleibt.
+
+### Blinde Flecken
+
+| Was | Warum offen |
+|---|---|
+| Umwandlung des Dauerauftrags auf Yannics echten Daten | Nur am Handy prüfbar: Kontostände vor und nach dem Update vergleichen |
+| FC-204 im Alltag | Hängt davon ab, welches Datum der gebuchte Lohn bekommt |
+| Sperre, Vibration, Mitteilungen | Nur am Gerät prüfbar |
+| Testlücken | Keine Tests für Löschen einer Einzahlung nach einer Auszahlung, «Ändern» bei der fälligen Einzahlung, die Liste der Bitpanda-Bewegungen |
+
+## Pflicht-Output 2: Zahlen-, Listen- und Klartext-Formel-Spiegel
+
+Die Zahlenbeispiele stehen im Anhang, Pass 2A, «Klartext-Formeln mit 4 Fällen».
+
+### Kennzahlen
+
+| Kennzahl | Klartext-Formel | 4-Fälle-Check (Leer / Normal / Extrem / Gegenbewegung) | Konsistenz über Screens | Fund-IDs |
+|---|---|---|---|---|
+| Guthaben bei Bitpanda | Startstand, dann nach Datum; am selben Tag Einzahlung, Verkauf, Kauf, Auszahlung. Ein Kauf nimmt höchstens, was da ist | OK / OK / OK / **Fehler: Löschen, Ändern, Nachtragen oder Abgleichen führt unter 0** | gleich | FC-192 bis FC-195 |
+| Auszahlbar an einem Tag | Tiefster Stand ab diesem Tag, mindestens 0 | OK / OK / OK / OK | nur die Meldung sagt etwas anderes | FC-222 |
+| Frei bis zum Lohn | Lohnkonto − offene Fixkosten − Reserviertes − Vorerfasstes − (offene Einzahlungen − was Käufe davon schon übernehmen) − (Sparziel − weggelegt, zwischen 0 und Sparziel) + erwartete Rückzahlungen, mindestens 0 | OK / OK / OK / **Fehler an der Monatsgrenze** | offene Einzahlungen anders als im Lohnmonat | FC-204 bis FC-207 |
+| Bitcoin noch offen | Sparplan des Monats − Einzahlungen und direkt bezahlte Käufe, mindestens 0 | OK / OK / OK / **Fehler bei Überspringen, Teilbetrag, Zusatzeinzahlung** | **Verschieden** zu «Fällig» und Jahresübersicht | FC-196, FC-197, FC-205, FC-207 |
+| Weggelegt | Einzahlungen − Auszahlungen + direkt bezahlte Käufe, plus Sparkonto und Sparziele | OK / OK / OK / OK | Abgleich zählt mit | FC-206, FC-212, FC-217 |
+| Gespart, erwartet | Gespart + erwartete Einnahmen − offene Fixkosten − Budgetrest | OK / OK / OK / **Fehler bei ausgeblendeter Lohn-Kategorie** | alle Seiten gleich falsch | FC-203 |
+| Lohnmonat eines Datums | Kalendermonat, ausser ab dem Lohntag des Folgemonats | OK / OK / OK / OK | gleich | FC-204, FC-212 |
+| Anteil beim Aufteilen | %: jeder Teil abgerundet. CHF: nach den Beträgen, der erste bekommt den Rest | OK (Anteil 0) / OK / OK / **1 Rappen bei %** | Maske zeigt anderen Wert als gespeichert | FC-210, FC-202 |
+| Projektion, «Heute» | Alle Konten samt Bitpanda | OK / **falsche Beschriftung** / OK / OK | verschieden zur Übersicht | FC-208 |
+| Stand am Monatsende (Jahresübersicht) | Lohnkonto und Sparkonto, ohne Bitpanda | OK / **Bitpanda fehlt** / – / – | verschieden zu «Stand heute» | FC-209 |
+
+### Listen
+
+Alle: Datum absteigend, am selben Tag das zuletzt Erfasste oben.
+
+| Liste | Filter, Gruppen, Summen | Urteil | Fund-IDs |
+|---|---|---|---|
+| Buchungen (Monat) und «Letzte Bewegungen» | Lohnkonto samt Bitpanda; Vorerfasstes oben, Summen ohne Überträge und Bitcoin; «Letzte» = 5 bis heute | richtig | – |
+| Suche | Text und alle Filter zusammen; Kopf, Monat und Tag ergeben dasselbe | richtig, ausser übersetzte Notizen der App | FC-213 |
+| Bewegungen bei Bitpanda | Überträge, Käufe nur mit dem Teil vom Guthaben, Verkäufe; Startstand + Zeilen = Stand | Summe richtig, Darstellung unklar | FC-214 |
+| Auswertung | Kategorie: Lohnmonat oder Jahr bis heute; «Zahlung an» ohne Gross/klein; Kopf = Summe der Zeilen | richtig | – |
+| Anlass, Teillisten, Bitcoin-Käufe | Summen aus den sichtbaren Zeilen | richtig | FC-215 (Eingabe) |
+
+### Vorzeichen und Farben
+
+Überträge und Bitcoin über Bitpanda sind grau, Käufe und Verkäufe ohne Vorzeichen, grün ist nur eine Einnahme. Im geprüften Bereich kein Verstoss gefunden.
+
+## Pflicht-Output 3: Priorisiertes Funktions-, Logik- und Wording-Backlog
+
+**So sind die Prioritäten vergeben:** P0 heisst, eine Hauptzahl ist in einem alltäglichen Ablauf ohne Hinweis falsch, oder etwas geht ohne Rückweg verloren. Gegenüber «Prio vorläufig» im Anhang sind drei Funde tiefer gestuft: FC-193 auf P1 (braucht eine Auszahlung und einen nachgetragenen Kauf), FC-203 auf P2 (die Lohn-Kategorie wird kaum je ausgeblendet), FC-216 auf P2 (ein fehlendes Wort in EN und ES).
+
+**Nachgeprüft in Pass 4:** alle P0 bis P2 sowie FC-201, 202, 209, 210, 211, 221, 222, 223 an der genannten Stelle. FC-200, 213, 214, 215 sind aus den Pässen übernommen.
+
+**Verteilung:** P0 1, P1 6, P2 13, P3 11, zusammen 31 Punkte. Entkräftet: 1. Zusammen 32 Funde.
+
+FC-192 bis FC-194 haben dieselbe Ursache und gehören in eine gemeinsame Prüfung.
+
+### P0: sofort beheben (1)
+
+| ID | Prio | Nachweis | Kategorie | Wo (Screen & Datei) | Heute | Soll | Aufwand |
+|---|---|---|---|---|---|---|---|
+| FC-192 | P0 | [Belegt] | Zahlen | Bitpanda, Buchungen, Maske «Übertrag»; `ui/BudgetViewModel.kt` `deleteTransfer` | Einzahlung löschen oder verkleinern: Bitpanda fällt unter 0, z. B. auf -400 | Nie unter 0; Meldung, und alles bleibt, wie es war | Mittel |
+
+### P1: wichtig (6)
+
+| ID | Prio | Nachweis | Kategorie | Wo (Screen & Datei) | Heute | Soll | Aufwand |
+|---|---|---|---|---|---|---|---|
+| FC-193 | P1 | [Belegt] | Zahlen | Maske «Bitcoin»; `util/BitpandaAccount.kt` `run` | Nachgetragener Kauf vor einer Auszahlung: Bitpanda fällt unter 0 | Den Rest zahlt das Lohnkonto oder die App lehnt ab (Frage 1) | Mittel |
+| FC-194 | P1 | [Belegt] | Zahlen | Buchungen, Bitcoin; `deleteBtc`, `saveBtc` | Verkauf löschen nach dem Auszahlen: Bitpanda fällt unter 0 | Wie FC-192 | Klein |
+| FC-195 | P1 | [Belegt] | Verdrahtung | «Bitpanda abgleichen»; `ui/screens/BitpandaScreen.kt` | «-100» zeigt «Ungültiger Betrag», «Speichern» bucht trotzdem | Unter 0 bucht nichts | Klein |
+| FC-196 | P1 | [Belegt] | Sync | Jahresübersicht, laufender Monat; `ui/screens/YearScreen.kt` | «Noch offen» kennt die Einzahlung an Bitpanda nicht | Dasselbe offen wie im Lohnmonat und bei den Kontoständen | Mittel |
+| FC-204 | P1 | [Belegt] | Zahlen | «Fällig»; `handleDue` | Einzahlung vor dem Lohn gebucht, Lohn trägt ein späteres Datum: zählt zum Vormonat, «Frei» falsch | Gehört immer zum Monat ihres Termins | Mittel |
+| FC-205 | P1 | [Belegt] | Zahlen | Lohnmonat, Jahresübersicht; `util/YearPlan.kt` `rest` | Zusatzeinzahlung verkleinert den Plan, «Fällig» und «Frei» nicht | Überall dasselbe offen | Mittel |
+
+### P2: Verbesserungen (13)
+
+| ID | Prio | Nachweis | Kategorie | Wo (Screen & Datei) | Heute | Soll | Aufwand |
+|---|---|---|---|---|---|---|---|
+| FC-197 | P2 | [Belegt] | Zahlen | Lohnmonat, Jahresübersicht; `YearPlan.rest` | Übersprungene oder kleiner gebuchte Einzahlung wird weiter eingeplant | Erledigter Termin ist erledigt | Klein |
+| FC-198 | P2 | [Belegt] | Verdrahtung | Einzahlung löschen; `ui/DueList.kt` `reopenBitpanda` | «Wieder fällig» hängt an irgendeiner Einzahlung um den Lohntag | Nur die, die den Termin erledigt hat | Mittel |
+| FC-199 | P2 | [Belegt] | Daten | «Abgleich Bitpanda»; `bookDifference` | Eine der zwei Zeilen gelöscht: Lohnkonto verschoben (Sparkonto gleich) | Beide zusammen | Mittel |
+| FC-203 | P2 | [Belegt] | Zahlen | Übersicht, Lohnmonat; `YearPlan.openIncome` | Lohn-Kategorie ausgeblendet: gebuchter Lohn wird nochmals erwartet | Es gilt die Kategorie vom Buchungstag | Klein |
+| FC-206 | P2 | [Belegt] | Zahlen | «Bitpanda abgleichen» | Abgleich ändert «Frei», «weggelegt» und den offenen Sparplan | Ändert nichts davon (Frage 2) | Mittel |
+| FC-207 | P2 | [Belegt] | Zahlen | Lohnmonat, Jahresübersicht | Offene Einzahlung eines früheren Monats fehlt im Plan | Alles Fällige geht ab | Klein |
+| FC-208 | P2 | [Belegt] | Zahlen | Sparprojektion | «Lohnkonto» enthält das Guthaben bei Bitpanda | «Konten» oder Guthaben beim Bitcoin | Klein |
+| FC-212 | P2 | [Belegt] | Daten | «Fällig», «Ändern»; `ui/screens/EditBookingScreen.kt` | Schlägt den Lohntag vor, die Einzahlung kann im Vormonat landen | Gleiches Datum wie «Buchen» | Klein |
+| FC-216 | P2 | [Belegt] | Wording | Jahresübersicht, Kopf | EN und ES: «Saved so far 2027» ohne «in» | Eigener Schlüssel | Klein |
+| FC-217 | P2 | [Belegt] | Wording | Sparziel-Fenster, «So wird gerechnet» | «Bitcoin-Käufe zählen als gespart» stimmt nicht mehr | Nennt die Einzahlung | Klein |
+| FC-218 | P2 | [Belegt] | Wording | Lohnmonat, Zeile «Bitcoin» | Enthält Geld, das noch bei Bitpanda liegt | «Bitcoin und Bitpanda» | Klein |
+| FC-219 | P2 | [Belegt] | Wording | Vermögen, Sparziele | «eingelöst» und «Abgeschlossen» für dasselbe | «abgeschlossen» | Klein |
+| FC-220 | P2 | [Belegt] | Wording | Spanisch, mehrere Stellen | Alte Namen für Jahresübersicht und Rückblick | «Panorama del año», «Repaso» | Klein |
+
+### P3: Feinschliff (11)
+
+| ID | Prio | Nachweis | Kategorie | Wo (Screen & Datei) | Heute | Soll | Aufwand |
+|---|---|---|---|---|---|---|---|
+| FC-200 | P3 | [Belegt] | Zahlen | Aufteilen beim Bearbeiten; `saveBooking` | Budgetmeldung kann den alten Betrag doppelt zählen | Nie doppelt | Klein |
+| FC-201 | P3 | [Belegt] | Verdrahtung | «Fällig», «Ändern» | Auf «Von Bitpanda» gestellt gilt die Einzahlung als erledigt | Richtung fest oder nicht abhaken | Klein |
+| FC-202 | P3 | [Belegt] | Zahlen | «Mein Anteil»; `util/Share.kt` | «CHF 0» wird in Prozent zu 1 | 0 bleibt 0 | Klein |
+| FC-209 | P3 | [Belegt] | Zahlen | Jahresübersicht, vergangene Monate | Bitpanda fehlt beim «Stand am» | Dieselben Konten wie heute | Klein |
+| FC-210 | P3 | [Belegt] | Zahlen | Aufteilen mit % | 1 Rappen weniger gespeichert als angezeigt | Summe wie angezeigt | Klein |
+| FC-211 | P3 | [Belegt] | Zahlen | Mein Plan | Sparplan mit späterem Beginn steht schon als Abzug | Vorher 0 oder Beginn nennen | Klein |
+| FC-213 | P3 | [Belegt] | Listen | Suche, EN und ES | Notizen der App nur deutsch auffindbar | Auch der angezeigte Text | Klein |
+| FC-214 | P3 | [Belegt] | Semantik | Seite Bitpanda | Teilbezahlter Kauf ohne ganzen Betrag | Klein «von 500.00» | Klein |
+| FC-215 | P3 | [Belegt] | Verdrahtung | Fenster «Anlass» | Budget «0»: «Speichern» tut nichts, ohne Grund | Fehler am Feld oder wie leer | Klein |
+| FC-222 | P3 | [Belegt] | Wording | Maske «Übertrag» | «Bei Bitpanda sind nur CHF 0.00», obwohl Guthaben da ist | Sagt, was auszahlbar ist | Klein |
+| FC-223 | P3 | [Belegt] | Wording | Seite Bitpanda | «Auszahlen», beim Sparkonto «Abheben» | Ein Wort (Frage 4) | Klein |
+
+## Pflicht-Output 4: Terminologie- und Wording-Korrekturtabelle
+
+EN ist britisches Englisch, ES mexikanisches Spanisch mit «tú».
+
+| ID | Wo (Screen & Datei/Key) | Aktuelles Wording | Problem / Abweichung zum Code | Exakter Textvorschlag (DE + weitere Sprachen) |
+|---|---|---|---|---|
+| FC-214 | Seite Bitpanda, `BitpandaScreen.kt` | nur «-300.00» | ganzer Kaufbetrag fehlt | DE «von {0}» · EN «of {0}» · ES «de {0}» (Zeile besteht schon) |
+| FC-216 | Jahresübersicht, `YearScreen.kt` | «Bisher gespart {0}» | in EN und ES fehlt «in» | Neuer Schlüssel für das Jahr: DE «Bisher gespart im Jahr {0}» · EN «Saved so far in {0}» · ES «Ahorrado hasta hoy en {0}» |
+| FC-217 | Sparziel-Fenster, `PlanScreen.kt` | «… Bitcoin-Käufe zählen als gespart.» | gezählt wird die Einzahlung | DE «Quote: wächst mit den Einnahmen. Betrag: bleibt fix. Was an Bitpanda geht, zählt als gespart.» · EN «Rate: grows with your income. Amount: stays fixed. Money sent to Bitpanda counts as saved.» · ES «Tasa: crece con tus ingresos. Monto: queda fijo. Lo que envías a Bitpanda cuenta como ahorro.» |
+| FC-217 | Jahresübersicht, «So wird gerechnet», letzte Zeile | «Bitcoin: Käufe zählen als gespart, mit Sparkonto als Teil des Sparziels.» | ebenso; muss auch ohne Konto Bitpanda stimmen | DE «Bitcoin: Was vom Lohnkonto an Bitpanda oder in Käufe geht, zählt als gespart, mit Sparkonto als Teil des Sparziels.» · EN «Bitcoin: money from the current account to Bitpanda or into purchases counts as saved; with a savings account, as part of the savings goal.» · ES «Bitcoin: lo que sale de la cuenta de nómina a Bitpanda o a compras cuenta como ahorro; con cuenta de ahorro, como parte de la meta.» |
+| FC-218 | Lohnmonat, `SavingsScreen.kt` | «Bitcoin» | Zeile enthält Bitpanda | Mit Konto Bitpanda: DE «Bitcoin und Bitpanda» · EN «Bitcoin and Bitpanda» · ES «Bitcoin y Bitpanda» |
+| FC-219 | Vermögen, `Goals.kt` | «{0} eingelöst» | überall sonst «Abgeschlossen» | DE «{0} abgeschlossen» · EN «{0} closed» · ES «{0} cerradas» |
+| FC-220 | `Texts.kt`, «In der Jahresübersicht zeigen» | «Ver en el resumen del año» | alter Name | ES «Ver en el panorama del año» |
+| FC-220 | `Texts.kt`, Erklärung in Mein Plan | «el resumen del año» | alter Name | ES «el panorama del año», Rest unverändert |
+| FC-220 | `Texts.kt`, Mitteilung Rückblick | «Tu resumen del mes está listo.» | alter Name | ES «Tu repaso del mes está listo.» |
+| FC-220 | `Texts.kt`, Einstellung Mitteilungen | «… y resumen del mes» | alter Name | ES «Día de pago, compra de Bitcoin, pagos pendientes y repaso del mes» |
+| FC-222 | Maske «Übertrag», `EditBookingScreen.kt` | «Bei Bitpanda sind nur {0}» | genannt wird das Auszahlbare, nicht das Guthaben | DE «Auszahlbar an diesem Tag: {0}» · EN «Available to withdraw on this day: {0}» · ES «Disponible para retirar ese día: {0}» |
+| FC-223 | Seite Bitpanda, `BitpandaScreen.kt` | «Auszahlen» | Sparkonto sagt «Abheben» | DE «Abheben» · EN «Withdraw» · ES «Retirar» |
+
+## Pflicht-Output 5: Produkt- und Logik-Fragen
+
+Dass Bitpanda nie unter 0 fallen darf, ist entschieden. Offen ist:
+
+1. **Nachgetragener Kauf (FC-193):** Du hast alles von Bitpanda abgehoben und trägst danach einen älteren Bitcoin-Kauf nach. Soll das Lohnkonto ihn bezahlen oder die App ihn ablehnen? *Empfehlung: Das Lohnkonto zahlt, was bei Bitpanda schon für das Abheben gebraucht wurde.*
+2. **Abgleich bei Bitpanda (FC-206):** Du gleichst 50 Gebühren ab. Soll «weggelegt» fürs Sparziel dadurch um 50 sinken? *Empfehlung: nein, ein Abgleich ändert weder «weggelegt» noch «Frei».*
+3. **Zusätzliche Einzahlung (FC-205):** Der Dauerauftrag von 500 steht noch unter «Fällig», und du zahlst von Hand 200 ein. Kommen die 200 dazu oder sind sie ein Teil der 500? *Empfehlung: Sie kommen dazu, die 500 bleiben offen.*
+4. **Ein Wort fürs Zurückholen (FC-223):** «Abheben» oder «Auszahlen» bei Bitpanda und Sparkonto? *Empfehlung: «Abheben».*
+5. **Abgleich-Zeilen (FC-199):** Ein Abgleich legt eine Buchung und einen Übertrag an. Soll das Löschen der einen die andere mitnehmen, auch beim Sparkonto? *Empfehlung: ja.*
+
+## ID-Prüfung per Skript
+
+```text
+Rohfunde im Anhang: 32 | lückenlos FC-192 bis FC-223: True
+Backlog-Punkte: 31 | P0 1, P1 6, P2 13, P3 11
+Explizit entkräftet: 1 | FC-221
+Weder im Backlog noch entkräftet: keine
+In beiden: keine
+Doppelt im Backlog: keine
+Erfundene IDs vor dem Anhang: keine
+Anhang wortgleich mit dem Stand vor Pass 4: True
+Steckbrief-Block unverändert: True
+Eszett im neuen Text: 0
+```
+
+
+## Anhang: Rohfunde Pass 0–3
+
 ## Pass 0
 
 ### 0.1 Aufräumen
